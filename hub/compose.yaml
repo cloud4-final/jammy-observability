@@ -20,7 +20,7 @@ services:
       - ../alerts:/etc/prometheus/alerts:ro
 
   alertmanager:
-    image: prom/alertmanager:v0.34.2
+    image: prom/alertmanager:v0.35.1
     container_name: jammy-obs-alertmanager
     restart: unless-stopped
     network_mode: host
@@ -37,7 +37,7 @@ services:
       - ${OBS_ROOT:-/opt/jammy-obs}/secrets:/etc/alertmanager/secrets:ro
 
   loki:
-    image: grafana/loki:3.7.7
+    image: grafana/loki:3.7.10
     container_name: jammy-obs-loki
     restart: unless-stopped
     network_mode: host
@@ -62,7 +62,7 @@ services:
       - ./tempo:/etc/tempo:ro
 
   grafana:
-    image: grafana/grafana:13.2.5
+    image: grafana/grafana:13.3.2
     container_name: jammy-obs-grafana
     restart: unless-stopped
     network_mode: host
@@ -95,7 +95,7 @@ services:
       - ./blackbox:/etc/blackbox:ro
 
   node-exporter:
-    image: prom/node-exporter:v1.12.1
+    image: prom/node-exporter:v1.13.1
     container_name: jammy-obs-node-exporter
     restart: unless-stopped
     network_mode: host
