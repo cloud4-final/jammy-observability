@@ -16,7 +16,7 @@ EXPECTED_DASHBOARDS = {
     "jammy-app.json": "jammy-app",
 }
 
-ALLOWED_DATASOURCE_UIDS = {"prometheus", "loki", "tempo", "alertmanager"}
+ALLOWED_DATASOURCE_UIDS = {"prometheus", "victorialogs", "tempo", "alertmanager"}
 
 
 def _load_dashboards():

@@ -1061,13 +1061,13 @@
         "y": 40
       },
       "id": 104,
-      "title": "Central Logs (Loki)",
+      "title": "Central Logs (VictoriaLogs)",
       "type": "row"
     },
     {
       "datasource": {
-        "type": "loki",
-        "uid": "loki"
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victorialogs"
       },
       "gridPos": {
         "h": 8,
@@ -1088,16 +1088,16 @@
       "targets": [
         {
           "datasource": {
-            "type": "loki",
-            "uid": "loki"
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
           },
           "editorMode": "code",
-          "expr": "{site=~\"$site\"}",
+          "expr": "site:~$site",
           "queryType": "range",
           "refId": "A"
         }
       ],
-      "title": "Loki Logs",
+      "title": "VictoriaLogs",
       "type": "logs",
       "description": "**거점 로그**\n\n- 경보 시각 전후 확인"
     },

@@ -407,8 +407,8 @@
     },
     {
       "datasource": {
-        "type": "loki",
-        "uid": "loki"
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victorialogs"
       },
       "gridPos": {
         "h": 8,
@@ -429,16 +429,16 @@
       "targets": [
         {
           "datasource": {
-            "type": "loki",
-            "uid": "loki"
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
           },
           "editorMode": "code",
-          "expr": "{service_name=~\".*collector.*\", site=~\"$site\"} | json",
+          "expr": "service_name:~\".*collector.*\" site:~$site",
           "queryType": "range",
           "refId": "A"
         }
       ],
-      "title": "Collector Service Logs (Loki)",
+      "title": "Collector Service Logs (VictoriaLogs)",
       "type": "logs",
       "description": "**collector 로그**\n\n- 오류 시각 전후 확인\n- `trace_id`로 Tempo와 연결"
     },
