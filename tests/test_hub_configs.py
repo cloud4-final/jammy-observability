@@ -142,7 +142,7 @@ def test_datasource_uids():
         ds_cfg = yaml.safe_load(f)
     datasources = ds_cfg.get("datasources", [])
     uids = {ds.get("uid") for ds in datasources}
-    expected_uids = {"prometheus", "loki", "tempo", "alertmanager"}
+    expected_uids = {"prometheus", "victorialogs", "tempo", "alertmanager"}
     assert expected_uids.issubset(uids), f"Missing datasources: {expected_uids - uids}"
 
 

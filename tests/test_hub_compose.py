@@ -10,7 +10,7 @@ HUB_DIR = REPO_ROOT / "hub"
 EXPECTED_SERVICES = {
     "prometheus",
     "alertmanager",
-    "loki",
+    "victorialogs",
     "tempo",
     "grafana",
     "blackbox",
@@ -19,12 +19,12 @@ EXPECTED_SERVICES = {
 
 EXPECTED_IMAGES = {
     "prometheus": "prom/prometheus:v3.13.5",
-    "alertmanager": "prom/alertmanager:v0.34.2",
+    "alertmanager": "prom/alertmanager:v0.35.1",
     "blackbox": "prom/blackbox-exporter:v0.29.1",
-    "node-exporter": "prom/node-exporter:v1.12.1",
-    "loki": "grafana/loki:3.7.7",
+    "node-exporter": "prom/node-exporter:v1.13.1",
+    "victorialogs": "docker.io/victoriametrics/victoria-logs:v1.54.0",
     "tempo": "grafana/tempo:3.1.1",
-    "grafana": "grafana/grafana:13.2.5",
+    "grafana": "grafana/grafana:13.3.2",
 }
 
 
@@ -69,7 +69,7 @@ def test_host_network_and_restart():
 def test_stateful_volumes():
     compose = load_compose()
     services = compose.get("services", {})
-    stateful = ["prometheus", "alertmanager", "loki", "tempo", "grafana"]
+    stateful = ["prometheus", "alertmanager", "victorialogs", "tempo", "grafana"]
     for name in stateful:
         svc = services.get(name, {})
         volumes = svc.get("volumes", [])

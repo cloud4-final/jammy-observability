@@ -20,7 +20,7 @@ services:
       - ../alerts:/etc/prometheus/alerts:ro
 
   alertmanager:
-    image: prom/alertmanager:v0.34.2
+    image: prom/alertmanager:v0.35.1
     container_name: jammy-obs-alertmanager
     restart: unless-stopped
     network_mode: host
@@ -36,17 +36,19 @@ services:
       - ./alertmanager/templates:/etc/alertmanager/templates:ro
       - ${OBS_ROOT:-/opt/jammy-obs}/secrets:/etc/alertmanager/secrets:ro
 
-  loki:
-    image: grafana/loki:3.7.7
-    container_name: jammy-obs-loki
+  victorialogs:
+    image: docker.io/victoriametrics/victoria-logs:v1.54.0
+    container_name: jammy-obs-victorialogs
     restart: unless-stopped
     network_mode: host
     user: "${OBS_UID:-1000}:${OBS_GID:-1000}"
     command:
-      - -config.file=/etc/loki/loki.yaml
+      - -httpListenAddr=127.0.0.1:9428
+      - -httpListenAddr=${OBS_TAILSCALE_IP:-127.0.0.1}:9428
+      - -storageDataPath=/victoria-logs-data
+      - -retentionPeriod=30d
     volumes:
-      - ${OBS_ROOT:-/opt/jammy-obs}/data/loki:/loki
-      - ./loki:/etc/loki:ro
+      - ${OBS_ROOT:-/opt/jammy-obs}/data/victorialogs:/victoria-logs-data
 
   tempo:
     image: grafana/tempo:3.1.1
@@ -62,7 +64,7 @@ services:
       - ./tempo:/etc/tempo:ro
 
   grafana:
-    image: grafana/grafana:13.2.5
+    image: grafana/grafana:13.3.2
     container_name: jammy-obs-grafana
     restart: unless-stopped
     network_mode: host
@@ -95,7 +97,7 @@ services:
       - ./blackbox:/etc/blackbox:ro
 
   node-exporter:
-    image: prom/node-exporter:v1.12.1
+    image: prom/node-exporter:v1.13.1
     container_name: jammy-obs-node-exporter
     restart: unless-stopped
     network_mode: host
