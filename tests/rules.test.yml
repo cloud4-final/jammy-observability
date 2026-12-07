@@ -20,6 +20,7 @@ tests:
               severity: warning
               site: jammy-b
             exp_annotations:
+              runbook_url: https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/SiteTelemetryMissing.md
               summary: "Unknown: 데이터 없음(다운 확정 아님) - site: jammy-b"
               description: "No scrape or remote_write metrics received from jammy-b for more than 10 minutes. Node might be isolated, down, or remote-write halted."
 
@@ -42,6 +43,7 @@ tests:
               vantage: jammy-obs
               instance: jammy-c
             exp_annotations:
+              runbook_url: https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/SiteProbeDown.md
               summary: "ICMP probe failed from jammy-obs to site: jammy-c"
               description: "Blackbox ICMP probe to jammy-c (jammy-c) from jammy-obs has been failing for more than 2 minutes."
 
@@ -82,6 +84,7 @@ tests:
               severity: warning
               site: jammy-b
             exp_annotations:
+              runbook_url: https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/SiteTelemetryMissing.md
               summary: "Unknown: 데이터 없음(다운 확정 아님) - site: jammy-b"
               description: "No scrape or remote_write metrics received from jammy-b for more than 10 minutes. Node might be isolated, down, or remote-write halted."
       - eval_time: 27m
@@ -100,11 +103,12 @@ tests:
       alertname: PostgresExporterDown
       exp_alerts:
       - exp_labels:
-          severity: critical
+          severity: warning
           job: postgres
           site: jammy-b
           instance: b
         exp_annotations:
+          runbook_url: https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/PostgresExporterDown.md
           summary: PostgresExporterDown
           description: Check the Data VM, replication connections and disk. 잠정값, k6
             시험 후 조정
@@ -127,6 +131,7 @@ tests:
           site: jammy-b
           instance: b
         exp_annotations:
+          runbook_url: https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/PostgresDown.md
           summary: PostgresDown
           description: Check the Data VM, replication connections and disk. 잠정값, k6
             시험 후 조정
@@ -147,6 +152,7 @@ tests:
           site: jammy-a
           instance: a
         exp_annotations:
+          runbook_url: https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/ReplicaNotStreaming.md
           summary: ReplicaNotStreaming
           description: Check the Data VM, replication connections and disk. 잠정값, k6
             시험 후 조정
@@ -168,6 +174,7 @@ tests:
           state: streaming
           application_name: b-data-01
         exp_annotations:
+          runbook_url: https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/ReplicationLagHigh.md
           summary: ReplicationLagHigh
           description: Check the Data VM, replication connections and disk. 잠정값, k6
             시험 후 조정
@@ -188,6 +195,7 @@ tests:
           instance: a
           slot_name: b_data_slot
         exp_annotations:
+          runbook_url: https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/ReplicationSlotInactive.md
           summary: ReplicationSlotInactive
           description: Check the Data VM, replication connections and disk. 잠정값, k6
             시험 후 조정
@@ -209,6 +217,7 @@ tests:
           server: 127.0.0.1:5432
           slot_name: b_data_slot
         exp_annotations:
+          runbook_url: https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/ReplicationSlotWalRetained.md
           summary: ReplicationSlotWalRetained
           description: Check the Data VM, replication connections and disk. 잠정값, k6
             시험 후 조정
@@ -228,6 +237,7 @@ tests:
       - exp_labels:
           severity: critical
         exp_annotations:
+          runbook_url: https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/MultiplePrimaries.md
           summary: MultiplePrimaries
           description: Check the Data VM, replication connections and disk. 잠정값, k6
             시험 후 조정
@@ -272,6 +282,7 @@ tests:
           site: jammy-a
           instance: a
         exp_annotations:
+          runbook_url: https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/ReplicaNotStreaming.md
           summary: ReplicaNotStreaming
           description: Check the Data VM, replication connections and disk. 잠정값, k6
             시험 후 조정
@@ -286,8 +297,9 @@ tests:
       - eval_time: 2m
         alertname: DataVmNodeExporterDown
         exp_alerts:
-          - exp_labels: {severity: critical, job: node_datavm, site: jammy-b, instance: b}
+          - exp_labels: {severity: warning, job: node_datavm, site: jammy-b, instance: b}
             exp_annotations:
+              runbook_url: https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/DataVmNodeExporterDown.md
               summary: DataVmNodeExporterDown
               description: 'Check the Data VM node exporter and network path. 잠정값, k6 시험 후 조정'
   - interval: 1m
@@ -305,6 +317,7 @@ tests:
         exp_alerts:
           - exp_labels: {severity: warning, job: node_datavm, site: jammy-a, instance: a, mountpoint: /srv/postgresql, device: /dev/vdb, fstype: ext4}
             exp_annotations:
+              runbook_url: https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/DataVmDiskLow.md
               summary: DataVmDiskLow
               description: 'Check available disk space on the Data VM. 잠정값, k6 시험 후 조정'
   - interval: 1m
@@ -319,10 +332,12 @@ tests:
         exp_alerts:
           - exp_labels: {severity: critical, job: node_datavm, site: jammy-a, instance: a, mountpoint: /srv/postgresql, device: /dev/vdb, fstype: ext4}
             exp_annotations:
+              runbook_url: https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/DataVmDiskLow.md
               summary: DataVmDiskLow
               description: 'Check available disk space on the Data VM. 잠정값, k6 시험 후 조정'
           - exp_labels: {severity: warning, job: node_datavm, site: jammy-a, instance: a, mountpoint: /srv/postgresql, device: /dev/vdb, fstype: ext4}
             exp_annotations:
+              runbook_url: https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/DataVmDiskLow.md
               summary: DataVmDiskLow
               description: 'Check available disk space on the Data VM. 잠정값, k6 시험 후 조정'
   - interval: 1m
@@ -348,5 +363,6 @@ tests:
         exp_alerts:
           - exp_labels: {severity: warning, job: node_datavm, site: jammy-b, instance: b, mountpoint: /srv/postgresql, device: /dev/vdb, fstype: ext4}
             exp_annotations:
+              runbook_url: https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/DataVmDiskLow.md
               summary: DataVmDiskLow
               description: 'Check available disk space on the Data VM. 잠정값, k6 시험 후 조정'
