@@ -1,34 +1,81 @@
 groups:
-  - name: jetstream
+  - name: jetstream_inventory
     rules:
+      # Expected topology is explicit, so healthy nodes at A cannot mask B.
+      - record: task15_expected_jetstream_node
+        expr: |
+          label_replace(label_replace(vector(1), "site", "jammy-a", "", ""), "nats_server", "js-main", "", "")
+          or label_replace(label_replace(vector(1), "site", "jammy-a", "", ""), "nats_server", "js-a1", "", "")
+          or label_replace(label_replace(vector(1), "site", "jammy-a", "", ""), "nats_server", "js-a2", "", "")
+          or label_replace(label_replace(vector(1), "site", "jammy-b", "", ""), "nats_server", "js-b1", "", "")
+      - record: task15_expected_jetstream_quorum
+        expr: |
+          label_replace(vector(2), "site", "jammy-a", "", "")
+          or label_replace(vector(1), "site", "jammy-b", "", "")
       - alert: JetStreamNodesDegraded
-        expr: (count(gnatsd_healthz_status_value{value="ok"} == 1) or vector(0)) < 3
+        expr: |
+          sum by (site) (task15_expected_jetstream_node)
+          > on (site)
+          (count by (site) (
+             group by (site, nats_server) (gnatsd_healthz_status_value{value="ok"} == 1)
+             and on (site, nats_server) task15_expected_jetstream_node
+           )
+           or sum by (site) (task15_expected_jetstream_node) * 0)
         for: 1m
         labels: {severity: warning, area: jetstream}
         annotations:
-          summary: "JetStream 노드 저하 / JetStream nodes degraded"
-          description: "정상 노드가 3개 미만입니다. / Fewer than three JetStream nodes are healthy."
+          summary: "JetStream 노드 저하 / JetStream nodes degraded ({{ $labels.site }})"
+          description: "Expected JetStream node inventory exceeds healthy nodes at {{ $labels.site }}."
       - alert: JetStreamQuorumLost
-        expr: (count(gnatsd_healthz_status_value{value="ok"} == 1) or vector(0)) < 2
+        expr: |
+          (count by (site) (
+             group by (site, nats_server) (gnatsd_healthz_status_value{value="ok"} == 1)
+             and on (site, nats_server) task15_expected_jetstream_node
+           )
+           or sum by (site) (task15_expected_jetstream_node) * 0)
+          < on (site) task15_expected_jetstream_quorum
         for: 30s
         labels: {severity: critical, area: jetstream}
         annotations:
-          summary: "JetStream 쿼럼 손실 / JetStream quorum lost"
-          description: "정상 노드가 2개 미만입니다. / Fewer than two JetStream nodes are healthy."
+          summary: "JetStream quorum lost / {{ $labels.site }}"
+          description: "Healthy JetStream node count is below the site quorum."
+  - name: jetstream
+    rules:
       - alert: JetStreamConsumerLagRising
         expr: |
-          (max by (stream_name, consumer_name) (jetstream_consumer_num_pending) > 1000)
+          (max by (site, stream_name, consumer_name) (jetstream_consumer_num_pending) > 1000)
           and
-          (deriv(max by (stream_name, consumer_name) (jetstream_consumer_num_pending)[10m:30s]) > 0)
+          (deriv(max by (site, stream_name, consumer_name) (jetstream_consumer_num_pending)[10m:30s]) > 0)
         for: 10m
         labels: {severity: warning, area: jetstream}
         annotations:
-          summary: "JetStream 소비자 지연 증가 / JetStream consumer lag rising"
-          description: "대기 메시지가 1000개를 넘고 증가 중입니다. / Pending messages exceed 1000 and are rising."
+          summary: "JetStream consumer lag rising / {{ $labels.site }} {{ $labels.stream_name }}/{{ $labels.consumer_name }}"
+          description: "Pending messages exceed 1000 and are rising."
       - alert: JetStreamStorageHigh
-        expr: max by (nats_server) (gnatsd_varz_jetstream_stats_storage) / max by (nats_server) (jetstream_server_max_storage) > 0.8
+        expr: max by (site, nats_server) (gnatsd_varz_jetstream_stats_storage) / max by (site, nats_server) (jetstream_server_max_storage) >= 0.8
         for: 5m
         labels: {severity: warning, area: jetstream}
         annotations:
-          summary: "JetStream 저장 공간 높음 / JetStream storage high"
-          description: "JetStream 저장 공간 사용률이 80%를 넘었습니다. / JetStream storage usage is above 80%."
+          summary: "JetStream storage at least 80% / {{ $labels.site }} {{ $labels.nats_server }}"
+          description: "JetStream storage usage is at or above 80%."
+      - alert: JetStreamRawBacklogHigh
+        expr: |
+          max by (site, stream_name) (
+            jetstream_stream_total_bytes{site="jammy-a",stream_name=~"raw-a1|raw-a2",nats_server=~"js-main|js-a1|js-a2"}
+          ) >= 3221225472
+        for: 30s
+        labels: {severity: warning, area: jetstream}
+        annotations:
+          summary: "JetStream raw backlog ≥ 3 GiB / {{ $labels.site }} {{ $labels.stream_name }}"
+          description: "Retained stream bytes have reached 3 GiB. Check durable consumer ACK progress and time to the 6 GiB limit."
+          runbook_url: "https://github.com/cloud4-final/jammy-observability/blob/main/docs/runbooks/JetStreamRawBacklogHigh.md"
+      - alert: JetStreamRawMetricsMissing
+        expr: |
+          absent_over_time(jetstream_stream_total_bytes{site="jammy-a",stream_name="raw-a1",nats_server=~"js-main|js-a1|js-a2"}[90s])
+          or absent_over_time(jetstream_stream_total_bytes{site="jammy-a",stream_name="raw-a2",nats_server=~"js-main|js-a1|js-a2"}[90s])
+        for: 30s
+        labels: {severity: warning, area: jetstream}
+        annotations:
+          summary: "JetStream raw stream bytes missing / {{ $labels.site }} {{ $labels.stream_name }}"
+          description: "No expected replica has reported bytes for this raw stream. Check stream presence, exporter and relay."
+          runbook_url: "https://github.com/cloud4-final/jammy-observability/blob/main/docs/runbooks/JetStreamRawBacklogHigh.md"

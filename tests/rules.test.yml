@@ -239,15 +239,7 @@ tests:
       exp_alerts: []
     - eval_time: 1m
       alertname: MultiplePrimaries
-      exp_alerts:
-      - exp_labels:
-          area: db
-          severity: critical
-        exp_annotations:
-          runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/MultiplePrimaries.md"
-          summary: MultiplePrimaries
-          description: Check the Data VM, replication connections and disk. 잠정값, k6
-            시험 후 조정
+      exp_alerts: []
   - interval: 1m
     input_series:
     - series: pg_replication_is_replica{job="postgres",site="jammy-a",instance="a"}
@@ -382,168 +374,451 @@ tests:
         values: '1+0x6'
       - series: 'gnatsd_healthz_status_value{value="ok",nats_server="js-a2"}'
         values: '1 1 0 0 0 0 0'
+  # Healthy A (3 JS/3 CP) and B (1 JS/1 CP) each satisfy its own inventory.
+  - interval: 30s
+    input_series:
+      - series: 'gnatsd_healthz_status_value{site="jammy-a",nats_server="js-main",value="ok"}'
+        values: '1+0x44'
+      - series: 'gnatsd_healthz_status_value{site="jammy-a",nats_server="js-a1",value="ok"}'
+        values: '1+0x44'
+      - series: 'gnatsd_healthz_status_value{site="jammy-a",nats_server="js-a2",value="ok"}'
+        values: '1+0x44'
+      - series: 'gnatsd_healthz_status_value{site="jammy-b",nats_server="js-b1",value="ok"}'
+        values: '1+0x44'
+      - series: 'kube_node_status_condition{site="jammy-a",node="cp-main",condition="Ready",status="true"}'
+        values: '1+0x44'
+      - series: 'kube_node_status_condition{site="jammy-a",node="cp-a1",condition="Ready",status="true"}'
+        values: '1+0x44'
+      - series: 'kube_node_status_condition{site="jammy-a",node="cp-a2",condition="Ready",status="true"}'
+        values: '1+0x44'
+      - series: 'kube_node_status_condition{site="jammy-b",node="cp-b2",condition="Ready",status="true"}'
+        values: '1+0x44'
+      - series: 'up{site="jammy-a",job="nats",target="js-main"}'
+        values: '1+0x44'
+      - series: 'up{site="jammy-a",job="nats",target="js-a1"}'
+        values: '1+0x44'
+      - series: 'up{site="jammy-a",job="nats",target="js-a2"}'
+        values: '1+0x44'
+      - series: 'up{site="jammy-b",job="nats",target="js-b1"}'
+        values: '1+0x44'
+      - series: 'up{site="jammy-a",job="kube-state-metrics",target="kube-state-metrics"}'
+        values: '1+0x44'
+      - series: 'up{site="jammy-b",job="kube-state-metrics",target="kube-state-metrics"}'
+        values: '1+0x44'
+      - series: 'up{site="jammy-a",job="postgres",target="postgres"}'
+        values: '1+0x44'
+      - series: 'up{site="jammy-b",job="postgres",target="postgres"}'
+        values: '1+0x44'
+      - series: 'jetstream_consumer_num_pending{site="jammy-a",stream_name="raw",consumer_name="archiver"}'
+        values: '500+0x44'
+      - series: 'jetstream_consumer_num_pending{site="jammy-b",stream_name="raw",consumer_name="archiver"}'
+        values: '1100+20x44'
+      - series: 'gnatsd_varz_jetstream_stats_storage{site="jammy-a",nats_server="js-main"}'
+        values: '79+0x44'
+      - series: 'jetstream_server_max_storage{site="jammy-a",nats_server="js-main"}'
+        values: '100+0x44'
+      - series: 'gnatsd_varz_jetstream_stats_storage{site="jammy-b",nats_server="js-b1"}'
+        values: '80+0x44'
+      - series: 'jetstream_server_max_storage{site="jammy-b",nats_server="js-b1"}'
+        values: '100+0x44'
+      - series: 'pg_up{site="jammy-a",job="postgres",instance="db-a"}'
+        values: '1+0x44'
+      - series: 'pg_up{site="jammy-b",job="postgres",instance="db-b"}'
+        values: '1+0x44'
+      - series: 'pg_replication_is_replica{site="jammy-a",job="postgres",instance="db-a"}'
+        values: '0+0x24'
+      - series: 'pg_replication_is_replica{site="jammy-b",job="postgres",instance="db-b"}'
+        values: '0+0x24'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: JetStreamNodesDegraded
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: JetStreamQuorumLost
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: ControlPlaneNodeDown
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: ClusterMetricsMissing
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: MultiplePrimaries
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: JetStreamStorageHigh
+        exp_alerts:
+          - exp_labels: {severity: warning, area: jetstream, site: jammy-b, nats_server: js-b1}
+            exp_annotations:
+              summary: 'JetStream storage at least 80% / jammy-b js-b1'
+              description: 'JetStream storage usage is at or above 80%.'
+      - eval_time: 20m
+        alertname: JetStreamConsumerLagRising
+        exp_alerts:
+          - exp_labels: {severity: warning, area: jetstream, site: jammy-b, stream_name: raw, consumer_name: archiver}
+            exp_annotations:
+              summary: 'JetStream consumer lag rising / jammy-b raw/archiver'
+              description: 'Pending messages exceed 1000 and are rising.'
+
+  # A remains healthy while B loses its sole JS and CP targets; B alone alerts.
+  - interval: 30s
+    input_series:
+      - series: 'gnatsd_healthz_status_value{site="jammy-a",nats_server="js-main",value="ok"}'
+        values: '1+0x8'
+      - series: 'gnatsd_healthz_status_value{site="jammy-a",nats_server="js-a1",value="ok"}'
+        values: '1+0x8'
+      - series: 'gnatsd_healthz_status_value{site="jammy-a",nats_server="js-a2",value="ok"}'
+        values: '1+0x8'
+      - series: 'gnatsd_healthz_status_value{site="jammy-b",nats_server="js-b1",value="ok"}'
+        values: '_ _ _ _ _ _ _ _ _'
+      - series: 'gnatsd_healthz_status_value{site="jammy-b",nats_server="unexpected",value="ok"}'
+        values: '1+0x8'
+      - series: 'up{site="jammy-a",job="nats",target="js-main"}'
+        values: '1+0x8'
+      - series: 'up{site="jammy-a",job="nats",target="js-a1"}'
+        values: '1+0x8'
+      - series: 'up{site="jammy-a",job="nats",target="js-a2"}'
+        values: '1+0x8'
+      - series: 'up{site="jammy-b",job="nats",target="js-b1"}'
+        values: '1+0x8'
+      - series: 'kube_node_status_condition{site="jammy-a",node="cp-main",condition="Ready",status="true"}'
+        values: '1+0x8'
+      - series: 'kube_node_status_condition{site="jammy-a",node="cp-a1",condition="Ready",status="true"}'
+        values: '1+0x8'
+      - series: 'kube_node_status_condition{site="jammy-a",node="cp-a2",condition="Ready",status="true"}'
+        values: '1+0x8'
     alert_rule_test:
       - eval_time: 1m
         alertname: JetStreamNodesDegraded
-        exp_alerts: []
-      - eval_time: 2m
-        alertname: JetStreamNodesDegraded
         exp_alerts:
-          - exp_labels: {severity: warning, area: jetstream}
+          - exp_labels: {severity: warning, area: jetstream, site: jammy-b}
             exp_annotations:
-              summary: "JetStream 노드 저하 / JetStream nodes degraded"
-              description: "정상 노드가 3개 미만입니다. / Fewer than three JetStream nodes are healthy."
-  - interval: 30s
-    input_series:
-      - series: 'gnatsd_healthz_status_value{value="ok",nats_server="js-main"}'
-        values: '1+0x4'
-      - series: 'gnatsd_healthz_status_value{value="ok",nats_server="js-a1"}'
-        values: '1 0 0 0 0'
-    alert_rule_test:
+              summary: 'JetStream 노드 저하 / JetStream nodes degraded (jammy-b)'
+              description: 'Expected JetStream node inventory exceeds healthy nodes at jammy-b.'
+      - eval_time: 0m
+        alertname: JetStreamQuorumLost
+        exp_alerts: []
       - eval_time: 30s
         alertname: JetStreamQuorumLost
-        exp_alerts: []
-      - eval_time: 1m
-        alertname: JetStreamQuorumLost
         exp_alerts:
-          - exp_labels: {severity: critical, area: jetstream}
+          - exp_labels: {severity: critical, area: jetstream, site: jammy-b}
             exp_annotations:
-              summary: "JetStream 쿼럼 손실 / JetStream quorum lost"
-              description: "정상 노드가 2개 미만입니다. / Fewer than two JetStream nodes are healthy."
-  - interval: 30s
-    input_series:
-      - series: 'jetstream_consumer_num_pending{stream_name="raw",consumer_name="archiver"}'
-        values: '1010+10x40'
-      - series: 'jetstream_consumer_num_pending{stream_name="raw",consumer_name="idle"}'
-        values: '1000+0x40'
-    alert_rule_test:
-      - eval_time: 10m
-        alertname: JetStreamConsumerLagRising
-        exp_alerts: []
-      - eval_time: 10m30s
-        alertname: JetStreamConsumerLagRising
+              summary: 'JetStream quorum lost / jammy-b'
+              description: 'Healthy JetStream node count is below the site quorum.'
+      - eval_time: 2m
+        alertname: ControlPlaneNodeDown
         exp_alerts:
-          - exp_labels: {severity: warning, area: jetstream, stream_name: raw, consumer_name: archiver}
+          - exp_labels: {severity: critical, area: k8s, site: jammy-b, node: cp-b2}
             exp_annotations:
-              summary: "JetStream 소비자 지연 증가 / JetStream consumer lag rising"
-              description: "대기 메시지가 1000개를 넘고 증가 중입니다. / Pending messages exceed 1000 and are rising."
+              summary: 'Control plane node missing / jammy-b cp-b2'
+              description: 'An expected control-plane node has no Ready metric.'
+
+  # B scrape inventory missing is visible despite A's healthy collectors.
   - interval: 1m
     input_series:
-      - series: 'gnatsd_varz_jetstream_stats_storage{nats_server="js-main"}'
-        values: '80+0x5'
-      - series: 'jetstream_server_max_storage{nats_server="js-main"}'
-        values: '100+0x5'
-      - series: 'gnatsd_varz_jetstream_stats_storage{nats_server="js-a1"}'
-        values: '81+0x5'
-      - series: 'jetstream_server_max_storage{nats_server="js-a1"}'
-        values: '100+0x5'
+      - series: 'up{site="jammy-a",job="nats",target="js-main"}'
+        values: '1+0x4'
+      - series: 'up{site="jammy-a",job="nats",target="js-a1"}'
+        values: '1+0x4'
+      - series: 'up{site="jammy-a",job="nats",target="js-a2"}'
+        values: '1+0x4'
+      - series: 'up{site="jammy-b",job="nats",target="js-b1"}'
+        values: '1+0x4'
+      - series: 'up{site="jammy-a",job="kube-state-metrics",target="kube-state-metrics"}'
+        values: '1+0x4'
+      - series: 'up{site="jammy-a",job="postgres",target="postgres"}'
+        values: '1+0x4'
+      - series: 'up{site="jammy-b",job="postgres",target="postgres"}'
+        values: '1+0x4'
     alert_rule_test:
-      - eval_time: 4m
-        alertname: JetStreamStorageHigh
+      - eval_time: 2m
+        alertname: ClusterMetricsMissing
         exp_alerts: []
-      - eval_time: 5m
-        alertname: JetStreamStorageHigh
+      - eval_time: 3m
+        alertname: ClusterMetricsMissing
         exp_alerts:
-          - exp_labels: {severity: warning, area: jetstream, nats_server: js-a1}
+          - exp_labels: {severity: critical, area: pipeline, site: jammy-b, job: kube-state-metrics, target: kube-state-metrics}
             exp_annotations:
-              summary: "JetStream 저장 공간 높음 / JetStream storage high"
-              description: "JetStream 저장 공간 사용률이 80%를 넘었습니다. / JetStream storage usage is above 80%."
+              summary: 'Expected scrape target missing / kube-state-metrics at jammy-b'
+              description: 'Configured expected inventory has no healthy scrape target at this site.'
+
+  # CrashLoop is separate from Pending/Unknown; NotReady and missing CP metrics are visible.
   - interval: 1m
     input_series:
-      - series: 'kube_pod_container_status_restarts_total{namespace="jammy",pod="threshold",container="api"}'
-        values: '0 0 1 1 2 2 3 3 3 3 3 3 3 3 3 3'
-      - series: 'kube_pod_container_status_restarts_total{namespace="jammy",pod="below",container="api"}'
-        values: '0 0 0 1 1 1 2 2 2 2 2 2 2 2 2 2'
-    alert_rule_test:
-      - eval_time: 5m
-        alertname: PodRestartsHigh
-        exp_alerts: []
-      - eval_time: 6m
-        alertname: PodRestartsHigh
-        exp_alerts:
-          - exp_labels: {severity: warning, area: k8s, namespace: jammy, pod: threshold, container: api}
-            exp_annotations:
-              summary: "Pod 재시작 증가 / Pod restarts high"
-              description: "15분 동안 컨테이너 재시작이 3회 이상입니다. / Container restarted at least three times in 15 minutes."
-  - interval: 1m
-    input_series:
-      - series: 'kube_pod_status_phase{namespace="jammy",pod="pending-api",phase="Pending"}'
-        values: '1+0x6'
-    alert_rule_test:
-      - eval_time: 4m
-        alertname: PodNotStarted
-        exp_alerts: []
-      - eval_time: 5m
-        alertname: PodNotStarted
-        exp_alerts:
-          - exp_labels: {severity: warning, area: k8s, namespace: jammy, pod: pending-api}
-            exp_annotations:
-              summary: "Pod 시작 지연 / Pod not started"
-              description: "Pod가 5분 넘게 Pending 또는 Unknown입니다. / Pod stayed Pending or Unknown for over five minutes."
-  - interval: 1m
-    input_series:
-      - series: 'kube_node_status_condition{condition="Ready",status="true",node="worker-1"}'
+      - series: 'kube_pod_container_status_waiting_reason{site="jammy-b",namespace="jammy",pod="api",container="api",reason="CrashLoopBackOff"}'
+        values: '1+0x4'
+      - series: 'kube_node_status_condition{site="jammy-a",node="cp-main",condition="Ready",status="true"}'
+        values: '1+0x4'
+      - series: 'kube_node_status_condition{site="jammy-a",node="cp-a1",condition="Ready",status="true"}'
+        values: '1+0x4'
+      - series: 'kube_node_status_condition{site="jammy-a",node="cp-a2",condition="Ready",status="true"}'
+        values: '1+0x4'
+      - series: 'kube_node_status_condition{site="jammy-b",node="cp-b2",condition="Ready",status="true"}'
         values: '0+0x4'
     alert_rule_test:
       - eval_time: 1m
-        alertname: NodeNotReady
+        alertname: PodCrashLoopBackOff
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: PodCrashLoopBackOff
+        exp_alerts:
+          - exp_labels: {severity: critical, area: k8s, site: jammy-b, namespace: jammy, pod: api, container: api, reason: CrashLoopBackOff}
+            exp_annotations:
+              summary: 'Pod CrashLoopBackOff / jammy-b jammy/api'
+              description: 'Container has remained in CrashLoopBackOff for two minutes.'
+      - eval_time: 2m
+        alertname: ControlPlaneNodeDown
         exp_alerts: []
       - eval_time: 2m
         alertname: NodeNotReady
         exp_alerts:
-          - exp_labels: {severity: critical, area: k8s, condition: Ready, status: "true", node: worker-1}
+          - exp_labels: {severity: critical, area: k8s, site: jammy-b, node: cp-b2, condition: Ready, status: 'true'}
             exp_annotations:
-              summary: "노드 NotReady / Node not ready"
-              description: "노드가 2분 넘게 Ready 상태가 아닙니다. / Node has not been Ready for over two minutes."
+              summary: 'Node NotReady / jammy-b cp-b2'
+              description: 'Node has not been Ready for over two minutes.'
+
+  # DB alerts retain site/instance identity and primaries are counted within site only.
+  - interval: 1m
+    input_series:
+      - series: 'pg_up{site="jammy-a",job="postgres",instance="db-a"}'
+        values: '1+0x12'
+      - series: 'pg_up{site="jammy-b",job="postgres",instance="db-b"}'
+        values: '0+0x12'
+      - series: 'pg_replication_is_replica{site="jammy-a",job="postgres",instance="db-a"}'
+        values: '0+0x12'
+      - series: 'pg_replication_is_replica{site="jammy-b",job="postgres",instance="db-b"}'
+        values: '0+0x12'
+      - series: 'pg_stat_replication_pg_wal_lsn_diff{site="jammy-b",job="postgres",instance="db-b",state="streaming",application_name="db-b-replica"}'
+        values: '70000000+0x12'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: PostgresDown
+        exp_alerts:
+          - exp_labels: {severity: critical, area: db, site: jammy-b, job: postgres, instance: db-b}
+            exp_annotations:
+              runbook_url: 'https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/PostgresDown.md'
+              summary: 'PostgresDown'
+              description: 'Check the Data VM, replication connections and disk. 잠정값, k6 시험 후 조정'
+      - eval_time: 4m
+        alertname: ReplicationLagHigh
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: ReplicationLagHigh
+        exp_alerts:
+          - exp_labels: {severity: warning, area: db, site: jammy-b, job: postgres, instance: db-b, state: streaming, application_name: db-b-replica}
+            exp_annotations:
+              runbook_url: 'https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/ReplicationLagHigh.md'
+              summary: 'ReplicationLagHigh'
+              description: 'Check the Data VM, replication connections and disk. 잠정값, k6 시험 후 조정'
+      - eval_time: 20m
+        alertname: MultiplePrimaries
+        exp_alerts: []
+
+  # Sample age is checked per expected target; a fresh A sample cannot mask stale B.
   - interval: 30s
     input_series:
-      - series: 'kube_node_role{role="control-plane",node="cp-main"}'
-        values: '1+0x3'
-      - series: 'kube_node_role{role="control-plane",node="cp-a1"}'
-        values: '1+0x3'
-      - series: 'kube_node_role{role="control-plane",node="cp-a2"}'
-        values: '1+0x3'
-      - series: 'kube_node_status_condition{condition="Ready",status="true",node="cp-a1"}'
-        values: '1+0x3'
-      - series: 'kube_node_status_condition{condition="Ready",status="true",node="cp-a2"}'
-        values: '1+0x3'
+      - series: 'up{site="jammy-a",job="nats",target="js-main"}'
+        values: '1+0x4'
+      - series: 'up{site="jammy-a",job="nats",target="js-a1"}'
+        values: '1+0x4'
+      - series: 'up{site="jammy-a",job="nats",target="js-a2"}'
+        values: '1+0x4'
+      - series: 'up{site="jammy-b",job="nats",target="js-b1"}'
+        values: '1+0x4'
+      - series: 'up{site="jammy-a",job="kube-state-metrics",target="kube-state-metrics"}'
+        values: '1+0x4'
+      - series: 'up{site="jammy-b",job="kube-state-metrics",target="kube-state-metrics"}'
+        values: '1+0x4'
+      - series: 'up{site="jammy-a",job="postgres",target="postgres"}'
+        values: '1+0x12'
+      - series: 'up{site="jammy-b",job="postgres",target="postgres"}'
+        values: '1 1'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: SiteMetricsStale
+        exp_alerts: []
+      - eval_time: 4m
+        alertname: SiteMetricsStale
+        exp_alerts:
+          - exp_labels: {severity: warning, area: pipeline, site: jammy-b, job: postgres, target: postgres}
+            exp_annotations:
+              summary: 'Scrape samples stale / postgres postgres (jammy-b)'
+              description: 'No fresh sample has arrived for this expected target within 90 seconds.'
+
+  # Exporter scrape may be up while pg_up is absent at one site.
+  - interval: 1m
+    input_series:
+      - series: 'up{site="jammy-a",job="postgres",target="postgres"}'
+        values: '1+0x4'
+      - series: 'up{site="jammy-b",job="postgres",target="postgres"}'
+        values: '1+0x4'
+      - series: 'pg_up{site="jammy-a",job="postgres",instance="db-a"}'
+        values: '1+0x4'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: PostgresMetricsMissing
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: PostgresMetricsMissing
+        exp_alerts:
+          - exp_labels: {severity: critical, area: db, site: jammy-b, job: postgres, target: postgres}
+            exp_annotations:
+              runbook_url: 'https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/PostgresDown.md'
+              summary: 'PostgreSQL metrics missing at jammy-b'
+              description: 'PostgreSQL exporter is reachable but pg_up is absent for the expected site.'
+
+  # Raw backlog thresholds are per stream even when every replica exports bytes.
+  - interval: 30s
+    input_series:
+      - series: 'jetstream_stream_total_bytes{site="jammy-a",stream_name="raw-a1",nats_server="js-main"}'
+        values: '1181116006 1181116006 3221225472 3221225472 stale stale'
+      - series: 'jetstream_stream_total_bytes{site="jammy-a",stream_name="raw-a1",nats_server="js-a1"}'
+        values: '1181116006 1181116006 3221225472 3221225472 stale stale'
+      - series: 'jetstream_stream_total_bytes{site="jammy-a",stream_name="raw-a1",nats_server="js-a2"}'
+        values: '1181116006 1181116006 3221225472 3221225472 stale stale'
+      - series: 'jetstream_stream_total_bytes{site="jammy-a",stream_name="raw-a2",nats_server="js-main"}'
+        values: '1181116006 1181116006 3221225471 3221225471 3300000000 3300000000'
+      - series: 'jetstream_stream_total_bytes{site="jammy-a",stream_name="raw-a2",nats_server="js-a1"}'
+        values: '1181116006 1181116006 3221225471 3221225471 3300000000 3300000000'
+      - series: 'jetstream_stream_total_bytes{site="jammy-a",stream_name="raw-a2",nats_server="js-a2"}'
+        values: '1181116006 1181116006 3221225471 3221225471 3300000000 3300000000'
+      - series: 'jetstream_stream_total_bytes{site="jammy-a",stream_name="raw-a1",nats_server="unexpected"}'
+        values: '6000000000+0x5'
+      - series: 'jetstream_stream_total_bytes{site="jammy-b",stream_name="raw-a1",nats_server="js-b1"}'
+        values: '6000000000+0x5'
+      - series: 'jetstream_stream_total_bytes{site="jammy-a",stream_name="quarantine-raw-a1",nats_server="js-main"}'
+        values: '6000000000+0x5'
+      - series: 'jetstream_stream_total_bytes{stream_name="raw-a1",nats_server="js-main"}'
+        values: '6000000000+0x5'
     alert_rule_test:
       - eval_time: 30s
-        alertname: ControlPlaneNodeDown
+        alertname: JetStreamRawBacklogHigh
         exp_alerts: []
       - eval_time: 1m
-        alertname: ControlPlaneNodeDown
-        exp_alerts:
-          - exp_labels: {severity: critical, area: k8s}
-            exp_annotations:
-              summary: "Control plane 노드 손실 / Control plane node down"
-              description: "하나 이상의 control-plane 노드가 Ready가 아닙니다. / At least one control-plane node is not Ready."
-  - interval: 1m
-    input_series:
-      - series: 'up{job="kube-state-metrics"}'
-        values: '1+0x4'
-      - series: 'up{job="nats"}'
-        values: '1+0x4'
-      - series: 'up{job="postgres"}'
-        values: '1+0x4'
-    alert_rule_test:
-      - eval_time: 3m
-        alertname: ClusterMetricsMissing
+        alertname: JetStreamRawBacklogHigh
         exp_alerts: []
-  - interval: 1m
-    input_series:
-      - series: 'up{job="kube-state-metrics"}'
-        values: '1+0x4'
-      - series: 'up{job="postgres"}'
-        values: '1+0x4'
-    alert_rule_test:
+      - eval_time: 1m30s
+        alertname: JetStreamRawBacklogHigh
+        exp_alerts:
+          - exp_labels: {severity: warning, area: jetstream, site: jammy-a, stream_name: raw-a1}
+            exp_annotations:
+              summary: "JetStream raw backlog ≥ 3 GiB / jammy-a raw-a1"
+              description: "Retained stream bytes have reached 3 GiB. Check durable consumer ACK progress and time to the 6 GiB limit."
+              runbook_url: "https://github.com/cloud4-final/jammy-observability/blob/main/docs/runbooks/JetStreamRawBacklogHigh.md"
       - eval_time: 2m
-        alertname: ClusterMetricsMissing
+        alertname: JetStreamRawBacklogHigh
         exp_alerts: []
-      - eval_time: 3m
-        alertname: ClusterMetricsMissing
+      - eval_time: 2m30s
+        alertname: JetStreamRawBacklogHigh
         exp_alerts:
-          - exp_labels: {severity: critical, area: pipeline}
+          - exp_labels: {severity: warning, area: jetstream, site: jammy-a, stream_name: raw-a2}
             exp_annotations:
-              summary: "클러스터 메트릭 누락 / Cluster metrics missing"
-              description: "Kubernetes, NATS 또는 PostgreSQL scrape series가 없습니다. / A Kubernetes, NATS, or PostgreSQL scrape series is missing."
+              summary: "JetStream raw backlog ≥ 3 GiB / jammy-a raw-a2"
+              description: "Retained stream bytes have reached 3 GiB. Check durable consumer ACK progress and time to the 6 GiB limit."
+              runbook_url: "https://github.com/cloud4-final/jammy-observability/blob/main/docs/runbooks/JetStreamRawBacklogHigh.md"
+
+  # Zero is a valid byte sample. Other streams, sites and servers cannot mask loss.
+  - interval: 30s
+    input_series:
+      - series: 'jetstream_stream_total_bytes{site="jammy-a",stream_name="raw-a1",nats_server="js-main"}'
+        values: '1024 stale stale stale stale stale 0 0'
+      - series: 'jetstream_stream_total_bytes{site="jammy-a",stream_name="raw-a2",nats_server="js-a1"}'
+        values: '0+0x7'
+      - series: 'jetstream_stream_total_bytes{site="jammy-b",stream_name="raw-a1",nats_server="js-b1"}'
+        values: '2048+0x7'
+      - series: 'jetstream_stream_total_bytes{site="jammy-a",stream_name="raw-a1",nats_server="unexpected"}'
+        values: '2048+0x7'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: JetStreamRawMetricsMissing
+        exp_alerts: []
+      - eval_time: 2m30s
+        alertname: JetStreamRawMetricsMissing
+        exp_alerts:
+          - exp_labels: {severity: warning, area: jetstream, site: jammy-a, stream_name: raw-a1}
+            exp_annotations:
+              summary: "JetStream raw stream bytes missing / jammy-a raw-a1"
+              description: "No expected replica has reported bytes for this raw stream. Check stream presence, exporter and relay."
+              runbook_url: "https://github.com/cloud4-final/jammy-observability/blob/main/docs/runbooks/JetStreamRawBacklogHigh.md"
+      - eval_time: 3m
+        alertname: JetStreamRawMetricsMissing
+        exp_alerts: []
+
+  # A healthy Pod does not mask a same-named Running NotReady Pod at B.
+  - interval: 1m
+    input_series:
+      - series: 'kube_pod_status_phase{site="jammy-a",namespace="jammy",pod="api",uid="a",phase="Running"}'
+        values: '1+0x7'
+      - series: 'kube_pod_status_ready{site="jammy-a",namespace="jammy",pod="api",uid="a",condition="true"}'
+        values: '1+0x7'
+      - series: 'kube_pod_status_phase{site="jammy-b",namespace="jammy",pod="api",uid="b",phase="Running"}'
+        values: '1+0x7'
+      - series: 'kube_pod_status_ready{site="jammy-b",namespace="jammy",pod="api",uid="b",condition="true"}'
+        values: '0 0 0 0 0 0 1 1'
+      - series: 'kube_pod_status_phase{site="jammy-b",namespace="jammy",pod="completed",uid="c",phase="Running"}'
+        values: '0+0x7'
+      - series: 'kube_pod_status_ready{site="jammy-b",namespace="jammy",pod="completed",uid="c",condition="true"}'
+        values: '0+0x7'
+    alert_rule_test:
+      - eval_time: 4m30s
+        alertname: PodRunningNotReady
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: PodRunningNotReady
+        exp_alerts:
+          - exp_labels: {severity: warning, area: k8s, site: jammy-b, namespace: jammy, pod: api, uid: b}
+            exp_annotations:
+              summary: 'Running pod not Ready / jammy-b jammy/api'
+              description: 'Pod has been Running and not Ready for at least five minutes.'
+      - eval_time: 6m
+        alertname: PodRunningNotReady
+        exp_alerts: []
+
+  # Count physical DB nodes, even if one exporter appears through both relays.
+  - interval: 1m
+    input_series:
+      - series: 'pg_replication_is_replica{job="postgres",site="jammy-a",db_node="db-main",instance="relay1"}'
+        values: '0+0x4'
+      - series: 'pg_replication_is_replica{job="postgres",site="jammy-a",db_node="db-main",instance="relay2"}'
+        values: '0+0x4'
+      - series: 'pg_replication_is_replica{job="postgres",site="jammy-b",db_node="db-b2",instance="relay1"}'
+        values: '1 0 0 1 1'
+      - series: 'pg_up{job="postgres",site="jammy-a",db_node="db-main",instance="relay1"}'
+        values: '1+0x4'
+      - series: 'pg_up{job="postgres",site="jammy-a",db_node="db-main",instance="relay2"}'
+        values: '1+0x4'
+      - series: 'pg_up{job="postgres",site="jammy-b",db_node="db-b2",instance="relay1"}'
+        values: '1+0x4'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: MultiplePrimaries
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: MultiplePrimaries
+        exp_alerts:
+          - exp_labels: {severity: critical, area: db, db_cluster: jammy}
+            exp_annotations:
+              runbook_url: 'https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/MultiplePrimaries.md'
+              summary: 'MultiplePrimaries'
+              description: 'Check the Data VM, replication connections and disk. 잠정값, k6 시험 후 조정'
+      - eval_time: 3m
+        alertname: MultiplePrimaries
+        exp_alerts: []
+
+  - interval: 1m
+    input_series:
+      - series: 'up{job="postgres",site="jammy-a",db_node="db-a1",target="db-a1"}'
+        values: '1+0x5'
+      - series: 'pg_up{job="postgres",site="jammy-a",db_node="db-a1",target="db-a1"}'
+        values: '1+0x5'
+      - series: 'up{job="postgres",site="jammy-a",db_node="db-a2",target="db-a2"}'
+        values: '1+0x5'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: PostgresNodeMetricsMissing
+        exp_alerts:
+          - exp_labels: {severity: critical, area: db, site: jammy-a, target: db-a2, db_node: db-a2}
+            exp_annotations:
+              runbook_url: 'https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/PostgresDown.md'
+              summary: 'PostgreSQL node metrics missing / jammy-a db-a2'
+              description: 'The expected PostgreSQL node has no pg_up samples.'

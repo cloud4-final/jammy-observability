@@ -144,6 +144,35 @@ groups:
           runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/PostgresExporterDown.md"
           summary: PostgresExporterDown
           description: "Check the Data VM, replication connections and disk. 잠정값, k6 시험 후 조정"
+      - alert: PostgresMetricsMissing
+        expr: |
+          (
+            label_replace(label_replace(label_replace(vector(1), "site", "jammy-a", "", ""), "target", "postgres", "", ""), "job", "postgres", "", "")
+            or label_replace(label_replace(label_replace(vector(1), "site", "jammy-b", "", ""), "target", "postgres", "", ""), "job", "postgres", "", "")
+          ) unless on (site) pg_up{job="postgres"}
+        for: 2m
+        labels: {severity: critical, area: db}
+        annotations:
+          runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/PostgresDown.md"
+          summary: "PostgreSQL metrics missing at {{ $labels.site }}"
+          description: "PostgreSQL exporter is reachable but pg_up is absent for the expected site."
+      - alert: PostgresNodeMetricsMissing
+        expr: |
+          (
+            label_replace(label_replace(vector(1), "site", "jammy-a", "", ""), "db_node", "db-a1", "", "")
+            or label_replace(label_replace(vector(1), "site", "jammy-a", "", ""), "db_node", "db-a2", "", "")
+          )
+          and on (site) up{job="postgres",site="jammy-a",db_node=~"db-main|db-a1|db-a2"}
+          unless on (site, db_node) pg_up{job="postgres"}
+        for: 2m
+        labels:
+          severity: critical
+          area: db
+          target: '{{ $labels.db_node }}'
+        annotations:
+          runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/PostgresDown.md"
+          summary: "PostgreSQL node metrics missing / {{ $labels.site }} {{ $labels.db_node }}"
+          description: "The expected PostgreSQL node has no pg_up samples."
       - alert: PostgresDown
         expr: pg_up{job="postgres"} == 0
         for: 1m
@@ -185,7 +214,20 @@ groups:
           summary: ReplicationSlotWalRetained
           description: "Check the Data VM, replication connections and disk. 잠정값, k6 시험 후 조정"
       - alert: MultiplePrimaries
-        expr: count(pg_replication_is_replica{job="postgres"} == 0) > 1
+        expr: |
+          (count by (site) (pg_replication_is_replica{job="postgres",db_node=""} == 0) > 1)
+          or label_replace(
+            count(group by (db_node) (
+              (
+                pg_replication_is_replica{job="postgres",site="jammy-a",db_node=~"db-main|db-a1|db-a2"} == 0
+                or pg_replication_is_replica{job="postgres",site="jammy-b",db_node="db-b2"} == 0
+              )
+              and on (site, instance, db_node) (pg_up{job="postgres"} == 1)
+              and on (site, instance, db_node)
+                (time() - timestamp(pg_replication_is_replica{job="postgres",db_node!=""}) <= 90)
+            )) > 1,
+            "db_cluster", "jammy", "", ""
+          )
         for: 1m
         labels: {severity: critical, area: db}
         annotations:
