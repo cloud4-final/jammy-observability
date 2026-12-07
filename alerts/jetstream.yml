@@ -1,0 +1,34 @@
+groups:
+  - name: jetstream
+    rules:
+      - alert: JetStreamNodesDegraded
+        expr: (count(gnatsd_healthz_status_value{value="ok"} == 1) or vector(0)) < 3
+        for: 1m
+        labels: {severity: warning, area: jetstream}
+        annotations:
+          summary: "JetStream 노드 저하 / JetStream nodes degraded"
+          description: "정상 노드가 3개 미만입니다. / Fewer than three JetStream nodes are healthy."
+      - alert: JetStreamQuorumLost
+        expr: (count(gnatsd_healthz_status_value{value="ok"} == 1) or vector(0)) < 2
+        for: 30s
+        labels: {severity: critical, area: jetstream}
+        annotations:
+          summary: "JetStream 쿼럼 손실 / JetStream quorum lost"
+          description: "정상 노드가 2개 미만입니다. / Fewer than two JetStream nodes are healthy."
+      - alert: JetStreamConsumerLagRising
+        expr: |
+          (max by (stream_name, consumer_name) (jetstream_consumer_num_pending) > 1000)
+          and
+          (deriv(max by (stream_name, consumer_name) (jetstream_consumer_num_pending)[10m:30s]) > 0)
+        for: 10m
+        labels: {severity: warning, area: jetstream}
+        annotations:
+          summary: "JetStream 소비자 지연 증가 / JetStream consumer lag rising"
+          description: "대기 메시지가 1000개를 넘고 증가 중입니다. / Pending messages exceed 1000 and are rising."
+      - alert: JetStreamStorageHigh
+        expr: max by (nats_server) (gnatsd_varz_jetstream_stats_storage) / max by (nats_server) (jetstream_server_max_storage) > 0.8
+        for: 5m
+        labels: {severity: warning, area: jetstream}
+        annotations:
+          summary: "JetStream 저장 공간 높음 / JetStream storage high"
+          description: "JetStream 저장 공간 사용률이 80%를 넘었습니다. / JetStream storage usage is above 80%."

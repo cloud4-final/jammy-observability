@@ -13,13 +13,24 @@ route:
   group_interval: 5m
   repeat_interval: 12h
   routes:
-    # Dead man's switch heartbeat (no real destination yet; external checker planned).
+    # Dead man's switch heartbeat to an external check.
     - matchers:
         - alertname = Watchdog
       receiver: deadmans-switch
       group_wait: 0s
       group_interval: 1m
       repeat_interval: 5m
+    - matchers: [area =~ "db|jetstream|k8s|pipeline"]
+      group_by: [alertname, area, namespace]
+      group_wait: 30s
+      group_interval: 5m
+      routes:
+        - matchers: [severity = critical]
+          receiver: slack-jammy-alerts-critical
+          repeat_interval: 1h
+        - matchers: [severity = warning]
+          receiver: slack-jammy-alerts
+          repeat_interval: 12h
     - matchers:
         - severity = critical
       receiver: slack-jammy-alerts-critical
@@ -30,6 +41,16 @@ route:
       repeat_interval: 12h
 
 inhibit_rules:
+  - source_matchers:
+      - alertname = JetStreamQuorumLost
+    target_matchers:
+      - alertname = JetStreamNodesDegraded
+    equal:
+      - area
+  - source_matchers:
+      - alertname = ClusterMetricsMissing
+    target_matchers:
+      - area =~ "jetstream|k8s|db"
   # P6 (a): a site/host-down alert suppresses every other warning/critical alert of the same site.
   - source_matchers:
       - alertname =~ "SiteNetworkPartition|SiteProbeDown"
@@ -104,6 +125,8 @@ receivers:
         send_resolved: true
         title: '{{ template "jammy.slack.title" . }}'
         text: '{{ if eq .Status "firing" }}<!here> {{ end }}{{ template "jammy.slack.text" . }}'
-  # Dead man's switch: intentionally no destination yet. An external checker (planned: AWS management instance)
-  # must consume the Watchdog alert (see docs); to be wired as a webhook later.
   - name: deadmans-switch
+    webhook_configs:
+      - url_file: /etc/alertmanager/secrets/deadman_ping_url
+        send_resolved: false
+        max_alerts: 1

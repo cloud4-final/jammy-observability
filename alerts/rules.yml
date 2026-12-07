@@ -139,7 +139,7 @@ groups:
       - alert: PostgresExporterDown
         expr: up{job="postgres"} == 0
         for: 2m
-        labels: {severity: warning}
+        labels: {severity: warning, area: db}
         annotations:
           runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/PostgresExporterDown.md"
           summary: PostgresExporterDown
@@ -147,7 +147,7 @@ groups:
       - alert: PostgresDown
         expr: pg_up{job="postgres"} == 0
         for: 1m
-        labels: {severity: critical}
+        labels: {severity: critical, area: db}
         annotations:
           runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/PostgresDown.md"
           summary: PostgresDown
@@ -155,7 +155,7 @@ groups:
       - alert: ReplicaNotStreaming
         expr: (pg_replication_is_replica{job="postgres"} == 0) unless on (site, instance) (count by (site, instance) (pg_stat_replication_pg_wal_lsn_diff{job="postgres",state="streaming"}) >= 2)
         for: 2m
-        labels: {severity: critical}
+        labels: {severity: critical, area: db}
         annotations:
           runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/ReplicaNotStreaming.md"
           summary: ReplicaNotStreaming
@@ -163,15 +163,15 @@ groups:
       - alert: ReplicationLagHigh
         expr: pg_stat_replication_pg_wal_lsn_diff{state="streaming"} > 67108864
         for: 5m
-        labels: {severity: warning}
+        labels: {severity: warning, area: db}
         annotations:
           runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/ReplicationLagHigh.md"
           summary: ReplicationLagHigh
           description: "Check the Data VM, replication connections and disk. 잠정값, k6 시험 후 조정"
       - alert: ReplicationSlotInactive
-        expr: pg_replication_slot_slot_is_active == 0
+        expr: pg_replication_slots_slot_is_active == 0
         for: 5m
-        labels: {severity: warning}
+        labels: {severity: warning, area: db}
         annotations:
           runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/ReplicationSlotInactive.md"
           summary: ReplicationSlotInactive
@@ -179,7 +179,7 @@ groups:
       - alert: ReplicationSlotWalRetained
         expr: pg_replication_slots_pg_wal_lsn_diff > 1073741824
         for: 10m
-        labels: {severity: warning}
+        labels: {severity: warning, area: db}
         annotations:
           runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/ReplicationSlotWalRetained.md"
           summary: ReplicationSlotWalRetained
@@ -187,7 +187,7 @@ groups:
       - alert: MultiplePrimaries
         expr: count(pg_replication_is_replica{job="postgres"} == 0) > 1
         for: 1m
-        labels: {severity: critical}
+        labels: {severity: critical, area: db}
         annotations:
           runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/MultiplePrimaries.md"
           summary: MultiplePrimaries
