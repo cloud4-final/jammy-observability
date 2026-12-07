@@ -53,15 +53,21 @@ Docker Compose 기반의 단일 노드 스택으로 동작하며, 모든 서비�
 │   │   └── grafana/
 │   └── alerts/         # Prometheus Alert 규칙
 ├── data/               # 서비스별 영속 데이터 볼륨
-│   ├── prometheus/
+│   ├── victoriametrics/
+│   ├── vmagent/
+│   ├── victorialogs/
+│   ├── alloy/
 │   ├── alertmanager/
-│   ├── loki/
 │   ├── tempo/
 │   └── grafana/
 └── secrets/            # 권한 700 격리 비밀 파일 (Git 커밋 절대 금지)
     ├── grafana_admin_password
     └── slack_webhook_url
 ```
+
+> **live 잔존 디렉터리 (삭제 금지, 미사용):** `data/loki`, `data/loki-pre-*` 및 기타 `data/*-pre-*` 백업 디렉터리(live 확인 시점에 `data/prometheus`는 이미 없음, 구 스택 경로이므로 있으면 동일하게 잔여물)는 VictoriaMetrics/VictoriaLogs 전환 후 남은 잔여물입니다. 현재 compose는 사용하지 않으며 `deploy.sh`도 더 이상 생성하지 않습니다.
+
+> **미사용 파일 (Git 유지):** `hub/loki/loki.yaml`은 live 파일을 그대로 보존한 것이며 현재 compose에 Loki 서비스가 없어 사용되지 않습니다. `hub/bin/annotate.sh`는 compose에서 참조하지 않는 수동 도구(Grafana 어노테이션 등록)입니다. 둘 다 `rsync --delete`로 live에서 지워지지 않도록 Git에 둡니다.
 
 ---
 
@@ -87,11 +93,21 @@ SSH 기본 접속 사용자는 `yang`이며, 환경변수 `SSH_USER` 또는 `--s
 COLLECTOR_IMAGE="myregistry/jammy-application:v1.0" ./hub/deploy.sh --demo
 ```
 
+### ⚠️ 경고: `rsync --delete` (배포 전 필독)
+`deploy.sh` 3단계는 `rsync -a --delete`로 `hub/`와 `alerts/`를 동기화합니다. **Git에 없는 live 파일은 모두 삭제됩니다.** 삭제 대상 예:
+- `*.bak*` 백업 (`alertmanager.yml.bak_task15`, `alerts/rules.yml.bak*` 등)
+- 테스트 룰 `alerts/zz-task15-test.yml`
+
+절차:
+1. 먼저 `./hub/deploy.sh --check`로 read-only diff(rsync `--dry-run`)를 실행하고 `*deleting` 줄을 확인합니다.
+2. 삭제되면 안 되는 파일이 보이면 배포하지 않습니다.
+3. live 테스트 구간(S13 등) 중에는 배포하지 않습니다.
+
 ### 배포 후 상태 점검 및 검증
 배포 스크립트는 기동 후 120초 동안 다음 엔드포인트의 정상 응답(HTTP 200)을 검증합니다:
-- `http://127.0.0.1:9090/-/ready`
+- `http://127.0.0.1:8428/health` (VictoriaMetrics)
+- `http://127.0.0.1:8880/health` (vmalert)
 - `http://127.0.0.1:9093/-/ready`
-- `http://127.0.0.1:3100/ready`
 - `http://127.0.0.1:3200/ready`
 - `http://127.0.0.1:3000/api/health`
 - `http://127.0.0.1:9115/-/healthy`
