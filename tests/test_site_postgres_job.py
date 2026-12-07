@@ -44,7 +44,10 @@ def test_host_dashboards_select_host_node_job_only():
     from pathlib import Path
 
     dashboards = Path(__file__).resolve().parents[1] / "hub" / "grafana" / "dashboards"
-    for name in ("jammy-noc", "jammy-vms", "jammy-network"):
-        text = json.dumps(json.loads((dashboards / f"{name}.json").read_text(encoding="utf-8")))
+    for name in (
+        "02. By Signal/signal-fleet-hosts.json",
+        "03. By Server & Service/server-host-detail.json",
+    ):
+        text = json.dumps(json.loads((dashboards / name).read_text(encoding="utf-8")))
         for selector in re.findall(r"\bnode_[a-zA-Z0-9_]+\{([^}]*)\}", text):
-            assert re.search(r'(?:^|,)\s*job=\\"(?:node|node_datavm)\\"\s*(?:,|$)', selector), (name, selector)
+            assert re.search(r'(?:^|,)\s*job=\\"node\\"\s*(?:,|$)', selector), (name, selector)

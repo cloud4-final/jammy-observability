@@ -1,19 +1,21 @@
 {
-  "uid": "experiment-run",
-  "title": "JAMMY Experiment Run Comparison (run_id × arm)",
+  "uid": "jammy-exp-compare",
+  "title": "05-1. Experiment Run Comparison (실험 비교)",
+  "description": "K1/K2 및 부하 실험의 run_id × arm 결과를 비교합니다 (기본 시간대: 2026-11-26 K1/K2 replay UTC 구간).",
   "tags": [
     "jammy",
-    "experiment"
+    "experiments",
+    "replay"
   ],
-  "timezone": "browser",
-  "schemaVersion": 39,
-  "version": 3,
+  "schemaVersion": 41,
+  "version": 1,
   "editable": false,
-  "refresh": "10s",
+  "timezone": "browser",
+  "refresh": "",
   "graphTooltip": 1,
   "time": {
-    "from": "now-30m",
-    "to": "now"
+    "from": "2026-11-26T04:00:00.000Z",
+    "to": "2026-11-26T10:00:00.000Z"
   },
   "templating": {
     "list": [
@@ -25,17 +27,25 @@
           "type": "prometheus",
           "uid": "prometheus"
         },
-        "query": "label_values(up, run_id)",
-        "includeAll": true,
-        "allValue": ".*",
-        "multi": true,
+        "definition": "label_values(jammy_ingest_events_total{run_id!=\"idle\"}, run_id)",
+        "query": {
+          "query": "label_values(jammy_ingest_events_total{run_id!=\"idle\"}, run_id)",
+          "refId": "StandardVariableQuery"
+        },
         "refresh": 1,
         "sort": 1,
+        "multi": true,
+        "includeAll": false,
         "current": {
           "selected": true,
-          "text": "All",
-          "value": "$__all"
-        }
+          "text": [
+            "k1-1"
+          ],
+          "value": [
+            "k1-1"
+          ]
+        },
+        "options": []
       },
       {
         "name": "arm",
@@ -45,85 +55,45 @@
           "type": "prometheus",
           "uid": "prometheus"
         },
-        "query": "label_values(up, arm)",
-        "includeAll": true,
-        "allValue": ".*",
-        "multi": true,
-        "refresh": 1,
-        "sort": 1,
-        "current": {
-          "selected": true,
-          "text": "All",
-          "value": "$__all"
-        }
-      },
-      {
-        "name": "site",
-        "label": "Site",
-        "type": "query",
-        "datasource": {
-          "type": "prometheus",
-          "uid": "prometheus"
+        "definition": "label_values(jammy_ingest_events_total{run_id=~\"${run_id:regex}\"}, arm)",
+        "query": {
+          "query": "label_values(jammy_ingest_events_total{run_id=~\"${run_id:regex}\"}, arm)",
+          "refId": "StandardVariableQuery"
         },
-        "query": "label_values(up, site)",
-        "includeAll": true,
-        "allValue": ".*",
-        "multi": true,
         "refresh": 1,
         "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
         "current": {
           "selected": true,
           "text": "All",
           "value": "$__all"
-        }
-      },
-      {
-        "name": "service",
-        "label": "Service",
-        "type": "query",
-        "datasource": {
-          "type": "prometheus",
-          "uid": "prometheus"
         },
-        "query": "label_values(up, service)",
-        "includeAll": true,
-        "allValue": ".*",
-        "multi": true,
-        "refresh": 1,
-        "sort": 1,
-        "current": {
-          "selected": true,
-          "text": "All",
-          "value": "$__all"
-        }
+        "options": []
       }
     ]
   },
   "panels": [
     {
+      "id": 1,
       "type": "row",
-      "title": "Experiment Throughput & Error Comparison",
+      "title": "1. Throughput & Reliability by Run × Arm",
       "collapsed": false,
       "gridPos": {
-        "h": 1,
-        "w": 24,
         "x": 0,
-        "y": 0
-      },
-      "id": 1
+        "y": 0,
+        "w": 24,
+        "h": 1
+      }
     },
     {
       "type": "timeseries",
-      "title": "Accepted Ingest Events/s by Run & Arm",
+      "title": "Accepted Ingest Events/s (run_id × arm)",
+      "description": "",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
-      },
-      "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 0,
-        "y": 1
       },
       "targets": [
         {
@@ -131,14 +101,15 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (run_id, arm, site) (rate(jammy_ingest_events_total{run_id=~\"${run_id:regex}\",arm=~\"${arm:regex}\",site=~\"${site:regex}\",service=~\"${service:regex}\",result=\"accepted\"}[$__rate_interval]))",
-          "legendFormat": "{{run_id}} / {{arm}} / {{site}}",
-          "refId": "A"
+          "expr": "sum by (run_id, arm) (rate(jammy_ingest_events_total{run_id=~\"${run_id:regex}\",arm=~\"${arm:regex}\",result=\"accepted\"}[$__rate_interval]))",
+          "refId": "A",
+          "legendFormat": "{{run_id}} / {{arm}}"
         }
       ],
       "fieldConfig": {
         "defaults": {
           "unit": "ops",
+          "noValue": "—",
           "color": {
             "mode": "palette-classic"
           },
@@ -153,7 +124,9 @@
               "mode": "none",
               "group": "A"
             }
-          }
+          },
+          "decimals": 1,
+          "min": 0
         },
         "overrides": []
       },
@@ -162,9 +135,8 @@
           "displayMode": "table",
           "placement": "bottom",
           "calcs": [
-            "mean",
-            "max",
-            "lastNotNull"
+            "lastNotNull",
+            "max"
           ]
         },
         "tooltip": {
@@ -172,20 +144,21 @@
           "sort": "desc"
         }
       },
-      "id": 2
+      "id": 2,
+      "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 12,
+        "h": 8
+      }
     },
     {
       "type": "timeseries",
-      "title": "Ingest Wire Throughput (B/s) by Run & Arm",
+      "title": "Ingest Wire Bytes/s (run_id × arm)",
+      "description": "",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
-      },
-      "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 12,
-        "y": 1
       },
       "targets": [
         {
@@ -193,14 +166,15 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (run_id, arm, site) (rate(jammy_ingest_bytes_total{run_id=~\"${run_id:regex}\",arm=~\"${arm:regex}\",site=~\"${site:regex}\",service=~\"${service:regex}\",kind=\"wire\"}[$__rate_interval]))",
-          "legendFormat": "{{run_id}} / {{arm}} / {{site}}",
-          "refId": "A"
+          "expr": "sum by (run_id, arm) (rate(jammy_ingest_bytes_total{run_id=~\"${run_id:regex}\",arm=~\"${arm:regex}\",kind=\"wire\"}[$__rate_interval]))",
+          "refId": "A",
+          "legendFormat": "{{run_id}} / {{arm}}"
         }
       ],
       "fieldConfig": {
         "defaults": {
           "unit": "Bps",
+          "noValue": "—",
           "color": {
             "mode": "palette-classic"
           },
@@ -215,7 +189,9 @@
               "mode": "none",
               "group": "A"
             }
-          }
+          },
+          "decimals": 1,
+          "min": 0
         },
         "overrides": []
       },
@@ -224,9 +200,8 @@
           "displayMode": "table",
           "placement": "bottom",
           "calcs": [
-            "mean",
-            "max",
-            "lastNotNull"
+            "lastNotNull",
+            "max"
           ]
         },
         "tooltip": {
@@ -234,20 +209,21 @@
           "sort": "desc"
         }
       },
-      "id": 3
+      "id": 3,
+      "gridPos": {
+        "x": 12,
+        "y": 1,
+        "w": 12,
+        "h": 8
+      }
     },
     {
       "type": "timeseries",
-      "title": "HTTP 5xx & Ingest Rejection Rate % by Run & Arm",
+      "title": "HTTP 5xx % & Ingest Rejection % (run_id × arm)",
+      "description": "",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
-      },
-      "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 0,
-        "y": 9
       },
       "targets": [
         {
@@ -255,23 +231,24 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "100 * sum by (run_id, arm) (rate(http_server_request_duration_seconds_count{run_id=~\"${run_id:regex}\",arm=~\"${arm:regex}\",site=~\"${site:regex}\",service=~\"${service:regex}\",http_response_status_code=~\"5[0-9]{2}\"}[$__rate_interval])) / clamp_min(sum by (run_id, arm) (rate(http_server_request_duration_seconds_count{run_id=~\"${run_id:regex}\",arm=~\"${arm:regex}\",site=~\"${site:regex}\",service=~\"${service:regex}\"}[$__rate_interval])), 0.0001)",
-          "legendFormat": "HTTP 5xx % ({{run_id}}/{{arm}})",
-          "refId": "A"
+          "expr": "100 * (sum by (run_id, arm) (rate(http_server_request_duration_seconds_count{run_id=~\"${run_id:regex}\",arm=~\"${arm:regex}\",http_response_status_code=~\"5..\"}[$__rate_interval])) or on (run_id, arm) 0 * sum by (run_id, arm) (rate(http_server_request_duration_seconds_count{run_id=~\"${run_id:regex}\",arm=~\"${arm:regex}\"}[$__rate_interval]))) / (sum by (run_id, arm) (rate(http_server_request_duration_seconds_count{run_id=~\"${run_id:regex}\",arm=~\"${arm:regex}\"}[$__rate_interval])) > 0)",
+          "refId": "A",
+          "legendFormat": "{{run_id}}/{{arm}} 5xx%"
         },
         {
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "100 * sum by (run_id, arm) (rate(jammy_ingest_events_total{run_id=~\"${run_id:regex}\",arm=~\"${arm:regex}\",site=~\"${site:regex}\",service=~\"${service:regex}\",result=\"rejected\"}[$__rate_interval])) / clamp_min(sum by (run_id, arm) (rate(jammy_ingest_events_total{run_id=~\"${run_id:regex}\",arm=~\"${arm:regex}\",site=~\"${site:regex}\",service=~\"${service:regex}\"}[$__rate_interval])), 0.0001)",
-          "legendFormat": "Ingest rejected % ({{run_id}}/{{arm}})",
-          "refId": "B"
+          "expr": "100 * (sum by (run_id, arm) (rate(jammy_ingest_events_total{run_id=~\"${run_id:regex}\",arm=~\"${arm:regex}\",result=\"rejected\"}[$__rate_interval])) or on (run_id, arm) 0 * sum by (run_id, arm) (rate(jammy_ingest_events_total{run_id=~\"${run_id:regex}\",arm=~\"${arm:regex}\"}[$__rate_interval]))) / (sum by (run_id, arm) (rate(jammy_ingest_events_total{run_id=~\"${run_id:regex}\",arm=~\"${arm:regex}\"}[$__rate_interval])) > 0)",
+          "refId": "B",
+          "legendFormat": "{{run_id}}/{{arm}} reject%"
         }
       ],
       "fieldConfig": {
         "defaults": {
           "unit": "percent",
+          "noValue": "—",
           "color": {
             "mode": "palette-classic"
           },
@@ -287,7 +264,8 @@
               "group": "A"
             }
           },
-          "decimals": 2
+          "decimals": 2,
+          "min": 0
         },
         "overrides": []
       },
@@ -296,9 +274,8 @@
           "displayMode": "table",
           "placement": "bottom",
           "calcs": [
-            "mean",
-            "max",
-            "lastNotNull"
+            "lastNotNull",
+            "max"
           ]
         },
         "tooltip": {
@@ -306,20 +283,21 @@
           "sort": "desc"
         }
       },
-      "id": 4
+      "id": 4,
+      "gridPos": {
+        "x": 0,
+        "y": 9,
+        "w": 12,
+        "h": 8
+      }
     },
     {
       "type": "timeseries",
-      "title": "Processor & Archiver Throughput by Run & Arm",
+      "title": "Processor Batches/s & Archiver Files/s (run_id × arm)",
+      "description": "",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
-      },
-      "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 12,
-        "y": 9
       },
       "targets": [
         {
@@ -327,23 +305,24 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (run_id, arm, result) (rate(jammy_processor_batches_total{run_id=~\"${run_id:regex}\",arm=~\"${arm:regex}\",site=~\"${site:regex}\",service=~\"${service:regex}\"}[$__rate_interval]))",
-          "legendFormat": "proc {{run_id}}/{{arm}} {{result}}",
-          "refId": "A"
+          "expr": "sum by (run_id, arm) (rate(jammy_processor_batches_total{run_id=~\"${run_id:regex}\",arm=~\"${arm:regex}\",result=\"ok\"}[$__rate_interval]))",
+          "refId": "A",
+          "legendFormat": "{{run_id}}/{{arm}} proc"
         },
         {
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (run_id, arm) (rate(jammy_archiver_upload_bytes_total{run_id=~\"${run_id:regex}\",arm=~\"${arm:regex}\",site=~\"${site:regex}\",service=~\"${service:regex}\"}[$__rate_interval]))",
-          "legendFormat": "arch {{run_id}}/{{arm}} B/s",
-          "refId": "B"
+          "expr": "sum by (run_id, arm) (rate(jammy_archiver_files_total{run_id=~\"${run_id:regex}\",arm=~\"${arm:regex}\",result=\"ok\"}[$__rate_interval]))",
+          "refId": "B",
+          "legendFormat": "{{run_id}}/{{arm}} arch"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
+          "unit": "ops",
+          "noValue": "—",
           "color": {
             "mode": "palette-classic"
           },
@@ -358,7 +337,9 @@
               "mode": "none",
               "group": "A"
             }
-          }
+          },
+          "decimals": 2,
+          "min": 0
         },
         "overrides": []
       },
@@ -367,9 +348,8 @@
           "displayMode": "table",
           "placement": "bottom",
           "calcs": [
-            "mean",
-            "max",
-            "lastNotNull"
+            "lastNotNull",
+            "max"
           ]
         },
         "tooltip": {
@@ -377,32 +357,33 @@
           "sort": "desc"
         }
       },
-      "id": 5
+      "id": 5,
+      "gridPos": {
+        "x": 12,
+        "y": 9,
+        "w": 12,
+        "h": 8
+      }
     },
     {
+      "id": 6,
       "type": "row",
-      "title": "Experiment Latency & Backlog Comparison",
+      "title": "2. Latency & Backlog by Run × Arm",
       "collapsed": false,
       "gridPos": {
-        "h": 1,
-        "w": 24,
         "x": 0,
-        "y": 17
-      },
-      "id": 6
+        "y": 17,
+        "w": 24,
+        "h": 1
+      }
     },
     {
       "type": "timeseries",
-      "title": "HTTP 2xx p99 & Worker p99 by Run & Arm",
+      "title": "HTTP 2xx p99 & Processor Commit p99 (run_id × arm)",
+      "description": "",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
-      },
-      "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 0,
-        "y": 18
       },
       "targets": [
         {
@@ -410,32 +391,24 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "histogram_quantile(0.99, sum by (run_id, arm, le) (rate(http_server_request_duration_seconds_bucket{run_id=~\"${run_id:regex}\",arm=~\"${arm:regex}\",site=~\"${site:regex}\",service=~\"${service:regex}\",http_response_status_code=~\"2[0-9]{2}\"}[$__rate_interval])))",
-          "legendFormat": "HTTP 2xx p99 ({{run_id}}/{{arm}})",
-          "refId": "A"
+          "expr": "histogram_quantile(0.99, sum by (run_id, arm, le) (rate(http_server_request_duration_seconds_bucket{run_id=~\"${run_id:regex}\",arm=~\"${arm:regex}\",http_response_status_code=~\"2..\"}[$__rate_interval])))",
+          "refId": "A",
+          "legendFormat": "{{run_id}}/{{arm}} http p99"
         },
         {
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "histogram_quantile(0.99, sum by (run_id, arm, le) (rate(jammy_processor_commit_duration_seconds_bucket{run_id=~\"${run_id:regex}\",arm=~\"${arm:regex}\",site=~\"${site:regex}\",service=~\"${service:regex}\"}[$__rate_interval])))",
-          "legendFormat": "Proc commit p99 ({{run_id}}/{{arm}})",
-          "refId": "B"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "histogram_quantile(0.99, sum by (run_id, arm, le) (rate(jammy_archiver_upload_duration_seconds_bucket{run_id=~\"${run_id:regex}\",arm=~\"${arm:regex}\",site=~\"${site:regex}\",service=~\"${service:regex}\"}[$__rate_interval])))",
-          "legendFormat": "Arch upload p99 ({{run_id}}/{{arm}})",
-          "refId": "C"
+          "expr": "histogram_quantile(0.99, sum by (run_id, arm, le) (rate(jammy_processor_commit_duration_seconds_bucket{run_id=~\"${run_id:regex}\",arm=~\"${arm:regex}\"}[$__rate_interval])))",
+          "refId": "B",
+          "legendFormat": "{{run_id}}/{{arm}} proc p99"
         }
       ],
       "fieldConfig": {
         "defaults": {
           "unit": "s",
+          "noValue": "—",
           "color": {
             "mode": "palette-classic"
           },
@@ -452,7 +425,7 @@
             }
           },
           "decimals": 3,
-          "noValue": "요청 없음"
+          "min": 0
         },
         "overrides": []
       },
@@ -461,9 +434,8 @@
           "displayMode": "table",
           "placement": "bottom",
           "calcs": [
-            "mean",
-            "max",
-            "lastNotNull"
+            "lastNotNull",
+            "max"
           ]
         },
         "tooltip": {
@@ -471,20 +443,21 @@
           "sort": "desc"
         }
       },
-      "id": 7
+      "id": 7,
+      "gridPos": {
+        "x": 0,
+        "y": 18,
+        "w": 12,
+        "h": 8
+      }
     },
     {
       "type": "timeseries",
-      "title": "Backlog: Processor Lag & Archiver Unacked by Run & Arm",
+      "title": "Processor Max Lag (s) (run_id × arm)",
+      "description": "",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
-      },
-      "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 12,
-        "y": 18
       },
       "targets": [
         {
@@ -492,23 +465,15 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max by (run_id, arm, site) (jammy_processor_lag_seconds{run_id=~\"${run_id:regex}\",arm=~\"${arm:regex}\",site=~\"${site:regex}\",service=~\"${service:regex}\"})",
-          "legendFormat": "proc lag s ({{run_id}}/{{arm}}/{{site}})",
-          "refId": "A"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum by (run_id, arm, site) (jammy_archiver_unacked_messages{run_id=~\"${run_id:regex}\",arm=~\"${arm:regex}\",site=~\"${site:regex}\",service=~\"${service:regex}\"})",
-          "legendFormat": "arch unacked ({{run_id}}/{{arm}}/{{site}})",
-          "refId": "B"
+          "expr": "max by (run_id, arm) (jammy_processor_lag_seconds{run_id=~\"${run_id:regex}\",arm=~\"${arm:regex}\"})",
+          "refId": "A",
+          "legendFormat": "{{run_id}}/{{arm}} lag"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
+          "unit": "s",
+          "noValue": "—",
           "color": {
             "mode": "palette-classic"
           },
@@ -523,7 +488,9 @@
               "mode": "none",
               "group": "A"
             }
-          }
+          },
+          "decimals": 2,
+          "min": 0
         },
         "overrides": []
       },
@@ -532,9 +499,8 @@
           "displayMode": "table",
           "placement": "bottom",
           "calcs": [
-            "mean",
-            "max",
-            "lastNotNull"
+            "lastNotNull",
+            "max"
           ]
         },
         "tooltip": {
@@ -542,7 +508,13 @@
           "sort": "desc"
         }
       },
-      "id": 8
+      "id": 8,
+      "gridPos": {
+        "x": 12,
+        "y": 18,
+        "w": 12,
+        "h": 8
+      }
     }
   ]
 }

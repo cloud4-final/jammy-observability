@@ -7,6 +7,12 @@ discovery.relabel "docker_logs" {
 
 	rule {
 		source_labels = ["__meta_docker_container_name"]
+		regex         = "/jammy-obs-(victoriametrics|vmagent|vmalert|alertmanager|grafana|tempo|blackbox|node-exporter|victorialogs)"
+		action        = "keep"
+	}
+
+	rule {
+		source_labels = ["__meta_docker_container_name"]
 		regex         = "/?(.*)"
 		target_label  = "service_name"
 	}

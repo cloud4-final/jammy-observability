@@ -10,6 +10,7 @@ Options:
   --demo                  Deploy demo backend services
   --collector-src <path>  Path to collector source for local build
   --ssh-user <user>       SSH user for remote connection (default: yang or $SSH_USER)
+  --check                 Show read-only rsync diffs for hub and alerts, then exit
   --print-plan            Print resolved deployment plan without connecting
   -h, --help              Show this help message
 EOF
@@ -20,6 +21,7 @@ DEMO=false
 COLLECTOR_SRC=""
 SSH_USER="${SSH_USER:-yang}"
 PRINT_PLAN=false
+CHECK=false
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -56,6 +58,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --print-plan)
       PRINT_PLAN=true
+      shift
+      ;;
+    --check)
+      CHECK=true
       shift
       ;;
     -h|--help)
@@ -108,6 +114,16 @@ if [[ "${PRINT_PLAN}" == "true" ]]; then
   echo "DEMO=${DEMO}"
   echo "COLLECTOR_SRC=${COLLECTOR_SRC}"
   echo "DEPLOY_IMAGE=${DEPLOY_IMAGE}"
+  exit 0
+fi
+
+if [[ "${CHECK}" == "true" ]]; then
+  echo "=== Read-only diff: local hub stack -> ${REMOTE_TARGET}:${STACK_ROOT}/stack/hub ==="
+  rsync -a --delete --dry-run --itemize-changes \
+    "${REPO_ROOT}/hub/" "${REMOTE_TARGET}:${STACK_ROOT}/stack/hub/"
+  echo "=== Read-only diff: local alerts -> ${REMOTE_TARGET}:${STACK_ROOT}/stack/alerts ==="
+  rsync -a --delete --dry-run --itemize-changes --exclude='*.test.yml' \
+    "${REPO_ROOT}/alerts/" "${REMOTE_TARGET}:${STACK_ROOT}/stack/alerts/"
   exit 0
 fi
 

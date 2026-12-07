@@ -8,6 +8,7 @@ groups:
         labels:
           severity: warning
         annotations:
+          runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/InstanceDown.md"
           summary: "Target {{ $labels.instance }} down on {{ $labels.site }}"
           description: "Target {{ $labels.job }} on {{ $labels.instance }} has been unreachable for more than 1 minute."
 
@@ -18,6 +19,7 @@ groups:
         labels:
           severity: critical
         annotations:
+          runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/SiteNetworkPartition.md"
           summary: "수집은 되지만 모든 타겟 up=0 (site: {{ $labels.site }})"
           description: "All monitoring targets in {{ $labels.site }} are completely unreachable. Likely VPN or ISP link failure."
 
@@ -31,6 +33,7 @@ groups:
         labels:
           severity: critical
         annotations:
+          runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/HighHttpErrorRate.md"
           summary: "High 5xx error rate on {{ $labels.endpoint }} (site: {{ $labels.site }})"
           description: "5xx error rate exceeds 5% for the last 2 minutes."
 
@@ -41,6 +44,7 @@ groups:
         labels:
           severity: critical
         annotations:
+          runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/SiteProbeDown.md"
           summary: "ICMP probe failed from jammy-obs to site: {{ $labels.site }}"
           description: "Blackbox ICMP probe to {{ $labels.site }} ({{ $labels.instance }}) from jammy-obs has been failing for more than 2 minutes."
 
@@ -51,18 +55,74 @@ groups:
         labels:
           severity: warning
         annotations:
+          runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/SiteTelemetryMissing.md"
           summary: "Unknown: 데이터 없음(다운 확정 아님) - site: {{ $labels.site }}"
           description: "No scrape or remote_write metrics received from {{ $labels.site }} for more than 10 minutes. Node might be isolated, down, or remote-write halted."
 
-      # 6. 중앙 Prometheus Remote Write 수신/전송 실패
-      - alert: RemoteWriteFailing
-        expr: rate(prometheus_remote_storage_samples_failed_total[5m]) > 0
+      # 6. vmagent remote write 실패/적체 (P6: Prometheus remote_storage 지표 대체)
+      - alert: VMAgentRemoteWriteErrors
+        expr: sum by (job, instance, site) (rate(vmagent_remotewrite_retries_count_total[5m])) > 0
         for: 10m
         labels:
           severity: warning
         annotations:
-          summary: "Remote write storage samples failing"
-          description: "Prometheus remote storage samples failed at rate > 0 for 10 minutes."
+          runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/VMAgentRemoteWriteErrors.md"
+          summary: "vmagent remote write retries on {{ $labels.instance }}"
+          description: "vmagent has been retrying remote write to VictoriaMetrics for 10 minutes."
+      - alert: VMAgentPendingDataGrowing
+        expr: (vmagent_remotewrite_pending_data_bytes > 10485760) and (deriv(vmagent_remotewrite_pending_data_bytes[10m]) > 0)
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/VMAgentPendingDataGrowing.md"
+          summary: "vmagent pending remote write data growing on {{ $labels.instance }}"
+          description: "vmagent pending data is above 10MiB and still growing; VictoriaMetrics may be slow or unreachable."
+      - alert: VMAgentDown
+        expr: up{job="vmagent"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/VMAgentDown.md"
+          summary: "vmagent down - no scraping/ingestion on hub"
+          description: "vmagent (:8429) is unreachable. Hub scraping has stopped; all other alerts become unreliable."
+      - alert: VMAlertDown
+        expr: up{job="vmalert"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/VMAlertDown.md"
+          summary: "vmalert down - alert rules not evaluated"
+          description: "vmalert (:8880) is unreachable; no alert is evaluated. Only the Watchdog external check will notice."
+      - alert: VictoriaMetricsDown
+        expr: up{job="victoriametrics"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/VictoriaMetricsDown.md"
+          summary: "VictoriaMetrics down - storage unavailable"
+          description: "VictoriaMetrics (:8428) is unreachable; metrics are not stored or queryable."
+      - alert: AlertmanagerDown
+        expr: up{job="alertmanager"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/AlertmanagerDown.md"
+          summary: "Alertmanager down - notifications not delivered"
+          description: "Alertmanager (:9093) is unreachable."
+      - alert: PathProbeDown
+        expr: (probe_success{job="blackbox_path"} == 0) and on (instance) (max_over_time(probe_success{job="blackbox_path"}[1d]) == 1)
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/PathProbeDown.md"
+          summary: "Path {{ $labels.path }} ICMP failing"
+          description: "ICMP from jammy-obs to {{ $labels.hostname }} failed for 5 minutes after being reachable within the last day."
 
       # 7. 중앙 관측 허브 디스크 부족
       - alert: HubDiskLow
@@ -71,6 +131,7 @@ groups:
         labels:
           severity: critical
         annotations:
+          runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/HubDiskLow.md"
           summary: "Root disk low on jammy-obs (< 15% available)"
           description: "Host root filesystem available space on jammy-obs is below 15% for more than 10 minutes."
   - name: postgres_replication
@@ -78,8 +139,9 @@ groups:
       - alert: PostgresExporterDown
         expr: up{job="postgres"} == 0
         for: 2m
-        labels: {severity: critical}
+        labels: {severity: warning}
         annotations:
+          runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/PostgresExporterDown.md"
           summary: PostgresExporterDown
           description: "Check the Data VM, replication connections and disk. 잠정값, k6 시험 후 조정"
       - alert: PostgresDown
@@ -87,6 +149,7 @@ groups:
         for: 1m
         labels: {severity: critical}
         annotations:
+          runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/PostgresDown.md"
           summary: PostgresDown
           description: "Check the Data VM, replication connections and disk. 잠정값, k6 시험 후 조정"
       - alert: ReplicaNotStreaming
@@ -94,6 +157,7 @@ groups:
         for: 2m
         labels: {severity: critical}
         annotations:
+          runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/ReplicaNotStreaming.md"
           summary: ReplicaNotStreaming
           description: "Check the Data VM, replication connections and disk. 잠정값, k6 시험 후 조정"
       - alert: ReplicationLagHigh
@@ -101,6 +165,7 @@ groups:
         for: 5m
         labels: {severity: warning}
         annotations:
+          runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/ReplicationLagHigh.md"
           summary: ReplicationLagHigh
           description: "Check the Data VM, replication connections and disk. 잠정값, k6 시험 후 조정"
       - alert: ReplicationSlotInactive
@@ -108,6 +173,7 @@ groups:
         for: 5m
         labels: {severity: warning}
         annotations:
+          runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/ReplicationSlotInactive.md"
           summary: ReplicationSlotInactive
           description: "Check the Data VM, replication connections and disk. 잠정값, k6 시험 후 조정"
       - alert: ReplicationSlotWalRetained
@@ -115,6 +181,7 @@ groups:
         for: 10m
         labels: {severity: warning}
         annotations:
+          runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/ReplicationSlotWalRetained.md"
           summary: ReplicationSlotWalRetained
           description: "Check the Data VM, replication connections and disk. 잠정값, k6 시험 후 조정"
       - alert: MultiplePrimaries
@@ -122,6 +189,7 @@ groups:
         for: 1m
         labels: {severity: critical}
         annotations:
+          runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/MultiplePrimaries.md"
           summary: MultiplePrimaries
           description: "Check the Data VM, replication connections and disk. 잠정값, k6 시험 후 조정"
   - name: data_vm_health
@@ -129,8 +197,9 @@ groups:
       - alert: DataVmNodeExporterDown
         expr: up{job="node_datavm"} == 0
         for: 2m
-        labels: {severity: critical}
+        labels: {severity: warning}
         annotations:
+          runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/DataVmNodeExporterDown.md"
           summary: DataVmNodeExporterDown
           description: "Check the Data VM node exporter and network path. 잠정값, k6 시험 후 조정"
       # warning stays active below 10% so there is no gap while critical is pending;
@@ -140,6 +209,7 @@ groups:
         for: 10m
         labels: {severity: warning}
         annotations:
+          runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/DataVmDiskLow.md"
           summary: DataVmDiskLow
           description: "Check available disk space on the Data VM. 잠정값, k6 시험 후 조정"
       - alert: DataVmDiskLow
@@ -147,5 +217,17 @@ groups:
         for: 10m
         labels: {severity: critical}
         annotations:
+          runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/DataVmDiskLow.md"
           summary: DataVmDiskLow
           description: "Check available disk space on the Data VM. 잠정값, k6 시험 후 조정"
+  - name: meta
+    rules:
+      # Dead man's switch: always firing. Routed to receiver deadmans-switch (external checker must consume it).
+      - alert: Watchdog
+        expr: vector(1)
+        labels:
+          severity: none
+        annotations:
+          summary: "Alerting pipeline heartbeat"
+          description: "Always firing. If an external checker stops receiving it, the monitoring pipeline is broken."
+          runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/Watchdog.md"

@@ -7,40 +7,40 @@ import yaml
 REPO_ROOT = Path(__file__).resolve().parent.parent
 HUB_DIR = REPO_ROOT / "hub"
 COMPOSE_PATH = HUB_DIR / "compose.yaml"
-PROMETHEUS_YML = HUB_DIR / "prometheus" / "prometheus.yml"
+VMAGENT_YML = HUB_DIR / "vmagent" / "scrape.yml"
 SITES_YML = HUB_DIR / "prometheus" / "targets" / "sites.yml"
 ALERTMANAGER_YML = HUB_DIR / "alertmanager" / "alertmanager.yml"
 DATASOURCES_YAML = (
     HUB_DIR / "grafana" / "provisioning" / "datasources" / "datasources.yaml"
 )
-DASHBOARD_JSON = HUB_DIR / "grafana" / "dashboards" / "jammy-noc.json"
+DASHBOARD_JSON = HUB_DIR / "grafana" / "dashboards" / "02. By Signal" / "signal-fleet-hosts.json"
 
 
-def test_remote_write_receiver_enabled():
+def test_vmagent_remote_write_enabled():
     assert COMPOSE_PATH.exists()
     with open(COMPOSE_PATH, "r", encoding="utf-8") as f:
         compose = yaml.safe_load(f)
-    prom_svc = compose.get("services", {}).get("prometheus", {})
-    command = prom_svc.get("command", [])
+    vmagent_svc = compose.get("services", {}).get("vmagent", {})
+    command = vmagent_svc.get("command", [])
     if isinstance(command, str):
         command = command.split()
-    assert any("--web.enable-remote-write-receiver" in arg for arg in command), (
-        "Prometheus command does not enable remote write receiver"
+    assert any(arg.startswith("-remoteWrite.url=") for arg in command), (
+        "vmagent command does not configure remote write"
     )
 
 
 def test_blackbox_jobs_use_file_sd_with_vantage():
-    assert PROMETHEUS_YML.exists()
-    with open(PROMETHEUS_YML, "r", encoding="utf-8") as f:
-        prom_cfg = yaml.safe_load(f)
+    assert VMAGENT_YML.exists()
+    with open(VMAGENT_YML, "r", encoding="utf-8") as f:
+        scrape_cfg = yaml.safe_load(f)
     scrape_configs = {
-        job["job_name"]: job for job in prom_cfg.get("scrape_configs", [])
+        job["job_name"]: job for job in scrape_cfg.get("scrape_configs", [])
     }
     assert "blackbox_icmp" in scrape_configs, (
         "blackbox_icmp job missing in prometheus.yml"
     )
     assert "blackbox_ssh" not in scrape_configs, (
-        "blackbox_ssh job should be removed from prometheus.yml"
+        "blackbox_ssh should be absent from vmagent scrape config"
     )
 
     job = scrape_configs["blackbox_icmp"]
@@ -62,11 +62,11 @@ def test_blackbox_jobs_use_file_sd_with_vantage():
     assert target_site_set, "blackbox_icmp relabel_configs does not set target_site"
 
 
-def test_prometheus_internal_targets_no_localhost():
-    assert PROMETHEUS_YML.exists()
-    content = PROMETHEUS_YML.read_text(encoding="utf-8")
+def test_vmagent_internal_targets_no_localhost():
+    assert VMAGENT_YML.exists()
+    content = VMAGENT_YML.read_text(encoding="utf-8")
     assert "localhost" not in content, (
-        "prometheus.yml should use '127.0.0.1' instead of 'localhost' for all internal targets"
+        "vmagent scrape config should use '127.0.0.1' instead of 'localhost' for local targets"
     )
 
 
@@ -111,12 +111,10 @@ def test_sites_targets_exact():
         for t in entry.get("targets", []):
             targets_found.add(t)
 
-    assert sites_found == {"jammy-a", "jammy-b", "jammy-c"}, (
+    assert sites_found == {"jammy-a1", "jammy-a2", "jammy-main"}, (
         f"Sites mismatch: {sites_found}"
     )
-    assert "jammy-a" in str(targets_found)
-    assert "jammy-b" in str(targets_found)
-    assert "jammy-c" in str(targets_found)
+    assert targets_found == {"jammy-a1", "jammy-a2", "jammy-main"}
 
 
 def test_alertmanager_slack_uses_file():
@@ -151,8 +149,8 @@ def test_dashboard_has_site_variable_and_no_ips():
     with open(DASHBOARD_JSON, "r", encoding="utf-8") as f:
         dashboard = json.load(f)
 
-    assert dashboard.get("uid") == "jammy-noc", (
-        f"Dashboard uid is {dashboard.get('uid')}, expected jammy-noc"
+    assert dashboard.get("uid") == "jammy-signal-fleet-hosts", (
+        f"Unexpected dashboard uid {dashboard.get('uid')}"
     )
 
     variables = dashboard.get("templating", {}).get("list", [])
@@ -173,7 +171,7 @@ def test_dashboard_has_site_variable_and_no_ips():
     assert not matches, f"Dashboard contains forbidden IP literals: {matches}"
 
 
-def test_rules_and_dashboard_use_vantage_filter():
+def test_rules_use_vantage_filter():
     rules_file = REPO_ROOT / "alerts" / "rules.yml"
     assert rules_file.exists()
     with open(rules_file, "r", encoding="utf-8") as f:
@@ -196,27 +194,10 @@ def test_rules_and_dashboard_use_vantage_filter():
         in alerts.get("SiteTelemetryMissing", "")
     ), f"SiteTelemetryMissing expr missing vantage=\"\": {alerts.get('SiteTelemetryMissing')}"
 
-    with open(DASHBOARD_JSON, "r", encoding="utf-8") as f:
-        dashboard = json.load(f)
-
-    freshness_panels = [
-        p
-        for p in dashboard.get("panels", [])
-        if "freshness" in p.get("title", "").lower() or "lag" in p.get("title", "").lower()
-    ]
-    assert len(freshness_panels) > 0, "Freshness panel not found in dashboard"
-    for p in freshness_panels:
-        exprs = [t.get("expr", "") for t in p.get("targets", [])]
-        assert any('timestamp(up{' in expr and 'vantage=""' in expr for expr in exprs), (
-            f"Freshness panel target expr missing timestamp(up{{...,vantage=\"\"}}): {exprs}"
-        )
-
-
-
-def test_alertmanager_groups_by_severity():
+def test_alertmanager_groups_by_alertname_and_site():
     with open(ALERTMANAGER_YML, "r", encoding="utf-8") as f:
         am_cfg = yaml.safe_load(f)
-    assert "severity" in am_cfg["route"]["group_by"]
+    assert {"alertname", "site"}.issubset(am_cfg["route"]["group_by"])
 
 
 def test_deploy_refuses_missing_slack_webhook():
