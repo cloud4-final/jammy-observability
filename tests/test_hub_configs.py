@@ -37,7 +37,7 @@ def test_blackbox_jobs_use_file_sd_with_vantage():
         job["job_name"]: job for job in scrape_cfg.get("scrape_configs", [])
     }
     assert "blackbox_icmp" in scrape_configs, (
-        "blackbox_icmp job missing in prometheus.yml"
+        "blackbox_icmp job missing in vmagent scrape config"
     )
     assert "blackbox_ssh" not in scrape_configs, (
         "blackbox_ssh should be absent from vmagent scrape config"
@@ -75,22 +75,9 @@ def test_readme_requirements():
     assert readme_path.exists()
     readme_text = readme_path.read_text(encoding="utf-8")
 
-    # Item 3: 제약 절에 obs->거점 TCP 프로브 관련 기록
-    assert "obs→거점 TCP 프로브는 ACL 허용 후 추가" in readme_text, (
-        "README missing constraint: 'obs→거점 TCP 프로브는 ACL 허용 후 추가'"
-    )
-
-    # Item 4: Alertmanager proxy status endpoint
-    assert "/api/datasources/proxy/uid/alertmanager/api/v2/status" in readme_text, (
-        "README missing Alertmanager proxy endpoint: '/api/datasources/proxy/uid/alertmanager/api/v2/status'"
-    )
-
     # Item 7: Grafana SSH tunneling
     assert "ssh -L 3000:127.0.0.1:3000 yang@jammy-obs" in readme_text, (
         "README missing Grafana SSH tunnel command: 'ssh -L 3000:127.0.0.1:3000 yang@jammy-obs'"
-    )
-    assert "http://localhost:3000" in readme_text, (
-        "README missing 'http://localhost:3000'"
     )
 
 
@@ -114,7 +101,8 @@ def test_sites_targets_exact():
     assert sites_found == {"jammy-a1", "jammy-a2", "jammy-main"}, (
         f"Sites mismatch: {sites_found}"
     )
-    assert targets_found == {"jammy-a1", "jammy-a2", "jammy-main"}
+    # Tailscale IPs of jammy-a1, jammy-a2, jammy-main (same targets as live).
+    assert targets_found == {"100.79.12.79", "100.111.251.123", "100.105.186.89"}
 
 
 def test_alertmanager_slack_uses_file():

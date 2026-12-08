@@ -1,26 +1,26 @@
 - targets:
-    - jammy-a1:9100
+    - 100.79.12.79:9100
   labels:
     site: jammy-a1
     layer: host
 - targets:
-    - jammy-a2:9100
+    - 100.111.251.123:9100
   labels:
     site: jammy-a2
     layer: host
 - targets:
-    - jammy-main:9100
+    - 100.105.186.89:9100
   labels:
     site: jammy-main
     layer: host
 - targets:
-    - jammy-b1:9100
+    - 100.75.178.67:9100
   labels:
     site: jammy-b1
     zone: B
     layer: host
 - targets:
-    - jammy-b2:9100
+    - 100.66.19.28:9100
   labels:
     site: jammy-b2
     zone: B

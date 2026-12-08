@@ -1,15 +1,15 @@
 - targets:
-    - jammy-a1
+    - 100.79.12.79
   labels:
     site: jammy-a1
     layer: host
 - targets:
-    - jammy-a2
+    - 100.111.251.123
   labels:
     site: jammy-a2
     layer: host
 - targets:
-    - jammy-main
+    - 100.105.186.89
   labels:
     site: jammy-main
     layer: host
