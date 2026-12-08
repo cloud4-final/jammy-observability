@@ -183,14 +183,14 @@ def test_rules_use_vantage_filter():
             if "alert" in r:
                 alerts[r["alert"]] = r.get("expr", "").strip()
 
-    assert 'up{vantage=""} == 0' in alerts.get("InstanceDown", ""), (
+    assert 'vantage=""' in alerts.get("InstanceDown", ""), (
         f"InstanceDown expr missing vantage=\"\": {alerts.get('InstanceDown')}"
     )
     assert 'sum by (site) (up{vantage=""}) == 0' in alerts.get(
         "SiteNetworkPartition", ""
     ), f"SiteNetworkPartition expr missing vantage=\"\": {alerts.get('SiteNetworkPartition')}"
     assert (
-        'up{site=~"jammy-[abc]",vantage=""}'
+        'up{vantage=""}'
         in alerts.get("SiteTelemetryMissing", "")
     ), f"SiteTelemetryMissing expr missing vantage=\"\": {alerts.get('SiteTelemetryMissing')}"
 

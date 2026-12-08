@@ -1,0 +1,139 @@
+groups:
+  - name: pipeline_apps
+    rules:
+      - alert: ArchiverDeadLetter
+        expr: sum by (site) (increase(jammy_archiver_files_total{result=~"dead_letter|poison"}[5m])) > 0
+        labels: {severity: critical, area: pipeline}
+        annotations:
+          summary: "Archiver dead_letter/poison detected / {{ $labels.site }}"
+          description: "Archiver sent files to dead_letter or poison within the last 5 minutes."
+      - alert: ArchiverRetries
+        expr: sum by (site) (increase(jammy_archiver_files_total{result="retry"}[5m])) > 0
+        for: 3m
+        labels: {severity: warning, area: pipeline}
+        annotations:
+          summary: "Archiver retries occurring / {{ $labels.site }}"
+          description: "Archiver has been retrying file uploads for 3 minutes."
+      - alert: ProcessorLagHigh
+        expr: max by (site) (jammy_processor_lag_seconds) > 60
+        for: 5m
+        labels: {severity: warning, area: pipeline}
+        annotations:
+          summary: "Processor lag > 60s / {{ $labels.site }}"
+          description: "Processor lag exceeds 60 seconds for 5 minutes."
+      - alert: ProcessorPoisonOrDeadLetter
+        expr: sum by (site) (increase(jammy_processor_batches_total{result=~"poison|dead_letter"}[5m])) > 0
+        labels: {severity: critical, area: pipeline}
+        annotations:
+          summary: "Processor poison/dead_letter batch / {{ $labels.site }}"
+          description: "Processor recorded poison or dead_letter batches within the last 5 minutes."
+      - alert: ProcessorErrors
+        expr: sum by (site) (increase(jammy_processor_batches_total{result="error"}[5m])) > 0
+        for: 5m
+        labels: {severity: warning, area: pipeline}
+        annotations:
+          summary: "Processor batch errors / {{ $labels.site }}"
+          description: "Processor batch error count has been increasing for 5 minutes."
+      - alert: IngestQuarantineFailures
+        expr: sum by (site) (increase(jammy_ingest_quarantine_failures_total[5m])) > 0
+        labels: {severity: warning, area: pipeline}
+        annotations:
+          summary: "Ingest quarantine failures / {{ $labels.site }}"
+          description: "Ingest recorded quarantine failures within the last 5 minutes."
+      - alert: IngestHighLatency
+        expr: histogram_quantile(0.99, sum by (site, le) (rate(http_server_request_duration_seconds_bucket{http_route="/v1/batches"}[5m]))) > 0.5
+        for: 5m
+        labels: {severity: warning, area: pipeline}
+        annotations:
+          summary: "Ingest /v1/batches p99 > 0.5s / {{ $labels.site }}"
+          description: "Ingest /v1/batches p99 latency exceeds 0.5s for 5 minutes."
+      - alert: IngestHighRejectedRate
+        expr: |
+          sum by (site) (rate(jammy_ingest_events_total{result="rejected"}[5m]))
+          /
+          sum by (site) (rate(jammy_ingest_events_total[5m])) > 0.01
+        for: 5m
+        labels: {severity: warning, area: pipeline}
+        annotations:
+          summary: "Ingest rejected rate > 1% / {{ $labels.site }}"
+          description: "Ingest rejected events ratio exceeds 1% for 5 minutes."
+      - alert: IngestInflightHigh
+        expr: |
+          max by (site, component) (jammy_ingest_inflight_requests)
+          /
+          max by (site, component) (jammy_ingest_inflight_limit > 0) > 0.8
+        for: 2m
+        labels: {severity: warning, area: pipeline}
+        annotations:
+          summary: "Ingest inflight > 80% / {{ $labels.site }} {{ $labels.component }}"
+          description: "Ingest inflight requests exceed 80% of limit for 2 minutes."
+      - alert: DispatcherCommandFailures
+        expr: sum by (site) (increase(jammy_dispatcher_commands_total{result!="acked"}[5m])) > 0
+        labels: {severity: warning, area: pipeline}
+        annotations:
+          summary: "Dispatcher non-acked commands / {{ $labels.site }}"
+          description: "Dispatcher recorded timeout, stale_epoch, or error commands within the last 5 minutes."
+      - alert: DispatcherNoLeader
+        expr: (sum(jammy_dispatcher_is_leader{site="jammy-a"}) or vector(0)) != 1
+        for: 1m
+        labels: {severity: critical, area: pipeline, site: jammy-a}
+        annotations:
+          summary: "Dispatcher leader count != 1 / jammy-a"
+          description: "Expected exactly 1 active dispatcher leader on jammy-a."
+      - alert: DispatcherBacklogHigh
+        expr: max by (site) (jammy_dispatcher_control_events_backlog) > 0
+        for: 5m
+        labels: {severity: warning, area: pipeline}
+        annotations:
+          summary: "Dispatcher control events backlog > 0 / {{ $labels.site }}"
+          description: "Dispatcher control events backlog remained above 0 for 5 minutes."
+      - alert: InstructionApiErrors
+        expr: sum by (site) (increase(jammy_instruction_requests_total{result="error"}[5m])) > 0
+        labels: {severity: warning, area: pipeline}
+        annotations:
+          summary: "Instruction API errors / {{ $labels.site }}"
+          description: "Instruction API recorded error responses within the last 5 minutes."
+      - alert: PortalPublishStalled
+        expr: sum by (site) (increase(jammy_portal_publish_total{result="ok"}[10m])) == 0
+        for: 5m
+        labels: {severity: warning, area: pipeline}
+        annotations:
+          summary: "Portal publish stalled / {{ $labels.site }}"
+          description: "Portal publisher recorded 0 ok publishes over 10 minutes for 5 minutes."
+      - alert: AppMetricsMissing
+        expr: |
+          label_replace(label_replace(absent(jammy_ingest_events_total{site="jammy-a"}), "site", "jammy-a", "", ""), "service", "ingest", "", "")
+          or label_replace(label_replace(absent(jammy_processor_batches_total{site="jammy-a"}), "site", "jammy-a", "", ""), "service", "processor", "", "")
+          or label_replace(label_replace(absent(jammy_archiver_files_total{site="jammy-a"}), "site", "jammy-a", "", ""), "service", "archiver", "", "")
+          or label_replace(label_replace(absent(jammy_dispatcher_commands_total{site="jammy-a"}), "site", "jammy-a", "", ""), "service", "dispatcher", "", "")
+        for: 5m
+        labels: {severity: warning, area: pipeline}
+        annotations:
+          summary: "App metrics missing / {{ $labels.site }} {{ $labels.service }}"
+          description: "Expected application metrics for {{ $labels.service }} on {{ $labels.site }} are absent for 5 minutes."
+  - name: observability_pipeline
+    rules:
+      - alert: AlertmanagerNotificationsFailed
+        expr: sum by (integration) (increase(alertmanager_notifications_failed_total[15m])) > 0
+        labels: {severity: warning, area: pipeline}
+        annotations:
+          summary: "Alertmanager notification failures ({{ $labels.integration }})"
+          description: "Alertmanager failed to send notifications to {{ $labels.integration }} within the last 15 minutes."
+      - alert: VictoriaMetricsReadOnly
+        expr: vm_storage_is_read_only > 0
+        labels: {severity: critical, area: pipeline}
+        annotations:
+          summary: "VictoriaMetrics storage is read-only / {{ $labels.site }} {{ $labels.instance }}"
+          description: "VictoriaMetrics entered read-only mode."
+      - alert: VMAgentPacketsDropped
+        expr: sum by (site, target, instance) (increase(vmagent_remotewrite_packets_dropped_total[10m])) > 0
+        labels: {severity: warning, area: pipeline}
+        annotations:
+          summary: "vmagent remoteWrite packets dropped / {{ $labels.site }} {{ $labels.instance }}"
+          description: "vmagent dropped remoteWrite packets within the last 10 minutes."
+      - alert: VMAlertExecutionErrors
+        expr: increase(vmalert_execution_errors_total[10m]) > 0
+        labels: {severity: warning, area: pipeline}
+        annotations:
+          summary: "vmalert rule execution errors"
+          description: "vmalert reported rule execution errors within the last 10 minutes."
