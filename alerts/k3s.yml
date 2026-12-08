@@ -1,0 +1,37 @@
+groups:
+  - name: k3s
+    rules:
+      - alert: PodRestartsHigh
+        expr: increase(kube_pod_container_status_restarts_total{namespace=~"jammy|monitoring|kube-system"}[15m]) >= 3
+        labels: {severity: warning, area: k8s}
+        annotations:
+          summary: "Pod 재시작 증가 / Pod restarts high"
+          description: "15분 동안 컨테이너 재시작이 3회 이상입니다. / Container restarted at least three times in 15 minutes."
+      - alert: PodNotStarted
+        expr: max by (namespace, pod) (kube_pod_status_phase{namespace=~"jammy|monitoring|kube-system", phase=~"Pending|Unknown"}) == 1
+        for: 5m
+        labels: {severity: warning, area: k8s}
+        annotations:
+          summary: "Pod 시작 지연 / Pod not started"
+          description: "Pod가 5분 넘게 Pending 또는 Unknown입니다. / Pod stayed Pending or Unknown for over five minutes."
+      - alert: NodeNotReady
+        expr: kube_node_status_condition{condition="Ready", status="true"} == 0
+        for: 2m
+        labels: {severity: critical, area: k8s}
+        annotations:
+          summary: "노드 NotReady / Node not ready"
+          description: "노드가 2분 넘게 Ready 상태가 아닙니다. / Node has not been Ready for over two minutes."
+      - alert: ControlPlaneNodeDown
+        expr: count(kube_node_role{role="control-plane"} unless on (node) (kube_node_status_condition{condition="Ready", status="true"} == 1)) >= 1
+        for: 1m
+        labels: {severity: critical, area: k8s}
+        annotations:
+          summary: "Control plane 노드 손실 / Control plane node down"
+          description: "하나 이상의 control-plane 노드가 Ready가 아닙니다. / At least one control-plane node is not Ready."
+      - alert: ClusterMetricsMissing
+        expr: absent(up{job="kube-state-metrics"} == 1) or absent(up{job="nats"} == 1) or absent(up{job="postgres"} == 1)
+        for: 3m
+        labels: {severity: critical, area: pipeline}
+        annotations:
+          summary: "클러스터 메트릭 누락 / Cluster metrics missing"
+          description: "Kubernetes, NATS 또는 PostgreSQL scrape series가 없습니다. / A Kubernetes, NATS, or PostgreSQL scrape series is missing."

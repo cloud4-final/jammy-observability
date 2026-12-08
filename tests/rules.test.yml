@@ -1,7 +1,7 @@
 rule_files:
   - ../alerts/*.yml
 
-evaluation_interval: 1m
+evaluation_interval: 30s
 
 tests:
   # Test Case (a): up{site="jammy-b"} disappears after 15 minutes -> SiteTelemetryMissing fires
@@ -20,7 +20,7 @@ tests:
               severity: warning
               site: jammy-b
             exp_annotations:
-              runbook_url: https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/SiteTelemetryMissing.md
+              runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/SiteTelemetryMissing.md"
               summary: "Unknown: 데이터 없음(다운 확정 아님) - site: jammy-b"
               description: "No scrape or remote_write metrics received from jammy-b for more than 10 minutes. Node might be isolated, down, or remote-write halted."
 
@@ -43,7 +43,7 @@ tests:
               vantage: jammy-obs
               instance: jammy-c
             exp_annotations:
-              runbook_url: https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/SiteProbeDown.md
+              runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/SiteProbeDown.md"
               summary: "ICMP probe failed from jammy-obs to site: jammy-c"
               description: "Blackbox ICMP probe to jammy-c (jammy-c) from jammy-obs has been failing for more than 2 minutes."
 
@@ -84,7 +84,7 @@ tests:
               severity: warning
               site: jammy-b
             exp_annotations:
-              runbook_url: https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/SiteTelemetryMissing.md
+              runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/SiteTelemetryMissing.md"
               summary: "Unknown: 데이터 없음(다운 확정 아님) - site: jammy-b"
               description: "No scrape or remote_write metrics received from jammy-b for more than 10 minutes. Node might be isolated, down, or remote-write halted."
       - eval_time: 27m
@@ -103,12 +103,13 @@ tests:
       alertname: PostgresExporterDown
       exp_alerts:
       - exp_labels:
+          area: db
           severity: warning
           job: postgres
           site: jammy-b
           instance: b
         exp_annotations:
-          runbook_url: https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/PostgresExporterDown.md
+          runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/PostgresExporterDown.md"
           summary: PostgresExporterDown
           description: Check the Data VM, replication connections and disk. 잠정값, k6
             시험 후 조정
@@ -126,12 +127,13 @@ tests:
       alertname: PostgresDown
       exp_alerts:
       - exp_labels:
+          area: db
           severity: critical
           job: postgres
           site: jammy-b
           instance: b
         exp_annotations:
-          runbook_url: https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/PostgresDown.md
+          runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/PostgresDown.md"
           summary: PostgresDown
           description: Check the Data VM, replication connections and disk. 잠정값, k6
             시험 후 조정
@@ -147,12 +149,13 @@ tests:
       alertname: ReplicaNotStreaming
       exp_alerts:
       - exp_labels:
+          area: db
           severity: critical
           job: postgres
           site: jammy-a
           instance: a
         exp_annotations:
-          runbook_url: https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/ReplicaNotStreaming.md
+          runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/ReplicaNotStreaming.md"
           summary: ReplicaNotStreaming
           description: Check the Data VM, replication connections and disk. 잠정값, k6
             시험 후 조정
@@ -168,19 +171,20 @@ tests:
       alertname: ReplicationLagHigh
       exp_alerts:
       - exp_labels:
+          area: db
           severity: warning
           site: jammy-a
           instance: a
           state: streaming
           application_name: b-data-01
         exp_annotations:
-          runbook_url: https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/ReplicationLagHigh.md
+          runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/ReplicationLagHigh.md"
           summary: ReplicationLagHigh
           description: Check the Data VM, replication connections and disk. 잠정값, k6
             시험 후 조정
   - interval: 1m
     input_series:
-    - series: pg_replication_slot_slot_is_active{site="jammy-a",instance="a",slot_name="b_data_slot"}
+    - series: pg_replication_slots_slot_is_active{site="jammy-a",instance="a",slot_name="b_data_slot"}
       values: 0+0x12
     alert_rule_test:
     - eval_time: 4m
@@ -190,12 +194,13 @@ tests:
       alertname: ReplicationSlotInactive
       exp_alerts:
       - exp_labels:
+          area: db
           severity: warning
           site: jammy-a
           instance: a
           slot_name: b_data_slot
         exp_annotations:
-          runbook_url: https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/ReplicationSlotInactive.md
+          runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/ReplicationSlotInactive.md"
           summary: ReplicationSlotInactive
           description: Check the Data VM, replication connections and disk. 잠정값, k6
             시험 후 조정
@@ -211,13 +216,14 @@ tests:
       alertname: ReplicationSlotWalRetained
       exp_alerts:
       - exp_labels:
+          area: db
           severity: warning
           site: jammy-a
           instance: a
           server: 127.0.0.1:5432
           slot_name: b_data_slot
         exp_annotations:
-          runbook_url: https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/ReplicationSlotWalRetained.md
+          runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/ReplicationSlotWalRetained.md"
           summary: ReplicationSlotWalRetained
           description: Check the Data VM, replication connections and disk. 잠정값, k6
             시험 후 조정
@@ -235,9 +241,10 @@ tests:
       alertname: MultiplePrimaries
       exp_alerts:
       - exp_labels:
+          area: db
           severity: critical
         exp_annotations:
-          runbook_url: https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/MultiplePrimaries.md
+          runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/MultiplePrimaries.md"
           summary: MultiplePrimaries
           description: Check the Data VM, replication connections and disk. 잠정값, k6
             시험 후 조정
@@ -277,12 +284,13 @@ tests:
       alertname: ReplicaNotStreaming
       exp_alerts:
       - exp_labels:
+          area: db
           severity: critical
           job: postgres
           site: jammy-a
           instance: a
         exp_annotations:
-          runbook_url: https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/ReplicaNotStreaming.md
+          runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/ReplicaNotStreaming.md"
           summary: ReplicaNotStreaming
           description: Check the Data VM, replication connections and disk. 잠정값, k6
             시험 후 조정
@@ -299,7 +307,7 @@ tests:
         exp_alerts:
           - exp_labels: {severity: warning, job: node_datavm, site: jammy-b, instance: b}
             exp_annotations:
-              runbook_url: https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/DataVmNodeExporterDown.md
+              runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/DataVmNodeExporterDown.md"
               summary: DataVmNodeExporterDown
               description: 'Check the Data VM node exporter and network path. 잠정값, k6 시험 후 조정'
   - interval: 1m
@@ -317,7 +325,7 @@ tests:
         exp_alerts:
           - exp_labels: {severity: warning, job: node_datavm, site: jammy-a, instance: a, mountpoint: /srv/postgresql, device: /dev/vdb, fstype: ext4}
             exp_annotations:
-              runbook_url: https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/DataVmDiskLow.md
+              runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/DataVmDiskLow.md"
               summary: DataVmDiskLow
               description: 'Check available disk space on the Data VM. 잠정값, k6 시험 후 조정'
   - interval: 1m
@@ -332,12 +340,12 @@ tests:
         exp_alerts:
           - exp_labels: {severity: critical, job: node_datavm, site: jammy-a, instance: a, mountpoint: /srv/postgresql, device: /dev/vdb, fstype: ext4}
             exp_annotations:
-              runbook_url: https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/DataVmDiskLow.md
+              runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/DataVmDiskLow.md"
               summary: DataVmDiskLow
               description: 'Check available disk space on the Data VM. 잠정값, k6 시험 후 조정'
           - exp_labels: {severity: warning, job: node_datavm, site: jammy-a, instance: a, mountpoint: /srv/postgresql, device: /dev/vdb, fstype: ext4}
             exp_annotations:
-              runbook_url: https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/DataVmDiskLow.md
+              runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/DataVmDiskLow.md"
               summary: DataVmDiskLow
               description: 'Check available disk space on the Data VM. 잠정값, k6 시험 후 조정'
   - interval: 1m
@@ -363,6 +371,179 @@ tests:
         exp_alerts:
           - exp_labels: {severity: warning, job: node_datavm, site: jammy-b, instance: b, mountpoint: /srv/postgresql, device: /dev/vdb, fstype: ext4}
             exp_annotations:
-              runbook_url: https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/DataVmDiskLow.md
+              runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/DataVmDiskLow.md"
               summary: DataVmDiskLow
               description: 'Check available disk space on the Data VM. 잠정값, k6 시험 후 조정'
+  - interval: 30s
+    input_series:
+      - series: 'gnatsd_healthz_status_value{value="ok",nats_server="js-main"}'
+        values: '1+0x6'
+      - series: 'gnatsd_healthz_status_value{value="ok",nats_server="js-a1"}'
+        values: '1+0x6'
+      - series: 'gnatsd_healthz_status_value{value="ok",nats_server="js-a2"}'
+        values: '1 1 0 0 0 0 0'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: JetStreamNodesDegraded
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: JetStreamNodesDegraded
+        exp_alerts:
+          - exp_labels: {severity: warning, area: jetstream}
+            exp_annotations:
+              summary: "JetStream 노드 저하 / JetStream nodes degraded"
+              description: "정상 노드가 3개 미만입니다. / Fewer than three JetStream nodes are healthy."
+  - interval: 30s
+    input_series:
+      - series: 'gnatsd_healthz_status_value{value="ok",nats_server="js-main"}'
+        values: '1+0x4'
+      - series: 'gnatsd_healthz_status_value{value="ok",nats_server="js-a1"}'
+        values: '1 0 0 0 0'
+    alert_rule_test:
+      - eval_time: 30s
+        alertname: JetStreamQuorumLost
+        exp_alerts: []
+      - eval_time: 1m
+        alertname: JetStreamQuorumLost
+        exp_alerts:
+          - exp_labels: {severity: critical, area: jetstream}
+            exp_annotations:
+              summary: "JetStream 쿼럼 손실 / JetStream quorum lost"
+              description: "정상 노드가 2개 미만입니다. / Fewer than two JetStream nodes are healthy."
+  - interval: 30s
+    input_series:
+      - series: 'jetstream_consumer_num_pending{stream_name="raw",consumer_name="archiver"}'
+        values: '1010+10x40'
+      - series: 'jetstream_consumer_num_pending{stream_name="raw",consumer_name="idle"}'
+        values: '1000+0x40'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: JetStreamConsumerLagRising
+        exp_alerts: []
+      - eval_time: 10m30s
+        alertname: JetStreamConsumerLagRising
+        exp_alerts:
+          - exp_labels: {severity: warning, area: jetstream, stream_name: raw, consumer_name: archiver}
+            exp_annotations:
+              summary: "JetStream 소비자 지연 증가 / JetStream consumer lag rising"
+              description: "대기 메시지가 1000개를 넘고 증가 중입니다. / Pending messages exceed 1000 and are rising."
+  - interval: 1m
+    input_series:
+      - series: 'gnatsd_varz_jetstream_stats_storage{nats_server="js-main"}'
+        values: '80+0x5'
+      - series: 'jetstream_server_max_storage{nats_server="js-main"}'
+        values: '100+0x5'
+      - series: 'gnatsd_varz_jetstream_stats_storage{nats_server="js-a1"}'
+        values: '81+0x5'
+      - series: 'jetstream_server_max_storage{nats_server="js-a1"}'
+        values: '100+0x5'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: JetStreamStorageHigh
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: JetStreamStorageHigh
+        exp_alerts:
+          - exp_labels: {severity: warning, area: jetstream, nats_server: js-a1}
+            exp_annotations:
+              summary: "JetStream 저장 공간 높음 / JetStream storage high"
+              description: "JetStream 저장 공간 사용률이 80%를 넘었습니다. / JetStream storage usage is above 80%."
+  - interval: 1m
+    input_series:
+      - series: 'kube_pod_container_status_restarts_total{namespace="jammy",pod="threshold",container="api"}'
+        values: '0 0 1 1 2 2 3 3 3 3 3 3 3 3 3 3'
+      - series: 'kube_pod_container_status_restarts_total{namespace="jammy",pod="below",container="api"}'
+        values: '0 0 0 1 1 1 2 2 2 2 2 2 2 2 2 2'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: PodRestartsHigh
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: PodRestartsHigh
+        exp_alerts:
+          - exp_labels: {severity: warning, area: k8s, namespace: jammy, pod: threshold, container: api}
+            exp_annotations:
+              summary: "Pod 재시작 증가 / Pod restarts high"
+              description: "15분 동안 컨테이너 재시작이 3회 이상입니다. / Container restarted at least three times in 15 minutes."
+  - interval: 1m
+    input_series:
+      - series: 'kube_pod_status_phase{namespace="jammy",pod="pending-api",phase="Pending"}'
+        values: '1+0x6'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: PodNotStarted
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: PodNotStarted
+        exp_alerts:
+          - exp_labels: {severity: warning, area: k8s, namespace: jammy, pod: pending-api}
+            exp_annotations:
+              summary: "Pod 시작 지연 / Pod not started"
+              description: "Pod가 5분 넘게 Pending 또는 Unknown입니다. / Pod stayed Pending or Unknown for over five minutes."
+  - interval: 1m
+    input_series:
+      - series: 'kube_node_status_condition{condition="Ready",status="true",node="worker-1"}'
+        values: '0+0x4'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: NodeNotReady
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: NodeNotReady
+        exp_alerts:
+          - exp_labels: {severity: critical, area: k8s, condition: Ready, status: "true", node: worker-1}
+            exp_annotations:
+              summary: "노드 NotReady / Node not ready"
+              description: "노드가 2분 넘게 Ready 상태가 아닙니다. / Node has not been Ready for over two minutes."
+  - interval: 30s
+    input_series:
+      - series: 'kube_node_role{role="control-plane",node="cp-main"}'
+        values: '1+0x3'
+      - series: 'kube_node_role{role="control-plane",node="cp-a1"}'
+        values: '1+0x3'
+      - series: 'kube_node_role{role="control-plane",node="cp-a2"}'
+        values: '1+0x3'
+      - series: 'kube_node_status_condition{condition="Ready",status="true",node="cp-a1"}'
+        values: '1+0x3'
+      - series: 'kube_node_status_condition{condition="Ready",status="true",node="cp-a2"}'
+        values: '1+0x3'
+    alert_rule_test:
+      - eval_time: 30s
+        alertname: ControlPlaneNodeDown
+        exp_alerts: []
+      - eval_time: 1m
+        alertname: ControlPlaneNodeDown
+        exp_alerts:
+          - exp_labels: {severity: critical, area: k8s}
+            exp_annotations:
+              summary: "Control plane 노드 손실 / Control plane node down"
+              description: "하나 이상의 control-plane 노드가 Ready가 아닙니다. / At least one control-plane node is not Ready."
+  - interval: 1m
+    input_series:
+      - series: 'up{job="kube-state-metrics"}'
+        values: '1+0x4'
+      - series: 'up{job="nats"}'
+        values: '1+0x4'
+      - series: 'up{job="postgres"}'
+        values: '1+0x4'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: ClusterMetricsMissing
+        exp_alerts: []
+  - interval: 1m
+    input_series:
+      - series: 'up{job="kube-state-metrics"}'
+        values: '1+0x4'
+      - series: 'up{job="postgres"}'
+        values: '1+0x4'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: ClusterMetricsMissing
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: ClusterMetricsMissing
+        exp_alerts:
+          - exp_labels: {severity: critical, area: pipeline}
+            exp_annotations:
+              summary: "클러스터 메트릭 누락 / Cluster metrics missing"
+              description: "Kubernetes, NATS 또는 PostgreSQL scrape series가 없습니다. / A Kubernetes, NATS, or PostgreSQL scrape series is missing."

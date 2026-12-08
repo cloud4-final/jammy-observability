@@ -200,6 +200,39 @@ def test_alertmanager_groups_by_alertname_and_site():
     assert {"alertname", "site"}.issubset(am_cfg["route"]["group_by"])
 
 
+def test_alertmanager_area_routes_and_deadman_webhook():
+    with open(ALERTMANAGER_YML, "r", encoding="utf-8") as f:
+        am_cfg = yaml.safe_load(f)
+    routes = am_cfg["route"]["routes"]
+    watchdog = next(route for route in routes if "alertname = Watchdog" in route.get("matchers", []))
+    area_route = next(route for route in routes if any("area =~" in matcher for matcher in route.get("matchers", [])))
+    assert routes.index(watchdog) < routes.index(area_route)
+    assert area_route["group_by"] == ["alertname", "area", "namespace"]
+    children = {child["matchers"][0]: child["receiver"] for child in area_route["routes"]}
+    assert children == {
+        "severity = critical": "slack-jammy-alerts-critical",
+        "severity = warning": "slack-jammy-alerts",
+    }
+    deadman = next(receiver for receiver in am_cfg["receivers"] if receiver["name"] == "deadmans-switch")
+    assert deadman["webhook_configs"] == [{
+        "url_file": "/etc/alertmanager/secrets/deadman_ping_url",
+        "send_resolved": False,
+        "max_alerts": 1,
+    }]
+
+
+def test_postgres_replication_rules_have_db_area_and_correct_slot_metric():
+    rules_file = REPO_ROOT / "alerts" / "rules.yml"
+    rules_cfg = yaml.safe_load(rules_file.read_text(encoding="utf-8"))
+    group = next(group for group in rules_cfg["groups"] if group["name"] == "postgres_replication")
+    alerts = [rule for rule in group["rules"] if "alert" in rule]
+    assert alerts
+    assert all(rule.get("labels", {}).get("area") == "db" for rule in alerts)
+    slot_rule = next(rule for rule in alerts if rule["alert"] == "ReplicationSlotInactive")
+    assert "pg_replication_slots_slot_is_active" in slot_rule["expr"]
+    assert "pg_replication_slot_slot_is_active" not in slot_rule["expr"]
+
+
 def test_deploy_refuses_missing_slack_webhook():
     script = (Path(__file__).resolve().parents[1] / "hub" / "deploy.sh").read_text(encoding="utf-8")
     assert "PLACEHOLDER" not in script, "deploy must not write a placeholder webhook"
