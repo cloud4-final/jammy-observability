@@ -1,0 +1,109 @@
+groups:
+  - name: data_vm_resources
+    rules:
+      - alert: DataVmMemoryLow
+        expr: node_memory_MemAvailable_bytes{job="node_datavm"} / node_memory_MemTotal_bytes{job="node_datavm"} < 0.15
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Data VM memory available low on {{ $labels.node }} (site: {{ $labels.site }})"
+          description: "Available memory on data VM {{ $labels.node }} is below 15% for 10 minutes."
+
+      - alert: DataVmInodeLow
+        expr: node_filesystem_files_free{job="node_datavm",fstype!~"tmpfs|squashfs|overlay"} / node_filesystem_files{job="node_datavm",fstype!~"tmpfs|squashfs|overlay"} < 0.10
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Data VM inode free low on {{ $labels.node }}:{{ $labels.mountpoint }} (site: {{ $labels.site }})"
+          description: "Free inodes on {{ $labels.node }} ({{ $labels.mountpoint }}) are below 10% for 10 minutes."
+
+  - name: pgbackrest_backups
+    rules:
+      - alert: PgBackRestBackupStale
+        expr: time() - max by (site, node, stanza) (jammy_pgbackrest_last_success_timestamp_seconds{type="all"}) > 93600
+        for: 30m
+        labels:
+          severity: critical
+        annotations:
+          summary: "pgBackRest backup stale on {{ $labels.node }} (stanza: {{ $labels.stanza }})"
+          description: "No successful pgBackRest backup recorded in the last 26 hours on {{ $labels.node }}."
+
+      - alert: PgBackRestBackupFailed
+        expr: jammy_pgbackrest_info_ok == 0 or jammy_pgbackrest_backup_unit_failed == 1
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "pgBackRest backup check or unit failed on {{ $labels.node }}"
+          description: "pgBackRest info returned non-ok status or a pgbackrest-backup systemd unit is failed on {{ $labels.node }}."
+
+  - name: garage_s3_health
+    rules:
+      - alert: GarageDown
+        expr: up{job="garage"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Garage admin metrics target down on {{ $labels.target }} (site: {{ $labels.site }})"
+          description: "Garage metrics endpoint on {{ $labels.target }} has been unreachable for 2 minutes."
+
+  - name: tls_certificates
+    rules:
+      - alert: TlsCertExpiringSoon
+        expr: (jammy_tls_cert_expiry_timestamp_seconds - time()) / 86400 < 30
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          summary: "TLS certificate {{ $labels.cert }} expiring in <30d on {{ $labels.node }}"
+          description: "Certificate {{ $labels.path }} on {{ $labels.node }} expires in less than 30 days."
+
+      - alert: TlsCertExpiringCritical
+        expr: (jammy_tls_cert_expiry_timestamp_seconds - time()) / 86400 < 7
+        for: 1h
+        labels:
+          severity: critical
+        annotations:
+          summary: "TLS certificate {{ $labels.cert }} expiring in <7d on {{ $labels.node }}"
+          description: "Certificate {{ $labels.path }} on {{ $labels.node }} expires in less than 7 days."
+
+      - alert: TlsCertParseError
+        expr: jammy_tls_cert_parse_ok == 0
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Failed to parse TLS certificate {{ $labels.cert }} on {{ $labels.node }}"
+          description: "Certificate expiry exporter could not parse {{ $labels.path }} on {{ $labels.node }}."
+
+  - name: instruction_compliance_db
+    rules:
+      - alert: InstructionExpiredIncreasing
+        expr: increase(jammy_instructions_status_count{status="expired"}[15m]) > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Expired instructions increasing (site: {{ $labels.site }})"
+          description: "Count of instructions in expired state increased over the last 15 minutes."
+
+      - alert: InstructionPartiallyDispatchedIncreasing
+        expr: increase(jammy_instructions_status_count{status="partially_dispatched"}[15m]) > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Partially dispatched instructions increasing (site: {{ $labels.site }})"
+          description: "Count of instructions in partially_dispatched state increased over the last 15 minutes."
+
+      - alert: ComplianceNotMet
+        expr: increase(jammy_compliance_verdict_count{verdict="not_met"}[15m]) > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Instruction compliance not_met detected (site: {{ $labels.site }})"
+          description: "Compliance verdict not_met increased over the last 15 minutes."
