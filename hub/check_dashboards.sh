@@ -7,6 +7,8 @@ VLOGS_URL="${VLOGS_URL:-http://127.0.0.1:9428}"
 SECRETS_DIR="${SECRETS_DIR:-/opt/jammy-obs/secrets}"
 ADMIN_USER="${ADMIN_USER:-admin}"
 ADMIN_PASSWORD="${ADMIN_PASSWORD:-}"
+export -n ADMIN_PASSWORD
+CHECK_REPLAY=false
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -15,68 +17,73 @@ while [[ $# -gt 0 ]]; do
     --vlogs-url) VLOGS_URL="$2"; shift 2 ;;
     --secrets-dir) SECRETS_DIR="$2"; shift 2 ;;
     --password) ADMIN_PASSWORD="$2"; shift 2 ;;
+    --check-replay) CHECK_REPLAY=true; shift ;;
     -h|--help)
-      echo "Usage: $0 [--grafana-url <url>] [--prometheus-url <url>] [--vlogs-url <url>] [--secrets-dir <dir>] [--password <pass>]"
+      echo "Usage: $0 [--grafana-url <url>] [--prometheus-url <url>] [--vlogs-url <url>] [--secrets-dir <dir>] [--check-replay]"
+      echo "Use the password file or ADMIN_PASSWORD. The legacy --password argument exposes the password in the shell command line."
       exit 0
       ;;
     *) echo "Unknown option: $1" >&2; exit 1 ;;
   esac
 done
 
-if [[ -z "${ADMIN_PASSWORD}" ]]; then
-  PASS_FILE="${SECRETS_DIR}/grafana_admin_password"
-  if [[ -f "${PASS_FILE}" ]]; then
-    ADMIN_PASSWORD="$(tr -d '\r\n' < "${PASS_FILE}")"
-  else
-    echo "ERROR: Grafana admin password file not found: ${PASS_FILE}" >&2
-    exit 1
-  fi
-fi
-
-python3 - "${GRAFANA_URL}" "${PROMETHEUS_URL}" "${VLOGS_URL}" "${ADMIN_USER}" "${ADMIN_PASSWORD}" <<'PY'
+python3 - "${GRAFANA_URL}" "${PROMETHEUS_URL}" "${VLOGS_URL}" "${ADMIN_USER}" \
+  "${SECRETS_DIR}" "${CHECK_REPLAY}" 3< <(printf '%s' "${ADMIN_PASSWORD}") <<'PY'
 import base64
 import datetime
 import json
+import os
+from pathlib import Path
 import re
 import sys
 import time
 import urllib.parse
 import urllib.request
 
-grafana_url, prom_url, vlogs_url, admin_user, admin_pass = sys.argv[1:6]
+grafana_url, prom_url, vlogs_url, admin_user, secrets_dir, check_replay = sys.argv[1:]
+with os.fdopen(3, encoding="utf-8") as password_input:
+    admin_pass = password_input.read()
+if not admin_pass:
+    pass_file = Path(secrets_dir) / "grafana_admin_password"
+    try:
+        admin_pass = pass_file.read_text(encoding="utf-8").rstrip("\r\n")
+    except OSError as ex:
+        sys.exit(f"ERROR: {ex}")
 auth = base64.b64encode(f"{admin_user}:{admin_pass}".encode()).decode()
 
-EXPECTED_UIDS = {
-    "jammy-fleet-overview",
-    "jammy-signal-traffic",
-    "jammy-signal-latency",
-    "jammy-signal-errors",
-    "jammy-signal-fleet-hosts",
-    "jammy-host-detail",
-    "jammy-k8s-node",
-    "jammy-service-detail",
-    "jammy-postgres",
-    "jammy-nats",
-    "jammy-network-paths",
-    "jammy-obs-hub",
-    "jammy-exp-compare",
+FOLDER_BY_UID = {
+    "jammy-fleet-overview": "01. Overview",
+    "jammy-signal-traffic": "02. By Signal",
+    "jammy-signal-latency": "02. By Signal",
+    "jammy-signal-errors": "02. By Signal",
+    "jammy-signal-fleet-hosts": "02. By Signal",
+    "jammy-host-detail": "03. By Server & Service",
+    "jammy-k8s-node": "03. By Server & Service",
+    "jammy-service-detail": "03. By Server & Service",
+    "jammy-postgres": "04. Infrastructure",
+    "jammy-nats": "04. Infrastructure",
+    "jammy-network-paths": "04. Infrastructure",
+    "jammy-obs-hub": "04. Infrastructure",
+    "jammy-exp-compare": "05. Experiments",
 }
 LEGACY_UIDS = {
     "jammy-noc", "jammy-app", "jammy-db", "jammy-network", "jammy-network-overview",
     "jammy-vms", "platform-overview", "data-pipeline", "control-path",
     "experiment-run", "experiment-lab", "sre-saturation", "topology-and-logs",
 }
-EXPECTED_FOLDERS = {
-    "01. Overview",
-    "02. By Signal",
-    "03. By Server & Service",
-    "04. Infrastructure",
-    "05. Experiments",
-}
+
+
+class NoGrafanaRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+grafana_opener = urllib.request.build_opener(NoGrafanaRedirect())
+
 
 def gapi(path):
     req = urllib.request.Request(f"{grafana_url}{path}", headers={"Authorization": f"Basic {auth}"})
-    with urllib.request.urlopen(req, timeout=10) as r:
+    with grafana_opener.open(req, timeout=10) as r:
         return json.load(r)
 
 search = gapi("/api/search?type=dash-db")
@@ -84,11 +91,11 @@ live_uids = {d["uid"] for d in search}
 live_folders = {f["title"] for f in gapi("/api/folders")}
 
 errors = []
-if missing := sorted(EXPECTED_UIDS - live_uids):
+if missing := sorted(FOLDER_BY_UID.keys() - live_uids):
     errors.append(f"Missing dashboards: {missing}")
 if leftover := sorted(LEGACY_UIDS & live_uids):
     errors.append(f"Legacy dashboards still present: {leftover}")
-if missing_folders := sorted(EXPECTED_FOLDERS - live_folders):
+if missing_folders := sorted(set(FOLDER_BY_UID.values()) - live_folders):
     errors.append(f"Missing folders: {missing_folders}")
 
 def walk_panels(panels):
@@ -98,19 +105,42 @@ def walk_panels(panels):
             yield from walk_panels(p["panels"])
 
 now_ts = int(time.time())
+hub_log_checked = False
+metric_check = urllib.parse.urlencode({
+    "query": 'max(last_over_time(up{job="vmagent",site="jammy-obs"}[2m])) == 1',
+    "time": now_ts,
+})
+with urllib.request.urlopen(f"{prom_url}/api/v1/query?{metric_check}", timeout=10) as r:
+    if not json.load(r)["data"]["result"]:
+        errors.append("VictoriaMetrics: no healthy vmagent sample in the last 2 minutes")
+    else:
+        print("OK VictoriaMetrics ingest (vmagent sample within 2 minutes)")
 
-for uid in sorted(EXPECTED_UIDS & live_uids):
+for uid in sorted(FOLDER_BY_UID.keys() & live_uids):
     payload = gapi(f"/api/dashboards/uid/{uid}")
     d = payload["dashboard"]
     print(f"\n--- [{d.get('title')}] (uid={uid}) ---")
-    # Resolve time window
+    expected_folder = FOLDER_BY_UID[uid]
+    folder = payload.get("meta", {}).get("folderTitle")
+    if folder != expected_folder:
+        errors.append(f"{uid}: expected folder {expected_folder!r}, got {folder!r}")
+    replay = uid == "jammy-exp-compare"
+    config_only = replay and check_replay != "true"
+
     t_cfg = d.get("time", {})
-    if t_cfg.get("from", "").startswith("2026-"):
-        start_ts = int(datetime.datetime.fromisoformat(t_cfg["from"].replace("Z", "+00:00")).timestamp())
-        end_ts = int(datetime.datetime.fromisoformat(t_cfg["to"].replace("Z", "+00:00")).timestamp())
-    else:
-        start_ts = now_ts - 3600
-        end_ts = now_ts
+    start_ts, end_ts = now_ts - 3600, now_ts
+    if replay:
+        try:
+            start, end = (
+                datetime.datetime.fromisoformat(t_cfg[key].replace("Z", "+00:00"))
+                for key in ("from", "to")
+            )
+            if start.utcoffset() is None or end.utcoffset() is None or start >= end:
+                raise ValueError("expected an ordered absolute time range")
+            start_ts, end_ts = int(start.timestamp()), int(end.timestamp())
+        except (KeyError, ValueError) as ex:
+            errors.append(f"{uid}: invalid replay window: {ex}")
+            continue
 
     def subst_vars(s):
         for k, val in var_map.items():
@@ -120,6 +150,8 @@ for uid in sorted(EXPECTED_UIDS & live_uids):
     var_map = {}
     for v in d.get("templating", {}).get("list", []):
         v_name = v["name"]
+        if replay and v_name in {"run_id", "arm"} and v.get("type") != "query":
+            errors.append(f"{uid}: expected a query variable for ${v_name}")
         cur = v.get("current", {}).get("value")
         if cur in (None, ""):
             errors.append(f"{uid}: empty current.value for ${v_name}")
@@ -134,6 +166,11 @@ for uid in sorted(EXPECTED_UIDS & live_uids):
             q_raw = v.get("query", "")
             q_str = q_raw.get("query", "") if isinstance(q_raw, dict) else str(q_raw)
             m = re.match(r"^label_values\((?:(.+),\s*)?([a-zA-Z_0-9]+)\)$", q_str.strip())
+            if replay:
+                if not m:
+                    errors.append(f"{uid}: invalid replay query for ${v_name}")
+                if config_only:
+                    continue
             if m:
                 sel, lbl = m.group(1), m.group(2)
                 params = {"start": str(start_ts), "end": str(end_ts)}
@@ -146,6 +183,10 @@ for uid in sorted(EXPECTED_UIDS & live_uids):
                 if not vals:
                     errors.append(f"{uid}: variable ${v_name} returned 0 values")
 
+    if replay and not {"run_id", "arm"} <= var_map.keys():
+        errors.append(f"{uid}: missing run_id or arm replay variable")
+    metric_targets = 0
+    replay_series = 0
     for panel in walk_panels(d.get("panels", [])):
         ptype = panel.get("type")
         ptitle = panel.get("title", "")
@@ -157,12 +198,28 @@ for uid in sorted(EXPECTED_UIDS & live_uids):
             ds_uid = ds.get("uid") if isinstance(ds, dict) else ds
             expr = subst_vars(t.get("expr", ""))
             expr = expr.replace("$__rate_interval", "2m").replace("$__interval", "1m").replace("$__range", "1h")
+            if replay and ds_uid in ("prometheus", "jammy-metrics") and expr.strip():
+                metric_targets += 1
+            if config_only:
+                if ds_uid not in ("prometheus", "jammy-metrics") or not expr.strip():
+                    errors.append(f"{uid}/{ptitle}: missing replay metric query or datasource")
+                continue
             if ds_uid == "victorialogs":
-                url = f"{vlogs_url}/select/logsql/query?" + urllib.parse.urlencode({"query": expr, "limit": "5"})
+                require_logs = uid == "jammy-obs-hub" and expr.strip() == "*"
+                hub_log_checked |= require_logs
+                url = f"{vlogs_url}/select/logsql/query?" + urllib.parse.urlencode({
+                    "query": expr,
+                    "limit": "5",
+                    "start": datetime.datetime.fromtimestamp(start_ts, datetime.timezone.utc).isoformat(),
+                    "end": datetime.datetime.fromtimestamp(end_ts, datetime.timezone.utc).isoformat(),
+                })
                 try:
                     with urllib.request.urlopen(url, timeout=10) as r:
                         lines = [ln for ln in r.read().decode("utf-8", "replace").splitlines() if ln.strip()]
-                    print(f"  {ptitle}: {len(lines)} log lines (VictoriaLogs OK)")
+                    if require_logs and not lines:
+                        errors.append(f"{uid}/{ptitle}: no logs in the last hour")
+                    else:
+                        print(f"  {ptitle}: {len(lines)} log lines (VictoriaLogs OK)")
                 except Exception as ex:
                     errors.append(f"{uid}/{ptitle}: VictoriaLogs error {ex}")
             elif ds_uid in ("prometheus", "jammy-metrics"):
@@ -178,17 +235,30 @@ for uid in sorted(EXPECTED_UIDS & live_uids):
                     total_series += len(res)
                 except Exception as ex:
                     errors.append(f"{uid}/{ptitle} [{t.get('refId','A')}]: PromQL error {ex}")
+        if config_only:
+            continue
+        if replay:
+            replay_series += total_series
         if ptype in ("timeseries", "state-timeline"):
             print(f"  {ptitle}: {total_series} series (range)")
             if total_series > 8:
                 errors.append(f"{uid}/{ptitle}: {total_series} series exceeds max 8 cap")
         elif ptype != "logs":
             print(f"  {ptitle}: {total_series} series")
+    if replay:
+        if not metric_targets:
+            errors.append(f"{uid}: missing replay metric targets")
+        if config_only:
+            print("  Replay configuration checked (use --check-replay to query historical data)")
+        elif not replay_series:
+            errors.append(f"{uid}: no series in the replay window")
 
+if not hub_log_checked and "jammy-obs-hub" in live_uids:
+    errors.append("jammy-obs-hub: missing VictoriaLogs catch-all query")
 if errors:
     print("\nFAILURES:", file=sys.stderr)
     for e in errors:
         print(" -", e, file=sys.stderr)
     sys.exit(1)
-print("\nPASS: All 13 enterprise dashboards verified (0 errors, <=8 series/chart, 5 folders).")
+print("\nPASS: 13 dashboards, 5 folders, VictoriaMetrics ingest and recent VictoriaLogs verified.")
 PY
