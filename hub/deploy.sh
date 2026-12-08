@@ -1,4 +1,10 @@
 #!/usr/bin/env bash
+# WARNING: step 3 runs `rsync -a --delete` on hub/ and alerts/. Every file on the
+# live host under stack/hub and stack/alerts that is NOT tracked in Git is deleted,
+# including *.bak* backups (e.g. alertmanager.yml.bak_task15, rules.yml.bak*) and
+# test rules such as alerts/zz-task15-test.yml.
+#   - Always run `./hub/deploy.sh --check` first and read the "*deleting" lines.
+#   - Never deploy while a live test window (e.g. S13) is running.
 set -euo pipefail
 
 usage() {
@@ -10,6 +16,7 @@ Options:
   --demo                  Deploy demo backend services
   --collector-src <path>  Path to collector source for local build
   --ssh-user <user>       SSH user for remote connection (default: yang or $SSH_USER)
+  --check                 Show read-only rsync diffs for hub and alerts, then exit
   --print-plan            Print resolved deployment plan without connecting
   -h, --help              Show this help message
 EOF
@@ -20,6 +27,7 @@ DEMO=false
 COLLECTOR_SRC=""
 SSH_USER="${SSH_USER:-yang}"
 PRINT_PLAN=false
+CHECK=false
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -56,6 +64,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --print-plan)
       PRINT_PLAN=true
+      shift
+      ;;
+    --check)
+      CHECK=true
       shift
       ;;
     -h|--help)
@@ -111,6 +123,16 @@ if [[ "${PRINT_PLAN}" == "true" ]]; then
   exit 0
 fi
 
+if [[ "${CHECK}" == "true" ]]; then
+  echo "=== Read-only diff: local hub stack -> ${REMOTE_TARGET}:${STACK_ROOT}/stack/hub ==="
+  rsync -a --delete --dry-run --itemize-changes \
+    "${REPO_ROOT}/hub/" "${REMOTE_TARGET}:${STACK_ROOT}/stack/hub/"
+  echo "=== Read-only diff: local alerts -> ${REMOTE_TARGET}:${STACK_ROOT}/stack/alerts ==="
+  rsync -a --delete --dry-run --itemize-changes --exclude='*.test.yml' \
+    "${REPO_ROOT}/alerts/" "${REMOTE_TARGET}:${STACK_ROOT}/stack/alerts/"
+  exit 0
+fi
+
 echo "=== [1/5] Preparing remote directories on ${HOST} ==="
 ssh "${REMOTE_TARGET}" bash -s -- "${STACK_ROOT}" << 'EOF'
 set -euo pipefail
@@ -118,9 +140,11 @@ target_root="$1"
 mkdir -p "${target_root}/stack/hub" \
          "${target_root}/stack/alerts" \
          "${target_root}/secrets" \
-         "${target_root}/data/prometheus" \
+         "${target_root}/data/victoriametrics" \
+         "${target_root}/data/vmagent" \
+         "${target_root}/data/victorialogs" \
+         "${target_root}/data/alloy" \
          "${target_root}/data/alertmanager" \
-         "${target_root}/data/loki" \
          "${target_root}/data/tempo" \
          "${target_root}/data/grafana"
 # Clean up legacy paths from monorepo if present
@@ -161,6 +185,8 @@ fi
 EOF
 
 echo "=== [3/5] Synchronizing stack configs to ${HOST} ==="
+# DANGER: --delete removes every live file not tracked in Git (*.bak*, zz-*.yml test rules, ...).
+# Run `--check` first. Do not deploy during a live test window.
 rsync -a --delete "${REPO_ROOT}/hub/" "${REMOTE_TARGET}:${STACK_ROOT}/stack/hub/"
 rsync -a --delete --exclude='*.test.yml' "${REPO_ROOT}/alerts/" "${REMOTE_TARGET}:${STACK_ROOT}/stack/alerts/"
 
@@ -267,9 +293,9 @@ check_endpoint() {
   return 0
 }
 
-check_endpoint "http://127.0.0.1:9090/-/ready" && \
+check_endpoint "http://127.0.0.1:8428/health" && \
+check_endpoint "http://127.0.0.1:8880/health" && \
 check_endpoint "http://127.0.0.1:9093/-/ready" && \
-check_endpoint "http://127.0.0.1:3100/ready" && \
 check_endpoint "http://127.0.0.1:3200/ready" && \
 check_endpoint "http://127.0.0.1:3000/api/health" && \
 check_endpoint "http://127.0.0.1:9115/-/healthy" || exit 1

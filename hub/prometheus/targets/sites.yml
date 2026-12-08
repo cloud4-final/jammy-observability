@@ -1,14 +1,15 @@
 - targets:
-    - jammy-a
+    - jammy-a1
   labels:
-    site: jammy-a
-
+    site: jammy-a1
+    layer: host
 - targets:
-    - jammy-b
+    - jammy-a2
   labels:
-    site: jammy-b
-
+    site: jammy-a2
+    layer: host
 - targets:
-    - jammy-c
+    - jammy-main
   labels:
-    site: jammy-c
+    site: jammy-main
+    layer: host

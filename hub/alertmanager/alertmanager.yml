@@ -9,17 +9,43 @@ route:
   group_by:
     - alertname
     - site
-    - severity
   group_wait: 30s
   group_interval: 5m
-  repeat_interval: 4h
+  repeat_interval: 12h
   routes:
+    # Dead man's switch heartbeat (no real destination yet; external checker planned).
+    - matchers:
+        - alertname = Watchdog
+      receiver: deadmans-switch
+      group_wait: 0s
+      group_interval: 1m
+      repeat_interval: 5m
     - matchers:
         - severity = critical
       receiver: slack-jammy-alerts-critical
       repeat_interval: 1h
+    - matchers:
+        - severity = warning
+      receiver: slack-jammy-alerts
+      repeat_interval: 12h
 
 inhibit_rules:
+  # P6 (a): a site/host-down alert suppresses every other warning/critical alert of the same site.
+  - source_matchers:
+      - alertname =~ "SiteNetworkPartition|SiteProbeDown"
+    target_matchers:
+      - severity =~ "warning|critical"
+      - alertname !~ "SiteNetworkPartition|SiteProbeDown"
+    equal:
+      - site
+  # P6 (b): critical suppresses warning with the same alertname+instance.
+  - source_matchers:
+      - severity = critical
+    target_matchers:
+      - severity = warning
+    equal:
+      - alertname
+      - instance
   # Whole-site loss explains every per-target alert of that site.
   - source_matchers:
       - alertname = SiteProbeDown
@@ -78,3 +104,6 @@ receivers:
         send_resolved: true
         title: '{{ template "jammy.slack.title" . }}'
         text: '{{ if eq .Status "firing" }}<!here> {{ end }}{{ template "jammy.slack.text" . }}'
+  # Dead man's switch: intentionally no destination yet. An external checker (planned: AWS management instance)
+  # must consume the Watchdog alert (see docs); to be wired as a webhook later.
+  - name: deadmans-switch

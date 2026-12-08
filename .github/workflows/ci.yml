@@ -26,13 +26,20 @@ jobs:
 
       - name: Validate Prometheus configs and rules
         run: |
-          docker run --rm --entrypoint promtool -v "$PWD:/work" -w /work prom/prometheus:v3.13.5 check config hub/prometheus/prometheus.yml
-          docker run --rm --entrypoint promtool -v "$PWD:/work" -w /work prom/prometheus:v3.13.5 check rules alerts/rules.yml
-          docker run --rm --entrypoint promtool -v "$PWD:/work" -w /work prom/prometheus:v3.13.5 test rules alerts/rules.test.yml
+          docker run --rm --entrypoint promtool -v "$PWD:/work" -w /work prom/prometheus:v3.13.5 check rules alerts/*.yml
+          docker run --rm --entrypoint promtool -v "$PWD:/work" -w /work prom/prometheus:v3.13.5 test rules tests/rules.test.yml
+          docker run --rm -v "$PWD:/work" -w /work victoriametrics/vmalert:v1.157.0 -dryRun -rule='alerts/*.yml' -datasource.url=http://x
 
       - name: Validate Alertmanager config
         run: |
-          docker run --rm --entrypoint amtool -v "$PWD:/work" -w /work prom/alertmanager:v0.34.2 check-config hub/alertmanager/alertmanager.yml
+          docker run --rm --entrypoint amtool -v "$PWD:/work" -w /work prom/alertmanager:v0.35.1 check-config hub/alertmanager/alertmanager.yml
+          docker run --rm --entrypoint amtool -v "$PWD:/work" -w /work prom/alertmanager:v0.35.1 config routes test --config.file=hub/alertmanager/alertmanager.yml --verify.receivers=slack-jammy-alerts-critical area=jetstream severity=critical
+          docker run --rm --entrypoint amtool -v "$PWD:/work" -w /work prom/alertmanager:v0.35.1 config routes test --config.file=hub/alertmanager/alertmanager.yml --verify.receivers=deadmans-switch alertname=Watchdog
+          docker run --rm --entrypoint amtool -v "$PWD:/work" -w /work prom/alertmanager:v0.35.1 config routes test --config.file=hub/alertmanager/alertmanager.yml --verify.receivers=slack-jammy-alerts test=task15 severity=warning area=db alertname=TEST_task15_x
+          docker run --rm --entrypoint amtool -v "$PWD:/work" -w /work prom/alertmanager:v0.35.1 config routes test --config.file=hub/alertmanager/alertmanager.yml --verify.receivers=slack-jammy-alerts test=task15 severity=warning area=jetstream alertname=TEST_task15_x
+          docker run --rm --entrypoint amtool -v "$PWD:/work" -w /work prom/alertmanager:v0.35.1 config routes test --config.file=hub/alertmanager/alertmanager.yml --verify.receivers=slack-jammy-alerts test=task15 severity=warning area=k8s alertname=TEST_task15_x
+          docker run --rm --entrypoint amtool -v "$PWD:/work" -w /work prom/alertmanager:v0.35.1 config routes test --config.file=hub/alertmanager/alertmanager.yml --verify.receivers=slack-jammy-alerts test=task15 severity=warning area=pipeline alertname=TEST_task15_x
+          docker run --rm --entrypoint amtool -v "$PWD:/work" -w /work prom/alertmanager:v0.35.1 config routes test --config.file=hub/alertmanager/alertmanager.yml --verify.receivers=slack-jammy-alerts-critical test=task15 severity=critical area=pipeline alertname=TEST_task15_x
 
       - name: Validate Docker Compose specification
         run: docker compose -f hub/compose.yaml config --quiet

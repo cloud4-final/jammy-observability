@@ -1,0 +1,109 @@
+# Hub vmagent (VictoriaMetrics v1.157.0) scrape config. Prometheus server removed 2026-11-26 (P4).
+# Targets: hub-local services (127.0.0.1), host node_exporter via file_sd (targets/nodes.yml: main/a1/a2 zone A, b1/b2 zone B),
+# blackbox ICMP probes. Site -> hub push and k3s live federation are blocked by Tailscale ACL (only obs->site :9100 is open).
+global:
+  scrape_interval: 15s
+
+scrape_configs:
+  - job_name: alertmanager
+    static_configs:
+      - targets:
+          - 127.0.0.1:9093
+        labels:
+          site: jammy-obs
+          layer: central-obs
+
+  - job_name: victorialogs
+    static_configs:
+      - targets: ["127.0.0.1:9428"]
+        labels:
+          site: jammy-obs
+          layer: central-obs
+
+  - job_name: tempo
+    static_configs:
+      - targets:
+          - 127.0.0.1:3200
+        labels:
+          site: jammy-obs
+          layer: central-obs
+
+  - job_name: grafana
+    static_configs:
+      - targets:
+          - 127.0.0.1:3000
+        labels:
+          site: jammy-obs
+          layer: central-obs
+
+  - job_name: node
+    static_configs:
+      - targets:
+          - 127.0.0.1:9100
+        labels:
+          site: jammy-obs
+          layer: central-obs
+    file_sd_configs:
+      - files:
+          - targets/nodes.yml
+
+  - job_name: blackbox_icmp
+    metrics_path: /probe
+    params:
+      module: [icmp]
+    file_sd_configs:
+      - files:
+          - targets/sites.yml
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - source_labels: [__param_target]
+        target_label: target_site
+      - target_label: __address__
+        replacement: 127.0.0.1:9115
+      - target_label: vantage
+        replacement: jammy-obs
+
+  - job_name: vmagent
+    static_configs:
+      - targets:
+          - 127.0.0.1:8429
+        labels:
+          site: jammy-obs
+          layer: central-obs
+
+  - job_name: vmalert
+    static_configs:
+      - targets:
+          - 127.0.0.1:8880
+        labels:
+          site: jammy-obs
+          layer: central-obs
+
+  - job_name: victoriametrics
+    static_configs:
+      - targets:
+          - 127.0.0.1:8428
+        labels:
+          site: jammy-obs
+          layer: central-obs
+
+  # P6: obs -> every Tailscale host ICMP path probe (labels: site, zone, hostname, path)
+  - job_name: blackbox_path
+    metrics_path: /probe
+    params:
+      module: [icmp]
+    file_sd_configs:
+      - files:
+          - targets/paths.yml
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: 127.0.0.1:9115
+      - target_label: vantage
+        replacement: jammy-obs
