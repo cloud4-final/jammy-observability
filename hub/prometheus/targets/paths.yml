@@ -1,11 +1,11 @@
 # P6 path probes (obs -> host over Tailscale). Used by vmagent job blackbox_path.
-- targets: ["jammy-main"]
+- targets: ["100.105.186.89"]
   labels: {site: jammy-main, zone: A, hostname: jammy-main, path: "obs->jammy-main", layer: host}
-- targets: ["jammy-a1"]
+- targets: ["100.79.12.79"]
   labels: {site: jammy-a1, zone: A, hostname: jammy-a1, path: "obs->jammy-a1", layer: host}
-- targets: ["jammy-a2"]
+- targets: ["100.111.251.123"]
   labels: {site: jammy-a2, zone: A, hostname: jammy-a2, path: "obs->jammy-a2", layer: host}
-- targets: ["jammy-b1"]
+- targets: ["100.75.178.67"]
   labels: {site: jammy-b1, zone: B, hostname: jammy-b1, path: "obs->jammy-b1", layer: host}
-- targets: ["jammy-b2"]
+- targets: ["100.66.19.28"]
   labels: {site: jammy-b2, zone: B, hostname: jammy-b2, path: "obs->jammy-b2", layer: host}

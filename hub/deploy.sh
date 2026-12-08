@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# WARNING: step 3 runs `rsync -a --delete` on hub/ and alerts/. Every file on the
+# WARNING: step 3 runs `rsync -rl --checksum --delete` on hub/ and alerts/. Every file on the
 # live host under stack/hub and stack/alerts that is NOT tracked in Git is deleted,
 # including *.bak* backups (e.g. alertmanager.yml.bak_task15, rules.yml.bak*) and
 # test rules such as alerts/zz-task15-test.yml.
@@ -13,8 +13,6 @@ Usage: deploy.sh [OPTIONS]
 
 Options:
   --host <hostname>       Target host DNS/IP (default: jammy-obs)
-  --demo                  Deploy demo backend services
-  --collector-src <path>  Path to collector source for local build
   --ssh-user <user>       SSH user for remote connection (default: yang or $SSH_USER)
   --check                 Show read-only rsync diffs for hub and alerts, then exit
   --print-plan            Print resolved deployment plan without connecting
@@ -23,8 +21,6 @@ EOF
 }
 
 HOST="jammy-obs"
-DEMO=false
-COLLECTOR_SRC=""
 SSH_USER="${SSH_USER:-yang}"
 PRINT_PLAN=false
 CHECK=false
@@ -38,19 +34,6 @@ while [[ $# -gt 0 ]]; do
         exit 2
       fi
       HOST="$2"
-      shift 2
-      ;;
-    --demo)
-      DEMO=true
-      shift
-      ;;
-    --collector-src)
-      if [[ $# -lt 2 ]]; then
-        echo "Error: --collector-src requires an argument" >&2
-        usage >&2
-        exit 2
-      fi
-      COLLECTOR_SRC="$2"
       shift 2
       ;;
     --ssh-user)
@@ -87,48 +70,19 @@ REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 REMOTE_USER="${SSH_USER}"
 REMOTE_TARGET="${REMOTE_USER}@${HOST}"
 STACK_ROOT="/opt/jammy-obs"
-DEPLOY_IMAGE=""
-
-if [[ "${DEMO}" == "true" ]]; then
-  if [[ -n "${COLLECTOR_SRC}" ]]; then
-    if [[ ! -d "${COLLECTOR_SRC}" ]]; then
-      echo "Error: Collector source directory does not exist: ${COLLECTOR_SRC}" >&2
-      exit 1
-    fi
-    COLLECTOR_SRC="$(cd "${COLLECTOR_SRC}" && pwd)"
-    DEPLOY_IMAGE="jammy-application:local"
-  elif [[ -n "${COLLECTOR_IMAGE:-}" ]]; then
-    DEPLOY_IMAGE="${COLLECTOR_IMAGE}"
-  elif [[ -d "${REPO_ROOT}/../jammy-application" ]]; then
-    COLLECTOR_SRC="$(cd "${REPO_ROOT}/../jammy-application" && pwd)"
-    DEPLOY_IMAGE="jammy-application:local"
-  else
-    echo "Error: Demo mode requires either --collector-src <path> (or default ${REPO_ROOT}/../jammy-application) or COLLECTOR_IMAGE environment variable." >&2
-    exit 1
-  fi
-
-  if [[ -n "${COLLECTOR_SRC}" ]]; then
-    echo "Using collector source: ${COLLECTOR_SRC} (deploy image: ${DEPLOY_IMAGE})"
-  else
-    echo "Using COLLECTOR_IMAGE: ${DEPLOY_IMAGE}"
-  fi
-fi
 
 if [[ "${PRINT_PLAN}" == "true" ]]; then
   echo "HOST=${HOST}"
   echo "SSH_USER=${SSH_USER}"
-  echo "DEMO=${DEMO}"
-  echo "COLLECTOR_SRC=${COLLECTOR_SRC}"
-  echo "DEPLOY_IMAGE=${DEPLOY_IMAGE}"
   exit 0
 fi
 
 if [[ "${CHECK}" == "true" ]]; then
   echo "=== Read-only diff: local hub stack -> ${REMOTE_TARGET}:${STACK_ROOT}/stack/hub ==="
-  rsync -a --delete --dry-run --itemize-changes \
+  rsync -rl --checksum --delete --exclude=/deploy.sh --dry-run --itemize-changes \
     "${REPO_ROOT}/hub/" "${REMOTE_TARGET}:${STACK_ROOT}/stack/hub/"
   echo "=== Read-only diff: local alerts -> ${REMOTE_TARGET}:${STACK_ROOT}/stack/alerts ==="
-  rsync -a --delete --dry-run --itemize-changes --exclude='*.test.yml' \
+  rsync -rl --checksum --delete --dry-run --itemize-changes --exclude='*.test.yml' \
     "${REPO_ROOT}/alerts/" "${REMOTE_TARGET}:${STACK_ROOT}/stack/alerts/"
   exit 0
 fi
@@ -187,86 +141,18 @@ EOF
 echo "=== [3/5] Synchronizing stack configs to ${HOST} ==="
 # DANGER: --delete removes every live file not tracked in Git (*.bak*, zz-*.yml test rules, ...).
 # Run `--check` first. Do not deploy during a live test window.
-rsync -a --delete "${REPO_ROOT}/hub/" "${REMOTE_TARGET}:${STACK_ROOT}/stack/hub/"
-rsync -a --delete --exclude='*.test.yml' "${REPO_ROOT}/alerts/" "${REMOTE_TARGET}:${STACK_ROOT}/stack/alerts/"
-
-if [[ "${DEMO}" == "true" ]]; then
-  echo "Demo mode requested: preparing demo secrets and backend image..."
-  ssh "${REMOTE_TARGET}" bash -s -- "${STACK_ROOT}" << 'EOF'
-set -euo pipefail
-target_root="$1"
-secrets_dir="${target_root}/secrets"
-if [[ ! -f "${secrets_dir}/demo_pg_password" ]]; then
-  openssl rand -base64 16 > "${secrets_dir}/demo_pg_password"
-fi
-chmod 600 "${secrets_dir}/demo_pg_password"
-mkdir -p "${target_root}/data/demo-postgres"
-EOF
-
-  if [[ -n "${COLLECTOR_SRC}" ]]; then
-    echo "Building collector image from source on ${HOST}..."
-    ssh "${REMOTE_TARGET}" bash -s -- "${STACK_ROOT}" << 'EOF'
-set -euo pipefail
-mkdir -p "$1/stack/collector-src"
-EOF
-    rsync -a --delete \
-      --exclude='.git' \
-      --exclude='__pycache__' \
-      --exclude='.pytest_cache' \
-      --exclude='.venv' \
-      "${COLLECTOR_SRC}/" "${REMOTE_TARGET}:${STACK_ROOT}/stack/collector-src/"
-    ssh "${REMOTE_TARGET}" bash -s -- "${STACK_ROOT}" << 'EOF'
-set -euo pipefail
-docker build -t jammy-application:local "$1/stack/collector-src"
-EOF
-  elif [[ -n "${DEPLOY_IMAGE}" ]]; then
-    echo "Pulling collector image on ${HOST}: ${DEPLOY_IMAGE}..."
-    ssh "${REMOTE_TARGET}" bash -s -- "${DEPLOY_IMAGE}" << 'EOF'
-set -euo pipefail
-docker pull "$1"
-EOF
-  fi
-
-  ssh "${REMOTE_TARGET}" bash -s -- "${STACK_ROOT}" << 'EOF'
-set -euo pipefail
-target_root="$1"
-cat << 'YAML' > "${target_root}/stack/hub/prometheus/targets/demo.yml"
-- targets:
-    - 127.0.0.1:8000
-  labels:
-    site: jammy-obs
-    layer: app
-    service: mobility-collector
-YAML
-EOF
-else
-  ssh "${REMOTE_TARGET}" bash -s -- "${STACK_ROOT}" << 'EOF'
-set -euo pipefail
-target_root="$1"
-echo '[]' > "${target_root}/stack/hub/prometheus/targets/demo.yml"
-cd "${target_root}/stack/hub"
-docker compose --profile demo stop
-docker compose --profile demo rm -f
-EOF
-fi
+# -rl --checksum (no -t/-p): files whose content matches live are left untouched (no mtime, mode or inode change).
+# deploy.sh itself is not part of the live stack.
+rsync -rl --checksum --delete --exclude=/deploy.sh "${REPO_ROOT}/hub/" "${REMOTE_TARGET}:${STACK_ROOT}/stack/hub/"
+rsync -rl --checksum --delete --exclude='*.test.yml' "${REPO_ROOT}/alerts/" "${REMOTE_TARGET}:${STACK_ROOT}/stack/alerts/"
 
 echo "=== [4/5] Deploying Docker Compose stack on ${HOST} ==="
-if [[ "${DEMO}" == "true" ]]; then
-  ssh "${REMOTE_TARGET}" bash -s -- "${STACK_ROOT}" "${DEPLOY_IMAGE}" << 'EOF'
-set -euo pipefail
-target_root="$1"
-collector_image="$2"
-cd "${target_root}/stack/hub"
-COLLECTOR_IMAGE="${collector_image}" docker compose --profile demo up -d --remove-orphans
-EOF
-else
-  ssh "${REMOTE_TARGET}" bash -s -- "${STACK_ROOT}" << 'EOF'
+ssh "${REMOTE_TARGET}" bash -s -- "${STACK_ROOT}" << 'EOF'
 set -euo pipefail
 target_root="$1"
 cd "${target_root}/stack/hub"
 docker compose -f compose.yaml up -d --remove-orphans
 EOF
-fi
 
 echo "=== Verifying Alertmanager can read the Slack webhook ==="
 # Checked inside the running container, so it uses the real Alertmanager uid, directory and file permissions.
@@ -280,9 +166,8 @@ DEADLINE=$((SECONDS + 120))
 ALL_HEALTHY=false
 
 while [[ ${SECONDS} -lt ${DEADLINE} ]]; do
-  if ssh "${REMOTE_TARGET}" bash -s -- "${DEMO}" << 'EOF'
+  if ssh "${REMOTE_TARGET}" bash -s << 'EOF'
 set -e
-demo_mode="$1"
 check_endpoint() {
   local url="$1"
   local code
@@ -299,11 +184,6 @@ check_endpoint "http://127.0.0.1:9093/-/ready" && \
 check_endpoint "http://127.0.0.1:3200/ready" && \
 check_endpoint "http://127.0.0.1:3000/api/health" && \
 check_endpoint "http://127.0.0.1:9115/-/healthy" || exit 1
-
-if [[ "${demo_mode}" == "true" ]]; then
-  check_endpoint "http://127.0.0.1:8000/healthz" && \
-  check_endpoint "http://127.0.0.1:8000/ready" || exit 1
-fi
 EOF
   then
     ALL_HEALTHY=true

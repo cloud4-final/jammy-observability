@@ -2,42 +2,24 @@
 set -euo pipefail
 
 GRAFANA_URL="${GRAFANA_URL:-http://127.0.0.1:3000}"
-PROMETHEUS_URL="${PROMETHEUS_URL:-http://127.0.0.1:9090}"
-LOKI_URL="${LOKI_URL:-http://127.0.0.1:3100}"
+PROMETHEUS_URL="${PROMETHEUS_URL:-http://127.0.0.1:8428}"
+VLOGS_URL="${VLOGS_URL:-http://127.0.0.1:9428}"
 SECRETS_DIR="${SECRETS_DIR:-/opt/jammy-obs/secrets}"
 ADMIN_USER="${ADMIN_USER:-admin}"
 ADMIN_PASSWORD="${ADMIN_PASSWORD:-}"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --grafana-url)
-      GRAFANA_URL="$2"
-      shift 2
-      ;;
-    --prometheus-url)
-      PROMETHEUS_URL="$2"
-      shift 2
-      ;;
-    --loki-url)
-      LOKI_URL="$2"
-      shift 2
-      ;;
-    --secrets-dir)
-      SECRETS_DIR="$2"
-      shift 2
-      ;;
-    --password)
-      ADMIN_PASSWORD="$2"
-      shift 2
-      ;;
+    --grafana-url) GRAFANA_URL="$2"; shift 2 ;;
+    --prometheus-url) PROMETHEUS_URL="$2"; shift 2 ;;
+    --vlogs-url) VLOGS_URL="$2"; shift 2 ;;
+    --secrets-dir) SECRETS_DIR="$2"; shift 2 ;;
+    --password) ADMIN_PASSWORD="$2"; shift 2 ;;
     -h|--help)
-      echo "Usage: $0 [--grafana-url <url>] [--prometheus-url <url>] [--loki-url <url>] [--secrets-dir <dir>] [--password <pass>]"
+      echo "Usage: $0 [--grafana-url <url>] [--prometheus-url <url>] [--vlogs-url <url>] [--secrets-dir <dir>] [--password <pass>]"
       exit 0
       ;;
-    *)
-      echo "Unknown option: $1" >&2
-      exit 1
-      ;;
+    *) echo "Unknown option: $1" >&2; exit 1 ;;
   esac
 done
 
@@ -51,181 +33,162 @@ if [[ -z "${ADMIN_PASSWORD}" ]]; then
   fi
 fi
 
-DASHBOARDS=("jammy-noc" "jammy-network" "jammy-vms" "jammy-app")
+python3 - "${GRAFANA_URL}" "${PROMETHEUS_URL}" "${VLOGS_URL}" "${ADMIN_USER}" "${ADMIN_PASSWORD}" <<'PY'
+import base64
+import datetime
+import json
+import re
+import sys
+import time
+import urllib.parse
+import urllib.request
 
-echo "=== Verifying 4 Live Dashboards via Grafana API ==="
+grafana_url, prom_url, vlogs_url, admin_user, admin_pass = sys.argv[1:6]
+auth = base64.b64encode(f"{admin_user}:{admin_pass}".encode()).decode()
 
-FAIL_COUNT=0
-for uid in "${DASHBOARDS[@]}"; do
-  url="${GRAFANA_URL}/api/dashboards/uid/${uid}"
-  resp=$(curl -s -f -u "${ADMIN_USER}:${ADMIN_PASSWORD}" "${url}" || echo "")
-  if [[ -z "${resp}" ]]; then
-    echo "ERROR: Failed to fetch dashboard UID: ${uid} from ${url}" >&2
-    FAIL_COUNT=$((FAIL_COUNT + 1))
-    continue
-  fi
+EXPECTED_UIDS = {
+    "jammy-fleet-overview",
+    "jammy-signal-traffic",
+    "jammy-signal-latency",
+    "jammy-signal-errors",
+    "jammy-signal-fleet-hosts",
+    "jammy-host-detail",
+    "jammy-k8s-node",
+    "jammy-service-detail",
+    "jammy-postgres",
+    "jammy-nats",
+    "jammy-network-paths",
+    "jammy-obs-hub",
+    "jammy-exp-compare",
+}
+LEGACY_UIDS = {
+    "jammy-noc", "jammy-app", "jammy-db", "jammy-network", "jammy-network-overview",
+    "jammy-vms", "platform-overview", "data-pipeline", "control-path",
+    "experiment-run", "experiment-lab", "sre-saturation", "topology-and-logs",
+}
+EXPECTED_FOLDERS = {
+    "01. Overview",
+    "02. By Signal",
+    "03. By Server & Service",
+    "04. Infrastructure",
+    "05. Experiments",
+}
 
-  # shellcheck disable=SC2016
-  if ! python3 -c '
-import sys, json, re, urllib.request, urllib.parse
+def gapi(path):
+    req = urllib.request.Request(f"{grafana_url}{path}", headers={"Authorization": f"Basic {auth}"})
+    with urllib.request.urlopen(req, timeout=10) as r:
+        return json.load(r)
 
-prom_url = sys.argv[1]
-loki_url = sys.argv[2]
-raw_json = sys.stdin.read()
+search = gapi("/api/search?type=dash-db")
+live_uids = {d["uid"] for d in search}
+live_folders = {f["title"] for f in gapi("/api/folders")}
 
-try:
-    payload = json.loads(raw_json)
-except Exception as e:
-    print(f"Error parsing dashboard json: {e}", file=sys.stderr)
-    sys.exit(1)
+errors = []
+if missing := sorted(EXPECTED_UIDS - live_uids):
+    errors.append(f"Missing dashboards: {missing}")
+if leftover := sorted(LEGACY_UIDS & live_uids):
+    errors.append(f"Legacy dashboards still present: {leftover}")
+if missing_folders := sorted(EXPECTED_FOLDERS - live_folders):
+    errors.append(f"Missing folders: {missing_folders}")
 
-dashboard = payload.get("dashboard", {})
-title = dashboard.get("title", "Untitled")
-uid = dashboard.get("uid", "")
-print(f"\n--- [{title}] (UID: {uid}) ---")
+def walk_panels(panels):
+    for p in panels:
+        yield p
+        if p.get("panels"):
+            yield from walk_panels(p["panels"])
 
-has_error = False
+now_ts = int(time.time())
 
-# 1. Verify template variables
-variables = dashboard.get("templating", {}).get("list", [])
-var_map = {}
-for v in variables:
-    v_name = v.get("name", "")
-    v_type = v.get("type", "")
-    current = v.get("current", {})
-    cur_val = current.get("value")
-    all_val = v.get("allValue") or ".*"
+for uid in sorted(EXPECTED_UIDS & live_uids):
+    payload = gapi(f"/api/dashboards/uid/{uid}")
+    d = payload["dashboard"]
+    print(f"\n--- [{d.get('title')}] (uid={uid}) ---")
+    # Resolve time window
+    t_cfg = d.get("time", {})
+    if t_cfg.get("from", "").startswith("2026-"):
+        start_ts = int(datetime.datetime.fromisoformat(t_cfg["from"].replace("Z", "+00:00")).timestamp())
+        end_ts = int(datetime.datetime.fromisoformat(t_cfg["to"].replace("Z", "+00:00")).timestamp())
+    else:
+        start_ts = now_ts - 3600
+        end_ts = now_ts
 
-    if cur_val in (None, ""):
-        print(f"  Variable ${v_name}: ERROR (current.value is empty)")
-        has_error = True
-        continue
+    def subst_vars(s):
+        for k, val in var_map.items():
+            s = s.replace("${" + k + ":regex}", val).replace("${" + k + "}", val).replace("$" + k, val)
+        return s
 
-    effective_val = all_val if cur_val == "$__all" else cur_val
-    var_map[f"${v_name}"] = effective_val
-
-    if v_type == "query":
-        q_raw = v.get("query", "")
-        q_str = q_raw.get("query", "") if isinstance(q_raw, dict) else str(q_raw)
-
-        if "=~\"\"" in q_str or "!~\"\"" in q_str or "=~\"\"" in str(v.get("definition", "")):
-            print(f"  Variable ${v_name} ({q_str}): ERROR (contains empty regex)")
-            has_error = True
+    var_map = {}
+    for v in d.get("templating", {}).get("list", []):
+        v_name = v["name"]
+        cur = v.get("current", {}).get("value")
+        if cur in (None, ""):
+            errors.append(f"{uid}: empty current.value for ${v_name}")
             continue
-
-        m = re.match(r"^label_values\((?:(.+),\s*)?([a-zA-Z_0-9]+)\)$", q_str.strip())
-        if m:
-            metric_selector, label_name = m.group(1), m.group(2)
-            if metric_selector:
-                for vk, vv in var_map.items():
-                    metric_selector = metric_selector.replace(vk, str(vv))
-                metric_selector = re.sub(r"\$[a-zA-Z_0-9]+", ".*", metric_selector)
-
-            params = {}
-            if metric_selector:
-                params["match[]"] = metric_selector
-            val_url = prom_url + f"/api/v1/label/{label_name}/values"
-            if params:
-                val_url += "?" + urllib.parse.urlencode(params)
-
-            try:
-                with urllib.request.urlopen(val_url, timeout=10) as r:
-                    res = json.loads(r.read()).get("data", [])
-                    cnt = len(res)
-                    if cnt > 0:
-                        print(f"  Variable ${v_name}: {cnt} values")
-                    else:
-                        print(f"  Variable ${v_name} ({q_str}): EMPTY (0 values returned)")
-                        has_error = True
-            except Exception as e:
-                print(f"  Variable ${v_name} ({q_str}): ERROR ({e})")
-                has_error = True
-
-panels = dashboard.get("panels", [])
-for p in panels:
-    p_type = p.get("type")
-    p_title = p.get("title") or "(no title)"
-    if p_type == "row":
-        continue
-    if p_type == "text":
-        print(f"  {p_title}: SKIPPED (text panel)")
-        continue
-    if p_type == "alertlist":
-        print(f"  {p_title}: SKIPPED (alertlist panel)")
-        continue
-
-    targets = p.get("targets", [])
-    if not targets:
-        print(f"  {p_title}: EMPTY (no targets)")
-        continue
-
-    for t in targets:
-        ref = t.get("refId", "A")
-        raw_expr = t.get("expr", "")
-        ds = t.get("datasource", {})
-        ds_uid = ds.get("uid") if isinstance(ds, dict) else ds
-        if not ds_uid:
-            p_ds = p.get("datasource", {})
-            ds_uid = p_ds.get("uid") if isinstance(p_ds, dict) else p_ds
-
-        target_label = p_title if len(targets) == 1 else f"{p_title} ({ref})"
-
-        if not raw_expr:
-            if ds_uid == "tempo":
-                print(f"  {target_label}: SKIPPED (tempo trace search)")
-            else:
-                print(f"  {target_label}: EMPTY (empty expression)")
-            continue
-
-        expr = raw_expr
-        for vk, vv in var_map.items():
-            expr = expr.replace(vk, str(vv))
-        expr = expr.replace("$site", ".*").replace("$domain", ".*")
-        expr = expr.replace("$__rate_interval", "2m").replace("$__interval", "2m").replace("$__range", "1h")
-
-        if ds_uid == "loki":
-            loki_expr = expr
-            if loki_expr == "{site=~\".*\"}":
-                loki_expr = "{site=~\".+\"}"
-            q_url = loki_url + "/loki/api/v1/query_range?" + urllib.parse.urlencode({"query": loki_expr, "limit": "5"})
-            try:
-                with urllib.request.urlopen(q_url, timeout=10) as r:
-                    res = json.loads(r.read()).get("data", {}).get("result", [])
-                    cnt = len(res)
-                    if cnt > 0:
-                        print(f"  {target_label}: {cnt} series")
-                    else:
-                        print(f"  {target_label}: EMPTY")
-            except Exception as e:
-                print(f"  {target_label}: ERROR ({e})")
-                has_error = True
-        elif ds_uid == "prometheus":
-            q_url = prom_url + "/api/v1/query?" + urllib.parse.urlencode({"query": expr})
-            try:
-                with urllib.request.urlopen(q_url, timeout=10) as r:
-                    res = json.loads(r.read()).get("data", {}).get("result", [])
-                    cnt = len(res)
-                    if cnt > 0:
-                        print(f"  {target_label}: {cnt} series")
-                    else:
-                        print(f"  {target_label}: EMPTY")
-            except Exception as e:
-                print(f"  {target_label}: ERROR ({e})")
-                has_error = True
+        if cur == "$__all":
+            var_map[v_name] = v.get("allValue") or ".*"
+        elif isinstance(cur, list):
+            var_map[v_name] = "|".join(str(x) for x in cur)
         else:
-            print(f"  {target_label}: SKIPPED (datasource: {ds_uid})")
+            var_map[v_name] = str(cur)
+        if v.get("type") == "query":
+            q_raw = v.get("query", "")
+            q_str = q_raw.get("query", "") if isinstance(q_raw, dict) else str(q_raw)
+            m = re.match(r"^label_values\((?:(.+),\s*)?([a-zA-Z_0-9]+)\)$", q_str.strip())
+            if m:
+                sel, lbl = m.group(1), m.group(2)
+                params = {"start": str(start_ts), "end": str(end_ts)}
+                if sel:
+                    params["match[]"] = subst_vars(sel)
+                url = f"{prom_url}/api/v1/label/{lbl}/values?" + urllib.parse.urlencode(params)
+                with urllib.request.urlopen(url, timeout=10) as r:
+                    vals = json.load(r).get("data", [])
+                print(f"  Variable ${v_name}: {len(vals)} values (default={var_map[v_name]})")
+                if not vals:
+                    errors.append(f"{uid}: variable ${v_name} returned 0 values")
 
-if has_error:
+    for panel in walk_panels(d.get("panels", [])):
+        ptype = panel.get("type")
+        ptitle = panel.get("title", "")
+        if ptype in ("row", "text", "alertlist"):
+            continue
+        total_series = 0
+        for t in panel.get("targets", []):
+            ds = t.get("datasource", panel.get("datasource", {}))
+            ds_uid = ds.get("uid") if isinstance(ds, dict) else ds
+            expr = subst_vars(t.get("expr", ""))
+            expr = expr.replace("$__rate_interval", "2m").replace("$__interval", "1m").replace("$__range", "1h")
+            if ds_uid == "victorialogs":
+                url = f"{vlogs_url}/select/logsql/query?" + urllib.parse.urlencode({"query": expr, "limit": "5"})
+                try:
+                    with urllib.request.urlopen(url, timeout=10) as r:
+                        lines = [ln for ln in r.read().decode("utf-8", "replace").splitlines() if ln.strip()]
+                    print(f"  {ptitle}: {len(lines)} log lines (VictoriaLogs OK)")
+                except Exception as ex:
+                    errors.append(f"{uid}/{ptitle}: VictoriaLogs error {ex}")
+            elif ds_uid in ("prometheus", "jammy-metrics"):
+                if ptype in ("timeseries", "state-timeline"):
+                    url = f"{prom_url}/api/v1/query_range?" + urllib.parse.urlencode(
+                        {"query": expr, "start": str(start_ts), "end": str(end_ts), "step": "60"}
+                    )
+                else:
+                    url = f"{prom_url}/api/v1/query?" + urllib.parse.urlencode({"query": expr, "time": str(end_ts)})
+                try:
+                    with urllib.request.urlopen(url, timeout=15) as r:
+                        res = json.load(r)["data"]["result"]
+                    total_series += len(res)
+                except Exception as ex:
+                    errors.append(f"{uid}/{ptitle} [{t.get('refId','A')}]: PromQL error {ex}")
+        if ptype in ("timeseries", "state-timeline"):
+            print(f"  {ptitle}: {total_series} series (range)")
+            if total_series > 8:
+                errors.append(f"{uid}/{ptitle}: {total_series} series exceeds max 8 cap")
+        elif ptype != "logs":
+            print(f"  {ptitle}: {total_series} series")
+
+if errors:
+    print("\nFAILURES:", file=sys.stderr)
+    for e in errors:
+        print(" -", e, file=sys.stderr)
     sys.exit(1)
-' "${PROMETHEUS_URL}" "${LOKI_URL}" <<< "${resp}"; then
-    FAIL_COUNT=$((FAIL_COUNT + 1))
-  fi
-
-done
-
-if [[ "${FAIL_COUNT}" -gt 0 ]]; then
-  echo -e "\n❌ Dashboard verification failed (${FAIL_COUNT} dashboards had errors)." >&2
-  exit 1
-fi
-
-echo -e "\n✅ All live dashboard panels verified."
+print("\nPASS: All 13 enterprise dashboards verified (0 errors, <=8 series/chart, 5 folders).")
+PY

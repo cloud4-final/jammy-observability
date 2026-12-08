@@ -97,7 +97,12 @@ def test_stateful_volumes():
 
 def test_internal_ports_loopback():
     assert HUB_DIR.exists(), f"Hub directory not found at {HUB_DIR}"
-    files_to_check = list(HUB_DIR.rglob("*.yaml")) + list(HUB_DIR.rglob("*.yml"))
+    # prometheus/targets lists remote scrape targets (Tailscale IP:port), not hub listeners.
+    files_to_check = [
+        f
+        for f in list(HUB_DIR.rglob("*.yaml")) + list(HUB_DIR.rglob("*.yml"))
+        if "targets" not in f.parts
+    ]
     assert len(files_to_check) > 0, "No yaml files found in hub dir"
 
     full_text = "\n".join(f.read_text(encoding="utf-8") for f in files_to_check)
@@ -122,7 +127,7 @@ def test_internal_ports_loopback():
 
     full_text = "\n".join(f.read_text(encoding="utf-8") for f in files_to_check)
     assert "127.0.0.1:9428" in full_text
-    assert "jammy-obs:9428" in full_text
+    assert "100.81.193.75:9428" in full_text  # jammy-obs Tailscale IP
 
 
 def test_no_ip_literals():
@@ -136,8 +141,9 @@ def test_no_ip_literals():
     ]
     assert len(files_to_check) > 0, "No files found to inspect in hub dir"
 
+    # Tailscale addresses (100.64.0.0/10) are the intended scrape targets; any other literal is not.
     ipv4_pattern = re.compile(
-        r"\b(?!127\.0\.0\.1\b|0\.0\.0\.0\b)(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})\b"
+        r"\b(?!127\.0\.0\.1\b|0\.0\.0\.0\b|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3}\b)(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})\b"
     )
     for f in files_to_check:
         text = f.read_text(encoding="utf-8")

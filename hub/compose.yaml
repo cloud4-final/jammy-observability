@@ -73,7 +73,7 @@ services:
     user: "${OBS_UID:-1000}:${OBS_GID:-1000}"
     command:
       - -httpListenAddr=127.0.0.1:9428
-      - -httpListenAddr=jammy-obs:9428
+      - -httpListenAddr=100.81.193.75:9428
       - -storageDataPath=/victoria-logs-data
       - -retentionPeriod=30d
     volumes:

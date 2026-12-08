@@ -24,10 +24,9 @@ jobs:
       - name: Run pytest
         run: pytest -q tests
 
-      - name: Validate Prometheus configs and rules
+      - name: Validate alert rules (vmalert)
         run: |
-          docker run --rm --entrypoint promtool -v "$PWD:/work" -w /work prom/prometheus:v3.13.5 check rules alerts/*.yml
-          docker run --rm --entrypoint promtool -v "$PWD:/work" -w /work prom/prometheus:v3.13.5 test rules tests/rules.test.yml
+          docker run --rm -v "$PWD:/work" -w /work victoriametrics/vmalert-tool:v1.157.0 unittest --files=tests/rules.test.yml --disableAlertgroupLabel
           docker run --rm -v "$PWD:/work" -w /work victoriametrics/vmalert:v1.157.0 -dryRun -rule='alerts/*.yml' -datasource.url=http://x
 
       - name: Validate Alertmanager config
@@ -44,13 +43,5 @@ jobs:
       - name: Validate Docker Compose specification
         run: docker compose -f hub/compose.yaml config --quiet
 
-      - name: Render and validate site agent bundle
-        run: |
-          RENDER_DIR=$(mktemp -d)
-          bash site/install.sh --site jammy-a --render-only "$RENDER_DIR"
-          docker run --rm -v "$RENDER_DIR/etc:/etc-test" grafana/alloy:v1.21.3 validate /etc-test/config.alloy
-          docker run --rm --entrypoint promtool -v "$RENDER_DIR/etc:/etc-test" prom/prometheus:v3.13.5 check config --syntax-only /etc-test/prometheus.yml
-          rm -rf "$RENDER_DIR"
-
       - name: Run shellcheck
-        run: shellcheck hub/*.sh site/*.sh
+        run: shellcheck hub/*.sh

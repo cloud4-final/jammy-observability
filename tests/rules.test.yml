@@ -526,7 +526,7 @@ tests:
       - series: 'kube_node_status_condition{site="jammy-a",node="cp-a2",condition="Ready",status="true"}'
         values: '1+0x8'
     alert_rule_test:
-      - eval_time: 1m
+      - eval_time: 1m30s
         alertname: JetStreamNodesDegraded
         exp_alerts:
           - exp_labels: {severity: warning, area: jetstream, site: jammy-b}
@@ -536,7 +536,7 @@ tests:
       - eval_time: 0m
         alertname: JetStreamQuorumLost
         exp_alerts: []
-      - eval_time: 30s
+      - eval_time: 1m
         alertname: JetStreamQuorumLost
         exp_alerts:
           - exp_labels: {severity: critical, area: jetstream, site: jammy-b}
@@ -572,7 +572,7 @@ tests:
       - eval_time: 2m
         alertname: ClusterMetricsMissing
         exp_alerts: []
-      - eval_time: 3m
+      - eval_time: 3m30s
         alertname: ClusterMetricsMissing
         exp_alerts:
           - exp_labels: {severity: critical, area: pipeline, site: jammy-b, job: kube-state-metrics, target: kube-state-metrics}
@@ -926,7 +926,7 @@ tests:
       - eval_time: 4m
         alertname: PathProbeDown
         exp_alerts: []
-      - eval_time: 5m
+      - eval_time: 5m30s
         alertname: PathProbeDown
         exp_alerts:
           - exp_labels: {severity: warning, site: jammy-b2, hostname: jammy-b2, path: 'obs->jammy-b2', cluster_site: jammy-b}
