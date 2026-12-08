@@ -143,8 +143,33 @@ echo "=== [3/5] Synchronizing stack configs to ${HOST} ==="
 # Run `--check` first. Do not deploy during a live test window.
 # -rl --checksum (no -t/-p): files whose content matches live are left untouched (no mtime, mode or inode change).
 # deploy.sh itself is not part of the live stack.
-rsync -rl --checksum --delete --exclude=/deploy.sh "${REPO_ROOT}/hub/" "${REMOTE_TARGET}:${STACK_ROOT}/stack/hub/"
-rsync -rl --checksum --delete --exclude='*.test.yml' "${REPO_ROOT}/alerts/" "${REMOTE_TARGET}:${STACK_ROOT}/stack/alerts/"
+hub_changes="$(rsync -rl --checksum --delete --exclude=/deploy.sh --itemize-changes "${REPO_ROOT}/hub/" "${REMOTE_TARGET}:${STACK_ROOT}/stack/hub/")"
+alert_changes="$(rsync -rl --checksum --delete --exclude='*.test.yml' --itemize-changes "${REPO_ROOT}/alerts/" "${REMOTE_TARGET}:${STACK_ROOT}/stack/alerts/")"
+[[ -n "${hub_changes}${alert_changes}" ]] && printf '%s\n' "${hub_changes}" "${alert_changes}" | sed '/^$/d'
+
+# `compose up -d` recreates only services whose compose definition changed. Mounted config
+# files are not part of that, so restart the services whose config files changed.
+restart_services=()
+add_restart() {
+  local svc
+  for svc in ${restart_services[@]+"${restart_services[@]}"}; do [[ "${svc}" == "$1" ]] && return 0; done
+  restart_services+=("$1")
+}
+[[ -n "${alert_changes}" ]] && add_restart vmalert
+while IFS= read -r line; do
+  [[ -z "${line}" ]] && continue
+  # Itemized line: "<flags> <path>" (flag width differs between rsync versions; "*deleting" pads with spaces).
+  path="${line#* }"
+  path="${path#"${path%%[! ]*}"}"
+  case "${path}" in
+    vmagent/*|prometheus/targets/*) add_restart vmagent ;;
+    alertmanager/*) add_restart alertmanager ;;
+    blackbox/*) add_restart blackbox ;;
+    demo/*) add_restart alloy ;;
+    tempo/*) add_restart tempo ;;
+    grafana/provisioning/*) add_restart grafana ;;
+  esac
+done <<< "${hub_changes}"
 
 echo "=== [4/5] Deploying Docker Compose stack on ${HOST} ==="
 ssh "${REMOTE_TARGET}" bash -s -- "${STACK_ROOT}" << 'EOF'
@@ -153,6 +178,16 @@ target_root="$1"
 cd "${target_root}/stack/hub"
 docker compose -f compose.yaml up -d --remove-orphans
 EOF
+if [[ ${#restart_services[@]} -gt 0 ]]; then
+  echo "Restarting services with changed config files: ${restart_services[*]}"
+  ssh "${REMOTE_TARGET}" bash -s -- "${STACK_ROOT}" "${restart_services[@]}" << 'EOF'
+set -euo pipefail
+target_root="$1"
+shift
+cd "${target_root}/stack/hub"
+docker compose -f compose.yaml restart "$@"
+EOF
+fi
 
 echo "=== Verifying Alertmanager can read the Slack webhook ==="
 # Checked inside the running container, so it uses the real Alertmanager uid, directory and file permissions.
