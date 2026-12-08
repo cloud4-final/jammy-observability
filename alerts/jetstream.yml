@@ -51,6 +51,16 @@ groups:
         annotations:
           summary: "JetStream consumer lag rising / {{ $labels.site }} {{ $labels.stream_name }}/{{ $labels.consumer_name }}"
           description: "Pending messages exceed 1000 and are rising."
+      - alert: JetStreamConsumerStalled
+        expr: |
+          max by (site, stream_name, consumer_name) (jetstream_consumer_num_pending) > 0
+          and
+          max by (site, stream_name, consumer_name) (increase(jetstream_consumer_ack_floor_consumer_seq[5m])) == 0
+        for: 5m
+        labels: {severity: warning, area: jetstream}
+        annotations:
+          summary: "JetStream consumer stalled / {{ $labels.site }} {{ $labels.stream_name }}/{{ $labels.consumer_name }}"
+          description: "Consumer has pending messages but ack_floor_consumer_seq has not advanced for 5 minutes."
       - alert: JetStreamStorageHigh
         expr: max by (site, nats_server) (gnatsd_varz_jetstream_stats_storage) / max by (site, nats_server) (jetstream_server_max_storage) >= 0.8
         for: 5m
@@ -69,6 +79,71 @@ groups:
           summary: "JetStream raw backlog ≥ 3 GiB / {{ $labels.site }} {{ $labels.stream_name }}"
           description: "Retained stream bytes have reached 3 GiB. Check durable consumer ACK progress and time to the 6 GiB limit."
           runbook_url: "https://github.com/cloud4-final/jammy-observability/blob/main/docs/runbooks/JetStreamRawBacklogHigh.md"
+      - alert: JetStreamRawBacklogHigh
+        expr: |
+          max by (site, stream_name) (jetstream_stream_total_bytes{stream_name=~"raw-a.*"})
+          /
+          max by (site, stream_name) (jetstream_stream_limit_bytes{stream_name=~"raw-a.*"}) >= 0.8
+        for: 30s
+        labels: {severity: critical, area: jetstream}
+        annotations:
+          summary: "JetStream raw backlog ≥ 80% / {{ $labels.site }} {{ $labels.stream_name }}"
+          description: "Retained stream bytes have reached 80% of the stream limit (DiscardOld risk)."
+          runbook_url: "https://github.com/cloud4-final/jammy-observability/blob/main/docs/runbooks/JetStreamRawBacklogHigh.md"
+      - alert: JetStreamStreamStorageHigh
+        expr: |
+          max by (site, stream_name) (jetstream_stream_total_bytes)
+          /
+          (max by (site, stream_name) (jetstream_stream_limit_bytes) > 0) >= 0.8
+        for: 5m
+        labels: {severity: warning, area: jetstream}
+        annotations:
+          summary: "JetStream stream storage ≥ 80% / {{ $labels.site }} {{ $labels.stream_name }}"
+          description: "Stream storage usage is at or above 80% of stream limit."
+      - alert: JetStreamQuarantineNotEmpty
+        expr: max by (site, stream_name) (jetstream_stream_total_messages{stream_name=~"quarantine.*"}) > 0
+        for: 1m
+        labels: {severity: warning, area: jetstream}
+        annotations:
+          summary: "JetStream quarantine stream not empty / {{ $labels.site }} {{ $labels.stream_name }}"
+          description: "Quarantine stream has retained messages."
+      - alert: JetStreamLeafnodeDisconnected
+        expr: gnatsd_varz_leafnodes{nats_server="js-b1"} == 0
+        for: 2m
+        labels: {severity: critical, area: jetstream}
+        annotations:
+          summary: "JetStream leafnode disconnected / {{ $labels.site }} {{ $labels.nats_server }}"
+          description: "js-b1 has 0 active leafnode connections for 2 minutes."
+      - alert: JetStreamSourceStalled
+        expr: max by (site, stream_name) (jetstream_stream_source_active_duration_ns) / 1e9 > 60
+        for: 2m
+        labels: {severity: warning, area: jetstream}
+        annotations:
+          summary: "JetStream stream source stalled / {{ $labels.site }} {{ $labels.stream_name }}"
+          description: "Stream source active duration exceeds 60s for 2 minutes."
+      - alert: JetStreamSourceLagHigh
+        expr: max by (site, stream_name) (jetstream_stream_source_lag) > 1000
+        for: 5m
+        labels: {severity: warning, area: jetstream}
+        annotations:
+          summary: "JetStream stream source lag high / {{ $labels.site }} {{ $labels.stream_name }}"
+          description: "Stream source lag exceeds 1000 messages for 5 minutes."
+      - alert: NatsMemoryHigh
+        expr: |
+          (gnatsd_varz_mem{nats_server="js-main"} > 0.8 * 10752 * 1048576)
+          or
+          (gnatsd_varz_mem{nats_server=~"js-a1|js-a2"} > 0.8 * 7 * 1073741824)
+        for: 5m
+        labels: {severity: warning, area: jetstream}
+        annotations:
+          summary: "NATS memory usage > 80% / {{ $labels.site }} {{ $labels.nats_server }}"
+          description: "NATS server process memory exceeds 80% of configured MemoryMax."
+      - alert: NatsSlowConsumers
+        expr: sum by (site, nats_server) (gnatsd_varz_slow_consumers - (gnatsd_varz_slow_consumers offset 10m)) > 0
+        labels: {severity: warning, area: jetstream}
+        annotations:
+          summary: "NATS slow consumers detected / {{ $labels.site }} {{ $labels.nats_server }}"
+          description: "NATS slow consumer count increased in the last 10 minutes."
       - alert: JetStreamRawMetricsMissing
         expr: |
           absent_over_time(jetstream_stream_total_bytes{site="jammy-a",stream_name="raw-a1",nats_server=~"js-main|js-a1|js-a2"}[90s])

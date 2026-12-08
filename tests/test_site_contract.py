@@ -16,8 +16,12 @@ def _rules():
                     name = rule["alert"]
                     counts[name] = counts.get(name, 0) + 1
                     found[name] = rule
-    # DataVmDiskLow intentionally has warning and critical thresholds.
-    assert {name for name, count in counts.items() if count > 1} <= {"DataVmDiskLow"}
+    # DataVmDiskLow, JetStreamRawBacklogHigh, and K3sCertificateExpiringSoon intentionally have warning and critical thresholds.
+    assert {name for name, count in counts.items() if count > 1} <= {
+        "DataVmDiskLow",
+        "JetStreamRawBacklogHigh",
+        "K3sCertificateExpiringSoon",
+    }
     return found
 
 

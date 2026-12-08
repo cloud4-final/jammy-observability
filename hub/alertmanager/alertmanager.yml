@@ -72,6 +72,21 @@ inhibit_rules:
       - alertname !~ "SiteNetworkPartition|SiteProbeDown"
     equal:
       - site
+  # Host-level down (with cluster_site label) suppresses cluster-level alerts of that cluster site.
+  - source_matchers:
+      - alertname =~ "SiteNetworkPartition|SiteProbeDown"
+      - cluster_site = jammy-a
+    target_matchers:
+      - severity =~ "warning|critical"
+      - alertname !~ "SiteNetworkPartition|SiteProbeDown"
+      - site = jammy-a
+  - source_matchers:
+      - alertname =~ "SiteNetworkPartition|SiteProbeDown"
+      - cluster_site = jammy-b
+    target_matchers:
+      - severity =~ "warning|critical"
+      - alertname !~ "SiteNetworkPartition|SiteProbeDown"
+      - site = jammy-b
   # P6 (b): critical suppresses warning for the same alert and instance at the same site.
   - source_matchers:
       - severity = critical
@@ -116,7 +131,7 @@ inhibit_rules:
       - alertname = DataVmDiskLow
     equal:
       - site
-  # Critical disk alert replaces the warning one.
+  # Critical disk / backlog / cert alerts replace the warning ones.
   - source_matchers:
       - alertname = DataVmDiskLow
       - severity = critical
@@ -125,6 +140,24 @@ inhibit_rules:
       - severity = warning
     equal:
       - site
+  - source_matchers:
+      - alertname = JetStreamRawBacklogHigh
+      - severity = critical
+    target_matchers:
+      - alertname = JetStreamRawBacklogHigh
+      - severity = warning
+    equal:
+      - site
+      - stream_name
+  - source_matchers:
+      - alertname = K3sCertificateExpiringSoon
+      - severity = critical
+    target_matchers:
+      - alertname = K3sCertificateExpiringSoon
+      - severity = warning
+    equal:
+      - site
+      - node
 
 receivers:
   # Slack workspace teamjammyjammy, channel #jammy-alerts (channel is bound to the webhook).

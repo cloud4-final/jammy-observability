@@ -35,7 +35,7 @@ groups:
           summary: "Scrape samples stale / {{ $labels.job }} {{ $labels.target }} ({{ $labels.site }})"
           description: "No fresh sample has arrived for this expected target within 90 seconds."
       - alert: ClusterTargetDown
-        expr: up == 0
+        expr: up{job=~"nats|postgres|kube-state-metrics|kubelet"} == 0
         for: 2m
         labels: {severity: critical, area: pipeline}
         annotations:
@@ -85,9 +85,51 @@ groups:
           summary: "Node NotReady / {{ $labels.site }} {{ $labels.node }}"
           description: "Node has not been Ready for over two minutes."
       - alert: ControlPlaneNodeDown
-        expr: task15_expected_control_plane_node unless on (site, node) kube_node_status_condition{condition="Ready", status="true"}
+        expr: task15_expected_control_plane_node unless on (site, node) (kube_node_status_condition{condition="Ready", status="true"} == 1)
         for: 1m
         labels: {severity: critical, area: k8s}
         annotations:
           summary: "Control plane node missing / {{ $labels.site }} {{ $labels.node }}"
           description: "An expected control-plane node has no Ready metric."
+      - alert: NodePressure
+        expr: kube_node_status_condition{condition=~"DiskPressure|MemoryPressure|PIDPressure",status="true"} == 1
+        for: 5m
+        labels: {severity: warning, area: k8s}
+        annotations:
+          summary: "Node pressure {{ $labels.condition }} / {{ $labels.site }} {{ $labels.node }}"
+          description: "Kubernetes node reports {{ $labels.condition }}=true for 5 minutes."
+      - alert: K8sNodeFilesystemHigh
+        expr: max by (site, node) (container_fs_usage_bytes{id="/"} / container_fs_limit_bytes{id="/"}) > 0.8
+        for: 10m
+        labels: {severity: warning, area: k8s}
+        annotations:
+          summary: "Node root filesystem > 80% / {{ $labels.site }} {{ $labels.node }}"
+          description: "Container root filesystem usage on {{ $labels.node }} exceeds 80% for 10 minutes."
+      - alert: K8sNodeMemoryHigh
+        expr: max by (site, node) (container_memory_working_set_bytes{id="/"} / container_spec_memory_limit_bytes{id="/"}) > 0.9
+        for: 10m
+        labels: {severity: warning, area: k8s}
+        annotations:
+          summary: "Node memory > 90% / {{ $labels.site }} {{ $labels.node }}"
+          description: "Node working set memory on {{ $labels.node }} exceeds 90% of limit for 10 minutes."
+      - alert: K8sPvcSpaceLow
+        expr: max by (site, namespace, persistentvolumeclaim) (kubelet_volume_stats_available_bytes{namespace!="airflow-test"} / kubelet_volume_stats_capacity_bytes{namespace!="airflow-test"}) < 0.2
+        for: 10m
+        labels: {severity: warning, area: k8s}
+        annotations:
+          summary: "PVC available space < 20% / {{ $labels.site }} {{ $labels.namespace }}/{{ $labels.persistentvolumeclaim }}"
+          description: "PVC available space is below 20% for 10 minutes."
+      - alert: K3sCertificateExpiringSoon
+        expr: min by (site, node) (k3s_certificate_expiration_seconds) / 86400 < 90
+        for: 1h
+        labels: {severity: warning, area: k8s}
+        annotations:
+          summary: "k3s certificate expiring < 90d / {{ $labels.site }} {{ $labels.node }}"
+          description: "k3s certificate on {{ $labels.node }} expires in less than 90 days."
+      - alert: K3sCertificateExpiringSoon
+        expr: min by (site, node) (k3s_certificate_expiration_seconds) / 86400 < 30
+        for: 1h
+        labels: {severity: critical, area: k8s}
+        annotations:
+          summary: "k3s certificate expiring < 30d / {{ $labels.site }} {{ $labels.node }}"
+          description: "k3s certificate on {{ $labels.node }} expires in less than 30 days."
