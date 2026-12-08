@@ -16,8 +16,9 @@ def _rules():
                     name = rule["alert"]
                     counts[name] = counts.get(name, 0) + 1
                     found[name] = rule
-    # DataVmDiskLow, JetStreamRawBacklogHigh, and K3sCertificateExpiringSoon intentionally have warning and critical thresholds.
+    # These alerts intentionally share a name across warning and critical rules.
     assert {name for name, count in counts.items() if count > 1} <= {
+        "ArchiverSecondaryBacklogHigh",
         "DataVmDiskLow",
         "JetStreamRawBacklogHigh",
         "K3sCertificateExpiringSoon",

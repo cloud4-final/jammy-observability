@@ -14,6 +14,37 @@ groups:
         annotations:
           summary: "Archiver retries occurring / {{ $labels.site }}"
           description: "Archiver has been retrying file uploads for 3 minutes."
+      - alert: ArchiverSecondaryBacklogHigh
+        expr: |
+          (max by (site) (jammy_archiver_secondary_oldest_age_seconds) > 900)
+          and
+          (max by (site) (jammy_archiver_secondary_oldest_age_seconds) <= 7200)
+        for: 10m
+        labels: {severity: warning, area: pipeline}
+        annotations:
+          summary: "Archiver secondary backlog is aging / {{ $labels.site }}"
+          description: "The oldest secondary archive upload has been over 15 minutes old for 10 minutes."
+      - alert: ArchiverSecondaryBacklogHigh
+        expr: max by (site) (jammy_archiver_secondary_oldest_age_seconds) > 7200
+        labels: {severity: critical, area: pipeline}
+        annotations:
+          summary: "Archiver secondary backlog is aging / {{ $labels.site }}"
+          description: "The oldest secondary archive upload is over 2 hours old."
+      - alert: ArchiverSecondaryFailures
+        expr: sum by (site) (increase(jammy_archiver_secondary_uploads_total{result="failed"}[15m])) > 0
+        labels: {severity: critical, area: pipeline}
+        annotations:
+          summary: "Archiver secondary uploads failed / {{ $labels.site }}"
+          description: "At least one permanent secondary archive upload failure occurred in the last 15 minutes."
+      - alert: ArchiverSecondaryStreamFull
+        expr: |
+          max by (site, stream_name) (jammy_archiver_secondary_backlog_bytes)
+          /
+          (max by (site, stream_name) (jetstream_stream_limit_bytes) > 0) >= 0.8
+        labels: {severity: warning, area: pipeline}
+        annotations:
+          summary: "Archiver secondary stream is near capacity / {{ $labels.site }} {{ $labels.stream_name }}"
+          description: "The secondary archive stream has reached at least 80% of its JetStream byte limit."
       - alert: ProcessorLagHigh
         expr: max by (site) (jammy_processor_lag_seconds) > 60
         for: 5m

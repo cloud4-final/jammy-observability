@@ -4,6 +4,85 @@ rule_files:
 evaluation_interval: 30s
 
 tests:
+  # Dual write: missing metrics keep the rules inactive, even if JetStream has a limit.
+  - interval: 30s
+    input_series:
+      - series: 'jetstream_stream_limit_bytes{site="jammy-a",stream_name="archive-secondary-jammy-a"}'
+        values: '1000+0x40'
+    alert_rule_test:
+      - {eval_time: 20m, alertname: ArchiverSecondaryBacklogHigh, exp_alerts: []}
+      - {eval_time: 20m, alertname: ArchiverSecondaryFailures, exp_alerts: []}
+      - {eval_time: 20m, alertname: ArchiverSecondaryStreamFull, exp_alerts: []}
+
+  - interval: 30s
+    input_series:
+      - series: 'jammy_archiver_secondary_oldest_age_seconds{site="jammy-a",instance="archiver-a1"}'
+        values: '901+0x20 7201'
+      - series: 'jammy_archiver_secondary_oldest_age_seconds{site="jammy-a",instance="archiver-a2"}'
+        values: '900+0x21'
+      - series: 'jammy_archiver_secondary_oldest_age_seconds{site="jammy-b"}'
+        values: '900+0x21'
+    alert_rule_test:
+      - {eval_time: 9m30s, alertname: ArchiverSecondaryBacklogHigh, exp_alerts: []}
+      - eval_time: 10m
+        alertname: ArchiverSecondaryBacklogHigh
+        exp_alerts:
+          - exp_labels: {severity: warning, area: pipeline, site: jammy-a}
+            exp_annotations:
+              summary: "Archiver secondary backlog is aging / jammy-a"
+              description: "The oldest secondary archive upload has been over 15 minutes old for 10 minutes."
+      - eval_time: 10m30s
+        alertname: ArchiverSecondaryBacklogHigh
+        exp_alerts:
+          - exp_labels: {severity: critical, area: pipeline, site: jammy-a}
+            exp_annotations:
+              summary: "Archiver secondary backlog is aging / jammy-a"
+              description: "The oldest secondary archive upload is over 2 hours old."
+
+  - interval: 30s
+    input_series:
+      - series: 'jammy_archiver_secondary_uploads_total{site="jammy-a",result="failed"}'
+        values: '0 1+0x40'
+      - series: 'jammy_archiver_secondary_uploads_total{site="jammy-b",result="retry"}'
+        values: '0+1x41'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: ArchiverSecondaryFailures
+        exp_alerts:
+          - exp_labels: {severity: critical, area: pipeline, site: jammy-a}
+            exp_annotations:
+              summary: "Archiver secondary uploads failed / jammy-a"
+              description: "At least one permanent secondary archive upload failure occurred in the last 15 minutes."
+      - {eval_time: 20m, alertname: ArchiverSecondaryFailures, exp_alerts: []}
+
+  - interval: 30s
+    input_series:
+      - series: 'jammy_archiver_secondary_backlog_bytes{site="jammy-a",stream_name="custom-secondary",instance="a1"}'
+        values: '799 800'
+      - series: 'jammy_archiver_secondary_backlog_bytes{site="jammy-a",stream_name="custom-secondary",instance="a2"}'
+        values: '799 799'
+      - series: 'jetstream_stream_limit_bytes{site="jammy-a",stream_name="custom-secondary",nats_server="js-a1"}'
+        values: '1000 1000'
+      - series: 'jetstream_stream_limit_bytes{site="jammy-a",stream_name="custom-secondary",nats_server="js-a2"}'
+        values: '1000 1000'
+      - series: 'jammy_archiver_secondary_backlog_bytes{site="jammy-b",stream_name="custom-secondary"}'
+        values: '900 900'
+      - series: 'jetstream_stream_limit_bytes{site="jammy-b",stream_name="custom-secondary"}'
+        values: '0 -1'
+      - series: 'jammy_archiver_secondary_backlog_bytes{site="jammy-c",stream_name="custom-secondary"}'
+        values: '900 900'
+      - series: 'jetstream_stream_limit_bytes{site="jammy-c",stream_name="other-stream"}'
+        values: '1000 1000'
+    alert_rule_test:
+      - {eval_time: 0m, alertname: ArchiverSecondaryStreamFull, exp_alerts: []}
+      - eval_time: 30s
+        alertname: ArchiverSecondaryStreamFull
+        exp_alerts:
+          - exp_labels: {severity: warning, area: pipeline, site: jammy-a, stream_name: custom-secondary}
+            exp_annotations:
+              summary: "Archiver secondary stream is near capacity / jammy-a custom-secondary"
+              description: "The secondary archive stream has reached at least 80% of its JetStream byte limit."
+
   # Test Case (a): up{site="jammy-b"} disappears after 15 minutes -> SiteTelemetryMissing fires and stays firing
   - interval: 1m
     input_series:
