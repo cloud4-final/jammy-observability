@@ -207,15 +207,29 @@ def test_alertmanager_area_routes_and_deadman_webhook():
     watchdog = next(route for route in routes if "alertname = Watchdog" in route.get("matchers", []))
     area_route = next(route for route in routes if any("area =~" in matcher for matcher in route.get("matchers", [])))
     assert routes.index(watchdog) < routes.index(area_route)
-    assert area_route["group_by"] == ["alertname", "area", "namespace"]
+    assert watchdog["receiver"] == "deadmans-switch"
+    assert watchdog["group_wait"] == "0s"
+    assert watchdog["group_interval"] == "1m"
+    assert watchdog["repeat_interval"] == "5m"
+    assert watchdog.get("continue", False) is False
+    assert area_route["group_by"] == ["alertname", "area", "namespace", "site"]
     children = {child["matchers"][0]: child["receiver"] for child in area_route["routes"]}
+    backlog_route = next(child for child in area_route["routes"] if child["matchers"] == ["alertname = JetStreamRawBacklogHigh"])
+    assert backlog_route["group_by"] == ["alertname", "area", "site", "stream_name"]
+    assert backlog_route["group_wait"] == "0s"
     assert children == {
+        "alertname = JetStreamRawBacklogHigh": "slack-jammy-alerts",
+        "alertname = JetStreamRawMetricsMissing": "slack-jammy-alerts",
         "severity = critical": "slack-jammy-alerts-critical",
         "severity = warning": "slack-jammy-alerts",
     }
     deadman = next(receiver for receiver in am_cfg["receivers"] if receiver["name"] == "deadmans-switch")
     assert deadman["webhook_configs"] == [{
-        "url_file": "/etc/alertmanager/secrets/deadman_ping_url",
+        "url_file": "/etc/alertmanager/secrets/aws_watchdog_url",
+        "http_config": {"authorization": {
+            "type": "Bearer",
+            "credentials_file": "/etc/alertmanager/secrets/aws_watchdog_token",
+        }},
         "send_resolved": False,
         "max_alerts": 1,
     }]
@@ -243,3 +257,19 @@ def test_deploy_checks_webhook_from_inside_alertmanager():
     script = (Path(__file__).resolve().parents[1] / "hub" / "deploy.sh").read_text(encoding="utf-8")
     assert "docker exec jammy-obs-alertmanager" in script
     assert 'id -u' not in script, "deploy must not require the SSH user uid to match OBS_UID"
+
+
+def test_inhibit_rules_scope_collection_gaps_and_severity_to_same_source():
+    rules = yaml.safe_load(ALERTMANAGER_YML.read_text(encoding="utf-8"))["inhibit_rules"]
+    collection_rules = [
+        rule for rule in rules if rule["source_matchers"] == ["alertname = ClusterMetricsMissing"]
+    ]
+    assert collection_rules == [{
+        "source_matchers": ["alertname = ClusterMetricsMissing"],
+        "target_matchers": ["alertname = SiteMetricsStale"],
+        "equal": ["site", "target", "job"],
+    }]
+
+    severity_rule = next(rule for rule in rules if rule["source_matchers"] == ["severity = critical"])
+    assert severity_rule["target_matchers"] == ["severity = warning"]
+    assert set(severity_rule["equal"]) == {"site", "instance", "alertname"}

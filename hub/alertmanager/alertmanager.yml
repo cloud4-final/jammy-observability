@@ -13,7 +13,7 @@ route:
   group_interval: 5m
   repeat_interval: 12h
   routes:
-    # Dead man's switch heartbeat to an external check.
+    # External Watchdog heartbeat. Keep this route before area/severity routing.
     - matchers:
         - alertname = Watchdog
       receiver: deadmans-switch
@@ -21,13 +21,21 @@ route:
       group_interval: 1m
       repeat_interval: 5m
     - matchers: [area =~ "db|jetstream|k8s|pipeline"]
-      group_by: [alertname, area, namespace]
+      group_by: [alertname, area, namespace, site]
       group_wait: 30s
       group_interval: 5m
       routes:
         - matchers: [severity = critical]
           receiver: slack-jammy-alerts-critical
           repeat_interval: 1h
+        - matchers: [alertname = JetStreamRawBacklogHigh]
+          receiver: slack-jammy-alerts
+          group_by: [alertname, area, site, stream_name]
+          group_wait: 0s
+        - matchers: [alertname = JetStreamRawMetricsMissing]
+          receiver: slack-jammy-alerts
+          group_by: [alertname, area, site, stream_name]
+          group_wait: 0s
         - matchers: [severity = warning]
           receiver: slack-jammy-alerts
           repeat_interval: 12h
@@ -47,10 +55,15 @@ inhibit_rules:
       - alertname = JetStreamNodesDegraded
     equal:
       - area
+      - site
   - source_matchers:
       - alertname = ClusterMetricsMissing
     target_matchers:
-      - area =~ "jetstream|k8s|db"
+      - alertname = SiteMetricsStale
+    equal:
+      - site
+      - target
+      - job
   # P6 (a): a site/host-down alert suppresses every other warning/critical alert of the same site.
   - source_matchers:
       - alertname =~ "SiteNetworkPartition|SiteProbeDown"
@@ -59,7 +72,7 @@ inhibit_rules:
       - alertname !~ "SiteNetworkPartition|SiteProbeDown"
     equal:
       - site
-  # P6 (b): critical suppresses warning with the same alertname+instance.
+  # P6 (b): critical suppresses warning for the same alert and instance at the same site.
   - source_matchers:
       - severity = critical
     target_matchers:
@@ -67,6 +80,7 @@ inhibit_rules:
     equal:
       - alertname
       - instance
+      - site
   # Whole-site loss explains every per-target alert of that site.
   - source_matchers:
       - alertname = SiteProbeDown
@@ -88,13 +102,14 @@ inhibit_rules:
     equal:
       - site
       - instance
-  # Without the exporter, DB-level alerts of that site are not trustworthy.
+  # A missing exporter explains derived alerts for only that DB target.
   - source_matchers:
       - alertname = PostgresExporterDown
     target_matchers:
-      - alertname =~ "PostgresDown|ReplicationLagHigh|ReplicationSlotInactive|ReplicationSlotWalRetained"
+      - alertname =~ "PostgresDown|PostgresMetricsMissing|PostgresNodeMetricsMissing|ReplicationLagHigh|ReplicationSlotInactive|ReplicationSlotWalRetained"
     equal:
       - site
+      - target
   - source_matchers:
       - alertname = DataVmNodeExporterDown
     target_matchers:
@@ -127,6 +142,10 @@ receivers:
         text: '{{ if eq .Status "firing" }}<!here> {{ end }}{{ template "jammy.slack.text" . }}'
   - name: deadmans-switch
     webhook_configs:
-      - url_file: /etc/alertmanager/secrets/deadman_ping_url
+      - url_file: /etc/alertmanager/secrets/aws_watchdog_url
+        http_config:
+          authorization:
+            type: Bearer
+            credentials_file: /etc/alertmanager/secrets/aws_watchdog_token
         send_resolved: false
         max_alerts: 1

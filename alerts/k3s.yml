@@ -1,37 +1,93 @@
 groups:
+  - name: k3s_inventory
+    rules:
+      - record: task15_expected_control_plane_node
+        expr: |
+          label_replace(label_replace(vector(1), "site", "jammy-a", "", ""), "node", "cp-main", "", "")
+          or label_replace(label_replace(vector(1), "site", "jammy-a", "", ""), "node", "cp-a1", "", "")
+          or label_replace(label_replace(vector(1), "site", "jammy-a", "", ""), "node", "cp-a2", "", "")
+          or label_replace(label_replace(vector(1), "site", "jammy-b", "", ""), "node", "cp-b2", "", "")
+      - record: task15_expected_scrape_target
+        expr: |
+          label_replace(label_replace(label_replace(vector(1), "site", "jammy-a", "", ""), "target", "kube-state-metrics", "", ""), "job", "kube-state-metrics", "", "")
+          or label_replace(label_replace(label_replace(vector(1), "site", "jammy-b", "", ""), "target", "kube-state-metrics", "", ""), "job", "kube-state-metrics", "", "")
+          or label_replace(label_replace(label_replace(vector(1), "site", "jammy-a", "", ""), "target", "postgres", "", ""), "job", "postgres", "", "")
+          or label_replace(label_replace(label_replace(vector(1), "site", "jammy-b", "", ""), "target", "postgres", "", ""), "job", "postgres", "", "")
+          or label_replace(label_replace(label_replace(vector(1), "site", "jammy-a", "", ""), "target", "js-main", "", ""), "job", "nats", "", "")
+          or label_replace(label_replace(label_replace(vector(1), "site", "jammy-a", "", ""), "target", "js-a1", "", ""), "job", "nats", "", "")
+          or label_replace(label_replace(label_replace(vector(1), "site", "jammy-a", "", ""), "target", "js-a2", "", ""), "job", "nats", "", "")
+          or label_replace(label_replace(label_replace(vector(1), "site", "jammy-b", "", ""), "target", "js-b1", "", ""), "job", "nats", "", "")
+      - alert: ClusterMetricsMissing
+        expr: task15_expected_scrape_target unless on (site, target, job) up
+        for: 3m
+        labels: {severity: critical, area: pipeline}
+        annotations:
+          summary: "Expected scrape target missing / {{ $labels.target }} at {{ $labels.site }}"
+          description: "Configured expected inventory has no healthy scrape target at this site."
+      - alert: SiteMetricsStale
+        expr: |
+          task15_expected_scrape_target
+          and on (site, target, job)
+          (time() - timestamp(up{job=~"nats|kube-state-metrics|postgres"}) > 90)
+        for: 1m
+        labels: {severity: warning, area: pipeline}
+        annotations:
+          summary: "Scrape samples stale / {{ $labels.job }} {{ $labels.target }} ({{ $labels.site }})"
+          description: "No fresh sample has arrived for this expected target within 90 seconds."
+      - alert: ClusterTargetDown
+        expr: up == 0
+        for: 2m
+        labels: {severity: critical, area: pipeline}
+        annotations:
+          summary: "Scrape target down / {{ $labels.job }} {{ $labels.instance }} ({{ $labels.site }})"
+          description: "Target is present but scrape is failing."
   - name: k3s
     rules:
       - alert: PodRestartsHigh
         expr: increase(kube_pod_container_status_restarts_total{namespace=~"jammy|monitoring|kube-system"}[15m]) >= 3
         labels: {severity: warning, area: k8s}
         annotations:
-          summary: "Pod 재시작 증가 / Pod restarts high"
-          description: "15분 동안 컨테이너 재시작이 3회 이상입니다. / Container restarted at least three times in 15 minutes."
+          summary: "Pod restarts high / {{ $labels.site }} {{ $labels.namespace }}/{{ $labels.pod }}"
+          description: "Container restarted at least three times in 15 minutes."
       - alert: PodNotStarted
-        expr: max by (namespace, pod) (kube_pod_status_phase{namespace=~"jammy|monitoring|kube-system", phase=~"Pending|Unknown"}) == 1
+        expr: max by (site, namespace, pod) (kube_pod_status_phase{namespace=~"jammy|monitoring|kube-system", phase=~"Pending|Unknown|Failed"}) == 1
         for: 5m
         labels: {severity: warning, area: k8s}
         annotations:
-          summary: "Pod 시작 지연 / Pod not started"
-          description: "Pod가 5분 넘게 Pending 또는 Unknown입니다. / Pod stayed Pending or Unknown for over five minutes."
+          summary: "Pod not started / {{ $labels.site }} {{ $labels.namespace }}/{{ $labels.pod }}"
+          description: "Pod remained Pending, Unknown, or Failed for over five minutes."
+      - alert: PodRunningNotReady
+        expr: |
+          (max by (site, namespace, pod, uid) (
+            kube_pod_status_ready{namespace=~"jammy|monitoring|kube-system",condition="true"}
+          ) == 0)
+          and on (site, namespace, pod, uid)
+          (max by (site, namespace, pod, uid) (
+            kube_pod_status_phase{namespace=~"jammy|monitoring|kube-system",phase="Running"}
+          ) == 1)
+        for: 5m
+        labels: {severity: warning, area: k8s}
+        annotations:
+          summary: "Running pod not Ready / {{ $labels.site }} {{ $labels.namespace }}/{{ $labels.pod }}"
+          description: "Pod has been Running and not Ready for at least five minutes."
+      - alert: PodCrashLoopBackOff
+        expr: kube_pod_container_status_waiting_reason{namespace=~"jammy|monitoring|kube-system",reason="CrashLoopBackOff"} == 1
+        for: 2m
+        labels: {severity: critical, area: k8s}
+        annotations:
+          summary: "Pod CrashLoopBackOff / {{ $labels.site }} {{ $labels.namespace }}/{{ $labels.pod }}"
+          description: "Container has remained in CrashLoopBackOff for two minutes."
       - alert: NodeNotReady
         expr: kube_node_status_condition{condition="Ready", status="true"} == 0
         for: 2m
         labels: {severity: critical, area: k8s}
         annotations:
-          summary: "노드 NotReady / Node not ready"
-          description: "노드가 2분 넘게 Ready 상태가 아닙니다. / Node has not been Ready for over two minutes."
+          summary: "Node NotReady / {{ $labels.site }} {{ $labels.node }}"
+          description: "Node has not been Ready for over two minutes."
       - alert: ControlPlaneNodeDown
-        expr: count(kube_node_role{role="control-plane"} unless on (node) (kube_node_status_condition{condition="Ready", status="true"} == 1)) >= 1
+        expr: task15_expected_control_plane_node unless on (site, node) kube_node_status_condition{condition="Ready", status="true"}
         for: 1m
         labels: {severity: critical, area: k8s}
         annotations:
-          summary: "Control plane 노드 손실 / Control plane node down"
-          description: "하나 이상의 control-plane 노드가 Ready가 아닙니다. / At least one control-plane node is not Ready."
-      - alert: ClusterMetricsMissing
-        expr: absent(up{job="kube-state-metrics"} == 1) or absent(up{job="nats"} == 1) or absent(up{job="postgres"} == 1)
-        for: 3m
-        labels: {severity: critical, area: pipeline}
-        annotations:
-          summary: "클러스터 메트릭 누락 / Cluster metrics missing"
-          description: "Kubernetes, NATS 또는 PostgreSQL scrape series가 없습니다. / A Kubernetes, NATS, or PostgreSQL scrape series is missing."
+          summary: "Control plane node missing / {{ $labels.site }} {{ $labels.node }}"
+          description: "An expected control-plane node has no Ready metric."
