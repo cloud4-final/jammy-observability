@@ -971,6 +971,8 @@ tests:
   # Pipeline apps: archiver, processor, ingest, dispatcher, instruction-api, portal, app metrics missing
   - interval: 1m
     input_series:
+      - series: 'jammy_archiver_unacked_messages{site="jammy-a"}'
+        values: '0+0x6'
       - series: 'jammy_archiver_files_total{site="jammy-a",result="dead_letter"}'
         values: '0 1 1 1 1 1'
       - series: 'jammy_archiver_files_total{site="jammy-a",result="retry"}'

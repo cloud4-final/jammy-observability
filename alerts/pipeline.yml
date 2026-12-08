@@ -102,10 +102,10 @@ groups:
           description: "Portal publisher recorded 0 ok publishes over 10 minutes for 5 minutes."
       - alert: AppMetricsMissing
         expr: |
-          label_replace(label_replace(absent(jammy_ingest_events_total{site="jammy-a"}), "site", "jammy-a", "", ""), "service", "ingest", "", "")
-          or label_replace(label_replace(absent(jammy_processor_batches_total{site="jammy-a"}), "site", "jammy-a", "", ""), "service", "processor", "", "")
-          or label_replace(label_replace(absent(jammy_archiver_files_total{site="jammy-a"}), "site", "jammy-a", "", ""), "service", "archiver", "", "")
-          or label_replace(label_replace(absent(jammy_dispatcher_commands_total{site="jammy-a"}), "site", "jammy-a", "", ""), "service", "dispatcher", "", "")
+          label_replace(label_replace(absent(jammy_ingest_inflight_requests{site="jammy-a"}), "site", "jammy-a", "", ""), "service", "ingest", "", "")
+          or label_replace(label_replace(absent(jammy_processor_lag_seconds{site="jammy-a"}), "site", "jammy-a", "", ""), "service", "processor", "", "")
+          or label_replace(label_replace(absent(jammy_archiver_unacked_messages{site="jammy-a"}), "site", "jammy-a", "", ""), "service", "archiver", "", "")
+          or label_replace(label_replace(absent(jammy_dispatcher_is_leader{site="jammy-a"}), "site", "jammy-a", "", ""), "service", "dispatcher", "", "")
         for: 5m
         labels: {severity: warning, area: pipeline}
         annotations:
