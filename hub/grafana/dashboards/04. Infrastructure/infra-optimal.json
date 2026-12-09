@@ -93,7 +93,7 @@
         "showUnfilled": true,
         "valueMode": "color",
         "namePlacement": "left",
-        "minVizHeight": 10,
+        "minVizHeight": 8,
         "minVizWidth": 8,
         "sizing": "manual",
         "maxVizHeight": 20,
@@ -108,8 +108,8 @@
           "showLegend": false
         },
         "text": {
-          "titleSize": 10,
-          "valueSize": 10
+          "titleSize": 9,
+          "valueSize": 9
         }
       },
       "gridPos": {
@@ -187,7 +187,7 @@
         "showUnfilled": true,
         "valueMode": "color",
         "namePlacement": "left",
-        "minVizHeight": 10,
+        "minVizHeight": 8,
         "minVizWidth": 8,
         "sizing": "manual",
         "maxVizHeight": 20,
@@ -202,8 +202,8 @@
           "showLegend": false
         },
         "text": {
-          "titleSize": 10,
-          "valueSize": 10
+          "titleSize": 9,
+          "valueSize": 9
         }
       },
       "gridPos": {
@@ -281,7 +281,7 @@
         "showUnfilled": true,
         "valueMode": "color",
         "namePlacement": "left",
-        "minVizHeight": 10,
+        "minVizHeight": 8,
         "minVizWidth": 8,
         "sizing": "manual",
         "maxVizHeight": 20,
@@ -296,8 +296,8 @@
           "showLegend": false
         },
         "text": {
-          "titleSize": 10,
-          "valueSize": 10
+          "titleSize": 9,
+          "valueSize": 9
         }
       },
       "gridPos": {
@@ -541,7 +541,7 @@
         "showUnfilled": true,
         "valueMode": "color",
         "namePlacement": "left",
-        "minVizHeight": 10,
+        "minVizHeight": 8,
         "minVizWidth": 8,
         "sizing": "manual",
         "maxVizHeight": 20,
@@ -556,8 +556,8 @@
           "showLegend": false
         },
         "text": {
-          "titleSize": 10,
-          "valueSize": 10
+          "titleSize": 9,
+          "valueSize": 9
         }
       },
       "gridPos": {
@@ -640,7 +640,7 @@
         "showUnfilled": true,
         "valueMode": "color",
         "namePlacement": "left",
-        "minVizHeight": 10,
+        "minVizHeight": 8,
         "minVizWidth": 8,
         "sizing": "manual",
         "maxVizHeight": 20,
@@ -655,8 +655,8 @@
           "showLegend": false
         },
         "text": {
-          "titleSize": 10,
-          "valueSize": 10
+          "titleSize": 9,
+          "valueSize": 9
         }
       },
       "gridPos": {
@@ -972,7 +972,7 @@
         "showUnfilled": true,
         "valueMode": "color",
         "namePlacement": "left",
-        "minVizHeight": 10,
+        "minVizHeight": 8,
         "minVizWidth": 8,
         "sizing": "manual",
         "maxVizHeight": 20,
@@ -1262,7 +1262,7 @@
         "showUnfilled": true,
         "valueMode": "color",
         "namePlacement": "left",
-        "minVizHeight": 10,
+        "minVizHeight": 8,
         "minVizWidth": 8,
         "sizing": "manual",
         "maxVizHeight": 20,
@@ -1586,7 +1586,7 @@
         "showUnfilled": true,
         "valueMode": "color",
         "namePlacement": "left",
-        "minVizHeight": 10,
+        "minVizHeight": 8,
         "minVizWidth": 8,
         "sizing": "manual",
         "maxVizHeight": 20,
@@ -1601,8 +1601,8 @@
           "showLegend": false
         },
         "text": {
-          "titleSize": 10,
-          "valueSize": 10
+          "titleSize": 9,
+          "valueSize": 9
         }
       },
       "gridPos": {
@@ -1874,7 +1874,7 @@
     {
       "id": 19,
       "type": "gauge",
-      "title": "압축비 (수신·Parquet)",
+      "title": "압축비",
       "description": "수신 압축비(decompressed/wire)와 Parquet 압축비(raw/upload). 높을수록 저장 효율이 좋음. Parquet gauge 는 metric 요청 R1(jammy_archiver_raw_bytes_total) 배포 후 표시됨.",
       "datasource": {
         "type": "prometheus",
