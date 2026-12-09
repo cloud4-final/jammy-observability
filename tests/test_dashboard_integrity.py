@@ -10,7 +10,7 @@ DASHBOARDS = ROOT / 'hub/grafana/dashboards'
 
 def test_dashboard_integrity():
     paths = sorted(DASHBOARDS.rglob('*.json'))
-    assert len(paths) == 13
+    assert len(paths) == 14
     sources = yaml.safe_load((ROOT / 'hub/grafana/provisioning/datasources/datasources.yaml').read_text(encoding='utf-8'))
     valid_uids = {item['uid'] for item in sources['datasources']}
     dashboard_uids = set()
