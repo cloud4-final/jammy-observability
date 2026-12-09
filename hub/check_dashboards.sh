@@ -53,6 +53,7 @@ auth = base64.b64encode(f"{admin_user}:{admin_pass}".encode()).decode()
 
 FOLDER_BY_UID = {
     "jammy-fleet-overview": "01. Overview",
+    "jammy-service-health": "01. Overview",
     "jammy-signal-traffic": "02. By Signal",
     "jammy-signal-latency": "02. By Signal",
     "jammy-signal-errors": "02. By Signal",
@@ -261,5 +262,5 @@ if errors:
     for e in errors:
         print(" -", e, file=sys.stderr)
     sys.exit(1)
-print("\nPASS: 14 dashboards, 5 folders, VictoriaMetrics ingest and recent VictoriaLogs verified.")
+print("\nPASS: 15 dashboards, 5 folders, VictoriaMetrics ingest and recent VictoriaLogs verified.")
 PY

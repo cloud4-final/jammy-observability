@@ -22,7 +22,7 @@ def _panels(panels):
 
 def test_live_dashboard_set_has_unique_uids():
     dashboards = _load_dashboards()
-    assert len(dashboards) == 14
+    assert len(dashboards) == 15
     uids = [dashboard.get("uid") for _, dashboard in dashboards]
     assert all(uids)
     assert len(uids) == len(set(uids))
