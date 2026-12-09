@@ -64,6 +64,7 @@ FOLDER_BY_UID = {
     "jammy-nats": "04. Infrastructure",
     "jammy-network-paths": "04. Infrastructure",
     "jammy-obs-hub": "04. Infrastructure",
+    "jammy-infra-optimal": "04. Infrastructure",
     "jammy-exp-compare": "05. Experiments",
 }
 LEGACY_UIDS = {
@@ -260,5 +261,5 @@ if errors:
     for e in errors:
         print(" -", e, file=sys.stderr)
     sys.exit(1)
-print("\nPASS: 13 dashboards, 5 folders, VictoriaMetrics ingest and recent VictoriaLogs verified.")
+print("\nPASS: 14 dashboards, 5 folders, VictoriaMetrics ingest and recent VictoriaLogs verified.")
 PY
