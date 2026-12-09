@@ -385,7 +385,7 @@
           "values": false
         },
         "colorMode": "background_solid",
-        "graphMode": "area",
+        "graphMode": "none",
         "textMode": "value",
         "justifyMode": "center",
         "orientation": "auto",
@@ -2133,7 +2133,7 @@
           "fields": "",
           "values": false
         },
-        "colorMode": "background",
+        "colorMode": "background_solid",
         "graphMode": "none",
         "textMode": "value_and_name",
         "justifyMode": "center",
