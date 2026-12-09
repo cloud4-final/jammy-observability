@@ -1427,3 +1427,99 @@ tests:
             exp_annotations:
               summary: "vmalert rule execution errors"
               description: "vmalert reported rule execution errors within the last 10 minutes."
+
+  # SolarsimDown: firing when up{job="solarsim"} == 0 for 2m, silent when 1
+  - interval: 30s
+    input_series:
+      - series: 'up{job="solarsim",site="jammy-a",target="jammy-load"}'
+        values: '0+0x10'
+    alert_rule_test:
+      - {eval_time: 1m30s, alertname: SolarsimDown, exp_alerts: []}
+      - eval_time: 2m
+        alertname: SolarsimDown
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: "jammy-solarsim scrape target down"
+              description: "All solarsim scrape targets have been unreachable for 2 minutes."
+
+  - interval: 30s
+    input_series:
+      - series: 'up{job="solarsim",site="jammy-a",target="jammy-load"}'
+        values: '1+0x10'
+    alert_rule_test:
+      - {eval_time: 5m, alertname: SolarsimDown, exp_alerts: []}
+
+  # SolarsimNotDelivering: firing when all targets stale > 120s for 1m, silent when advancing
+  - interval: 30s
+    input_series:
+      - series: 'jammy_solarsim_last_success_timestamp_seconds{target="http://a1:8080"}'
+        values: '946684800+0x12'
+    alert_rule_test:
+      - {eval_time: 2m30s, alertname: SolarsimNotDelivering, exp_alerts: []}
+      - eval_time: 3m30s
+        alertname: SolarsimNotDelivering
+        exp_alerts:
+          - exp_labels: {severity: critical}
+            exp_annotations:
+              summary: "jammy-solarsim not delivering to any target"
+              description: "No solarsim target has recorded a successful delivery for more than 2 minutes."
+
+  - interval: 30s
+    input_series:
+      - series: 'jammy_solarsim_last_success_timestamp_seconds{target="http://a1:8080"}'
+        values: '946684800+30x12'
+    alert_rule_test:
+      - {eval_time: 5m, alertname: SolarsimNotDelivering, exp_alerts: []}
+
+  # SolarsimTargetStale: firing for stale target when primary active, silent when fallback active
+  - interval: 30s
+    input_series:
+      - series: 'jammy_solarsim_last_success_timestamp_seconds{target="http://a1:8080"}'
+        values: '946684800+30x25'
+      - series: 'jammy_solarsim_last_success_timestamp_seconds{target="http://a2:8080"}'
+        values: '946684800+0x25'
+      - series: 'jammy_solarsim_active_set{set="primary"}'
+        values: '1+0x25'
+    alert_rule_test:
+      - {eval_time: 5m30s, alertname: SolarsimTargetStale, exp_alerts: []}
+      - eval_time: 10m30s
+        alertname: SolarsimTargetStale
+        exp_alerts:
+          - exp_labels: {severity: warning, target: "http://a2:8080"}
+            exp_annotations:
+              summary: "jammy-solarsim target stale (http://a2:8080)"
+              description: "solarsim target http://a2:8080 has not succeeded for more than 5 minutes while primary set is active."
+
+  - interval: 30s
+    input_series:
+      - series: 'jammy_solarsim_last_success_timestamp_seconds{target="http://a1:8080"}'
+        values: '946684800+0x30'
+      - series: 'jammy_solarsim_active_set{set="primary"}'
+        values: '0+0x30'
+      - series: 'jammy_solarsim_active_set{set="fallback"}'
+        values: '1+0x30'
+    alert_rule_test:
+      - {eval_time: 15m, alertname: SolarsimTargetStale, exp_alerts: []}
+
+  # SolarsimDropping: firing when dropped counter increases, silent when flat
+  - interval: 30s
+    input_series:
+      - series: 'jammy_solarsim_batches_dropped_total{target="http://a1:8080",reason="buffer_full"}'
+        values: '0 0 1 1 1'
+    alert_rule_test:
+      - {eval_time: 30s, alertname: SolarsimDropping, exp_alerts: []}
+      - eval_time: 1m
+        alertname: SolarsimDropping
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: "jammy-solarsim dropping batches"
+              description: "solarsim dropped one or more batches in the last 10 minutes."
+
+  - interval: 30s
+    input_series:
+      - series: 'jammy_solarsim_batches_dropped_total{target="http://a1:8080",reason="buffer_full"}'
+        values: '5+0x25'
+    alert_rule_test:
+      - {eval_time: 11m, alertname: SolarsimDropping, exp_alerts: []}
