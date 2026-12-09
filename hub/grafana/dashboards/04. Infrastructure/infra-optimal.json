@@ -93,10 +93,10 @@
         "showUnfilled": true,
         "valueMode": "color",
         "namePlacement": "left",
-        "minVizHeight": 8,
+        "minVizHeight": 10,
         "minVizWidth": 8,
-        "sizing": "auto",
-        "maxVizHeight": 300,
+        "sizing": "manual",
+        "maxVizHeight": 20,
         "reduceOptions": {
           "calcs": [
             "lastNotNull"
@@ -187,10 +187,10 @@
         "showUnfilled": true,
         "valueMode": "color",
         "namePlacement": "left",
-        "minVizHeight": 8,
+        "minVizHeight": 10,
         "minVizWidth": 8,
-        "sizing": "auto",
-        "maxVizHeight": 300,
+        "sizing": "manual",
+        "maxVizHeight": 20,
         "reduceOptions": {
           "calcs": [
             "lastNotNull"
@@ -281,10 +281,10 @@
         "showUnfilled": true,
         "valueMode": "color",
         "namePlacement": "left",
-        "minVizHeight": 8,
+        "minVizHeight": 10,
         "minVizWidth": 8,
-        "sizing": "auto",
-        "maxVizHeight": 300,
+        "sizing": "manual",
+        "maxVizHeight": 20,
         "reduceOptions": {
           "calcs": [
             "lastNotNull"
@@ -451,7 +451,7 @@
       "id": 6,
       "type": "bargauge",
       "title": "자원 효율",
-      "description": "파랑 = 놀고 있음(과다 할당), 초록 = 적정, 빨강 = 요청 초과/여유 없음. 요청량에는 실행 중이 아닌 pod 도 포함되어 근사값.",
+      "description": "파랑 = 놀고 있음(과다 할당), 초록 = 적정, 빨강 = 요청 초과/여유 없음. pod 막대는 사용/요청, 할당 막대는 클러스터 요청/할당 비율. 요청량에는 실행 중이 아닌 pod 도 포함되어 근사값.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -464,7 +464,7 @@
           },
           "expr": "sum by (container) (rate(container_cpu_usage_seconds_total{site=\"jammy-a\",namespace=\"jammy\",container=~\"ingest|processor|archiver\"}[10m])) / sum by (container) (kube_pod_container_resource_requests{site=\"jammy-a\",namespace=\"jammy\",container=~\"ingest|processor|archiver\",resource=\"cpu\"})",
           "refId": "A",
-          "legendFormat": "{{container}} CPU 사용/요청",
+          "legendFormat": "{{container}} CPU",
           "instant": true,
           "range": false
         },
@@ -475,7 +475,7 @@
           },
           "expr": "sum by (container) (container_memory_working_set_bytes{site=\"jammy-a\",namespace=\"jammy\",container=~\"ingest|processor|archiver\"}) / sum by (container) (kube_pod_container_resource_requests{site=\"jammy-a\",namespace=\"jammy\",container=~\"ingest|processor|archiver\",resource=\"memory\"})",
           "refId": "B",
-          "legendFormat": "{{container}} MEM 사용/요청",
+          "legendFormat": "{{container}} MEM",
           "instant": true,
           "range": false
         },
@@ -486,7 +486,7 @@
           },
           "expr": "label_replace(label_replace(sum by (site) (kube_pod_container_resource_requests{resource=\"cpu\"}) / sum by (site) (kube_node_status_allocatable{resource=\"cpu\"}), \"s\",\"A\",\"site\",\"jammy-a\"), \"s\",\"B\",\"site\",\"jammy-b\")",
           "refId": "C",
-          "legendFormat": "{{s}} 클러스터 CPU 요청/할당",
+          "legendFormat": "{{s}} 할당 CPU",
           "instant": true,
           "range": false
         },
@@ -497,7 +497,7 @@
           },
           "expr": "label_replace(label_replace(sum by (site) (kube_pod_container_resource_requests{resource=\"memory\"}) / sum by (site) (kube_node_status_allocatable{resource=\"memory\"}), \"s\",\"A\",\"site\",\"jammy-a\"), \"s\",\"B\",\"site\",\"jammy-b\")",
           "refId": "D",
-          "legendFormat": "{{s}} 클러스터 MEM 요청/할당",
+          "legendFormat": "{{s}} 할당 MEM",
           "instant": true,
           "range": false
         }
@@ -541,10 +541,10 @@
         "showUnfilled": true,
         "valueMode": "color",
         "namePlacement": "left",
-        "minVizHeight": 8,
+        "minVizHeight": 10,
         "minVizWidth": 8,
-        "sizing": "auto",
-        "maxVizHeight": 300,
+        "sizing": "manual",
+        "maxVizHeight": 20,
         "reduceOptions": {
           "calcs": [
             "lastNotNull"
@@ -640,10 +640,10 @@
         "showUnfilled": true,
         "valueMode": "color",
         "namePlacement": "left",
-        "minVizHeight": 8,
+        "minVizHeight": 10,
         "minVizWidth": 8,
-        "sizing": "auto",
-        "maxVizHeight": 300,
+        "sizing": "manual",
+        "maxVizHeight": 20,
         "reduceOptions": {
           "calcs": [
             "lastNotNull"
@@ -681,7 +681,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max by (stream_name, consumer_name) (jetstream_consumer_num_pending{job=\"nats\",consumer_name=~\"processor|archiver\"}) + max by (stream_name, consumer_name) (jetstream_consumer_num_ack_pending{job=\"nats\",consumer_name=~\"processor|archiver\"})",
+          "expr": "max by (stream_name, consumer_name) (avg_over_time(jetstream_consumer_num_pending{job=\"nats\",consumer_name=~\"processor|archiver\"}[5m])) + max by (stream_name, consumer_name) (avg_over_time(jetstream_consumer_num_ack_pending{job=\"nats\",consumer_name=~\"processor|archiver\"}[5m]))",
           "refId": "A",
           "legendFormat": "{{consumer_name}}·{{stream_name}}",
           "instant": false,
@@ -972,10 +972,10 @@
         "showUnfilled": true,
         "valueMode": "color",
         "namePlacement": "left",
-        "minVizHeight": 8,
+        "minVizHeight": 10,
         "minVizWidth": 8,
-        "sizing": "auto",
-        "maxVizHeight": 300,
+        "sizing": "manual",
+        "maxVizHeight": 20,
         "reduceOptions": {
           "calcs": [
             "lastNotNull"
@@ -1262,10 +1262,10 @@
         "showUnfilled": true,
         "valueMode": "color",
         "namePlacement": "left",
-        "minVizHeight": 8,
+        "minVizHeight": 10,
         "minVizWidth": 8,
-        "sizing": "auto",
-        "maxVizHeight": 300,
+        "sizing": "manual",
+        "maxVizHeight": 20,
         "reduceOptions": {
           "calcs": [
             "lastNotNull"
@@ -1393,7 +1393,7 @@
           },
           "expr": "max(pg_stat_archiver_last_archive_age{job=\"postgres\"} and on (db_node) pg_replication_is_replica{job=\"postgres\"} == 0)",
           "refId": "B",
-          "legendFormat": "WAL 아카이브 경과",
+          "legendFormat": "WAL 경과",
           "instant": true,
           "range": false
         },
@@ -1404,7 +1404,7 @@
           },
           "expr": "sum(increase(pg_stat_archiver_failed_count{job=\"postgres\"}[1h]))",
           "refId": "C",
-          "legendFormat": "WAL 아카이브 실패 1h",
+          "legendFormat": "WAL 실패 1h",
           "instant": true,
           "range": false
         },
@@ -1415,7 +1415,7 @@
           },
           "expr": "max(jammy_pgbackrest_backup_unit_failed{job=\"node_datavm\"})",
           "refId": "D",
-          "legendFormat": "백업 unit 실패",
+          "legendFormat": "백업 실패",
           "instant": true,
           "range": false
         }
@@ -1481,7 +1481,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "WAL 아카이브 경과"
+              "options": "WAL 경과"
             },
             "properties": [
               {
@@ -1517,7 +1517,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "WAL 아카이브 실패 1h"
+              "options": "WAL 실패 1h"
             },
             "properties": [
               {
@@ -1549,7 +1549,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "백업 unit 실패"
+              "options": "백업 실패"
             },
             "properties": [
               {
@@ -1586,10 +1586,10 @@
         "showUnfilled": true,
         "valueMode": "color",
         "namePlacement": "left",
-        "minVizHeight": 8,
+        "minVizHeight": 10,
         "minVizWidth": 8,
-        "sizing": "auto",
-        "maxVizHeight": 300,
+        "sizing": "manual",
+        "maxVizHeight": 20,
         "reduceOptions": {
           "calcs": [
             "lastNotNull"
@@ -1660,7 +1660,6 @@
         "defaults": {
           "noValue": "—",
           "unit": "Bps",
-          "min": 0,
           "color": {
             "mode": "palette-classic"
           },
@@ -1744,9 +1743,9 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max by (path) (probe_icmp_duration_seconds{job=\"blackbox_path\",phase=\"rtt\"})",
+          "expr": "label_replace(max by (path) (probe_icmp_duration_seconds{job=\"blackbox_path\",phase=\"rtt\"}), \"dst\", \"$1\", \"path\", \"obs->jammy-(.*)\")",
           "refId": "A",
-          "legendFormat": "{{path}}",
+          "legendFormat": "→{{dst}}",
           "instant": false,
           "range": true
         }
@@ -1803,9 +1802,9 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max by (path) (probe_success{job=\"blackbox_path\"})",
+          "expr": "label_replace(max by (path) (probe_success{job=\"blackbox_path\"}), \"dst\", \"$1\", \"path\", \"obs->jammy-(.*)\")",
           "refId": "A",
-          "legendFormat": "{{path}}",
+          "legendFormat": "→{{dst}}",
           "instant": false,
           "range": true
         }
@@ -1875,8 +1874,8 @@
     {
       "id": 19,
       "type": "gauge",
-      "title": "압축비",
-      "description": "수신 압축비(decompressed/wire)와 Parquet 압축비(raw/upload). 높을수록 저장 효율이 좋음. Parquet 은 archiver metric 요청(R1) 배포 전까지 비어 있음.",
+      "title": "압축비 (수신·Parquet)",
+      "description": "수신 압축비(decompressed/wire)와 Parquet 압축비(raw/upload). 높을수록 저장 효율이 좋음. Parquet gauge 는 metric 요청 R1(jammy_archiver_raw_bytes_total) 배포 후 표시됨.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
