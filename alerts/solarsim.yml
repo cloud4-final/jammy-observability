@@ -1,0 +1,38 @@
+groups:
+  - name: solarsim
+    rules:
+      - alert: SolarsimDown
+        expr: max(up{job="solarsim"}) == 0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "jammy-solarsim scrape target down"
+          description: "All solarsim scrape targets have been unreachable for 2 minutes."
+
+      - alert: SolarsimNotDelivering
+        expr: time() - max(jammy_solarsim_last_success_timestamp_seconds) > 120
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "jammy-solarsim not delivering to any target"
+          description: "No solarsim target has recorded a successful delivery for more than 2 minutes."
+
+      - alert: SolarsimTargetStale
+        expr: time() - jammy_solarsim_last_success_timestamp_seconds{set="primary"} > 300 and on() max(jammy_solarsim_active_set{set="primary"}) == 1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "jammy-solarsim target stale ({{ $labels.target }})"
+          description: "solarsim target {{ $labels.target }} has not succeeded for more than 5 minutes while primary set is active."
+
+      - alert: SolarsimDropping
+        expr: sum(increase(jammy_solarsim_batches_dropped_total[10m])) > 0
+        for: 0m
+        labels:
+          severity: warning
+        annotations:
+          summary: "jammy-solarsim dropping batches"
+          description: "solarsim dropped one or more batches in the last 10 minutes."
