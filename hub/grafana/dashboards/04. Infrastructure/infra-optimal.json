@@ -404,7 +404,7 @@
       "id": 6,
       "type": "stat",
       "title": "CPU 사용/요청",
-      "description": "jammy 네임스페이스 컨테이너의 CPU 사용량 ÷ CPU request. 20~90%가 적정(초록), 20% 미만이면 과다 할당(노랑), 100% 이상이면 부족(빨강).",
+      "description": "jammy 네임스페이스 컨테이너의 CPU 사용량 ÷ CPU request. 20~90%가 적정(초록), 20% 미만이면 과다 할당(노랑), 90~100%는 여유 부족(노랑), 100% 이상이면 부족(빨강).",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -444,6 +444,10 @@
               {
                 "color": "green",
                 "value": 0.2
+              },
+              {
+                "color": "yellow",
+                "value": 0.9
               },
               {
                 "color": "red",
@@ -1048,7 +1052,7 @@
       "id": 12,
       "type": "bargauge",
       "title": "자원 효율 (사용/요청)",
-      "description": "컨테이너 사용량 ÷ request(위 6개, RAM = 메모리)와 사이트별 CPU request ÷ 할당 가능 CPU(아래 2개). 20~90% 초록이 적정, 20% 미만 노랑은 과다 할당, 100% 이상 빨강은 부족.",
+      "description": "컨테이너 사용량 ÷ request(위 6개, RAM = 메모리)와 사이트별 CPU request ÷ 할당 가능 CPU(아래 2개). 20~90% 초록이 적정, 20% 미만 노랑은 과다 할당, 90~100% 노랑은 여유 부족, 100% 이상 빨강은 부족.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -1110,6 +1114,10 @@
               {
                 "color": "green",
                 "value": 0.2
+              },
+              {
+                "color": "yellow",
+                "value": 0.9
               },
               {
                 "color": "red",
@@ -1274,7 +1282,7 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "none",
+          "unit": "suffix: 건",
           "color": {
             "mode": "palette-classic"
           },
@@ -2458,7 +2466,7 @@
       "id": 23,
       "type": "stat",
       "title": "효율 지표",
-      "description": "CPU 1초당 처리 이벤트 수(높을수록 좋음), 수신 압축비(압축 해제 ÷ 전송), Parquet 압축비(원본 ÷ 업로드, 1 미만이면 원본보다 작게 저장). Site A 기준, 최근 10분.",
+      "description": "CPU 1초당 처리 이벤트 수(높을수록 좋음), 수신 압축비(압축 해제 ÷ 전송), Parquet 압축비(원본 ÷ 업로드. 1 미만이면 업로드가 원본보다 큼(작은 파일의 Parquet 오버헤드). 현재 ~1 KB 파일이라 0.47 수준). Site A 기준, 최근 10분. 색으로 좋고 나쁨을 표시하지 않음.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"

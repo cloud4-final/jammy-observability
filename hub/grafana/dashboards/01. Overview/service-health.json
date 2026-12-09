@@ -848,6 +848,21 @@
                 }
               }
             ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^Site B/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#A352CC"
+                }
+              }
+            ]
           }
         ]
       },
@@ -866,8 +881,8 @@
     {
       "id": 10,
       "type": "timeseries",
-      "title": "Processor 지연",
-      "description": "가장 오래 기다린 미처리 메시지의 지연(초). 수 초 이내가 정상, 계속 오르면 처리 정체.",
+      "title": "Processor 지연 (5분 최대)",
+      "description": "가장 오래 기다린 미처리 메시지의 지연(초), 5분 구간 최대값. 수 초 이내가 정상, 계속 오르면 처리 정체.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -884,7 +899,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_replace(label_replace(max by (site) (jammy_processor_lag_seconds), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\")",
+          "expr": "label_replace(label_replace(max by (site) (max_over_time(jammy_processor_lag_seconds[5m])), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\")",
           "legendFormat": "{{s}} · 지연",
           "refId": "A",
           "range": true,
@@ -1937,7 +1952,7 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "none",
+          "unit": "suffix: 건",
           "color": {
             "mode": "palette-classic"
           },
