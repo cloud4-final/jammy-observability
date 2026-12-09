@@ -1472,12 +1472,12 @@ tests:
     alert_rule_test:
       - {eval_time: 5m, alertname: SolarsimNotDelivering, exp_alerts: []}
 
-  # SolarsimTargetStale: firing for stale target when primary active, silent when fallback active
+  # SolarsimTargetStale: firing for stale primary target when primary active, silent when fallback active or unused fallback is 0
   - interval: 30s
     input_series:
-      - series: 'jammy_solarsim_last_success_timestamp_seconds{target="http://a1:8080"}'
+      - series: 'jammy_solarsim_last_success_timestamp_seconds{target="a1:8080",set="primary"}'
         values: '946684800+30x25'
-      - series: 'jammy_solarsim_last_success_timestamp_seconds{target="http://a2:8080"}'
+      - series: 'jammy_solarsim_last_success_timestamp_seconds{target="a2:8080",set="primary"}'
         values: '946684800+0x25'
       - series: 'jammy_solarsim_active_set{set="primary"}'
         values: '1+0x25'
@@ -1486,14 +1486,25 @@ tests:
       - eval_time: 10m30s
         alertname: SolarsimTargetStale
         exp_alerts:
-          - exp_labels: {severity: warning, target: "http://a2:8080"}
+          - exp_labels: {severity: warning, target: "a2:8080", set: primary}
             exp_annotations:
-              summary: "jammy-solarsim target stale (http://a2:8080)"
-              description: "solarsim target http://a2:8080 has not succeeded for more than 5 minutes while primary set is active."
+              summary: "jammy-solarsim target stale (a2:8080)"
+              description: "solarsim target a2:8080 has not succeeded for more than 5 minutes while primary set is active."
 
   - interval: 30s
     input_series:
-      - series: 'jammy_solarsim_last_success_timestamp_seconds{target="http://a1:8080"}'
+      - series: 'jammy_solarsim_last_success_timestamp_seconds{target="a1:8080",set="primary"}'
+        values: '946684800+30x30'
+      - series: 'jammy_solarsim_last_success_timestamp_seconds{target="b1:8080",set="fallback"}'
+        values: '0+0x30'
+      - series: 'jammy_solarsim_active_set{set="primary"}'
+        values: '1+0x30'
+    alert_rule_test:
+      - {eval_time: 15m, alertname: SolarsimTargetStale, exp_alerts: []}
+
+  - interval: 30s
+    input_series:
+      - series: 'jammy_solarsim_last_success_timestamp_seconds{target="a1:8080",set="primary"}'
         values: '946684800+0x30'
       - series: 'jammy_solarsim_active_set{set="primary"}'
         values: '0+0x30'

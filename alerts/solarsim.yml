@@ -20,7 +20,7 @@ groups:
           description: "No solarsim target has recorded a successful delivery for more than 2 minutes."
 
       - alert: SolarsimTargetStale
-        expr: time() - jammy_solarsim_last_success_timestamp_seconds > 300 and on() max(jammy_solarsim_active_set{set="primary"}) == 1
+        expr: time() - jammy_solarsim_last_success_timestamp_seconds{set="primary"} > 300 and on() max(jammy_solarsim_active_set{set="primary"}) == 1
         for: 5m
         labels:
           severity: warning
