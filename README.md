@@ -21,6 +21,7 @@
 | `site` | `jammy-a`, `jammy-b`, `jammy-c`, `jammy-obs` | 호스트 및 거점 식별자 |
 | `layer` | `host`, `vm`, `k8s-node`, `pod`, `app` | 인프라 및 애플리케이션 계층 구분 |
 | `vantage` | `jammy-obs`, `jammy-a`, `jammy-b`, `jammy-c` (또는 빈 문자열 `""`) | 외부 프로브 관측 시점 (vantage=""는 로컬/거점 수집 메트릭) |
+| `target_site` | `jammy-a`, `jammy-b`, `jammy-c` | 블랙박스 프로브 대상 거점 식별자 |
 
 > **⚠️ 카디널리티 주의 규칙**:
 > `event_id`, `vehicle_id`, `trace_id` 등 고유 식별자는 메트릭 레이블에 절대 포함하지 않습니다. (고유 식별자는 VictoriaLogs 구조화 로그 및 Tempo 분산 추적으로만 추적)
