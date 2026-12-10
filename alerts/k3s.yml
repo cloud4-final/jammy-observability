@@ -142,3 +142,29 @@ groups:
         annotations:
           summary: "Pods waiting for the scheduler / {{ $labels.site }} queue={{ $labels.queue }}"
           description: "The scheduler has kept pods in the {{ $labels.queue }} queue for 10 minutes. Check kubectl get pods -A --field-selector=status.phase=Pending and the pod events."
+  # Depends on k3s etcd-expose-metrics: true plus a scrape job for :2381 on the server nodes.
+  # Neither exists yet, so these metrics are absent and the rules stay silent (no absent() on purpose).
+  # The kubelet-job drop of etcd_.* in jammy-k8s does not touch a separate etcd job.
+  - name: k3s_etcd
+    rules:
+      - alert: EtcdNoLeader
+        expr: etcd_server_has_leader == 0
+        for: 1m
+        labels: {severity: critical, area: k8s}
+        annotations:
+          summary: "etcd member has no leader / {{ $labels.site }} {{ $labels.instance }}"
+          description: "The etcd member has reported no leader for one minute. The k3s API cannot write."
+      - alert: EtcdFrequentLeaderChanges
+        expr: increase(etcd_server_leader_changes_seen_total[1h]) > 3
+        for: 5m
+        labels: {severity: warning, area: k8s}
+        annotations:
+          summary: "etcd leader changed often / {{ $labels.site }} {{ $labels.instance }}"
+          description: "etcd saw more than three leader changes in one hour. Check disk latency and the network between server nodes."
+      - alert: EtcdWalFsyncSlow
+        expr: histogram_quantile(0.99, sum by (site, instance, le) (rate(etcd_disk_wal_fsync_duration_seconds_bucket[5m]))) > 0.5
+        for: 10m
+        labels: {severity: warning, area: k8s}
+        annotations:
+          summary: "etcd WAL fsync p99 > 0.5s / {{ $labels.site }} {{ $labels.instance }}"
+          description: "etcd WAL fsync p99 has stayed above 0.5 seconds for 10 minutes. The server node disk is too slow."
