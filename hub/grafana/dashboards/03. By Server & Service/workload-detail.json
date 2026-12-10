@@ -318,7 +318,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_replace(label_replace(label_replace(label_replace(max by (site) (rate(node_network_receive_bytes_total{job=\"node\",device=~\"eno1|enp2s0|enx.*|bond0\",site=~\"${site:raw}\"}[5m]) / on (site, device) group_left() ((node_network_speed_bytes{job=\"node\",device=\"bond0\",site=~\"${site:raw}\"} * on (site) group_left() (max by (site) (node_bonding_active{job=\"node\",master=\"bond0\",site=~\"${site:raw}\"}) > 0)) or (node_network_speed_bytes{job=\"node\",device=~\"eno1|enp2s0|enx.*\",site=~\"${site:raw}\"} unless on (site) node_network_speed_bytes{job=\"node\",device=\"bond0\",site=~\"${site:raw}\"}))), \"node\", \"app-$1\", \"site\", \"jammy-(main|a1|a2|b1|b2)\"), \"node\", \"app-main\", \"node\", \"app-main\") and on (node) kube_node_info{node=~\"$node\"}, \"s\", \"A\", \"node\", \"app-(main|a[12])\"), \"s\", \"B\", \"node\", \"app-b[12]\")",
+          "expr": "label_replace(label_replace(label_replace(label_replace(max by (site) (rate(node_network_receive_bytes_total{job=\"node\",device=~\"eno1|enp2s0|enx.*|bond0\",site=~\"${site:raw}\"}[$__rate_interval]) / on (site, device) group_left() ((node_network_speed_bytes{job=\"node\",device=\"bond0\",site=~\"${site:raw}\"} * on (site) group_left() (max by (site) (node_bonding_active{job=\"node\",master=\"bond0\",site=~\"${site:raw}\"}) > 0)) or (node_network_speed_bytes{job=\"node\",device=~\"eno1|enp2s0|enx.*\",site=~\"${site:raw}\"} unless on (site) node_network_speed_bytes{job=\"node\",device=\"bond0\",site=~\"${site:raw}\"}))), \"node\", \"app-$1\", \"site\", \"jammy-(main|a1|a2|b1|b2)\"), \"node\", \"app-main\", \"node\", \"app-main\") and on (node) kube_node_info{node=~\"$node\"}, \"s\", \"A\", \"node\", \"app-(main|a[12])\"), \"s\", \"B\", \"node\", \"app-b[12]\")",
           "legendFormat": "{{s}}·{{node}}",
           "refId": "A",
           "range": true,
@@ -430,7 +430,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_replace(label_replace(label_join(sum by (site, pod, container) (rate(container_cpu_usage_seconds_total{namespace=\"jammy\",container!=\"\",container=~\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}[$__rate_interval])) / sum by (site, pod, container) (kube_pod_container_resource_limits{namespace=\"jammy\",resource=\"cpu\",container=~\"$service\",site=~\"${site:raw}\"}), \"pc\", \" / \", \"pod\", \"container\"), \"pc\", \"$1\", \"pc\", \"jammy-platform-(.*)\"), \"pc\", \"${1}${2}\", \"pc\", \"(.*)-[a-z0-9]{6,10}(-[a-z0-9]{5} / .*)\")",
+          "expr": "label_replace(label_replace(label_join(sum by (site, pod, container) (rate(container_cpu_usage_seconds_total{namespace=\"jammy\",container!=\"\",container=~\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}[1m])) / sum by (site, pod, container) (kube_pod_container_resource_limits{namespace=\"jammy\",resource=\"cpu\",container=~\"$service\",site=~\"${site:raw}\"}), \"pc\", \" / \", \"pod\", \"container\"), \"pc\", \"$1\", \"pc\", \"jammy-platform-(.*)\"), \"pc\", \"${1}${2}\", \"pc\", \"(.*)-[a-z0-9]{6,10}(-[a-z0-9]{5} / .*)\")",
           "legendFormat": "",
           "refId": "B",
           "range": false,
@@ -454,7 +454,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_replace(label_replace(label_join(sum by (site, pod, container) (rate(container_cpu_usage_seconds_total{namespace=\"jammy\",container!=\"\",container=~\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}[$__rate_interval])) / sum by (site, pod, container) (kube_pod_container_resource_requests{namespace=\"jammy\",resource=\"cpu\",container=~\"$service\",site=~\"${site:raw}\"}), \"pc\", \" / \", \"pod\", \"container\"), \"pc\", \"$1\", \"pc\", \"jammy-platform-(.*)\"), \"pc\", \"${1}${2}\", \"pc\", \"(.*)-[a-z0-9]{6,10}(-[a-z0-9]{5} / .*)\")",
+          "expr": "label_replace(label_replace(label_join(sum by (site, pod, container) (rate(container_cpu_usage_seconds_total{namespace=\"jammy\",container!=\"\",container=~\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}[1m])) / sum by (site, pod, container) (kube_pod_container_resource_requests{namespace=\"jammy\",resource=\"cpu\",container=~\"$service\",site=~\"${site:raw}\"}), \"pc\", \" / \", \"pod\", \"container\"), \"pc\", \"$1\", \"pc\", \"jammy-platform-(.*)\"), \"pc\", \"${1}${2}\", \"pc\", \"(.*)-[a-z0-9]{6,10}(-[a-z0-9]{5} / .*)\")",
           "legendFormat": "",
           "refId": "D",
           "range": false,
@@ -478,7 +478,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_replace(label_replace(label_join(sum by (site, pod, container) (rate(container_cpu_cfs_throttled_periods_total{namespace=\"jammy\",container!=\"\",container=~\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}[$__rate_interval])) / sum by (site, pod, container) (rate(container_cpu_cfs_periods_total{namespace=\"jammy\",container!=\"\",container=~\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}[$__rate_interval])), \"pc\", \" / \", \"pod\", \"container\"), \"pc\", \"$1\", \"pc\", \"jammy-platform-(.*)\"), \"pc\", \"${1}${2}\", \"pc\", \"(.*)-[a-z0-9]{6,10}(-[a-z0-9]{5} / .*)\")",
+          "expr": "label_replace(label_replace(label_join(sum by (site, pod, container) (rate(container_cpu_cfs_throttled_periods_total{namespace=\"jammy\",container!=\"\",container=~\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}[1m])) / sum by (site, pod, container) (rate(container_cpu_cfs_periods_total{namespace=\"jammy\",container!=\"\",container=~\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}[1m])), \"pc\", \" / \", \"pod\", \"container\"), \"pc\", \"$1\", \"pc\", \"jammy-platform-(.*)\"), \"pc\", \"${1}${2}\", \"pc\", \"(.*)-[a-z0-9]{6,10}(-[a-z0-9]{5} / .*)\")",
           "legendFormat": "",
           "refId": "F",
           "range": false,
@@ -1393,7 +1393,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_replace(label_replace(sum by (node) (rate(jammy_ingest_bytes_total{kind=\"wire\",site=~\"${site:raw}\",node=~\"$node\"}[10m])) / (sum by (node) (rate(jammy_ingest_events_total{result=\"accepted\",site=~\"${site:raw}\",node=~\"$node\"}[10m])) > 0), \"s\", \"A\", \"node\", \"app-(main|a[12])\"), \"s\", \"B\", \"node\", \"app-b[12]\")",
+          "expr": "label_replace(label_replace(sum by (node) (rate(jammy_ingest_bytes_total{kind=\"wire\",site=~\"${site:raw}\",node=~\"$node\"}[$__rate_interval])) / (sum by (node) (rate(jammy_ingest_events_total{result=\"accepted\",site=~\"${site:raw}\",node=~\"$node\"}[$__rate_interval])) > 0), \"s\", \"A\", \"node\", \"app-(main|a[12])\"), \"s\", \"B\", \"node\", \"app-b[12]\")",
           "legendFormat": "{{s}}·{{node}}·수신",
           "refId": "A",
           "range": true,
@@ -1404,7 +1404,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(jammy_archiver_upload_bytes_total{site=~\"${site:raw}\"}[10m])) / (sum(rate(jammy_ingest_events_total{result=\"accepted\",site=~\"${site:raw}\"}[10m])) > 0)",
+          "expr": "sum(rate(jammy_archiver_upload_bytes_total{site=~\"${site:raw}\"}[$__rate_interval])) / (sum(rate(jammy_ingest_events_total{result=\"accepted\",site=~\"${site:raw}\"}[$__rate_interval])) > 0)",
           "legendFormat": "전체·저장",
           "refId": "B",
           "range": true,
@@ -2711,7 +2711,7 @@
     {
       "id": 31,
       "type": "timeseries",
-      "title": "써멀 throttle (15분 횟수)",
+      "title": "써멀 throttle (구간 횟수)",
       "description": "CPU 패키지 열 throttle 횟수. 노트북 호스트(a1·a2)는 평소에도 발생해(7일 15분 창의 69%·20%) 위험선이 없다. 온도 경보는 Infra '온도≥85' 칩.",
       "datasource": {
         "type": "prometheus",
@@ -2729,7 +2729,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "(label_replace(sum by (h) (label_replace(label_replace(increase(node_cpu_package_throttles_total{job=\"node\",site=~\"${site:raw}\"}[15m]), \"h\", \"A·$1\", \"site\", \"(.*)\"), \"h\", \"B·$1\", \"site\", \"(jammy-b[12])\")), \"h\", \"${1}·${2}\", \"h\", \"(A|B|관측) · (.*)\")) and topk(5, (label_replace(sum by (h) (label_replace(label_replace(increase(node_cpu_package_throttles_total{job=\"node\",site=~\"${site:raw}\"}[15m]), \"h\", \"A·$1\", \"site\", \"(.*)\"), \"h\", \"B·$1\", \"site\", \"(jammy-b[12])\")), \"h\", \"${1}·${2}\", \"h\", \"(A|B|관측) · (.*)\")) @ end())",
+          "expr": "(label_replace(sum by (h) (label_replace(label_replace(increase(node_cpu_package_throttles_total{job=\"node\",site=~\"${site:raw}\"}[$__rate_interval]), \"h\", \"A·$1\", \"site\", \"(.*)\"), \"h\", \"B·$1\", \"site\", \"(jammy-b[12])\")), \"h\", \"${1}·${2}\", \"h\", \"(A|B|관측) · (.*)\")) and topk(5, (label_replace(sum by (h) (label_replace(label_replace(increase(node_cpu_package_throttles_total{job=\"node\",site=~\"${site:raw}\"}[$__rate_interval]), \"h\", \"A·$1\", \"site\", \"(.*)\"), \"h\", \"B·$1\", \"site\", \"(jammy-b[12])\")), \"h\", \"${1}·${2}\", \"h\", \"(A|B|관측) · (.*)\")) @ end())",
           "legendFormat": "{{h}}",
           "refId": "A",
           "range": true,
@@ -2820,7 +2820,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sort_desc(label_replace(label_replace(label_replace(sum by (container) (rate(container_cpu_usage_seconds_total{namespace=\"jammy\",container=~\"$service\",container!=\"\",site=~\"${site:raw}\"}[$__rate_interval])) / sum by (container) (kube_pod_container_resource_requests{namespace=\"jammy\",resource=\"cpu\",container=~\"$service\",site=~\"${site:raw}\"}), \"s\", \"$1\", \"s\", \"Site (.)\"), \"service\", \"instr-api\", \"service\", \"instruction-api\"), \"service\", \"op-dash\", \"service\", \"operator-dashboard\"))",
+          "expr": "sort_desc(label_replace(label_replace(label_replace(sum by (container) (rate(container_cpu_usage_seconds_total{namespace=\"jammy\",container=~\"$service\",container!=\"\",site=~\"${site:raw}\"}[1m])) / sum by (container) (kube_pod_container_resource_requests{namespace=\"jammy\",resource=\"cpu\",container=~\"$service\",site=~\"${site:raw}\"}), \"s\", \"$1\", \"s\", \"Site (.)\"), \"service\", \"instr-api\", \"service\", \"instruction-api\"), \"service\", \"op-dash\", \"service\", \"operator-dashboard\"))",
           "legendFormat": "{{container}}",
           "refId": "A",
           "range": false,

@@ -666,7 +666,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max by (s) (label_replace(label_replace(label_replace(max(label_replace(sum(kube_pod_container_resource_requests{namespace=\"jammy\",site=\"jammy-a\",resource=\"cpu\"}) / (sum(kube_node_status_allocatable{site=\"jammy-a\",node=~\"app-.*\",resource=\"cpu\"}) - max(kube_node_status_allocatable{site=\"jammy-a\",node=~\"app-.*\",resource=\"cpu\"})), \"k\", \"cpu요청\", \"\", \"\") or label_replace(sum(rate(container_cpu_usage_seconds_total{namespace=\"jammy\",site=\"jammy-a\",container!=\"\"}[5m])) / (sum(kube_node_status_allocatable{site=\"jammy-a\",node=~\"app-.*\",resource=\"cpu\"}) - max(kube_node_status_allocatable{site=\"jammy-a\",node=~\"app-.*\",resource=\"cpu\"})), \"k\", \"cpu사용\", \"\", \"\") or label_replace(sum(kube_pod_container_resource_requests{namespace=\"jammy\",site=\"jammy-a\",resource=\"memory\"}) / (sum(kube_node_status_allocatable{site=\"jammy-a\",node=~\"app-.*\",resource=\"memory\"}) - max(kube_node_status_allocatable{site=\"jammy-a\",node=~\"app-.*\",resource=\"memory\"})), \"k\", \"memory요청\", \"\", \"\") or label_replace(sum(container_memory_working_set_bytes{namespace=\"jammy\",site=\"jammy-a\",container!=\"\"}) / (sum(kube_node_status_allocatable{site=\"jammy-a\",node=~\"app-.*\",resource=\"memory\"}) - max(kube_node_status_allocatable{site=\"jammy-a\",node=~\"app-.*\",resource=\"memory\"})), \"k\", \"memory사용\", \"\", \"\")) * 100, \"site\", \"jammy-a\", \"\", \"\"), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"))",
+          "expr": "max by (s) (label_replace(label_replace(label_replace(max(label_replace(sum(kube_pod_container_resource_requests{namespace=\"jammy\",site=\"jammy-a\",resource=\"cpu\"}) / (sum(kube_node_status_allocatable{site=\"jammy-a\",node=~\"app-.*\",resource=\"cpu\"}) - max(kube_node_status_allocatable{site=\"jammy-a\",node=~\"app-.*\",resource=\"cpu\"})), \"k\", \"cpu요청\", \"\", \"\") or label_replace(sum(rate(container_cpu_usage_seconds_total{namespace=\"jammy\",site=\"jammy-a\",container!=\"\"}[1m])) / (sum(kube_node_status_allocatable{site=\"jammy-a\",node=~\"app-.*\",resource=\"cpu\"}) - max(kube_node_status_allocatable{site=\"jammy-a\",node=~\"app-.*\",resource=\"cpu\"})), \"k\", \"cpu사용\", \"\", \"\") or label_replace(sum(kube_pod_container_resource_requests{namespace=\"jammy\",site=\"jammy-a\",resource=\"memory\"}) / (sum(kube_node_status_allocatable{site=\"jammy-a\",node=~\"app-.*\",resource=\"memory\"}) - max(kube_node_status_allocatable{site=\"jammy-a\",node=~\"app-.*\",resource=\"memory\"})), \"k\", \"memory요청\", \"\", \"\") or label_replace(sum(container_memory_working_set_bytes{namespace=\"jammy\",site=\"jammy-a\",container!=\"\"}) / (sum(kube_node_status_allocatable{site=\"jammy-a\",node=~\"app-.*\",resource=\"memory\"}) - max(kube_node_status_allocatable{site=\"jammy-a\",node=~\"app-.*\",resource=\"memory\"})), \"k\", \"memory사용\", \"\", \"\")) * 100, \"site\", \"jammy-a\", \"\", \"\"), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"))",
           "legendFormat": "",
           "refId": "N",
           "range": false,
@@ -2244,7 +2244,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(jammy_archiver_files_total{result=\"ok\",site=\"jammy-a\"}[$__rate_interval])) * 60",
+          "expr": "sum(rate(jammy_archiver_files_total{result=\"ok\",site=\"jammy-a\"}[1m])) * 60",
           "legendFormat": "A 업로드",
           "refId": "C",
           "range": false,
@@ -2255,7 +2255,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(jammy_archiver_files_total{result=\"ok\",site=\"jammy-b\"}[$__rate_interval])) * 60 or ((vector(-1)) unless on () (max(jammy_dispatcher_lease_active{site=\"jammy-b\"} == 1) or max(kube_deployment_spec_replicas{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-dispatcher\"} > 0))) or ((vector(0)) and on () (max(jammy_dispatcher_lease_active{site=\"jammy-b\"} == 1) or max(kube_deployment_spec_replicas{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-dispatcher\"} > 0)))",
+          "expr": "sum(rate(jammy_archiver_files_total{result=\"ok\",site=\"jammy-b\"}[1m])) * 60 or ((vector(-1)) unless on () (max(jammy_dispatcher_lease_active{site=\"jammy-b\"} == 1) or max(kube_deployment_spec_replicas{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-dispatcher\"} > 0))) or ((vector(0)) and on () (max(jammy_dispatcher_lease_active{site=\"jammy-b\"} == 1) or max(kube_deployment_spec_replicas{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-dispatcher\"} > 0)))",
           "legendFormat": "B 업로드",
           "refId": "D",
           "range": false,
