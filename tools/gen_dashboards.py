@@ -915,28 +915,13 @@ def infra_optimal():
                              "text": {"titleSize": 12, "valueSize": 13}})
         keep.append(p)
 
-    eta_th = th(CRIT, (1, WARN), (3, OK_BG))
-    eta_map = [{"type": "value", "options": {"-1": {"text": "증가 없음", "color": OK_BG, "index": 1}}},
-               {"type": "range", "options": {"from": 365, "to": 1e18,
-                                             "result": {"text": "1년+", "color": OK_BG, "index": 0}}}]
-    # Retain recently observed idle streams and collapse the replica exporters.
+    # Keep a common scale so all streams, including unbounded ones, are comparable.
     stream_sel = 'job="nats",site=~"jammy-a|jammy-b"'
     used = f'max by (site, stream_name) ({cur(f"jetstream_stream_total_bytes{{{stream_sel}}}")})'
-    limit = f'(max by (site, stream_name) ({cur(f"jetstream_stream_limit_bytes{{{stream_sel}}}")}) > 0)'
-    stream_usage = f'label_replace(({used} / {limit}), "view", " ", "", "")'
-    stream_bytes = f'label_replace(({used} unless {limit}), "view", " (크기)", "", "")'
-    stream_rows = site(f'{stream_usage} or {stream_bytes}')
-    js = bars("JetStream 스트림", "사이트·스트림별 replica exporter 최대값. 양수 max_bytes가 있으면 사용률, 그 외는 크기. "
-              "보이는 행 아래로 스크롤하면 나머지 스트림을 볼 수 있다.",
-              (7, 7, 5, 12),
-              [tgt(stream_rows, "{{s}} · {{stream_name}}{{view}}")],
-              "percentunit", th("green"), 2)
-    js["fieldConfig"]["overrides"] = [
-        ov(r"/ [(]크기[)]$/", [{"id": "unit", "value": "bytes"},
-                              {"id": "color", "value": {"mode": "fixed", "fixedColor": INFO_BLUE}}]),
-        ov(r"/^(?!.* [(]크기[)]$).+$/", [{"id": "max", "value": 1}]),
-    ]
-    js["options"].update({"minVizHeight": 25, "maxVizHeight": 25, "text": {"titleSize": 11, "valueSize": 12}})
+    js = bars("JetStream 스트림", "사이트·스트림별 replica exporter 최대 크기. 양수 한도가 없는 스트림까지 같은 "
+              "바이트 축으로 비교한다. 빈 스트림도 표시하며 아래로 스크롤하면 나머지 행을 볼 수 있다.",
+              (7, 7, 5, 12), [tgt(site(used), "{{s}} · {{stream_name}}")], "bytes", th("green"), 1)
+    js["options"].update({"minVizHeight": 56, "maxVizHeight": 56, "text": {"titleSize": 12, "valueSize": 13}})
     js["id"] = 131
     keep.append(js)
 
@@ -969,12 +954,22 @@ def infra_optimal():
     solo_speed = f'(node_network_speed_bytes{{{physical}}} unless on (site) node_network_speed_bytes{{{bond}}})'
     links = net_sel + ',device=~"eno1|enp2s0|enx.*|bond0"'
     saturation = f'{directions("bytes", links)} / on (site, device) group_left() ({bond_speed} or {solo_speed})'
+    # Keep the device counters once per standalone NIC or bond master. Only
+    # bond0's RX drops are excluded: they include frames discarded on the standby path.
     standalone = physical + ',site!~"jammy-(main|a[12])"'
-    errors = " + ".join(f'sum({net_rate(d, k, standalone)} or '
-                        f'{net_rate(d, k, bond)})' for d in ("receive", "transmit") for k in ("errs", "drop"))
+    error_rates = [net_rate("receive", "drop", physical)]
+    error_rates += [net_rate(direction, kind, standalone)
+                    for direction, kind in (("receive", "errs"), ("transmit", "errs"), ("transmit", "drop"))]
+    error_rates += [net_rate(direction, kind, bond)
+                    for direction, kind in (("receive", "errs"), ("transmit", "errs"), ("transmit", "drop"))]
+    errors = "sum(" + " or ".join(
+        f'label_replace({rate}, "counter", "{idx}", "", "")' for idx, rate in enumerate(error_rates)
+    ) + ")"
     net = risk(133, "대역폭 포화", "호스트별 가장 바쁜 NIC 방향 ÷ 링크 속도. bond0는 활성 링크 수를 곱해 한 링크가 내려가면 "
                "한도가 절반으로 줄어든다. VLAN·슬레이브 중복 제외. VM 링크 속도 미수집. 점선 56%·80%는 §24 "
-               "잠정 운영선(주의는 위험의 70%). 지속하면 NIC 큐에 쌓여 ingest·복제가 지연된다.",
+               "잠정 운영선(주의는 위험의 70%). 지속하면 NIC 큐에 쌓여 ingest·복제가 지연된다. "
+               "bond0 수신 drop은 대기 링크의 정상 폐기 프레임을 포함해 제외한다. bond0 오류와 송신 drop, "
+               "물리 NIC 수신 drop과 독립 NIC 송수신 오류·송신 drop은 유지한다.",
                (12, 12, 12, 6), [tgt(by_host(saturation, 'vector(0) < 0', "max"), "{{h}}"),
                                  tgt(f'({errors}) > 0', "NIC 오류·드롭")],
                "percentunit", .56, .8, symlog=False)
@@ -983,14 +978,14 @@ def infra_optimal():
                           {"id": "custom.thresholdsStyle", "value": {"mode": "off"}}], "byName")]
     wg_sel = f'{net_sel},device="wg2"'
     wg = ts("사이트 간 경로 · wg2", "wg2 인터페이스별 수신·송신 중 큰 값. 터널 자체의 용량 한도는 미측정.",
-            (0, 19, 7, 6), [tgt(by_host(directions("bytes", wg_sel), 'vector(0) < 0', "max"), "{{h}}")], "Bps")
+            (0, 19, 7, 7), [tgt(by_host(directions("bytes", wg_sel), 'vector(0) < 0', "max"), "{{h}}")], "Bps")
     wg["options"]["legend"] = {"showLegend": True, "displayMode": "list", "placement": "bottom"}
 
     # Backlog per consumer; the lines are 42 s and 60 s of the current inflow (design §16).
     cons = lambda m, c: (f'sum(max by (stream_name) (jetstream_consumer_{m}{{job="nats",site="jammy-a",consumer_name="{c}"}}))')
     inflow = 'sum(max by (stream_name) (rate(jetstream_stream_last_seq{job="nats",site="jammy-a",stream_name=~"raw-.*"}[10m])))'
     back = risk(134, "메시지 적체 (건)", "consumer별 대기(pending)와 처리 중(ack pending), A→B 복제 지연. 점선 = 지금 유입량의 42초분(주의)·60초분(위험): 넘게 지속되면 처리가 유입을 못 따라가 stream에 쌓이고, 한도에 닿으면 유실·차단된다(머신 디스크의 '가득 참'). 축은 symlog.",
-                (12, 18, 12, 7),
+                (12, 18, 12, 8),
                 [tgt(cons("num_pending", "processor"), "processor 대기"), tgt(cons("num_ack_pending", "processor"), "processor 처리 중"),
                  tgt(cons("num_pending", "archiver"), "archiver 대기"), tgt(cons("num_ack_pending", "archiver"), "archiver 처리 중"),
                  tgt('max(jetstream_stream_source_lag{job="nats",site="jammy-b"})', "A→B 지연"),
@@ -1037,11 +1032,11 @@ def infra_optimal():
 
     MOVED_DR.extend((trend_db, tab_db))
 
-    cache = place(by["PG 연결·캐시"], 7, 19, 5, 6)
+    cache = place(by["PG 연결·캐시"], 7, 19, 5, 7)
     for target in cache["targets"]:
         target["expr"] = site(target["expr"].replace("by (db_node)", "by (site, db_node)"))
         target["legendFormat"] = "{{s}} · " + target["legendFormat"]
-    cache["options"].update({"sizing": "manual", "minVizHeight": 23, "maxVizHeight": 23, "namePlacement": "left",
+    cache["options"].update({"sizing": "manual", "minVizHeight": 15, "maxVizHeight": 15, "namePlacement": "left",
                              "text": {"titleSize": 11, "valueSize": 11}})
     keep += [net, back, cache, wg]
     node, vm = f'job="node",{S}', f'job="node_datavm",{S}'
@@ -1084,10 +1079,12 @@ def infra_optimal():
                   f'max(node_filesystem_size_bytes{{{garage}}})',
                   f'-max(deriv(node_filesystem_avail_bytes{{{garage}}}[6h]))'))
     for site_name, prefix in (("jammy-a", "A"), ("jammy-b", "B")):
-        sel = f'namespace!~"airflow.*",persistentvolumeclaim="vm-data",site="{site_name}"'
-        disks.append((f"{prefix} · vm-data", f'max(kubelet_volume_stats_used_bytes{{{sel}}})',
-                      f'max(kubelet_volume_stats_capacity_bytes{{{sel}}})',
-                      f'max(deriv(kubelet_volume_stats_used_bytes{{{sel}}}[6h]))'))
+        sel = f'job="kubelet",namespace="monitoring",persistentvolumeclaim="vm-data",site="{site_name}"'
+        used = f'kubelet_volume_stats_used_bytes{{{sel}}}'
+        # Use the faster of the short and long growth rates on the same PVC.
+        growth = f'max(label_replace(deriv({used}[6h]), "window", "6h", "", "") or deriv({used}[3d]))'
+        disks.append((f"{prefix} · vm-data", f'max({used})',
+                      f'max(kubelet_volume_stats_capacity_bytes{{{sel}}})', growth))
 
     named_usage = " or ".join(named_disk(f'{used} / {cap}', name) for name, used, cap, _ in disks)
     named_eta = " or ".join(named_disk(f'clamp_min(({cap} - {used}) / (({growth}) > 0), 0) or ({used} * 0 - 1)', name)
@@ -1109,51 +1106,76 @@ def infra_optimal():
     down = f'({down_hosts}) or on (h) {k3s_down} or on (h) ({obs_down})'
     usage = f'({down}) or on (h) ({fs_values} or {named_usage})'
     growing = f'({named_eta}) or ({host_eta}) or ({obs_eta}) or ({root_eta})'
-    eta = (f'((({growing}) >= 0) / 86400 or on (h) (({growing}) == -1) '
-           f'or on (h) (({fs_values}) * 0 - 1)) unless on (h) ({down})')
-    # Show DOWN and imminent fills first. Keep the Site B PVC and named
-    # service volumes above ordinary usage rows even after their slopes flatten.
-    named_priority = " or ".join(named_disk(f'vector({1.3 + 0.1 * n})', name)
-                                 for n, (name, _, _, _) in enumerate(disks))
-    priority = (f'({down}) * 2 or on (h) (3 - (({growing}) >= 0 <= 259200) / 259201) '
-                f'or on (h) ({named_priority}) and on (h) ({named_usage}) '
-                f'or on (h) ({fs_values})')
-    disk = table("머신 디스크", "DOWN 먼저, 이후 72시간 안에 가득 찰 디스크와 사용률 순. 호스트·데이터 VM은 로컬 "
-                 "파일시스템 최대 사용률과 가장 빠른 가득 참 시간. Garage /data·vm-data는 별도 행. 가득 참 = 여유 ÷ 6시간 증가율. "
-                 "72시간 주의·24시간 위험(§16 운영 대응 창, 잠정). k3s VM은 cAdvisor 루트 디스크.",
-                 (0, 7, 7, 8), [tgt(usage), tgt(eta), tgt(priority)], "h",
-                 {"A": "사용률", "B": "가득 참", "C": "우선순위"}, unit="percentunit", decimals=0,
-                 hidden=("우선순위",), sort=("우선순위", True), key_width=137,
-                 overrides=[
-                     ov("h", [{"id": "displayName", "value": "노드 · 볼륨"}], "byName"),
-                     ov("사용률", [cell("gauge"), {"id": "min", "value": 0}, {"id": "max", "value": 1},
-                                {"id": "thresholds", "value": th(OK_BG, (2, CRIT))},
-                                {"id": "mappings", "value": [{"type": "value", "options": {
-                                    "2": {"text": "DOWN", "color": CRIT, "index": 0}}}]}], "byName"),
-                     ov("가득 참", [{"id": "unit", "value": "suffix: 일"}, {"id": "decimals", "value": 1},
-                                 {"id": "thresholds", "value": eta_th},
-                                 {"id": "mappings", "value": eta_map}], "byName"),
-                 ])
-    disk["transformations"][1]["options"] = {"include": {"pattern": r"^(h|Value #[ABC])$"}}
-    disk["transformations"].append({"id": "sortBy", "options": {"fields": [],
-                                    "sort": [{"field": "우선순위", "desc": True}]}})
-    disk["options"].pop("sortBy")
+    # Grafana bar gauges have one numeric value per row. Attach the
+    # formatted ETA to the row label, preserving the actual percentage as its value.
+    named_order = " or ".join(named_disk(f"vector({130 + 10 * n})", name)
+                              for n, (name, _, _, _) in enumerate(disks))
+    disk_rows = f"""WITH (
+        usage = ({usage}),
+        down = ({down}),
+        eta = ({growing}),
+        named_order = ({named_order}),
+        rank = ((down * 0 + 400)
+            or on (h) (300 - round((eta >= 0 <= 259200) / 86400))
+            or on (h) (named_order and on (h) usage)
+            or on (h) round(100 * usage)),
+        forecast = (round((eta >= 0 < 365 * 86400) / 86400, 0.1) unless on (h) down),
+        caption = (label_replace(count_values by (h) ("days", forecast), "estimate", " · ${{1}}일", "days", "(.*)")
+            or on (h) label_replace(((eta >= 365 * 86400) unless on (h) down), "estimate", " · 1년+", "", "")
+            or on (h) label_replace(usage, "estimate", " ", "", ""))
+    )
+    sort_by_label_numeric_desc(
+        (usage + on (h) group_left(estimate) (caption * 0))
+        + on (h) group_left(order) (count_values by (h) ("order", rank) * 0),
+        "order"
+    )
+    """
+    disk = bars("머신 디스크", "DOWN 먼저, 72시간 이내 가득 찰 디스크와 서비스 볼륨을 우선한다. 막대는 사용률, "
+                "이름 옆 일수는 현재 여유 ÷ 증가율. A/B monitoring vm-data는 6시간·3일 선형 회귀 중 더 큰 양의 "
+                "증가율을 사용하고, 나머지는 6시간을 사용한다. 72시간과 24시간은 §16 잠정 운영 대응 창이다.",
+                (0, 7, 7, 7), [tgt(usage, "{{h}}{{estimate}}")],
+                "percentunit", th("green"), 1, vmax=1)
+    disk["targets"][0]["expr"] = disk_rows
+    disk["fieldConfig"]["defaults"]["mappings"] = [
+        {"type": "value", "options": {"2": {"text": "DOWN", "color": "red", "index": 0}}}]
+    disk["options"].update({"minVizHeight": 26, "maxVizHeight": 26, "text": {"titleSize": 12, "valueSize": 13}})
     disk["id"] = by["머신 디스크"]["id"]
     keep.append(disk)
 
     io_sel = 'job="node_datavm",node=~"js-.*|db-.*|s3-main",device!~"loop.*|dm.*|sr.*"'
     busiest = zone(f'max by (node) (rate(node_disk_io_time_seconds_total{{{io_sel},site="jammy-a"}}[5m]))')
-    io_a = f'({busiest}) and on (h) topk(5, max_over_time(({busiest})[$__range:1m] @ end()))'
+    io_a = f'({busiest}) and on (h) topk(2, max_over_time(({busiest})[$__range:1m] @ end()))'
     io_b = f'label_replace(max by (node) (rate(node_disk_io_time_seconds_total{{{io_sel},site="jammy-b"}}[5m])), "h", "B · $1", "node", "(.*)")'
     queued = f'max(rate(node_disk_io_time_weighted_seconds_total{{{io_sel}}}[5m]))'
-    io = risk(138, "디스크 IO 포화", "노드별 가장 바쁜 장치의 5분 busy 비율. A 상위 5대와 B의 DB·JetStream. 대기열은 "
-              "weighted IO 시간의 5분 변화율 중 최대(동시 처리·대기 I/O 수). 점선 56%·80%는 §24 잠정값. "
-              "지속하면 JetStream fsync, PG WAL, Garage 쓰기가 밀린다.",
-              (12, 0, 12, 6), [tgt(queued, "최대 IO 대기열"), tgt(f'({io_b}) or on (h) ({io_a})', "{{h}}")],
+    completed = " + ".join(f'rate(node_disk_{kind}_completed_total{{{io_sel}}}[5m])'
+                           for kind in ("reads", "writes"))
+    service_time = " + ".join(f'rate(node_disk_{kind}_time_seconds_total{{{io_sel}}}[5m])'
+                              for kind in ("read", "write"))
+    await_ms = f'1000 * ({service_time}) / (({completed}) > 0)'
+    # Retain one device per storage workload to keep the overview within the
+    # eight-series display budget. Choose by peak await in the visible range.
+    await_device = []
+    for pattern in ("js-.*", "db-.*", "s3-main"):
+        query = await_ms.replace('node=~"js-.*|db-.*|s3-main"', f'node=~"{pattern}"')
+        per_device = f'max by (node, device) ({query})'
+        await_device.append(zone(f'({per_device}) and topk(1, max_over_time(({per_device})[$__range:1m] @ end()))'))
+    io = risk(138, "디스크 IO 포화", "busy는 장치별 5분 비율 중 노드 최대(A 상위 2대, B의 DB·JetStream). "
+              "대기열은 weighted I/O 시간의 5분 변화율 중 최대. await는 5분 읽기·쓰기 소요 시간 변화율 ÷ 완료 건수 변화율로, "
+              "JetStream·PG·Garage 그룹마다 표시 구간의 최대 await 장치를 한 개 표시한다. 완료가 0이면 await 수집값을 표시하지 않는다. "
+              "busy 56%·80% 점선은 §24 잠정값이다. await 운영 기준은 미측정이다. "
+              "포화가 지속하면 JetStream fsync, PG WAL, Garage 쓰기가 밀린다.",
+              (12, 0, 12, 6), [tgt(queued, "최대 IO 대기열"), tgt(" or ".join(f"({e})" for e in await_device),
+                                                               "{{h}} · {{device}} await"),
+                               tgt(f'({io_b}) or on (h) ({io_a})', "{{h}}")],
               "percentunit", .56, .8, symlog=False)
     io["fieldConfig"]["overrides"] = [
-        ov("최대 IO 대기열", [{"id": "unit", "value": "short"}, {"id": "custom.axisLabel", "value": "동시 IO"},
-                            {"id": "custom.axisPlacement", "value": "right"},
+        ov("/ await$/", [{"id": "unit", "value": "ms"}, {"id": "custom.axisPlacement", "value": "right"},
+                         {"id": "custom.axisLabel", "value": "await"},
+                         {"id": "custom.thresholdsStyle", "value": {"mode": "off"}},
+                         {"id": "custom.axisSoftMax", "value": None},
+                         {"id": "custom.lineStyle", "value": {"fill": "dash", "dash": [4, 4]}}]),
+        ov("최대 IO 대기열", [{"id": "unit", "value": "short"},
+                            {"id": "custom.axisPlacement", "value": "hidden"},
                             {"id": "custom.thresholdsStyle", "value": {"mode": "off"}},
                             {"id": "color", "value": {"mode": "fixed", "fixedColor": "#A0A7B8"}},
                             {"id": "custom.lineStyle", "value": {"fill": "dash", "dash": [6, 4]}}], "byName")]
@@ -1184,7 +1206,7 @@ def infra_optimal():
     obs_oom = 'label_replace(round(max(increase(node_vmstat_oom_kill{job="node",site="jammy-obs"}[7d]))), "h", "관측 · obs", "", "")'
     oom_panel = bars("OOM · 최근 7일", "호스트·데이터 VM은 node_vmstat_oom_kill, k3s VM은 cAdvisor 루트 cgroup OOM 이벤트. "
                      "카운터별 7일 증가량이며 위험은 1건부터(§24).",
-                     (0, 15, 7, 4), [tgt(f'{oom} or on (h) {k3s_oom} or on (h) {obs_oom}', "{{h}}")], "short", th(OK_BG, (1, CRIT)), 0)
+                     (0, 14, 7, 5), [tgt(f'{oom} or on (h) {k3s_oom} or on (h) {obs_oom}', "{{h}}")], "short", th(OK_BG, (1, CRIT)), 0)
     oom_panel["fieldConfig"]["defaults"]["noValue"] = "수집 없음"
     panels = keep + [io, memory, oom_panel]
     def trend(title, desc, pos, targets, unit, warn=None, table_legend=False):
