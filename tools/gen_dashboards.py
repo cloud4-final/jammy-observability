@@ -920,9 +920,11 @@ def infra_optimal():
         keep.append(p)
 
     eta_th = th(CRIT, (86400, WARN), (3 * 86400, OK_BG))
-    eta_map = [{"type": "range", "options": {"from": 365 * 86400, "to": 1e18, "result": {"text": "1년+", "color": OK_BG, "index": 0}}}]
+    # -1 = not growing: without a value the whole ETA column would vanish.
+    eta_map = [{"type": "value", "options": {"-1": {"text": "증가 없음", "color": OK_BG, "index": 1}}},
+               {"type": "range", "options": {"from": 365 * 86400, "to": 1e18, "result": {"text": "1년+", "color": OK_BG, "index": 0}}}]
     eta_ov = lambda name: ov(name, [{"id": "unit", "value": "s"}, {"id": "decimals", "value": 0}, {"id": "thresholds", "value": eta_th},
-                                    {"id": "mappings", "value": eta_map}, {"id": "noValue", "value": "증가 없음"}], "byName")
+                                    {"id": "mappings", "value": eta_map}], "byName")
     pct = lambda name: ov(name, [{"id": "unit", "value": "percentunit"}, {"id": "decimals", "value": 1},
                                  {"id": "thresholds", "value": th(OK_BG, (0.7, WARN), (0.85, CRIT))}], "byName")
     # JetStream: one fixed row per stream, empty ones included.
@@ -934,7 +936,7 @@ def infra_optimal():
     grow = f'(max by (stream_name) (deriv({sb}[6h])) > 0)'
     js = table("JetStream 스트림", "모든 스트림(빈 것 포함), A·B 크기, 한도가 있는 스트림의 사용률(70% 노랑, 85% 빨강)과 지금 증가 속도라면 한도에 닿는 시간(72시간 노랑, 24시간 빨강, 잠정). '-' = 한도 없음 또는 그 사이트에 없음.",
                (0, 7, 7, 12),
-               [tgt(used), tgt(sm("jetstream_stream_total_bytes", "jammy-b")), tgt(f'{used} / {lim}'), tgt(f'({lim} - {used}) / {grow}')],
+               [tgt(used), tgt(sm("jetstream_stream_total_bytes", "jammy-b")), tgt(f'{used} / {lim}'), tgt(f'(({lim} - {used}) / {grow}) or on (stream_name) ({lim} * 0 - 1)')],
                "stream_name", {"A": "A 크기", "B": "B 크기", "C": "A 사용률", "D": "가득 참"},
                unit="bytes", decimals=1,
                overrides=[ov("stream_name", [{"id": "displayName", "value": "스트림"}], "byName"),
@@ -958,7 +960,7 @@ def infra_optimal():
     union = lambda f: " or ".join(named(f(u, c, g), n) for n, u, c, g in items)
     storage = table("저장소 용량", "고정 5행. 사용률(70% 노랑, 85% 빨강)과 지금 증가 속도라면 가득 차는 시간(72시간 노랑, 24시간 빨강, 잠정).",
                     (7, 7, 5, 7),
-                    [tgt(union(lambda u, c, g: f'({u}) / ({c})')), tgt(union(lambda u, c, g: f'(({c}) - ({u})) / (({g}) > 0)'))],
+                    [tgt(union(lambda u, c, g: f'({u}) / ({c})')), tgt(union(lambda u, c, g: f'(({c}) - ({u})) / (({g}) > 0) or (({u}) * 0 - 1)'))],
                     "item", {"A": "사용률", "B": "가득 참"},
                     overrides=[ov("item", [{"id": "displayName", "value": "저장소"}], "byName"), pct("사용률"), eta_ov("가득 참")],
                     sort=("저장소", False), key_width=130, widths={"사용률": 110})

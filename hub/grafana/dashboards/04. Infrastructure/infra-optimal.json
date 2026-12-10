@@ -376,7 +376,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "((max by (stream_name) (last_over_time(jetstream_stream_limit_bytes{job=\"nats\",site=\"jammy-a\"}[1d])) > 0) - max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-a\"}[1d]))) / (max by (stream_name) (deriv(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-a\"}[6h])) > 0)",
+          "expr": "(((max by (stream_name) (last_over_time(jetstream_stream_limit_bytes{job=\"nats\",site=\"jammy-a\"}[1d])) > 0) - max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-a\"}[1d]))) / (max by (stream_name) (deriv(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-a\"}[6h])) > 0)) or on (stream_name) ((max by (stream_name) (last_over_time(jetstream_stream_limit_bytes{job=\"nats\",site=\"jammy-a\"}[1d])) > 0) * 0 - 1)",
           "legendFormat": "",
           "refId": "D",
           "range": false,
@@ -607,6 +607,16 @@
                 "id": "mappings",
                 "value": [
                   {
+                    "type": "value",
+                    "options": {
+                      "-1": {
+                        "text": "증가 없음",
+                        "color": "#24452F",
+                        "index": 1
+                      }
+                    }
+                  },
+                  {
                     "type": "range",
                     "options": {
                       "from": 31536000,
@@ -619,10 +629,6 @@
                     }
                   }
                 ]
-              },
-              {
-                "id": "noValue",
-                "value": "증가 없음"
               }
             ]
           }
@@ -705,7 +711,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_replace(((max(last_over_time(node_filesystem_size_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"}[1d]))) - (max(last_over_time(node_filesystem_size_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"}[1d])) - max(last_over_time(node_filesystem_avail_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"}[1d])))) / ((-max(deriv(node_filesystem_avail_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"}[6h]))) > 0), \"item\", \"A · Garage\", \"\", \"\") or label_replace(((max(last_over_time(kubelet_volume_stats_capacity_bytes{namespace!~\"airflow.*\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"}[1d]))) - (max(last_over_time(kubelet_volume_stats_used_bytes{namespace!~\"airflow.*\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"}[1d])))) / ((max(deriv(kubelet_volume_stats_used_bytes{namespace!~\"airflow.*\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"}[6h]))) > 0), \"item\", \"A · vm-data\", \"\", \"\") or label_replace(((max(last_over_time(kubelet_volume_stats_capacity_bytes{namespace!~\"airflow.*\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"}[1d]))) - (max(last_over_time(kubelet_volume_stats_used_bytes{namespace!~\"airflow.*\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"}[1d])))) / ((max(deriv(kubelet_volume_stats_used_bytes{namespace!~\"airflow.*\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"}[6h]))) > 0), \"item\", \"B · vm-data\", \"\", \"\") or label_replace(((max(last_over_time(jetstream_server_max_storage{job=\"nats\",site=\"jammy-a\"}[1d]))) - (max(last_over_time(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-a\"}[1d])))) / ((max(deriv(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-a\"}[6h]))) > 0), \"item\", \"A · JetStream\", \"\", \"\") or label_replace(((max(last_over_time(jetstream_server_max_storage{job=\"nats\",site=\"jammy-b\"}[1d]))) - (max(last_over_time(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-b\"}[1d])))) / ((max(deriv(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-b\"}[6h]))) > 0), \"item\", \"B · JetStream\", \"\", \"\")",
+          "expr": "label_replace(((max(last_over_time(node_filesystem_size_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"}[1d]))) - (max(last_over_time(node_filesystem_size_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"}[1d])) - max(last_over_time(node_filesystem_avail_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"}[1d])))) / ((-max(deriv(node_filesystem_avail_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"}[6h]))) > 0) or ((max(last_over_time(node_filesystem_size_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"}[1d])) - max(last_over_time(node_filesystem_avail_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"}[1d]))) * 0 - 1), \"item\", \"A · Garage\", \"\", \"\") or label_replace(((max(last_over_time(kubelet_volume_stats_capacity_bytes{namespace!~\"airflow.*\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"}[1d]))) - (max(last_over_time(kubelet_volume_stats_used_bytes{namespace!~\"airflow.*\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"}[1d])))) / ((max(deriv(kubelet_volume_stats_used_bytes{namespace!~\"airflow.*\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"}[6h]))) > 0) or ((max(last_over_time(kubelet_volume_stats_used_bytes{namespace!~\"airflow.*\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"}[1d]))) * 0 - 1), \"item\", \"A · vm-data\", \"\", \"\") or label_replace(((max(last_over_time(kubelet_volume_stats_capacity_bytes{namespace!~\"airflow.*\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"}[1d]))) - (max(last_over_time(kubelet_volume_stats_used_bytes{namespace!~\"airflow.*\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"}[1d])))) / ((max(deriv(kubelet_volume_stats_used_bytes{namespace!~\"airflow.*\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"}[6h]))) > 0) or ((max(last_over_time(kubelet_volume_stats_used_bytes{namespace!~\"airflow.*\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"}[1d]))) * 0 - 1), \"item\", \"B · vm-data\", \"\", \"\") or label_replace(((max(last_over_time(jetstream_server_max_storage{job=\"nats\",site=\"jammy-a\"}[1d]))) - (max(last_over_time(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-a\"}[1d])))) / ((max(deriv(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-a\"}[6h]))) > 0) or ((max(last_over_time(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-a\"}[1d]))) * 0 - 1), \"item\", \"A · JetStream\", \"\", \"\") or label_replace(((max(last_over_time(jetstream_server_max_storage{job=\"nats\",site=\"jammy-b\"}[1d]))) - (max(last_over_time(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-b\"}[1d])))) / ((max(deriv(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-b\"}[6h]))) > 0) or ((max(last_over_time(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-b\"}[1d]))) * 0 - 1), \"item\", \"B · JetStream\", \"\", \"\")",
           "legendFormat": "",
           "refId": "B",
           "range": false,
@@ -871,6 +877,16 @@
                 "id": "mappings",
                 "value": [
                   {
+                    "type": "value",
+                    "options": {
+                      "-1": {
+                        "text": "증가 없음",
+                        "color": "#24452F",
+                        "index": 1
+                      }
+                    }
+                  },
+                  {
                     "type": "range",
                     "options": {
                       "from": 31536000,
@@ -883,10 +899,6 @@
                     }
                   }
                 ]
-              },
-              {
-                "id": "noValue",
-                "value": "증가 없음"
               }
             ]
           }
