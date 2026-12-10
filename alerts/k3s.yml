@@ -44,13 +44,13 @@ groups:
   - name: k3s
     rules:
       - alert: PodRestartsHigh
-        expr: increase(kube_pod_container_status_restarts_total{namespace=~"jammy|monitoring|kube-system"}[15m]) >= 3
+        expr: increase(kube_pod_container_status_restarts_total{namespace=~"jammy|monitoring|kube-system|airflow-test"}[15m]) >= 3
         labels: {severity: warning, area: k8s}
         annotations:
           summary: "Pod restarts high / {{ $labels.site }} {{ $labels.namespace }}/{{ $labels.pod }}"
           description: "Container restarted at least three times in 15 minutes."
       - alert: PodNotStarted
-        expr: max by (site, namespace, pod) (kube_pod_status_phase{namespace=~"jammy|monitoring|kube-system", phase=~"Pending|Unknown|Failed"}) == 1
+        expr: max by (site, namespace, pod) (kube_pod_status_phase{namespace=~"jammy|monitoring|kube-system|airflow-test", phase=~"Pending|Unknown|Failed"}) == 1
         for: 5m
         labels: {severity: warning, area: k8s}
         annotations:
@@ -59,11 +59,11 @@ groups:
       - alert: PodRunningNotReady
         expr: |
           (max by (site, namespace, pod, uid) (
-            kube_pod_status_ready{namespace=~"jammy|monitoring|kube-system",condition="true"}
+            kube_pod_status_ready{namespace=~"jammy|monitoring|kube-system|airflow-test",condition="true"}
           ) == 0)
           and on (site, namespace, pod, uid)
           (max by (site, namespace, pod, uid) (
-            kube_pod_status_phase{namespace=~"jammy|monitoring|kube-system",phase="Running"}
+            kube_pod_status_phase{namespace=~"jammy|monitoring|kube-system|airflow-test",phase="Running"}
           ) == 1)
         for: 5m
         labels: {severity: warning, area: k8s}
@@ -71,7 +71,7 @@ groups:
           summary: "Running pod not Ready / {{ $labels.site }} {{ $labels.namespace }}/{{ $labels.pod }}"
           description: "Pod has been Running and not Ready for at least five minutes."
       - alert: PodCrashLoopBackOff
-        expr: kube_pod_container_status_waiting_reason{namespace=~"jammy|monitoring|kube-system",reason="CrashLoopBackOff"} == 1
+        expr: kube_pod_container_status_waiting_reason{namespace=~"jammy|monitoring|kube-system|airflow-test",reason="CrashLoopBackOff"} == 1
         for: 2m
         labels: {severity: critical, area: k8s}
         annotations:
