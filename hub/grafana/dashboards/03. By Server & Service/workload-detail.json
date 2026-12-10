@@ -2184,8 +2184,8 @@
     {
       "id": 25,
       "type": "timeseries",
-      "title": "써멀 throttle (15분 횟수)",
-      "description": "CPU 패키지 열 throttle 횟수. 노트북 호스트(a1·a2)는 평소에도 발생해(7일 15분 창의 69%·20%) 위험선이 없다. 온도 경보는 Infra '온도≥85' 칩.",
+      "title": "노드 요청 ÷ 할당",
+      "description": "app 노드별 requests ÷ 할당 가능(CPU·메모리 중 큰 값)과 Site A N-1. 점선 80%: 100%에 가까우면 옮겨 올 Pod가 Pending으로 쌓인다.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -2193,6 +2193,99 @@
       "gridPos": {
         "x": 18,
         "y": 56,
+        "w": 6,
+        "h": 6
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (node) (label_replace(sum by (node) (kube_pod_container_resource_requests{resource=\"cpu\",node=~\"app-.*\",site=~\"${site:raw}\"} and on (site, pod) (kube_pod_status_phase{phase=\"Running\",site=~\"${site:raw}\"} == 1)) / sum by (node) (kube_node_status_allocatable{resource=\"cpu\",node=~\"app-.*\",site=~\"${site:raw}\"}), \"r\", \"c\", \"\", \"\") or label_replace(sum by (node) (kube_pod_container_resource_requests{resource=\"memory\",node=~\"app-.*\",site=~\"${site:raw}\"} and on (site, pod) (kube_pod_status_phase{phase=\"Running\",site=~\"${site:raw}\"} == 1)) / sum by (node) (kube_node_status_allocatable{resource=\"memory\",node=~\"app-.*\",site=~\"${site:raw}\"}), \"r\", \"m\", \"\", \"\"))",
+          "legendFormat": "{{node}}",
+          "refId": "A",
+          "range": true,
+          "instant": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(label_replace(sum(kube_pod_container_resource_requests{namespace=\"jammy\",site=\"jammy-a\",resource=\"cpu\"}) / (sum(kube_node_status_allocatable{site=\"jammy-a\",node=~\"app-.*\",resource=\"cpu\"}) - max(kube_node_status_allocatable{site=\"jammy-a\",node=~\"app-.*\",resource=\"cpu\"})), \"k\", \"cpu\", \"\", \"\") or label_replace(sum(kube_pod_container_resource_requests{namespace=\"jammy\",site=\"jammy-a\",resource=\"memory\"}) / (sum(kube_node_status_allocatable{site=\"jammy-a\",node=~\"app-.*\",resource=\"memory\"}) - max(kube_node_status_allocatable{site=\"jammy-a\",node=~\"app-.*\",resource=\"memory\"})), \"k\", \"memory\", \"\", \"\")) and on () count(up{site=~\"${site:raw}\",site=\"jammy-a\"}) > 0",
+          "legendFormat": "N-1 (A)",
+          "refId": "B",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              },
+              {
+                "color": "#E0B400",
+                "value": 0.8
+              }
+            ]
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "showPoints": "never",
+            "spanNulls": true,
+            "axisPlacement": "auto",
+            "axisSoftMin": 0,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "stacking": {
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "dashed"
+            },
+            "axisSoftMax": 0.8800000000000001
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 26,
+      "type": "timeseries",
+      "title": "써멀 throttle (15분 횟수)",
+      "description": "CPU 패키지 열 throttle 횟수. 노트북 호스트(a1·a2)는 평소에도 발생해(7일 15분 창의 69%·20%) 위험선이 없다. 온도 경보는 Infra '온도≥85' 칩.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 62,
         "w": 6,
         "h": 6
       },

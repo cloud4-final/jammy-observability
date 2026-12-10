@@ -731,7 +731,7 @@
       "id": 8,
       "type": "table",
       "title": "서비스 상태",
-      "description": "행 = 노드(app-main·app-a1·app-a2 = Site A, app-b2 = Site B), 열 = 서비스(proc = processor, arch = archiver, pub = portal-publisher, web = portal-web, instr = instruction-api, disp = dispatcher, dash = operator-dashboard). 칸 색: 초록 = ready replica 있음, 빨강 = Pod가 있으나 ready 0(노드 NotReady 포함), 파랑 = DR 대기, 회색 = 배치 없음 또는 지표 미수집. 칸 가운데에 마우스를 올리면 replica 수와 상태가 보이고, 누르면 Workload Detail로 간다. 평상시(Site A 활성) Site B 행: 파랑(DR 대기) = 지금 꺼져 있고 failover 때 기동(ingest·processor·archiver·publisher·portal-web·dispatcher). failover(Site B가 lease 보유 또는 B dispatcher replicas > 0) 때는 Site B에 모든 서비스가 있어야 해서 빠진 칸이 빨강, Site A 행은 빨강(중단)으로 바뀐다. app-b1에는 jammy pod가 없고, b1/b2의 jammy 밖 워크로드는 보지 않는다. 상세는 패널 제목 옆 링크(Workload Detail).",
+      "description": "행 = 노드(app-main·app-a1·app-a2 = Site A, app-b2 = Site B), 열 = 서비스(proc = processor, arch = archiver, pub = portal-publisher, web = portal-web, instr = instruction-api, disp = dispatcher, dash = operator-dashboard). 칸: UP(초록) = ready replica 있음, UP 2 = 2개, DOWN(빨강) = Pod가 있으나 ready 0(노드 NotReady 포함), DR(파랑) = DR 대기, 없음(회색) = 배치 없음, ?(회색) = 지표 미수집. 칸을 누르면 Workload Detail로 간다. 평상시(Site A 활성) Site B 행: DR = 지금 꺼져 있고 failover 때 기동(ingest·processor·archiver·publisher·portal-web·dispatcher). failover(Site B가 lease 보유 또는 B dispatcher replicas > 0) 때는 Site B에 모든 서비스가 있어야 해서 빠진 칸이 빨강, Site A 행은 빨강(중단)으로 바뀐다. app-b1에는 jammy pod가 없고, b1/b2의 jammy 밖 워크로드는 보지 않는다. 상세는 패널 제목 옆 링크(Workload Detail).",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -739,7 +739,7 @@
       "gridPos": {
         "x": 0,
         "y": 5,
-        "w": 12,
+        "w": 8,
         "h": 6
       },
       "targets": [
@@ -860,36 +860,46 @@
               "type": "value",
               "options": {
                 "0": {
-                  "text": "███",
-                  "color": "red",
+                  "text": "DOWN",
+                  "color": "#C4162A",
                   "index": 0
                 },
                 "-1": {
-                  "text": "███",
-                  "color": "#3B5B8C",
+                  "text": "DR",
+                  "color": "#3871C1",
                   "index": 1
                 },
                 "-2": {
-                  "text": "███",
-                  "color": "#34373D",
+                  "text": "없음",
+                  "color": "#3A3D44",
                   "index": 2
                 },
                 "-3": {
-                  "text": "███",
-                  "color": "#34373D",
+                  "text": "?",
+                  "color": "#3A3D44",
                   "index": 3
+                },
+                "1": {
+                  "text": "UP",
+                  "color": "#4E9A47",
+                  "index": 4
+                },
+                "2": {
+                  "text": "UP 2",
+                  "color": "#4E9A47",
+                  "index": 5
                 }
               }
             },
             {
               "type": "range",
               "options": {
-                "from": 1,
+                "from": 3,
                 "to": 99,
                 "result": {
-                  "text": "███",
-                  "color": "green",
-                  "index": 4
+                  "text": "UP 3+",
+                  "color": "#4E9A47",
+                  "index": 6
                 }
               }
             },
@@ -898,9 +908,9 @@
               "options": {
                 "match": "null",
                 "result": {
-                  "text": "███",
-                  "color": "#34373D",
-                  "index": 5
+                  "text": "없음",
+                  "color": "#3A3D44",
+                  "index": 7
                 }
               }
             }
@@ -933,7 +943,7 @@
               },
               {
                 "id": "custom.width",
-                "value": 84
+                "value": 80
               }
             ]
           },
@@ -945,7 +955,7 @@
             "properties": [
               {
                 "id": "custom.width",
-                "value": 98
+                "value": 64
               }
             ]
           },
@@ -957,7 +967,7 @@
             "properties": [
               {
                 "id": "custom.width",
-                "value": 98
+                "value": 64
               }
             ]
           },
@@ -969,7 +979,7 @@
             "properties": [
               {
                 "id": "custom.width",
-                "value": 98
+                "value": 64
               }
             ]
           },
@@ -981,7 +991,7 @@
             "properties": [
               {
                 "id": "custom.width",
-                "value": 98
+                "value": 64
               }
             ]
           },
@@ -993,7 +1003,7 @@
             "properties": [
               {
                 "id": "custom.width",
-                "value": 98
+                "value": 64
               }
             ]
           },
@@ -1005,7 +1015,7 @@
             "properties": [
               {
                 "id": "custom.width",
-                "value": 98
+                "value": 64
               }
             ]
           },
@@ -1017,7 +1027,7 @@
             "properties": [
               {
                 "id": "custom.width",
-                "value": 98
+                "value": 64
               }
             ]
           },
@@ -1029,7 +1039,7 @@
             "properties": [
               {
                 "id": "custom.width",
-                "value": 98
+                "value": 64
               }
             ]
           },
@@ -1054,7 +1064,8 @@
               {
                 "id": "custom.cellOptions",
                 "value": {
-                  "type": "color-text"
+                  "type": "color-background",
+                  "mode": "gradient"
                 }
               },
               {
@@ -1078,7 +1089,8 @@
               {
                 "id": "custom.cellOptions",
                 "value": {
-                  "type": "color-text"
+                  "type": "color-background",
+                  "mode": "gradient"
                 }
               },
               {
@@ -1102,7 +1114,8 @@
               {
                 "id": "custom.cellOptions",
                 "value": {
-                  "type": "color-text"
+                  "type": "color-background",
+                  "mode": "gradient"
                 }
               },
               {
@@ -1126,7 +1139,8 @@
               {
                 "id": "custom.cellOptions",
                 "value": {
-                  "type": "color-text"
+                  "type": "color-background",
+                  "mode": "gradient"
                 }
               },
               {
@@ -1150,7 +1164,8 @@
               {
                 "id": "custom.cellOptions",
                 "value": {
-                  "type": "color-text"
+                  "type": "color-background",
+                  "mode": "gradient"
                 }
               },
               {
@@ -1174,7 +1189,8 @@
               {
                 "id": "custom.cellOptions",
                 "value": {
-                  "type": "color-text"
+                  "type": "color-background",
+                  "mode": "gradient"
                 }
               },
               {
@@ -1198,7 +1214,8 @@
               {
                 "id": "custom.cellOptions",
                 "value": {
-                  "type": "color-text"
+                  "type": "color-background",
+                  "mode": "gradient"
                 }
               },
               {
@@ -1222,7 +1239,8 @@
               {
                 "id": "custom.cellOptions",
                 "value": {
-                  "type": "color-text"
+                  "type": "color-background",
+                  "mode": "gradient"
                 }
               },
               {
@@ -1304,9 +1322,9 @@
         "uid": "prometheus"
       },
       "gridPos": {
-        "x": 12,
+        "x": 8,
         "y": 5,
-        "w": 4,
+        "w": 5,
         "h": 6
       },
       "targets": [
@@ -1403,9 +1421,9 @@
         "uid": "prometheus"
       },
       "gridPos": {
-        "x": 16,
+        "x": 13,
         "y": 5,
-        "w": 4,
+        "w": 5,
         "h": 6
       },
       "targets": [
@@ -2291,9 +2309,9 @@
         "uid": "prometheus"
       },
       "gridPos": {
-        "x": 20,
+        "x": 18,
         "y": 5,
-        "w": 4,
+        "w": 6,
         "h": 6
       },
       "targets": [
