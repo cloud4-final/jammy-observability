@@ -541,23 +541,28 @@ def service_health():
     tg = []
     for c, _ in svcs:
         dep = f'kube_deployment_spec_replicas{{{JS},site="jammy-b",deployment="jammy-platform-{c}"}}'
-        # Site B row. Normal mode: DR_STANDBY services show "DR 대기"; others show it only at replicas 0.
-        # Failover mode: every service is expected on Site B, so a missing one is 0 (red).
-        # Gate: Site B is selected in $site and its targets are scraped.
-        b_val = "vector(-1)" if c in DR_STANDBY else f"max({dep} == 0) * 0 - 1"
-        b_state = (f'label_replace({by_mode(b_val, "vector(0)")}, "node", "app-b2", "", "") '
-                   f'and on () count(up{{site=~"$site",site="jammy-b"}}) > 0')
+        # Rows come from every k3s app node (kube_node_info), not only from nodes that run jammy pods.
+        # Site B node without this service. Normal mode: "DR 대기" (it starts there on failover). Failover mode:
+        # "없음" if the service is ready on some Site B node, else 0 (red). A NotReady node is red in any mode.
+        nodes = lambda f: f'count by (node) (last_over_time(kube_node_info{{node=~"app-.*",site=~"$site",{f}}}[1d]))'
+        b_nodes = nodes('site="jammy-b"')
+        running = f'count(kube_pod_container_status_ready{{{JS},site="jammy-b",container="{c}"}} == 1) > 0'
+        b_val = by_mode(f"{b_nodes} * 0 - 1",
+                        f'(({b_nodes} * 0 - 2) and on () ({running})) or (({b_nodes} * 0) unless on () ({running}))')
+        down = f'(max by (node) (kube_node_status_condition{{condition="Ready",status="true",node=~"app-.*",site=~"$site"}}) == 0)'
+        b_state = f'({b_val}) and on () count(up{{site=~"$site",site="jammy-b"}}) > 0'
+        a_none = nodes('site!="jammy-b"') + " * 0 - 2"
         # Site A rows in failover mode: nodes that ran this service in the last day show 0 (stopped) instead of "-".
-        a_stop = (f'(count by (node) (last_over_time(kube_pod_info{{{JS},site=~"$site",site!="jammy-b",created_by_name=~"jammy-platform-{c}-.*"}}[1d])) * 0) '
+        a_stop = (f'(count by (node) (last_over_time(kube_pod_info{{{JS},node!="",site=~"$site",site!="jammy-b",created_by_name=~"jammy-platform-{c}-.*"}}[1d])) * 0) '
                   f'and on () {B_ACTIVE}')
         # Site A kube-state-metrics down: keep the node rows and say "not collected" instead of dropping them.
-        a_lost = (f'(count by (node) (last_over_time(kube_pod_info{{{JS},site=~"$site",site!="jammy-b",created_by_name=~"jammy-platform-{c}-.*"}}[1d])) * 0 - 3) '
+        a_lost = (f'(count by (node) (last_over_time(kube_pod_info{{{JS},node!="",site=~"$site",site!="jammy-b",created_by_name=~"jammy-platform-{c}-.*"}}[1d])) * 0 - 3) '
                   f'and on () (max(up{{job="kube-state-metrics",site="jammy-a"}}) == 0)')
         node_ok = 'max by (node) (kube_node_status_condition{condition="Ready",status="true"})'
         tg.append(tgt(f'sum by (node) (((kube_pod_container_status_ready{{{JS},site=~"$site",container="{c}"}} unless on (site, pod) kube_pod_deletion_timestamp{{{JS}}}) '
                       f'or kube_pod_container_status_ready{{{JS},site=~"$site",container="{c}"}} * 0) '
                       f'* on (site, pod) group_left (node) kube_pod_info{{{JS}}}) * on (node) group_left () {node_ok} '
-                      f'or {b_state} or {a_stop} or {a_lost}'))
+                      f'or {down} or {a_stop} or {a_lost} or {b_state} or {a_none}'))
     names = ["ingest", "proc", "arch", "pub", "web", "instr", "disp", "dash"]
     panels.append(sh_risk(sel, http))
     # Full coloured cell with a short centred label (design §22.2, user reference: UP / 404 / OK).
@@ -572,7 +577,7 @@ def service_health():
         tip = f"${{__data.fields.node}} · {svc} · ready ${{__value.raw}} (0=중단, -1=DR 대기, -3=미수집, 빈 값=배치 없음)"
         return {"id": "links", "value": [detail_link(tip, "${__data.fields.node}", svc)]}
     m = table("서비스 상태",
-              "행 = 노드(app-main·app-a1·app-a2 = Site A, app-b2 = Site B), 열 = 서비스(proc = processor, arch = archiver, pub = portal-publisher, web = portal-web, instr = instruction-api, disp = dispatcher, dash = operator-dashboard). 칸: UP(초록) = ready replica 있음, UP 2 = 2개, DOWN(빨강) = Pod가 있으나 ready 0(노드 NotReady 포함), DR(파랑) = DR 대기, 없음(회색) = 배치 없음, ?(회색) = 지표 미수집. 칸을 누르면 Workload Detail로 간다. 평상시(Site A 활성) Site B 행: DR = 지금 꺼져 있고 failover 때 기동(ingest·processor·archiver·publisher·portal-web·dispatcher). failover(Site B가 lease 보유 또는 B dispatcher replicas > 0) 때는 Site B에 모든 서비스가 있어야 해서 빠진 칸이 빨강, Site A 행은 빨강(중단)으로 바뀐다. app-b1에는 jammy pod가 없고, b1/b2의 jammy 밖 워크로드는 보지 않는다. 상세는 패널 제목 옆 링크(Workload Detail).",
+              "행 = 노드(app-main·app-a1·app-a2 = Site A, app-b1·app-b2 = Site B), 열 = 서비스(proc = processor, arch = archiver, pub = portal-publisher, web = portal-web, instr = instruction-api, disp = dispatcher, dash = operator-dashboard). 칸: UP(초록) = ready replica 있음, UP 2 = 2개, DOWN(빨강) = Pod가 있으나 ready 0(노드 NotReady 포함), DR(파랑) = DR 대기, 없음(회색) = 배치 없음, ?(회색) = 지표 미수집. 칸을 누르면 Workload Detail로 간다. 평상시(Site A 활성) Site B 행: DR = 지금 꺼져 있고 failover 때 기동(ingest·processor·archiver·publisher·portal-web·dispatcher). failover(Site B가 lease 보유 또는 B dispatcher replicas > 0) 때는 Site B에 모든 서비스가 있어야 해서 빠진 칸이 빨강, Site A 행은 빨강(중단)으로 바뀐다. 행은 kube_node_info의 app 노드 전부다(jammy pod가 없는 app-b1 포함). b1/b2의 jammy 밖 워크로드는 보지 않는다. 상세는 패널 제목 옆 링크(Workload Detail).",
               (0, 5, 8, 7), tg, "node", dict(zip("ABCDEFGH", names)), mappings=cells,
               overrides=[ov("node", [{"id": "displayName", "value": "노드"}], "byName")]
               + [ov(n, [{"id": "custom.cellOptions", "value": {"type": "color-background", "mode": "gradient"}}, cell_link(n, c)], "byName") for n, (c, _) in zip(names, svcs)],
@@ -1416,7 +1421,7 @@ if __name__ == "__main__":
           meta=new_meta(DETAIL_UID, "03-4. Workload Detail (워크로드 상세)",
                         "노드·서비스·Pod 단위 상세: 노드 요약, Pod 표, Pod별 CPU·메모리·throttling, 앱 지표. 오버뷰 칸을 누르면 여기로 온다.",
                         ["jammy", "detail", "workload"]),
-          variables=[site_var(), query_var("node", "노드", f'label_values(kube_pod_info{{{JS},site=~"$site"}}, node)'),
+          variables=[site_var(), query_var("node", "노드", 'label_values(kube_node_info{node=~"app-.*",site=~"$site"}, node)'),
                      query_var("service", "서비스", f'label_values(kube_pod_container_info{{{JS},site=~"$site",container!="migrate"}}, container)'),
                      query_var("pod", "Pod", f'label_values(kube_pod_info{{{JS},site=~"$site",node=~"$node"}}, pod)', hide=2)],
           links=nav)

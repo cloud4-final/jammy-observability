@@ -2633,9 +2633,9 @@
           "type": "prometheus",
           "uid": "prometheus"
         },
-        "definition": "label_values(kube_pod_info{namespace=\"jammy\",site=~\"${site:raw}\"}, node)",
+        "definition": "label_values(kube_node_info{node=~\"app-.*\",site=~\"${site:raw}\"}, node)",
         "query": {
-          "query": "label_values(kube_pod_info{namespace=\"jammy\",site=~\"${site:raw}\"}, node)",
+          "query": "label_values(kube_node_info{node=~\"app-.*\",site=~\"${site:raw}\"}, node)",
           "refId": "v"
         },
         "refresh": 2,
