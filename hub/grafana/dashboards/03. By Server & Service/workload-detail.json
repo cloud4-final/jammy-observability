@@ -418,7 +418,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_replace(label_replace(label_join(min by (site, pod, container) (kube_pod_container_status_ready{namespace=\"jammy\",container=~\"$service\",site=~\"${site:raw}\"}) * on (site, pod) group_left (node) kube_pod_info{namespace=\"jammy\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}, \"pc\", \" / \", \"pod\", \"container\"), \"pc\", \"$1\", \"pc\", \"jammy-platform-(.*)\"), \"pc\", \"${1}${2}\", \"pc\", \"(.*)-[a-z0-9]{6,10}(-[a-z0-9]{5} / .*)\")",
+          "expr": "label_replace(label_replace(label_join(min by (site, pod, container) (kube_pod_container_status_ready{namespace=~\"jammy|airflow-test\",container=~\"$service\",site=~\"${site:raw}\"}) * on (site, pod) group_left (node) kube_pod_info{namespace=~\"jammy|airflow-test\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}, \"pc\", \" / \", \"pod\", \"container\"), \"pc\", \"$1\", \"pc\", \"jammy-platform-(.*)\"), \"pc\", \"${1}${2}\", \"pc\", \"(.*)-[a-z0-9]{6,10}(-[a-z0-9]{5} / .*)\")",
           "legendFormat": "",
           "refId": "A",
           "range": false,
@@ -430,7 +430,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_replace(label_replace(label_join(sum by (site, pod, container) (rate(container_cpu_usage_seconds_total{namespace=\"jammy\",container!=\"\",container=~\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}[1m])) / sum by (site, pod, container) (kube_pod_container_resource_limits{namespace=\"jammy\",resource=\"cpu\",container=~\"$service\",site=~\"${site:raw}\"}), \"pc\", \" / \", \"pod\", \"container\"), \"pc\", \"$1\", \"pc\", \"jammy-platform-(.*)\"), \"pc\", \"${1}${2}\", \"pc\", \"(.*)-[a-z0-9]{6,10}(-[a-z0-9]{5} / .*)\")",
+          "expr": "label_replace(label_replace(label_join(sum by (site, pod, container) (rate(container_cpu_usage_seconds_total{namespace=~\"jammy|airflow-test\",container!=\"\",container=~\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}[1m])) / sum by (site, pod, container) (kube_pod_container_resource_limits{namespace=~\"jammy|airflow-test\",resource=\"cpu\",container=~\"$service\",site=~\"${site:raw}\"}), \"pc\", \" / \", \"pod\", \"container\"), \"pc\", \"$1\", \"pc\", \"jammy-platform-(.*)\"), \"pc\", \"${1}${2}\", \"pc\", \"(.*)-[a-z0-9]{6,10}(-[a-z0-9]{5} / .*)\")",
           "legendFormat": "",
           "refId": "B",
           "range": false,
@@ -442,7 +442,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_replace(label_replace(label_join(sum by (site, pod, container) (container_memory_working_set_bytes{namespace=\"jammy\",container!=\"\",container=~\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}) / sum by (site, pod, container) (kube_pod_container_resource_limits{namespace=\"jammy\",resource=\"memory\",container=~\"$service\",site=~\"${site:raw}\"}), \"pc\", \" / \", \"pod\", \"container\"), \"pc\", \"$1\", \"pc\", \"jammy-platform-(.*)\"), \"pc\", \"${1}${2}\", \"pc\", \"(.*)-[a-z0-9]{6,10}(-[a-z0-9]{5} / .*)\")",
+          "expr": "label_replace(label_replace(label_join(sum by (site, pod, container) (container_memory_working_set_bytes{namespace=~\"jammy|airflow-test\",container!=\"\",container=~\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}) / sum by (site, pod, container) (kube_pod_container_resource_limits{namespace=~\"jammy|airflow-test\",resource=\"memory\",container=~\"$service\",site=~\"${site:raw}\"}), \"pc\", \" / \", \"pod\", \"container\"), \"pc\", \"$1\", \"pc\", \"jammy-platform-(.*)\"), \"pc\", \"${1}${2}\", \"pc\", \"(.*)-[a-z0-9]{6,10}(-[a-z0-9]{5} / .*)\")",
           "legendFormat": "",
           "refId": "C",
           "range": false,
@@ -454,7 +454,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_replace(label_replace(label_join(sum by (site, pod, container) (rate(container_cpu_usage_seconds_total{namespace=\"jammy\",container!=\"\",container=~\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}[1m])) / sum by (site, pod, container) (kube_pod_container_resource_requests{namespace=\"jammy\",resource=\"cpu\",container=~\"$service\",site=~\"${site:raw}\"}), \"pc\", \" / \", \"pod\", \"container\"), \"pc\", \"$1\", \"pc\", \"jammy-platform-(.*)\"), \"pc\", \"${1}${2}\", \"pc\", \"(.*)-[a-z0-9]{6,10}(-[a-z0-9]{5} / .*)\")",
+          "expr": "label_replace(label_replace(label_join(sum by (site, pod, container) (rate(container_cpu_usage_seconds_total{namespace=~\"jammy|airflow-test\",container!=\"\",container=~\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}[1m])) / sum by (site, pod, container) (kube_pod_container_resource_requests{namespace=~\"jammy|airflow-test\",resource=\"cpu\",container=~\"$service\",site=~\"${site:raw}\"}), \"pc\", \" / \", \"pod\", \"container\"), \"pc\", \"$1\", \"pc\", \"jammy-platform-(.*)\"), \"pc\", \"${1}${2}\", \"pc\", \"(.*)-[a-z0-9]{6,10}(-[a-z0-9]{5} / .*)\")",
           "legendFormat": "",
           "refId": "D",
           "range": false,
@@ -466,7 +466,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_replace(label_replace(label_join(sum by (site, pod, container) (container_memory_working_set_bytes{namespace=\"jammy\",container!=\"\",container=~\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}) / sum by (site, pod, container) (kube_pod_container_resource_requests{namespace=\"jammy\",resource=\"memory\",container=~\"$service\",site=~\"${site:raw}\"}), \"pc\", \" / \", \"pod\", \"container\"), \"pc\", \"$1\", \"pc\", \"jammy-platform-(.*)\"), \"pc\", \"${1}${2}\", \"pc\", \"(.*)-[a-z0-9]{6,10}(-[a-z0-9]{5} / .*)\")",
+          "expr": "label_replace(label_replace(label_join(sum by (site, pod, container) (container_memory_working_set_bytes{namespace=~\"jammy|airflow-test\",container!=\"\",container=~\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}) / sum by (site, pod, container) (kube_pod_container_resource_requests{namespace=~\"jammy|airflow-test\",resource=\"memory\",container=~\"$service\",site=~\"${site:raw}\"}), \"pc\", \" / \", \"pod\", \"container\"), \"pc\", \"$1\", \"pc\", \"jammy-platform-(.*)\"), \"pc\", \"${1}${2}\", \"pc\", \"(.*)-[a-z0-9]{6,10}(-[a-z0-9]{5} / .*)\")",
           "legendFormat": "",
           "refId": "E",
           "range": false,
@@ -478,7 +478,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_replace(label_replace(label_join(sum by (site, pod, container) (rate(container_cpu_cfs_throttled_periods_total{namespace=\"jammy\",container!=\"\",container=~\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}[1m])) / sum by (site, pod, container) (rate(container_cpu_cfs_periods_total{namespace=\"jammy\",container!=\"\",container=~\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}[1m])), \"pc\", \" / \", \"pod\", \"container\"), \"pc\", \"$1\", \"pc\", \"jammy-platform-(.*)\"), \"pc\", \"${1}${2}\", \"pc\", \"(.*)-[a-z0-9]{6,10}(-[a-z0-9]{5} / .*)\")",
+          "expr": "label_replace(label_replace(label_join(sum by (site, pod, container) (rate(container_cpu_cfs_throttled_periods_total{namespace=~\"jammy|airflow-test\",container!=\"\",container=~\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}[1m])) / sum by (site, pod, container) (rate(container_cpu_cfs_periods_total{namespace=~\"jammy|airflow-test\",container!=\"\",container=~\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}[1m])), \"pc\", \" / \", \"pod\", \"container\"), \"pc\", \"$1\", \"pc\", \"jammy-platform-(.*)\"), \"pc\", \"${1}${2}\", \"pc\", \"(.*)-[a-z0-9]{6,10}(-[a-z0-9]{5} / .*)\")",
           "legendFormat": "",
           "refId": "F",
           "range": false,
@@ -861,7 +861,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max by (s, node, workload) (label_replace(label_replace(label_replace(label_replace(label_replace(label_replace((sum by (site, pod) (rate(container_cpu_usage_seconds_total{namespace=\"jammy\",container=\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}[$__rate_interval])) / sum by (site, pod) (kube_pod_container_resource_limits{namespace=\"jammy\",resource=\"cpu\",container=\"$service\",pod=~\"$pod\",site=~\"${site:raw}\"})) * on (site, pod) group_left (node) max by (site, pod, node) (kube_pod_info{namespace=\"jammy\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}), \"s\", \"A\", \"node\", \"app-(main|a[12])\"), \"s\", \"B\", \"node\", \"app-b[12]\"), \"workload\", \"$1\", \"pod\", \"(?:jammy-platform-)?(.*)\"), \"workload\", \"instr-api$1\", \"workload\", \"instruction-api(.*)\"), \"workload\", \"op-dash$1\", \"workload\", \"operator-dashboard(.*)\"), \"workload\", \"$1\", \"workload\", \"(.*)-[a-z0-9]{6,10}-[a-z0-9]{5}\") and on (pod) topk(8, sum by (pod) (rate(container_cpu_usage_seconds_total{namespace=\"jammy\",container=\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}[$__rate_interval] @ end()))))",
+          "expr": "max by (s, node, workload) (label_join(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace((sum by (site, pod, namespace) (rate(container_cpu_usage_seconds_total{namespace=~\"jammy|airflow-test\",container=\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}[$__rate_interval])) / sum by (site, pod) (kube_pod_container_resource_limits{namespace=~\"jammy|airflow-test\",resource=\"cpu\",container=\"$service\",pod=~\"$pod\",site=~\"${site:raw}\"})) * on (site, pod) group_left (node) max by (site, pod, node) (kube_pod_info{namespace=~\"jammy|airflow-test\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}), \"s\", \"A\", \"node\", \"app-(main|a[12])\"), \"s\", \"B\", \"node\", \"app-b[12]\"), \"workload\", \"$1\", \"pod\", \"(?:jammy-platform-)?(.*)\"), \"workload\", \"instr-api$1\", \"workload\", \"instruction-api(.*)\"), \"workload\", \"op-dash$1\", \"workload\", \"operator-dashboard(.*)\"), \"workload\", \"dag-proc$1\", \"workload\", \"airflow-b1-dag-processor(.*)\"), \"workload\", \"$1\", \"workload\", \"(.*)-[a-z0-9]{6,10}-[a-z0-9]{5}\"), \"ns\", \"af:\", \"namespace\", \"airflow-test\"), \"ns\", \"\", \"ns\", \"^$\"), \"workload\", \"\", \"ns\", \"workload\") and on (pod) topk(8, sum by (pod) (rate(container_cpu_usage_seconds_total{namespace=~\"jammy|airflow-test\",container=\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}[$__rate_interval] @ end()))))",
           "legendFormat": "{{s}}·{{node}}·{{workload}}",
           "refId": "A",
           "range": true,
@@ -951,7 +951,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max by (s, node, workload) (label_replace(label_replace(label_replace(label_replace(label_replace(label_replace((sum by (site, pod) (container_memory_working_set_bytes{namespace=\"jammy\",container=\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}) / sum by (site, pod) (kube_pod_container_resource_limits{namespace=\"jammy\",resource=\"memory\",container=\"$service\",pod=~\"$pod\",site=~\"${site:raw}\"})) * on (site, pod) group_left (node) max by (site, pod, node) (kube_pod_info{namespace=\"jammy\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}), \"s\", \"A\", \"node\", \"app-(main|a[12])\"), \"s\", \"B\", \"node\", \"app-b[12]\"), \"workload\", \"$1\", \"pod\", \"(?:jammy-platform-)?(.*)\"), \"workload\", \"instr-api$1\", \"workload\", \"instruction-api(.*)\"), \"workload\", \"op-dash$1\", \"workload\", \"operator-dashboard(.*)\"), \"workload\", \"$1\", \"workload\", \"(.*)-[a-z0-9]{6,10}-[a-z0-9]{5}\") and on (pod) topk(8, sum by (pod) (container_memory_working_set_bytes{namespace=\"jammy\",container=\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"} @ end())))",
+          "expr": "max by (s, node, workload) (label_join(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace((sum by (site, pod, namespace) (container_memory_working_set_bytes{namespace=~\"jammy|airflow-test\",container=\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}) / sum by (site, pod) (kube_pod_container_resource_limits{namespace=~\"jammy|airflow-test\",resource=\"memory\",container=\"$service\",pod=~\"$pod\",site=~\"${site:raw}\"})) * on (site, pod) group_left (node) max by (site, pod, node) (kube_pod_info{namespace=~\"jammy|airflow-test\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}), \"s\", \"A\", \"node\", \"app-(main|a[12])\"), \"s\", \"B\", \"node\", \"app-b[12]\"), \"workload\", \"$1\", \"pod\", \"(?:jammy-platform-)?(.*)\"), \"workload\", \"instr-api$1\", \"workload\", \"instruction-api(.*)\"), \"workload\", \"op-dash$1\", \"workload\", \"operator-dashboard(.*)\"), \"workload\", \"dag-proc$1\", \"workload\", \"airflow-b1-dag-processor(.*)\"), \"workload\", \"$1\", \"workload\", \"(.*)-[a-z0-9]{6,10}-[a-z0-9]{5}\"), \"ns\", \"af:\", \"namespace\", \"airflow-test\"), \"ns\", \"\", \"ns\", \"^$\"), \"workload\", \"\", \"ns\", \"workload\") and on (pod) topk(8, sum by (pod) (container_memory_working_set_bytes{namespace=~\"jammy|airflow-test\",container=\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"} @ end())))",
           "legendFormat": "{{s}}·{{node}}·{{workload}}",
           "refId": "A",
           "range": true,
@@ -1041,7 +1041,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max by (s, node, workload) (label_replace(label_replace(label_replace(label_replace(label_replace(label_replace((sum by (site, pod) (rate(container_cpu_cfs_throttled_periods_total{namespace=\"jammy\",container=\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}[$__rate_interval])) / sum by (site, pod) (rate(container_cpu_cfs_periods_total{namespace=\"jammy\",container=\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}[$__rate_interval]))) * on (site, pod) group_left (node) max by (site, pod, node) (kube_pod_info{namespace=\"jammy\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}), \"s\", \"A\", \"node\", \"app-(main|a[12])\"), \"s\", \"B\", \"node\", \"app-b[12]\"), \"workload\", \"$1\", \"pod\", \"(?:jammy-platform-)?(.*)\"), \"workload\", \"instr-api$1\", \"workload\", \"instruction-api(.*)\"), \"workload\", \"op-dash$1\", \"workload\", \"operator-dashboard(.*)\"), \"workload\", \"$1\", \"workload\", \"(.*)-[a-z0-9]{6,10}-[a-z0-9]{5}\") and on (pod) topk(8, sum by (pod) (rate(container_cpu_cfs_throttled_periods_total{namespace=\"jammy\",container=\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}[$__rate_interval] @ end()))))",
+          "expr": "max by (s, node, workload) (label_join(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace((sum by (site, pod, namespace) (rate(container_cpu_cfs_throttled_periods_total{namespace=~\"jammy|airflow-test\",container=\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}[$__rate_interval])) / sum by (site, pod, namespace) (rate(container_cpu_cfs_periods_total{namespace=~\"jammy|airflow-test\",container=\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}[$__rate_interval]))) * on (site, pod) group_left (node) max by (site, pod, node) (kube_pod_info{namespace=~\"jammy|airflow-test\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}), \"s\", \"A\", \"node\", \"app-(main|a[12])\"), \"s\", \"B\", \"node\", \"app-b[12]\"), \"workload\", \"$1\", \"pod\", \"(?:jammy-platform-)?(.*)\"), \"workload\", \"instr-api$1\", \"workload\", \"instruction-api(.*)\"), \"workload\", \"op-dash$1\", \"workload\", \"operator-dashboard(.*)\"), \"workload\", \"dag-proc$1\", \"workload\", \"airflow-b1-dag-processor(.*)\"), \"workload\", \"$1\", \"workload\", \"(.*)-[a-z0-9]{6,10}-[a-z0-9]{5}\"), \"ns\", \"af:\", \"namespace\", \"airflow-test\"), \"ns\", \"\", \"ns\", \"^$\"), \"workload\", \"\", \"ns\", \"workload\") and on (pod) topk(8, sum by (pod) (rate(container_cpu_cfs_throttled_periods_total{namespace=~\"jammy|airflow-test\",container=\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}[$__rate_interval] @ end()))))",
           "legendFormat": "{{s}}·{{node}}·{{workload}}",
           "refId": "A",
           "range": true,
@@ -2276,7 +2276,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "count by (p) (label_replace(kube_pod_status_scheduled{namespace=\"jammy\",condition=\"false\",site=~\"${site:raw}\"} == 1, \"p\", \"$1\", \"pod\", \"(?:jammy-platform-)?(.+?)-[a-z0-9]+-[a-z0-9]+\")) or on () label_replace(vector(0), \"p\", \"Pending 없음\", \"\", \"\")",
+          "expr": "count by (p) (label_replace(kube_pod_status_scheduled{namespace=~\"jammy|airflow-test\",condition=\"false\",site=~\"${site:raw}\"} == 1, \"p\", \"$1\", \"pod\", \"(?:jammy-platform-)?(.+?)-[a-z0-9]+-[a-z0-9]+\")) or on () label_replace(vector(0), \"p\", \"Pending 없음\", \"\", \"\")",
           "legendFormat": "{{p}}",
           "refId": "A",
           "range": true,
@@ -2820,7 +2820,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sort_desc(label_replace(label_replace(label_replace(sum by (container) (rate(container_cpu_usage_seconds_total{namespace=\"jammy\",container=~\"$service\",container!=\"\",site=~\"${site:raw}\"}[1m])) / sum by (container) (kube_pod_container_resource_requests{namespace=\"jammy\",resource=\"cpu\",container=~\"$service\",site=~\"${site:raw}\"}), \"s\", \"$1\", \"s\", \"Site (.)\"), \"service\", \"instr-api\", \"service\", \"instruction-api\"), \"service\", \"op-dash\", \"service\", \"operator-dashboard\"))",
+          "expr": "sort_desc(label_replace(label_replace(label_replace(sum by (container) (rate(container_cpu_usage_seconds_total{namespace=~\"jammy|airflow-test\",container=~\"$service\",container!=\"\",site=~\"${site:raw}\"}[1m])) / sum by (container) (kube_pod_container_resource_requests{namespace=~\"jammy|airflow-test\",resource=\"cpu\",container=~\"$service\",site=~\"${site:raw}\"}), \"s\", \"$1\", \"s\", \"Site (.)\"), \"service\", \"instr-api\", \"service\", \"instruction-api\"), \"service\", \"op-dash\", \"service\", \"operator-dashboard\"))",
           "legendFormat": "{{container}}",
           "refId": "A",
           "range": false,
@@ -2918,7 +2918,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sort_desc(label_replace(label_replace(label_replace(sum by (container) (container_memory_working_set_bytes{namespace=\"jammy\",container=~\"$service\",container!=\"\",site=~\"${site:raw}\"}) / sum by (container) (kube_pod_container_resource_requests{namespace=\"jammy\",resource=\"memory\",container=~\"$service\",site=~\"${site:raw}\"}), \"s\", \"$1\", \"s\", \"Site (.)\"), \"service\", \"instr-api\", \"service\", \"instruction-api\"), \"service\", \"op-dash\", \"service\", \"operator-dashboard\"))",
+          "expr": "sort_desc(label_replace(label_replace(label_replace(sum by (container) (container_memory_working_set_bytes{namespace=~\"jammy|airflow-test\",container=~\"$service\",container!=\"\",site=~\"${site:raw}\"}) / sum by (container) (kube_pod_container_resource_requests{namespace=~\"jammy|airflow-test\",resource=\"memory\",container=~\"$service\",site=~\"${site:raw}\"}), \"s\", \"$1\", \"s\", \"Site (.)\"), \"service\", \"instr-api\", \"service\", \"instruction-api\"), \"service\", \"op-dash\", \"service\", \"operator-dashboard\"))",
           "legendFormat": "{{container}}",
           "refId": "A",
           "range": false,
@@ -3016,7 +3016,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_replace(label_replace(sum by (site) (kube_pod_container_resource_requests{namespace=\"jammy\",resource=\"cpu\",node=~\"app-.*\",site=~\"${site:raw}\"}) / sum by (site) (kube_node_status_allocatable{resource=\"cpu\",node=~\"app-.*\",site=~\"${site:raw}\"}), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\")",
+          "expr": "label_replace(label_replace(sum by (site) (kube_pod_container_resource_requests{namespace=~\"jammy|airflow-test\",resource=\"cpu\",node=~\"app-.*\",site=~\"${site:raw}\"}) / sum by (site) (kube_node_status_allocatable{resource=\"cpu\",node=~\"app-.*\",site=~\"${site:raw}\"}), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\")",
           "legendFormat": "{{s}}",
           "refId": "A",
           "range": false,
@@ -3130,9 +3130,9 @@
           "type": "prometheus",
           "uid": "prometheus"
         },
-        "definition": "label_values(kube_pod_container_info{namespace=\"jammy\",site=~\"${site:raw}\",container!=\"migrate\"}, container)",
+        "definition": "label_values(kube_pod_container_info{namespace=~\"jammy|airflow-test\",site=~\"${site:raw}\",container!=\"migrate\"}, container)",
         "query": {
-          "query": "label_values(kube_pod_container_info{namespace=\"jammy\",site=~\"${site:raw}\",container!=\"migrate\"}, container)",
+          "query": "label_values(kube_pod_container_info{namespace=~\"jammy|airflow-test\",site=~\"${site:raw}\",container!=\"migrate\"}, container)",
           "refId": "v"
         },
         "refresh": 2,
@@ -3157,9 +3157,9 @@
           "type": "prometheus",
           "uid": "prometheus"
         },
-        "definition": "label_values(kube_pod_info{namespace=\"jammy\",site=~\"${site:raw}\",node=~\"$node\"}, pod)",
+        "definition": "label_values(kube_pod_info{namespace=~\"jammy|airflow-test\",site=~\"${site:raw}\",node=~\"$node\"}, pod)",
         "query": {
-          "query": "label_values(kube_pod_info{namespace=\"jammy\",site=~\"${site:raw}\",node=~\"$node\"}, pod)",
+          "query": "label_values(kube_pod_info{namespace=~\"jammy|airflow-test\",site=~\"${site:raw}\",node=~\"$node\"}, pod)",
           "refId": "v"
         },
         "refresh": 2,

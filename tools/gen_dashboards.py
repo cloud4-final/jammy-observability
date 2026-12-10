@@ -325,6 +325,7 @@ NODE_NAMES = [{"type": "value", "options": {n: {"text": f"{'B' if '-b' in n else
 DB_NAMES = [{"type": "value", "options": {n: {"text": f"{'B' if n.endswith('b2') else 'A'}·{n}", "index": i}
                                           for i, n in enumerate(["db-main", "db-a1", "db-a2", "db-b2"])}}]
 JS = 'namespace="jammy"'
+WD_NS = 'namespace=~"jammy|airflow-test"'
 # Staleness guards (P8): an instant value older than the scrape window shows as no data, not the last good value.
 WAL_GUARD = 'and on () (time() - max(timestamp(pg_stat_archiver_last_archive_age{job="postgres"})) < 300)'
 BK_GUARD = 'and on () (time() - max(timestamp(jammy_pgbackrest_last_success_timestamp_seconds)) < 600)'
@@ -1354,7 +1355,8 @@ def infra_optimal():
                      for j in (node, vm)), "max")
 
     # History and per-host saturation move to Workload Detail.
-    pend = f'count by (p) (label_replace({PENDING.format(S="," + S)}, "p", "$1", "pod", "(?:jammy-platform-)?(.+?)-[a-z0-9]+-[a-z0-9]+"))'
+    pend_wd = f'kube_pod_status_scheduled{{{WD_NS},condition="false",{S}}} == 1'
+    pend = f'count by (p) (label_replace({pend_wd}, "p", "$1", "pod", "(?:jammy-platform-)?(.+?)-[a-z0-9]+-[a-z0-9]+"))'
     def named(e, label):
         return f'label_replace(label_replace({e}, "h", "A·$1", "{label}", "(.*)"), "h", "B·$1", "{label}", "(.*-b[12])")'
     ready = f'max by (site, node) (kube_node_status_condition{{condition="Ready",status="true",{S}}})'
@@ -1408,8 +1410,8 @@ def workload_detail():
     global _ids
     _ids = iter(range(1, 200))
     S = 'site=~"$site"'
-    pf = f'{JS},container!="",container=~"$service",node=~"$node",pod=~"$pod",{S}'
-    info = f'kube_pod_info{{{JS},node=~"$node",pod=~"$pod",{S}}}'
+    pf = f'{WD_NS},container!="",container=~"$service",node=~"$node",pod=~"$pod",{S}'
+    info = f'kube_pod_info{{{WD_NS},node=~"$node",pod=~"$pod",{S}}}'
     jn = f'* on (site, pod) group_left (node) {info}'
     panels = []
     y = 0
@@ -1450,12 +1452,12 @@ def workload_detail():
     y += 6
 
     row("2. 노드의 Pod")
-    ready = f'min by (site, pod, container) (kube_pod_container_status_ready{{{JS},container=~"$service",{S}}}) {jn}'
+    ready = f'min by (site, pod, container) (kube_pod_container_status_ready{{{WD_NS},container=~"$service",{S}}}) {jn}'
     cpu_u = f'rate(container_cpu_usage_seconds_total{{{pf}}}[1m])'
     mem_u = f'container_memory_working_set_bytes{{{pf}}}'
     # build ratio targets explicitly to keep selectors readable
     def res_sel(kind, r):
-        return f'kube_pod_container_resource_{kind}{{{JS},resource="{r}",container=~"$service",{S}}}'
+        return f'kube_pod_container_resource_{kind}{{{WD_NS},resource="{r}",container=~"$service",{S}}}'
     targets = [tgt(ready),
                tgt(f'sum by (site, pod, container) ({cpu_u}) / sum by (site, pod, container) ({res_sel("limits", "cpu")})'),
                tgt(f'sum by (site, pod, container) ({mem_u}) / sum by (site, pod, container) ({res_sel("limits", "memory")})'),
@@ -1491,16 +1493,20 @@ def workload_detail():
         w = f'label_replace({e}, "workload", "$1", "pod", "(?:jammy-platform-)?(.*)")'
         w = f'label_replace({w}, "workload", "instr-api$1", "workload", "instruction-api(.*)")'
         w = f'label_replace({w}, "workload", "op-dash$1", "workload", "operator-dashboard(.*)")'
-        return f'label_replace({w}, "workload", "$1", "workload", "(.*)-[a-z0-9]{{6,10}}-[a-z0-9]{{5}}")'
+        w = f'label_replace({w}, "workload", "dag-proc$1", "workload", "airflow-b1-dag-processor(.*)")'
+        w = f'label_replace({w}, "workload", "$1", "workload", "(.*)-[a-z0-9]{{6,10}}-[a-z0-9]{{5}}")'
+        w = f'label_replace({w}, "ns", "af:", "namespace", "airflow-test")'
+        w = f'label_replace({w}, "ns", "", "ns", "^$")'
+        return f'label_join({w}, "workload", "", "ns", "workload")'
 
     row("3. Pod별 CPU·메모리·throttling (서비스별 반복, 상위 8 Pod)")
-    rp = f'{JS},container="$service",node=~"$node",pod=~"$pod",{S}'
-    cpu_lim = f'sum by (site, pod) (kube_pod_container_resource_limits{{{JS},resource="cpu",container="$service",pod=~"$pod",{S}}})'
-    mem_lim = f'sum by (site, pod) (kube_pod_container_resource_limits{{{JS},resource="memory",container="$service",pod=~"$pod",{S}}})'
+    rp = f'{WD_NS},container="$service",node=~"$node",pod=~"$pod",{S}'
+    cpu_lim = f'sum by (site, pod) (kube_pod_container_resource_limits{{{WD_NS},resource="cpu",container="$service",pod=~"$pod",{S}}})'
+    mem_lim = f'sum by (site, pod) (kube_pod_container_resource_limits{{{WD_NS},resource="memory",container="$service",pod=~"$pod",{S}}})'
     pod_jn = f'* on (site, pod) group_left (node) max by (site, pod, node) ({info})'
-    cpu_use = f'sum by (site, pod) (rate(container_cpu_usage_seconds_total{{{rp}}}[{RI}]))'
-    mem_use = f'sum by (site, pod) (container_memory_working_set_bytes{{{rp}}})'
-    thr_use = f'(sum by (site, pod) (rate(container_cpu_cfs_throttled_periods_total{{{rp}}}[{RI}])) / sum by (site, pod) (rate(container_cpu_cfs_periods_total{{{rp}}}[{RI}])))'
+    cpu_use = f'sum by (site, pod, namespace) (rate(container_cpu_usage_seconds_total{{{rp}}}[{RI}]))'
+    mem_use = f'sum by (site, pod, namespace) (container_memory_working_set_bytes{{{rp}}})'
+    thr_use = f'(sum by (site, pod, namespace) (rate(container_cpu_cfs_throttled_periods_total{{{rp}}}[{RI}])) / sum by (site, pod, namespace) (rate(container_cpu_cfs_periods_total{{{rp}}}[{RI}])))'
     p_r3_cpu = ts("$service · CPU ÷ limit", "Pod별 CPU 사용 ÷ limit, 상위 8개. 70% 주의·90% 위험(잠정).", (0, y, 8, 7),
                   [tgt(f'max by (s, node, workload) ({pod_workload(nsite(f"({cpu_use} / {cpu_lim}) {pod_jn}"))} and on (pod) topk(8, sum by (pod) (rate(container_cpu_usage_seconds_total{{{rp}}}[{RI}] @ end()))))', "{{s}}·{{node}}·{{workload}}")], "percentunit", NODE_OV)
     lines(p_r3_cpu, 0.7, 0.9, softmax=False)
@@ -1566,9 +1572,9 @@ def workload_detail():
         panels.append(p)
     y = max(p["gridPos"]["y"] + p["gridPos"]["h"] for p in panels)
     row("6. 서비스 자원 효율 ($service)")
-    cpu_eff = f'sum by (container) (rate(container_cpu_usage_seconds_total{{{JS},container=~"$service",container!="",{S}}}[1m])) / sum by (container) (kube_pod_container_resource_requests{{{JS},resource="cpu",container=~"$service",{S}}})'
-    mem_eff = f'sum by (container) (container_memory_working_set_bytes{{{JS},container=~"$service",container!="",{S}}}) / sum by (container) (kube_pod_container_resource_requests{{{JS},resource="memory",container=~"$service",{S}}})'
-    site_alloc = f'sum by (site) (kube_pod_container_resource_requests{{{JS},resource="cpu",node=~"app-.*",{S}}}) / sum by (site) (kube_node_status_allocatable{{resource="cpu",node=~"app-.*",{S}}})'
+    cpu_eff = f'sum by (container) (rate(container_cpu_usage_seconds_total{{{WD_NS},container=~"$service",container!="",{S}}}[1m])) / sum by (container) (kube_pod_container_resource_requests{{{WD_NS},resource="cpu",container=~"$service",{S}}})'
+    mem_eff = f'sum by (container) (container_memory_working_set_bytes{{{WD_NS},container=~"$service",container!="",{S}}}) / sum by (container) (kube_pod_container_resource_requests{{{WD_NS},resource="memory",container=~"$service",{S}}})'
+    site_alloc = f'sum by (site) (kube_pod_container_resource_requests{{{WD_NS},resource="cpu",node=~"app-.*",{S}}}) / sum by (site) (kube_node_status_allocatable{{resource="cpu",node=~"app-.*",{S}}})'
     panels += [
         bars("서비스별 CPU 사용 ÷ 요청", "서비스별 컨테이너 CPU 사용 ÷ requests. 80% 주의·100% 위험(잠정).", (0, y, 9, 6),
              [tgt(cpu_eff, "{{container}}")], "percentunit", th("green", (0.8, "yellow"), (1.0, "red")), 1, vmax=1.2),
@@ -1876,8 +1882,8 @@ if __name__ == "__main__":
                         "노드·서비스·Pod 단위 상세: 노드 요약, Pod 표, Pod별 CPU·메모리·throttling, 앱 지표. 오버뷰 칸을 누르면 여기로 온다.",
                         ["jammy", "detail", "workload"]),
           variables=[site_var(), query_var("node", "노드", 'label_values(kube_node_info{node=~"app-.*",site=~"$site"}, node)'),
-                     query_var("service", "서비스", f'label_values(kube_pod_container_info{{{JS},site=~"$site",container!="migrate"}}, container)'),
-                     query_var("pod", "Pod", f'label_values(kube_pod_info{{{JS},site=~"$site",node=~"$node"}}, pod)', hide=2)],
+                     query_var("service", "서비스", f'label_values(kube_pod_container_info{{{WD_NS},site=~"$site",container!="migrate"}}, container)'),
+                     query_var("pod", "Pod", f'label_values(kube_pod_info{{{WD_NS},site=~"$site",node=~"$node"}}, pod)', hide=2)],
           links=nav)
     write("01. Overview/dr-ha.json", dr_ha(),
           meta=new_meta("jammy-dr-ha", "01-3. DR·HA 상태",
