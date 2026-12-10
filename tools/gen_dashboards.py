@@ -737,7 +737,7 @@ def infra_optimal():
                               f'/ sum by (container) (rate(container_cpu_cfs_periods_total{{{cf}}}[10m]))',
                               "{{container}} thr", instant=True))
     eff["targets"][-1]["refId"] = "D"
-    eff["fieldConfig"]["overrides"].append(ov("/스로틀/", [{"id": "thresholds", "value": th("green", (0.05, "yellow"), (0.2, "red"))}]))
+    eff["fieldConfig"]["overrides"].append(ov("/ thr$/", [{"id": "thresholds", "value": th("green", (0.05, "yellow"), (0.2, "red"))}]))
     eff["description"] += " thr = CPU limit에 걸려 멈춘 구간 비율(5% 노랑, 20% 빨강)."
 
     # Backlog: leader-only per stream (review), warn/critical lines.

@@ -281,5 +281,5 @@ if errors:
     for e in errors:
         print(" -", e, file=sys.stderr)
     sys.exit(1)
-print("\nPASS: 15 dashboards, 5 folders, VictoriaMetrics ingest and recent VictoriaLogs verified.")
+print("\nPASS: 17 dashboards, 5 folders, VictoriaMetrics ingest and recent VictoriaLogs verified.")
 PY

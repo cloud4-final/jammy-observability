@@ -1030,7 +1030,7 @@
           {
             "matcher": {
               "id": "byRegexp",
-              "options": "/스로틀/"
+              "options": "/ thr$/"
             },
             "properties": [
               {
