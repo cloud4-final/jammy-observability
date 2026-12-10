@@ -96,7 +96,7 @@
       "id": 2,
       "type": "stat",
       "title": "Standby(B) 인계 준비",
-      "description": "Site B 필수 구성요소가 모두 준비됐는지: instruction-api·operator-dashboard ready, PostgreSQL(db-b2) up, NATS(js-b1) up, A→B 스트림 source 4개. ✓ 준비, ✗ 미준비. dispatcher(replicas 0)는 설계상 대기라 포함하지 않는다.",
+      "description": "Site B 필수 구성요소가 모두 준비됐는지: instruction-api·operator-dashboard ready, PostgreSQL(db-b2) up, NATS(js-b1) up, A→B 스트림 source 4개, B 수용 여력 0% 이상(A 서비스 요청을 B 워커가 다 받을 수 있음). 6개가 모두 수집되고 정상일 때만 ✓ 준비, 하나라도 없거나 비정상이면 ✗ 미준비(누락을 준비로 보지 않는다). dispatcher 등 DR 대기 서비스는 failover 때 기동하므로 포함하지 않는다.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -113,7 +113,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "min(label_replace(min(kube_deployment_status_replicas_ready{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-instruction-api\"} > bool 0), \"c\", \"1\", \"\", \"\") or label_replace(min(kube_deployment_status_replicas_ready{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-operator-dashboard\"} > bool 0), \"c\", \"2\", \"\", \"\") or label_replace(min(pg_up{job=\"postgres\",site=\"jammy-b\"}), \"c\", \"3\", \"\", \"\") or label_replace(min(up{job=\"nats\",site=\"jammy-b\",target=\"js-b1\"}), \"c\", \"4\", \"\", \"\") or label_replace(count(jetstream_stream_source_lag{site=\"jammy-b\"}) >= bool 4, \"c\", \"5\", \"\", \"\"))",
+          "expr": "count((label_replace(min(kube_deployment_status_replicas_ready{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-instruction-api\"} > bool 0), \"c\", \"1\", \"\", \"\") or label_replace(min(kube_deployment_status_replicas_ready{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-operator-dashboard\"} > bool 0), \"c\", \"2\", \"\", \"\") or label_replace(min(pg_up{job=\"postgres\",site=\"jammy-b\"}), \"c\", \"3\", \"\", \"\") or label_replace(min(up{job=\"nats\",site=\"jammy-b\",target=\"js-b1\"}), \"c\", \"4\", \"\", \"\") or label_replace(count(jetstream_stream_source_lag{site=\"jammy-b\"}) >= bool 4, \"c\", \"5\", \"\", \"\") or label_replace(min(label_replace((1 - max_over_time(sum(kube_pod_container_resource_requests{namespace=\"jammy\",site=\"jammy-a\",resource=\"cpu\"})[1d:10m]) / sum(kube_node_status_allocatable{site=\"jammy-b\",node=~\"app-b.*\",resource=\"cpu\"})), \"r\", \"cpu\", \"\", \"\") or label_replace((1 - max_over_time(sum(kube_pod_container_resource_requests{namespace=\"jammy\",site=\"jammy-a\",resource=\"memory\"})[1d:10m]) / sum(kube_node_status_allocatable{site=\"jammy-b\",node=~\"app-b.*\",resource=\"memory\"})), \"r\", \"mem\", \"\", \"\")) >= bool 0, \"c\", \"6\", \"\", \"\")) == 1) == bool 6 or vector(0)",
           "legendFormat": "Standby(B) 인계 준비",
           "refId": "A",
           "range": false,
@@ -433,7 +433,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max(pg_stat_archiver_last_archive_age{job=\"postgres\"} and on (db_node) pg_replication_is_replica{job=\"postgres\"} == 0)",
+          "expr": "max(pg_stat_archiver_last_archive_age{job=\"postgres\"} and on (db_node) pg_replication_is_replica{job=\"postgres\"} == 0) and on () (time() - max(timestamp(pg_stat_archiver_last_archive_age{job=\"postgres\"})) < 300)",
           "legendFormat": "WAL 아카이브 경과 (A)",
           "refId": "A",
           "range": false,
@@ -464,7 +464,7 @@
             ]
           },
           "decimals": 0,
-          "noValue": "No data"
+          "noValue": "수집 중단"
         },
         "overrides": []
       },
@@ -493,7 +493,7 @@
       "id": 7,
       "type": "table",
       "title": "사이트 준비 상태 (구성요소 × 사이트)",
-      "description": "✓ 동작(ready), ✗ 장애, standby = 설계상 대기(replicas 0), '- A 전용' = Site A에만 있음(Site B 미구축 또는 미배포). Site B의 dispatcher는 failover 때만 기동하고, js-b2 VM은 설계상 꺼져 있어 표시하지 않는다.",
+      "description": "✓ 동작(ready), ✗ 장애, ◇ DR 대기 = 지금 꺼져 있고 failover 때 Site B에서 기동, '- 없음' = 설계상 없음(Site B Garage). 평상시 Site B의 ingest·processor·archiver·publisher·portal-web·dispatcher는 DR 대기. failover 모드(Site B가 lease 보유 또는 B dispatcher replicas > 0)에서는 빠지거나 replicas 0인 칸이 ✗. B 수용 여력 = Site B 워커 노드(app-b1·app-b2) 할당 가능 CPU·메모리에서 Site A jammy 요청 합(최근 1일 최대)을 뺀 남는 비율, CPU·메모리 중 작은 값. 0% 미만이면 B가 A 서비스를 다 못 올린다(빨강), 20% 미만 노랑. b1/b2의 jammy 밖 워크로드는 failover 때 내려가므로 계산·판정에서 제외. js-b2 VM은 설계상 꺼져 있어 표시하지 않는다.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -510,7 +510,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max by (s) (label_replace(label_replace(max by (site) (kube_deployment_status_replicas_ready{namespace=\"jammy\",deployment=~\"jammy-platform-instruction-api\"} > bool 0 and on (site, deployment) kube_deployment_spec_replicas{namespace=\"jammy\",deployment=~\"jammy-platform-instruction-api\"} > 0) or max by (site) (kube_deployment_spec_replicas{namespace=\"jammy\",deployment=~\"jammy-platform-instruction-api\"} == 0) * 0 - 1, \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"))",
+          "expr": "max by (s) (label_replace(label_replace(max by (site) (kube_deployment_status_replicas_ready{namespace=\"jammy\",deployment=~\"jammy-platform-instruction-api\"} > bool 0 and on (site, deployment) kube_deployment_spec_replicas{namespace=\"jammy\",deployment=~\"jammy-platform-instruction-api\"} > 0) or (max by (site) (kube_deployment_spec_replicas{namespace=\"jammy\",deployment=~\"jammy-platform-instruction-api\"} == 0) * 0 - 1 unless on () (max(jammy_dispatcher_lease_active{site=\"jammy-b\"} == 1) or max(kube_deployment_spec_replicas{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-dispatcher\"} > 0))) or (max by (site) (kube_deployment_spec_replicas{namespace=\"jammy\",deployment=~\"jammy-platform-instruction-api\"} == 0) * 0 and on () (max(jammy_dispatcher_lease_active{site=\"jammy-b\"} == 1) or max(kube_deployment_spec_replicas{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-dispatcher\"} > 0))), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"))",
           "legendFormat": "instruction-api",
           "refId": "A",
           "range": false,
@@ -522,7 +522,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max by (s) (label_replace(label_replace(max by (site) (kube_deployment_status_replicas_ready{namespace=\"jammy\",deployment=~\"jammy-platform-operator-dashboard\"} > bool 0 and on (site, deployment) kube_deployment_spec_replicas{namespace=\"jammy\",deployment=~\"jammy-platform-operator-dashboard\"} > 0) or max by (site) (kube_deployment_spec_replicas{namespace=\"jammy\",deployment=~\"jammy-platform-operator-dashboard\"} == 0) * 0 - 1, \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"))",
+          "expr": "max by (s) (label_replace(label_replace(max by (site) (kube_deployment_status_replicas_ready{namespace=\"jammy\",deployment=~\"jammy-platform-operator-dashboard\"} > bool 0 and on (site, deployment) kube_deployment_spec_replicas{namespace=\"jammy\",deployment=~\"jammy-platform-operator-dashboard\"} > 0) or (max by (site) (kube_deployment_spec_replicas{namespace=\"jammy\",deployment=~\"jammy-platform-operator-dashboard\"} == 0) * 0 - 1 unless on () (max(jammy_dispatcher_lease_active{site=\"jammy-b\"} == 1) or max(kube_deployment_spec_replicas{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-dispatcher\"} > 0))) or (max by (site) (kube_deployment_spec_replicas{namespace=\"jammy\",deployment=~\"jammy-platform-operator-dashboard\"} == 0) * 0 and on () (max(jammy_dispatcher_lease_active{site=\"jammy-b\"} == 1) or max(kube_deployment_spec_replicas{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-dispatcher\"} > 0))), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"))",
           "legendFormat": "operator-dashboard",
           "refId": "B",
           "range": false,
@@ -534,7 +534,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max by (s) (label_replace(label_replace(max by (site) (kube_deployment_status_replicas_ready{namespace=\"jammy\",deployment=~\"jammy-platform-dispatcher\"} > bool 0 and on (site, deployment) kube_deployment_spec_replicas{namespace=\"jammy\",deployment=~\"jammy-platform-dispatcher\"} > 0) or max by (site) (kube_deployment_spec_replicas{namespace=\"jammy\",deployment=~\"jammy-platform-dispatcher\"} == 0) * 0 - 1, \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"))",
+          "expr": "max by (s) (label_replace(label_replace(max by (site) (kube_deployment_status_replicas_ready{namespace=\"jammy\",deployment=~\"jammy-platform-dispatcher\"} > bool 0 and on (site, deployment) kube_deployment_spec_replicas{namespace=\"jammy\",deployment=~\"jammy-platform-dispatcher\"} > 0) or (max by (site) (kube_deployment_spec_replicas{namespace=\"jammy\",deployment=~\"jammy-platform-dispatcher\"} == 0) * 0 - 1 unless on () (max(jammy_dispatcher_lease_active{site=\"jammy-b\"} == 1) or max(kube_deployment_spec_replicas{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-dispatcher\"} > 0))) or (max by (site) (kube_deployment_spec_replicas{namespace=\"jammy\",deployment=~\"jammy-platform-dispatcher\"} == 0) * 0 and on () (max(jammy_dispatcher_lease_active{site=\"jammy-b\"} == 1) or max(kube_deployment_spec_replicas{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-dispatcher\"} > 0))) or label_replace(((vector(-1)) unless on () (max(jammy_dispatcher_lease_active{site=\"jammy-b\"} == 1) or max(kube_deployment_spec_replicas{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-dispatcher\"} > 0))) or ((vector(0)) and on () (max(jammy_dispatcher_lease_active{site=\"jammy-b\"} == 1) or max(kube_deployment_spec_replicas{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-dispatcher\"} > 0))), \"site\", \"jammy-b\", \"\", \"\"), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"))",
           "legendFormat": "dispatcher",
           "refId": "C",
           "range": false,
@@ -546,7 +546,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max by (s) (label_replace(label_replace(max by (site) (kube_deployment_status_replicas_ready{namespace=\"jammy\",deployment=~\"jammy-platform-ingest-a[12]\"} > bool 0 and on (site, deployment) kube_deployment_spec_replicas{namespace=\"jammy\",deployment=~\"jammy-platform-ingest-a[12]\"} > 0) or max by (site) (kube_deployment_spec_replicas{namespace=\"jammy\",deployment=~\"jammy-platform-ingest-a[12]\"} == 0) * 0 - 1 or label_replace(vector(-2), \"site\", \"jammy-b\", \"\", \"\"), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"))",
+          "expr": "max by (s) (label_replace(label_replace(max by (site) (kube_deployment_status_replicas_ready{namespace=\"jammy\",deployment=~\"jammy-platform-ingest-a[12]\"} > bool 0 and on (site, deployment) kube_deployment_spec_replicas{namespace=\"jammy\",deployment=~\"jammy-platform-ingest-a[12]\"} > 0) or (max by (site) (kube_deployment_spec_replicas{namespace=\"jammy\",deployment=~\"jammy-platform-ingest-a[12]\"} == 0) * 0 - 1 unless on () (max(jammy_dispatcher_lease_active{site=\"jammy-b\"} == 1) or max(kube_deployment_spec_replicas{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-dispatcher\"} > 0))) or (max by (site) (kube_deployment_spec_replicas{namespace=\"jammy\",deployment=~\"jammy-platform-ingest-a[12]\"} == 0) * 0 and on () (max(jammy_dispatcher_lease_active{site=\"jammy-b\"} == 1) or max(kube_deployment_spec_replicas{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-dispatcher\"} > 0))) or label_replace(((vector(-1)) unless on () (max(jammy_dispatcher_lease_active{site=\"jammy-b\"} == 1) or max(kube_deployment_spec_replicas{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-dispatcher\"} > 0))) or ((vector(0)) and on () (max(jammy_dispatcher_lease_active{site=\"jammy-b\"} == 1) or max(kube_deployment_spec_replicas{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-dispatcher\"} > 0))), \"site\", \"jammy-b\", \"\", \"\"), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"))",
           "legendFormat": "ingest",
           "refId": "D",
           "range": false,
@@ -558,7 +558,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max by (s) (label_replace(label_replace(max by (site) (kube_deployment_status_replicas_ready{namespace=\"jammy\",deployment=~\"jammy-platform-processor\"} > bool 0 and on (site, deployment) kube_deployment_spec_replicas{namespace=\"jammy\",deployment=~\"jammy-platform-processor\"} > 0) or max by (site) (kube_deployment_spec_replicas{namespace=\"jammy\",deployment=~\"jammy-platform-processor\"} == 0) * 0 - 1 or label_replace(vector(-2), \"site\", \"jammy-b\", \"\", \"\"), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"))",
+          "expr": "max by (s) (label_replace(label_replace(max by (site) (kube_deployment_status_replicas_ready{namespace=\"jammy\",deployment=~\"jammy-platform-processor\"} > bool 0 and on (site, deployment) kube_deployment_spec_replicas{namespace=\"jammy\",deployment=~\"jammy-platform-processor\"} > 0) or (max by (site) (kube_deployment_spec_replicas{namespace=\"jammy\",deployment=~\"jammy-platform-processor\"} == 0) * 0 - 1 unless on () (max(jammy_dispatcher_lease_active{site=\"jammy-b\"} == 1) or max(kube_deployment_spec_replicas{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-dispatcher\"} > 0))) or (max by (site) (kube_deployment_spec_replicas{namespace=\"jammy\",deployment=~\"jammy-platform-processor\"} == 0) * 0 and on () (max(jammy_dispatcher_lease_active{site=\"jammy-b\"} == 1) or max(kube_deployment_spec_replicas{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-dispatcher\"} > 0))) or label_replace(((vector(-1)) unless on () (max(jammy_dispatcher_lease_active{site=\"jammy-b\"} == 1) or max(kube_deployment_spec_replicas{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-dispatcher\"} > 0))) or ((vector(0)) and on () (max(jammy_dispatcher_lease_active{site=\"jammy-b\"} == 1) or max(kube_deployment_spec_replicas{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-dispatcher\"} > 0))), \"site\", \"jammy-b\", \"\", \"\"), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"))",
           "legendFormat": "processor",
           "refId": "E",
           "range": false,
@@ -570,7 +570,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max by (s) (label_replace(label_replace(max by (site) (kube_deployment_status_replicas_ready{namespace=\"jammy\",deployment=~\"jammy-platform-archiver-a[12]\"} > bool 0 and on (site, deployment) kube_deployment_spec_replicas{namespace=\"jammy\",deployment=~\"jammy-platform-archiver-a[12]\"} > 0) or max by (site) (kube_deployment_spec_replicas{namespace=\"jammy\",deployment=~\"jammy-platform-archiver-a[12]\"} == 0) * 0 - 1 or label_replace(vector(-2), \"site\", \"jammy-b\", \"\", \"\"), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"))",
+          "expr": "max by (s) (label_replace(label_replace(max by (site) (kube_deployment_status_replicas_ready{namespace=\"jammy\",deployment=~\"jammy-platform-archiver-a[12]\"} > bool 0 and on (site, deployment) kube_deployment_spec_replicas{namespace=\"jammy\",deployment=~\"jammy-platform-archiver-a[12]\"} > 0) or (max by (site) (kube_deployment_spec_replicas{namespace=\"jammy\",deployment=~\"jammy-platform-archiver-a[12]\"} == 0) * 0 - 1 unless on () (max(jammy_dispatcher_lease_active{site=\"jammy-b\"} == 1) or max(kube_deployment_spec_replicas{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-dispatcher\"} > 0))) or (max by (site) (kube_deployment_spec_replicas{namespace=\"jammy\",deployment=~\"jammy-platform-archiver-a[12]\"} == 0) * 0 and on () (max(jammy_dispatcher_lease_active{site=\"jammy-b\"} == 1) or max(kube_deployment_spec_replicas{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-dispatcher\"} > 0))) or label_replace(((vector(-1)) unless on () (max(jammy_dispatcher_lease_active{site=\"jammy-b\"} == 1) or max(kube_deployment_spec_replicas{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-dispatcher\"} > 0))) or ((vector(0)) and on () (max(jammy_dispatcher_lease_active{site=\"jammy-b\"} == 1) or max(kube_deployment_spec_replicas{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-dispatcher\"} > 0))), \"site\", \"jammy-b\", \"\", \"\"), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"))",
           "legendFormat": "archiver",
           "refId": "F",
           "range": false,
@@ -582,7 +582,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max by (s) (label_replace(label_replace(max by (site) (kube_deployment_status_replicas_ready{namespace=\"jammy\",deployment=~\"jammy-platform-portal-publisher\"} > bool 0 and on (site, deployment) kube_deployment_spec_replicas{namespace=\"jammy\",deployment=~\"jammy-platform-portal-publisher\"} > 0) or max by (site) (kube_deployment_spec_replicas{namespace=\"jammy\",deployment=~\"jammy-platform-portal-publisher\"} == 0) * 0 - 1 or label_replace(vector(-2), \"site\", \"jammy-b\", \"\", \"\"), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"))",
+          "expr": "max by (s) (label_replace(label_replace(max by (site) (kube_deployment_status_replicas_ready{namespace=\"jammy\",deployment=~\"jammy-platform-portal-publisher\"} > bool 0 and on (site, deployment) kube_deployment_spec_replicas{namespace=\"jammy\",deployment=~\"jammy-platform-portal-publisher\"} > 0) or (max by (site) (kube_deployment_spec_replicas{namespace=\"jammy\",deployment=~\"jammy-platform-portal-publisher\"} == 0) * 0 - 1 unless on () (max(jammy_dispatcher_lease_active{site=\"jammy-b\"} == 1) or max(kube_deployment_spec_replicas{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-dispatcher\"} > 0))) or (max by (site) (kube_deployment_spec_replicas{namespace=\"jammy\",deployment=~\"jammy-platform-portal-publisher\"} == 0) * 0 and on () (max(jammy_dispatcher_lease_active{site=\"jammy-b\"} == 1) or max(kube_deployment_spec_replicas{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-dispatcher\"} > 0))) or label_replace(((vector(-1)) unless on () (max(jammy_dispatcher_lease_active{site=\"jammy-b\"} == 1) or max(kube_deployment_spec_replicas{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-dispatcher\"} > 0))) or ((vector(0)) and on () (max(jammy_dispatcher_lease_active{site=\"jammy-b\"} == 1) or max(kube_deployment_spec_replicas{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-dispatcher\"} > 0))), \"site\", \"jammy-b\", \"\", \"\"), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"))",
           "legendFormat": "portal-publisher",
           "refId": "G",
           "range": false,
@@ -594,7 +594,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max by (s) (label_replace(label_replace(max by (site) (kube_deployment_status_replicas_ready{namespace=\"jammy\",deployment=~\"jammy-platform-portal-web\"} > bool 0 and on (site, deployment) kube_deployment_spec_replicas{namespace=\"jammy\",deployment=~\"jammy-platform-portal-web\"} > 0) or max by (site) (kube_deployment_spec_replicas{namespace=\"jammy\",deployment=~\"jammy-platform-portal-web\"} == 0) * 0 - 1 or label_replace(vector(-2), \"site\", \"jammy-b\", \"\", \"\"), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"))",
+          "expr": "max by (s) (label_replace(label_replace(max by (site) (kube_deployment_status_replicas_ready{namespace=\"jammy\",deployment=~\"jammy-platform-portal-web\"} > bool 0 and on (site, deployment) kube_deployment_spec_replicas{namespace=\"jammy\",deployment=~\"jammy-platform-portal-web\"} > 0) or (max by (site) (kube_deployment_spec_replicas{namespace=\"jammy\",deployment=~\"jammy-platform-portal-web\"} == 0) * 0 - 1 unless on () (max(jammy_dispatcher_lease_active{site=\"jammy-b\"} == 1) or max(kube_deployment_spec_replicas{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-dispatcher\"} > 0))) or (max by (site) (kube_deployment_spec_replicas{namespace=\"jammy\",deployment=~\"jammy-platform-portal-web\"} == 0) * 0 and on () (max(jammy_dispatcher_lease_active{site=\"jammy-b\"} == 1) or max(kube_deployment_spec_replicas{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-dispatcher\"} > 0))) or label_replace(((vector(-1)) unless on () (max(jammy_dispatcher_lease_active{site=\"jammy-b\"} == 1) or max(kube_deployment_spec_replicas{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-dispatcher\"} > 0))) or ((vector(0)) and on () (max(jammy_dispatcher_lease_active{site=\"jammy-b\"} == 1) or max(kube_deployment_spec_replicas{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-dispatcher\"} > 0))), \"site\", \"jammy-b\", \"\", \"\"), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"))",
           "legendFormat": "portal-web",
           "refId": "H",
           "range": false,
@@ -606,7 +606,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max by (s) (label_replace(label_replace(min by (site) (pg_up{job=\"postgres\"}), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"))",
+          "expr": "max by (s) (label_replace(label_replace(label_replace(min(label_replace((1 - max_over_time(sum(kube_pod_container_resource_requests{namespace=\"jammy\",site=\"jammy-a\",resource=\"cpu\"})[1d:10m]) / sum(kube_node_status_allocatable{site=\"jammy-b\",node=~\"app-b.*\",resource=\"cpu\"})), \"r\", \"cpu\", \"\", \"\") or label_replace((1 - max_over_time(sum(kube_pod_container_resource_requests{namespace=\"jammy\",site=\"jammy-a\",resource=\"memory\"})[1d:10m]) / sum(kube_node_status_allocatable{site=\"jammy-b\",node=~\"app-b.*\",resource=\"memory\"})), \"r\", \"mem\", \"\", \"\")) * 100, \"site\", \"jammy-b\", \"\", \"\"), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"))",
           "legendFormat": "",
           "refId": "I",
           "range": false,
@@ -618,7 +618,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max by (s) (label_replace(label_replace(min by (site) (up{job=\"nats\"}), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"))",
+          "expr": "max by (s) (label_replace(label_replace(min by (site) (pg_up{job=\"postgres\"}), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"))",
           "legendFormat": "",
           "refId": "J",
           "range": false,
@@ -630,7 +630,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max by (s) (label_replace(label_replace(min by (site) (up{job=\"garage\"}) or label_replace(vector(-2), \"site\", \"jammy-b\", \"\", \"\"), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"))",
+          "expr": "max by (s) (label_replace(label_replace(min by (site) (up{job=\"nats\"}), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"))",
           "legendFormat": "",
           "refId": "K",
           "range": false,
@@ -642,9 +642,21 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "min by (s) (label_replace(label_replace(probe_success{job=\"blackbox_path\"}, \"s\", \"Site A\", \"site\", \"jammy-(main|a1|a2)\"), \"s\", \"Site B\", \"site\", \"jammy-b[12]\"))",
+          "expr": "max by (s) (label_replace(label_replace(min by (site) (up{job=\"garage\"}) or label_replace(vector(-2), \"site\", \"jammy-b\", \"\", \"\"), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"))",
           "legendFormat": "",
           "refId": "L",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "min by (s) (label_replace(label_replace(probe_success{job=\"blackbox_path\"}, \"s\", \"Site A\", \"site\", \"jammy-(main|a1|a2)\"), \"s\", \"Site B\", \"site\", \"jammy-b[12]\"))",
+          "legendFormat": "",
+          "refId": "M",
           "range": false,
           "instant": true,
           "format": "table"
@@ -680,12 +692,12 @@
                   "index": 1
                 },
                 "-1": {
-                  "text": "standby",
+                  "text": "◇ DR 대기",
                   "color": "#3D5A80",
                   "index": 2
                 },
                 "-2": {
-                  "text": "- A 전용",
+                  "text": "- 없음",
                   "color": "#4A4A4A",
                   "index": 3
                 }
@@ -750,12 +762,204 @@
           {
             "matcher": {
               "id": "byName",
+              "options": "Value #A"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 136
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #B"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 136
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #C"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 136
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #D"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 136
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #E"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 136
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #F"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 136
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #G"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 136
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #H"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 136
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #I"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 136
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #J"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 136
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #K"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 136
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #L"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 136
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #M"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 136
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
               "options": "s"
             },
             "properties": [
               {
                 "id": "displayName",
                 "value": "사이트"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #I"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#C4162A",
+                      "value": null
+                    },
+                    {
+                      "color": "#E0B400",
+                      "value": 0
+                    },
+                    {
+                      "color": "#24452F",
+                      "value": 20
+                    }
+                  ]
+                }
               }
             ]
           }
@@ -802,10 +1006,11 @@
               "Value #F": "archiver",
               "Value #G": "portal-publisher",
               "Value #H": "portal-web",
-              "Value #I": "PostgreSQL",
-              "Value #J": "NATS",
-              "Value #K": "Garage S3",
-              "Value #L": "경로"
+              "Value #I": "B 수용 여력",
+              "Value #J": "PostgreSQL",
+              "Value #K": "NATS",
+              "Value #L": "Garage S3",
+              "Value #M": "경로"
             },
             "indexByName": {},
             "excludeByName": {}
@@ -817,7 +1022,7 @@
       "id": 8,
       "type": "state-timeline",
       "title": "리더·리스 위치",
-      "description": "dispatcher pod별 리더 여부(노드)와 Site B dispatcher. 파랑 = 리더(lease 보유), 회색 = 대기, 남색 = Site B standby(replicas 0). 리더가 한 노드에서 계속 파랑이면 정상. lease epoch·holder 변경 이력은 미수집.",
+      "description": "dispatcher pod별 리더 여부(노드)와 Site B dispatcher. 파랑 = 리더(lease 보유), 회색 = 대기, 남색 = Site B dispatcher DR 대기(replicas 0, failover 때 기동). failover 후에는 Site B dispatcher pod가 리더 행으로 나타난다. 리더가 한 노드에서 계속 파랑이면 정상. lease epoch·holder 변경 이력은 미수집.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -845,7 +1050,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max(kube_deployment_spec_replicas{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-dispatcher\"}) * 0 - 1",
+          "expr": "max(kube_deployment_spec_replicas{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-dispatcher\"} == 0) * 0 - 1",
           "legendFormat": "Site B · dispatcher",
           "refId": "B",
           "range": true,
@@ -891,7 +1096,7 @@
                   "index": 1
                 },
                 "-1": {
-                  "text": "standby (replicas 0)",
+                  "text": "DR 대기 (replicas 0)",
                   "color": "#3D5A80",
                   "index": 2
                 }
@@ -1163,12 +1368,12 @@
                         "index": 1
                       },
                       "-1": {
-                        "text": "standby",
+                        "text": "◇ DR 대기",
                         "color": "#3D5A80",
                         "index": 2
                       },
                       "-2": {
-                        "text": "- A 전용",
+                        "text": "- 없음",
                         "color": "#4A4A4A",
                         "index": 3
                       }
@@ -1360,7 +1565,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "time() - max by (node) (jammy_pgbackrest_last_success_timestamp_seconds{type=\"full\"})",
+          "expr": "time() - max by (node) (jammy_pgbackrest_last_success_timestamp_seconds{type=\"full\"}) and on () (time() - max(timestamp(jammy_pgbackrest_last_success_timestamp_seconds)) < 600)",
           "legendFormat": "",
           "refId": "C",
           "range": false,
@@ -1372,7 +1577,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "time() - max by (node) (jammy_pgbackrest_last_success_timestamp_seconds{type=\"diff\"})",
+          "expr": "time() - max by (node) (jammy_pgbackrest_last_success_timestamp_seconds{type=\"diff\"}) and on () (time() - max(timestamp(jammy_pgbackrest_last_success_timestamp_seconds)) < 600)",
           "legendFormat": "",
           "refId": "D",
           "range": false,
@@ -1499,12 +1704,12 @@
                         "index": 1
                       },
                       "-1": {
-                        "text": "standby",
+                        "text": "◇ DR 대기",
                         "color": "#3D5A80",
                         "index": 2
                       },
                       "-2": {
-                        "text": "- A 전용",
+                        "text": "- 없음",
                         "color": "#4A4A4A",
                         "index": 3
                       }
@@ -1750,7 +1955,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (stream_name) (jetstream_consumer_num_pending{job=\"nats\",site=\"jammy-b\"}) or (max by (stream_name) (jetstream_stream_source_lag{site=\"jammy-b\"}) * 0)",
+          "expr": "sum by (stream_name) (jetstream_consumer_num_pending{job=\"nats\",site=\"jammy-b\"})",
           "legendFormat": "",
           "refId": "D",
           "range": false,
@@ -1953,7 +2158,7 @@
       "id": 12,
       "type": "stat",
       "title": "객체 저장 (S3 / Garage)",
-      "description": "Garage(s3-main, Site A) 상태와 /data 사용률, 사이트별 archiver 업로드 파일/min. Site B에는 Garage가 없고 archiver가 Site A 전용이라 '- A 전용'. 최신 객체 경과(S3 RPO)는 미수집.",
+      "description": "Garage(s3-main, Site A) 상태와 /data 사용률, 사이트별 archiver 업로드 파일/min. Site B archiver는 평상시 꺼져 있어 'DR 대기'(failover 때 기동). 최신 객체 경과(S3 RPO)는 미수집.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -2003,7 +2208,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(jammy_archiver_files_total{result=\"ok\",site=\"jammy-b\"}[$__rate_interval])) * 60 or vector(-2)",
+          "expr": "sum(rate(jammy_archiver_files_total{result=\"ok\",site=\"jammy-b\"}[$__rate_interval])) * 60 or ((vector(-1)) unless on () (max(jammy_dispatcher_lease_active{site=\"jammy-b\"} == 1) or max(kube_deployment_spec_replicas{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-dispatcher\"} > 0))) or ((vector(0)) and on () (max(jammy_dispatcher_lease_active{site=\"jammy-b\"} == 1) or max(kube_deployment_spec_replicas{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-dispatcher\"} > 0)))",
           "legendFormat": "B 업로드",
           "refId": "D",
           "range": false,
@@ -2110,9 +2315,9 @@
                   {
                     "type": "value",
                     "options": {
-                      "-2": {
-                        "text": "- A 전용",
-                        "color": "#808080",
+                      "-1": {
+                        "text": "DR 대기",
+                        "color": "#3D5A80",
                         "index": 0
                       }
                     }
@@ -2388,7 +2593,25 @@
     }
   ],
   "templating": {
-    "list": []
+    "list": [
+      {
+        "type": "custom",
+        "name": "site",
+        "label": "사이트",
+        "hide": 2,
+        "multi": false,
+        "includeAll": true,
+        "allValue": "jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2",
+        "query": "Site A : jammy-a|jammy-main|jammy-a1|jammy-a2,Site B : jammy-b|jammy-b1|jammy-b2",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "options": [],
+        "skipUrlSync": false,
+        "description": "Site A / Site B. 호스트 site 라벨(jammy-a1 등)과 k8s site 라벨(jammy-a)을 함께 거른다."
+      }
+    ]
   },
   "links": [
     {
