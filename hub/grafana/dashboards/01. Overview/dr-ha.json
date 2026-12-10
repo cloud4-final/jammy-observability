@@ -1,0 +1,2905 @@
+{
+  "id": null,
+  "uid": "jammy-dr-ha",
+  "title": "01-3. DR·HA 상태",
+  "description": "어느 사이트가 활성인지, Standby(Site B)가 인계 준비됐는지, 지금 잃을 수 있는 데이터(RPO)는 얼마인지 한 화면에서 본다.",
+  "tags": [
+    "jammy",
+    "overview",
+    "dr",
+    "ha"
+  ],
+  "schemaVersion": 41,
+  "version": 1,
+  "editable": false,
+  "timezone": "browser",
+  "refresh": "30s",
+  "graphTooltip": 1,
+  "liveNow": false,
+  "time": {
+    "from": "now-3h",
+    "to": "now"
+  },
+  "annotations": {
+    "list": []
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "활성 사이트",
+      "description": "dispatcher site lease를 가진 사이트(jammy_dispatcher_lease_active, 간접 지표). DynamoDB lease holder·epoch 직접 지표는 미수집. lease 보유자가 없으면 '보유자 없음'.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 4,
+        "h": 3
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "label_replace(label_replace(max by (site) (jammy_dispatcher_lease_active == 1), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\")",
+          "legendFormat": "{{s}}",
+          "refId": "A",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#2F5D9E",
+                "value": null
+              }
+            ]
+          },
+          "noValue": "보유자 없음"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background_solid",
+        "graphMode": "area",
+        "textMode": "name",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "text": {
+          "valueSize": 26,
+          "titleSize": 12
+        }
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Standby(B) 인계 준비",
+      "description": "Site B 필수 구성요소가 모두 준비됐는지: instruction-api·operator-dashboard ready, PostgreSQL(db-b2) up, NATS(js-b1) up, A→B 스트림 source 4개, B 수용 여력 0% 이상(A 서비스 요청을 B 워커가 다 받을 수 있음). 6개가 모두 수집되고 정상일 때만 ✓ 준비, 하나라도 없거나 비정상이면 ✗ 미준비(누락을 준비로 보지 않는다). dispatcher 등 DR 대기 서비스는 failover 때 기동하므로 포함하지 않는다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 4,
+        "y": 0,
+        "w": 4,
+        "h": 3
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "count((label_replace(min(kube_deployment_status_replicas_ready{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-instruction-api\"} > bool 0), \"c\", \"1\", \"\", \"\") or label_replace(min(kube_deployment_status_replicas_ready{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-operator-dashboard\"} > bool 0), \"c\", \"2\", \"\", \"\") or label_replace(min(pg_up{job=\"postgres\",site=\"jammy-b\"}), \"c\", \"3\", \"\", \"\") or label_replace(min(up{job=\"nats\",site=\"jammy-b\",target=\"js-b1\"}), \"c\", \"4\", \"\", \"\") or label_replace(count(jetstream_stream_source_lag{site=\"jammy-b\"}) >= bool 4, \"c\", \"5\", \"\", \"\") or label_replace(min(label_replace((1 - max_over_time(sum(kube_pod_container_resource_requests{namespace=\"jammy\",site=\"jammy-a\",resource=\"cpu\"})[1d:10m]) / sum(kube_node_status_allocatable{site=\"jammy-b\",node=~\"app-b.*\",resource=\"cpu\"})), \"r\", \"cpu\", \"\", \"\") or label_replace((1 - max_over_time(sum(kube_pod_container_resource_requests{namespace=\"jammy\",site=\"jammy-a\",resource=\"memory\"})[1d:10m]) / sum(kube_node_status_allocatable{site=\"jammy-b\",node=~\"app-b.*\",resource=\"memory\"})), \"r\", \"mem\", \"\", \"\")) >= bool 0, \"c\", \"6\", \"\", \"\")) == 1) == bool 6 or vector(0)",
+          "legendFormat": "Standby(B) 인계 준비",
+          "refId": "A",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#B3212F",
+                "value": null
+              },
+              {
+                "color": "#37743B",
+                "value": 1
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "1": {
+                  "text": "✓ 준비",
+                  "color": "#37743B",
+                  "index": 0
+                },
+                "0": {
+                  "text": "✗ 미준비",
+                  "color": "#B3212F",
+                  "index": 1
+                }
+              }
+            }
+          ],
+          "noValue": "No data"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background_solid",
+        "graphMode": "area",
+        "textMode": "value",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "text": {
+          "valueSize": 30,
+          "titleSize": 12
+        }
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "RPO · PG (A→B)",
+      "description": "Site B replica(db-b2)가 마지막 WAL을 반영한 뒤 경과(초). 사이트 간 비동기 복제라 이 값이 현재 PG 데이터 손실 상한에 가깝다. 10초 미만 정상, 60초 이상 위험.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 0,
+        "w": 4,
+        "h": 3
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(pg_replication_last_replay_seconds{job=\"postgres\",site=\"jammy-b\"})",
+          "legendFormat": "RPO · PG (A→B)",
+          "refId": "A",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#37743B",
+                "value": null
+              },
+              {
+                "color": "#A87F00",
+                "value": 10
+              },
+              {
+                "color": "#B3212F",
+                "value": 60
+              }
+            ]
+          },
+          "decimals": 1,
+          "noValue": "No data"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background_solid",
+        "graphMode": "area",
+        "textMode": "value",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "text": {
+          "valueSize": 30,
+          "titleSize": 12
+        }
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "RPO · JetStream (A→B)",
+      "description": "Site B js-b1 source 스트림 4개의 A 대비 밀린 메시지 수 최대값(건, 시간 단위 아님). 0 정상, 100 이상 노랑, 1000 이상 빨강.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 4,
+        "h": 3
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(jetstream_stream_source_lag{job=\"nats\",site=\"jammy-b\"})",
+          "legendFormat": "RPO · JetStream (A→B)",
+          "refId": "A",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#37743B",
+                "value": null
+              },
+              {
+                "color": "#A87F00",
+                "value": 100
+              },
+              {
+                "color": "#B3212F",
+                "value": 1000
+              }
+            ]
+          },
+          "decimals": 0,
+          "noValue": "No data"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background_solid",
+        "graphMode": "area",
+        "textMode": "value",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "text": {
+          "valueSize": 30,
+          "titleSize": 12
+        }
+      }
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "백업 경과 (A)",
+      "description": "pgBackRest 마지막 성공 백업(diff/full) 이후 경과, Site A. 26시간 미만 정상, 50시간 이상 위험. 수집이 10분 넘게 멈추면 '수집 중단'(회색). Site B 백업 지표 없음.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 0,
+        "w": 4,
+        "h": 3
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "time() - max(jammy_pgbackrest_last_success_timestamp_seconds{job=\"node_datavm\",type=\"all\"}) and on () (time() - max(timestamp(jammy_pgbackrest_last_success_timestamp_seconds{job=\"node_datavm\",type=\"all\"})) < 600)",
+          "legendFormat": "백업 경과 (A)",
+          "refId": "A",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#37743B",
+                "value": null
+              },
+              {
+                "color": "#A87F00",
+                "value": 93600
+              },
+              {
+                "color": "#B3212F",
+                "value": 180000
+              }
+            ]
+          },
+          "decimals": 1,
+          "noValue": "수집 중단"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background_solid",
+        "graphMode": "area",
+        "textMode": "value",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "text": {
+          "valueSize": 30,
+          "titleSize": 12
+        }
+      }
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "WAL 아카이브 경과 (A)",
+      "description": "primary(db-main)가 마지막 WAL을 아카이브한 뒤 경과. 10분 미만 정상, 1시간 이상 위험. Site B는 지표 없음.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 20,
+        "y": 0,
+        "w": 4,
+        "h": 3
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(pg_stat_archiver_last_archive_age{job=\"postgres\"} and on (db_node) pg_replication_is_replica{job=\"postgres\"} == 0) and on () (time() - max(timestamp(pg_stat_archiver_last_archive_age{job=\"postgres\"})) < 300)",
+          "legendFormat": "WAL 아카이브 경과 (A)",
+          "refId": "A",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#37743B",
+                "value": null
+              },
+              {
+                "color": "#A87F00",
+                "value": 600
+              },
+              {
+                "color": "#B3212F",
+                "value": 3600
+              }
+            ]
+          },
+          "decimals": 0,
+          "noValue": "수집 중단"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background_solid",
+        "graphMode": "area",
+        "textMode": "value",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "text": {
+          "valueSize": 30,
+          "titleSize": 12
+        }
+      }
+    },
+    {
+      "id": 7,
+      "type": "table",
+      "title": "사이트 준비 상태 (구성요소 × 사이트)",
+      "description": "✓ 동작(ready), ✗ 장애, ◇ DR 대기 = 지금 꺼져 있고 failover 때 Site B에서 기동, '- 없음' = 설계상 없음(Site B Garage). 평상시 Site B의 ingest·processor·archiver·publisher·portal-web·dispatcher는 DR 대기. failover 모드(Site B가 lease 보유 또는 B dispatcher replicas > 0)에서는 빠지거나 replicas 0인 칸이 ✗. B 수용 여력 = Site B 워커 노드(app-b1·app-b2) 할당 가능 CPU·메모리에서 Site A jammy 요청 합(최근 1일 최대)을 뺀 남는 비율, CPU·메모리 중 작은 값. 0% 미만이면 B가 A 서비스를 다 못 올린다(빨강), 20% 미만 노랑. b1/b2의 jammy 밖 워크로드는 failover 때 내려가므로 계산·판정에서 제외. js-b2 VM은 설계상 꺼져 있어 표시하지 않는다. A N-1 점유 = CPU·메모리의 요청·사용 중 가장 큰 값. N-1 = Site A jammy의 요청·사용 ÷ 가장 큰 app 노드를 뺀 나머지 할당 가능량. 80% 노랑, 100% 빨강: 넘은 상태에서 노드 1대를 잃으면 Pod가 Pending으로 쌓이거나 CPU 대기·OOM이 난다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 3,
+        "w": 24,
+        "h": 5
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (s) (label_replace(label_replace(max by (site) (kube_deployment_status_replicas_ready{namespace=\"jammy\",deployment=~\"jammy-platform-instruction-api\"} > bool 0 and on (site, deployment) kube_deployment_spec_replicas{namespace=\"jammy\",deployment=~\"jammy-platform-instruction-api\"} > 0) or (max by (site) (kube_deployment_spec_replicas{namespace=\"jammy\",deployment=~\"jammy-platform-instruction-api\"} == 0) * 0 - 1 unless on () (max(jammy_dispatcher_lease_active{site=\"jammy-b\"} == 1) or max(kube_deployment_spec_replicas{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-dispatcher\"} > 0))) or (max by (site) (kube_deployment_spec_replicas{namespace=\"jammy\",deployment=~\"jammy-platform-instruction-api\"} == 0) * 0 and on () (max(jammy_dispatcher_lease_active{site=\"jammy-b\"} == 1) or max(kube_deployment_spec_replicas{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-dispatcher\"} > 0))), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"))",
+          "legendFormat": "instruction-api",
+          "refId": "A",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (s) (label_replace(label_replace(max by (site) (kube_deployment_status_replicas_ready{namespace=\"jammy\",deployment=~\"jammy-platform-operator-dashboard\"} > bool 0 and on (site, deployment) kube_deployment_spec_replicas{namespace=\"jammy\",deployment=~\"jammy-platform-operator-dashboard\"} > 0) or (max by (site) (kube_deployment_spec_replicas{namespace=\"jammy\",deployment=~\"jammy-platform-operator-dashboard\"} == 0) * 0 - 1 unless on () (max(jammy_dispatcher_lease_active{site=\"jammy-b\"} == 1) or max(kube_deployment_spec_replicas{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-dispatcher\"} > 0))) or (max by (site) (kube_deployment_spec_replicas{namespace=\"jammy\",deployment=~\"jammy-platform-operator-dashboard\"} == 0) * 0 and on () (max(jammy_dispatcher_lease_active{site=\"jammy-b\"} == 1) or max(kube_deployment_spec_replicas{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-dispatcher\"} > 0))), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"))",
+          "legendFormat": "op-dashboard",
+          "refId": "B",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (s) (label_replace(label_replace(max by (site) (kube_deployment_status_replicas_ready{namespace=\"jammy\",deployment=~\"jammy-platform-dispatcher\"} > bool 0 and on (site, deployment) kube_deployment_spec_replicas{namespace=\"jammy\",deployment=~\"jammy-platform-dispatcher\"} > 0) or (max by (site) (kube_deployment_spec_replicas{namespace=\"jammy\",deployment=~\"jammy-platform-dispatcher\"} == 0) * 0 - 1 unless on () (max(jammy_dispatcher_lease_active{site=\"jammy-b\"} == 1) or max(kube_deployment_spec_replicas{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-dispatcher\"} > 0))) or (max by (site) (kube_deployment_spec_replicas{namespace=\"jammy\",deployment=~\"jammy-platform-dispatcher\"} == 0) * 0 and on () (max(jammy_dispatcher_lease_active{site=\"jammy-b\"} == 1) or max(kube_deployment_spec_replicas{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-dispatcher\"} > 0))) or label_replace(((vector(-1)) unless on () (max(jammy_dispatcher_lease_active{site=\"jammy-b\"} == 1) or max(kube_deployment_spec_replicas{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-dispatcher\"} > 0))) or ((vector(0)) and on () (max(jammy_dispatcher_lease_active{site=\"jammy-b\"} == 1) or max(kube_deployment_spec_replicas{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-dispatcher\"} > 0))), \"site\", \"jammy-b\", \"\", \"\"), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"))",
+          "legendFormat": "dispatcher",
+          "refId": "C",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (s) (label_replace(label_replace(max by (site) (kube_deployment_status_replicas_ready{namespace=\"jammy\",deployment=~\"jammy-platform-ingest-a[12]\"} > bool 0 and on (site, deployment) kube_deployment_spec_replicas{namespace=\"jammy\",deployment=~\"jammy-platform-ingest-a[12]\"} > 0) or (max by (site) (kube_deployment_spec_replicas{namespace=\"jammy\",deployment=~\"jammy-platform-ingest-a[12]\"} == 0) * 0 - 1 unless on () (max(jammy_dispatcher_lease_active{site=\"jammy-b\"} == 1) or max(kube_deployment_spec_replicas{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-dispatcher\"} > 0))) or (max by (site) (kube_deployment_spec_replicas{namespace=\"jammy\",deployment=~\"jammy-platform-ingest-a[12]\"} == 0) * 0 and on () (max(jammy_dispatcher_lease_active{site=\"jammy-b\"} == 1) or max(kube_deployment_spec_replicas{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-dispatcher\"} > 0))) or label_replace(((vector(-1)) unless on () (max(jammy_dispatcher_lease_active{site=\"jammy-b\"} == 1) or max(kube_deployment_spec_replicas{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-dispatcher\"} > 0))) or ((vector(0)) and on () (max(jammy_dispatcher_lease_active{site=\"jammy-b\"} == 1) or max(kube_deployment_spec_replicas{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-dispatcher\"} > 0))), \"site\", \"jammy-b\", \"\", \"\"), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"))",
+          "legendFormat": "ingest",
+          "refId": "D",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (s) (label_replace(label_replace(max by (site) (kube_deployment_status_replicas_ready{namespace=\"jammy\",deployment=~\"jammy-platform-processor\"} > bool 0 and on (site, deployment) kube_deployment_spec_replicas{namespace=\"jammy\",deployment=~\"jammy-platform-processor\"} > 0) or (max by (site) (kube_deployment_spec_replicas{namespace=\"jammy\",deployment=~\"jammy-platform-processor\"} == 0) * 0 - 1 unless on () (max(jammy_dispatcher_lease_active{site=\"jammy-b\"} == 1) or max(kube_deployment_spec_replicas{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-dispatcher\"} > 0))) or (max by (site) (kube_deployment_spec_replicas{namespace=\"jammy\",deployment=~\"jammy-platform-processor\"} == 0) * 0 and on () (max(jammy_dispatcher_lease_active{site=\"jammy-b\"} == 1) or max(kube_deployment_spec_replicas{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-dispatcher\"} > 0))) or label_replace(((vector(-1)) unless on () (max(jammy_dispatcher_lease_active{site=\"jammy-b\"} == 1) or max(kube_deployment_spec_replicas{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-dispatcher\"} > 0))) or ((vector(0)) and on () (max(jammy_dispatcher_lease_active{site=\"jammy-b\"} == 1) or max(kube_deployment_spec_replicas{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-dispatcher\"} > 0))), \"site\", \"jammy-b\", \"\", \"\"), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"))",
+          "legendFormat": "processor",
+          "refId": "E",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (s) (label_replace(label_replace(max by (site) (kube_deployment_status_replicas_ready{namespace=\"jammy\",deployment=~\"jammy-platform-archiver-a[12]\"} > bool 0 and on (site, deployment) kube_deployment_spec_replicas{namespace=\"jammy\",deployment=~\"jammy-platform-archiver-a[12]\"} > 0) or (max by (site) (kube_deployment_spec_replicas{namespace=\"jammy\",deployment=~\"jammy-platform-archiver-a[12]\"} == 0) * 0 - 1 unless on () (max(jammy_dispatcher_lease_active{site=\"jammy-b\"} == 1) or max(kube_deployment_spec_replicas{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-dispatcher\"} > 0))) or (max by (site) (kube_deployment_spec_replicas{namespace=\"jammy\",deployment=~\"jammy-platform-archiver-a[12]\"} == 0) * 0 and on () (max(jammy_dispatcher_lease_active{site=\"jammy-b\"} == 1) or max(kube_deployment_spec_replicas{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-dispatcher\"} > 0))) or label_replace(((vector(-1)) unless on () (max(jammy_dispatcher_lease_active{site=\"jammy-b\"} == 1) or max(kube_deployment_spec_replicas{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-dispatcher\"} > 0))) or ((vector(0)) and on () (max(jammy_dispatcher_lease_active{site=\"jammy-b\"} == 1) or max(kube_deployment_spec_replicas{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-dispatcher\"} > 0))), \"site\", \"jammy-b\", \"\", \"\"), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"))",
+          "legendFormat": "archiver",
+          "refId": "F",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (s) (label_replace(label_replace(max by (site) (kube_deployment_status_replicas_ready{namespace=\"jammy\",deployment=~\"jammy-platform-portal-publisher\"} > bool 0 and on (site, deployment) kube_deployment_spec_replicas{namespace=\"jammy\",deployment=~\"jammy-platform-portal-publisher\"} > 0) or (max by (site) (kube_deployment_spec_replicas{namespace=\"jammy\",deployment=~\"jammy-platform-portal-publisher\"} == 0) * 0 - 1 unless on () (max(jammy_dispatcher_lease_active{site=\"jammy-b\"} == 1) or max(kube_deployment_spec_replicas{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-dispatcher\"} > 0))) or (max by (site) (kube_deployment_spec_replicas{namespace=\"jammy\",deployment=~\"jammy-platform-portal-publisher\"} == 0) * 0 and on () (max(jammy_dispatcher_lease_active{site=\"jammy-b\"} == 1) or max(kube_deployment_spec_replicas{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-dispatcher\"} > 0))) or label_replace(((vector(-1)) unless on () (max(jammy_dispatcher_lease_active{site=\"jammy-b\"} == 1) or max(kube_deployment_spec_replicas{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-dispatcher\"} > 0))) or ((vector(0)) and on () (max(jammy_dispatcher_lease_active{site=\"jammy-b\"} == 1) or max(kube_deployment_spec_replicas{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-dispatcher\"} > 0))), \"site\", \"jammy-b\", \"\", \"\"), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"))",
+          "legendFormat": "portal-publisher",
+          "refId": "G",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (s) (label_replace(label_replace(max by (site) (kube_deployment_status_replicas_ready{namespace=\"jammy\",deployment=~\"jammy-platform-portal-web\"} > bool 0 and on (site, deployment) kube_deployment_spec_replicas{namespace=\"jammy\",deployment=~\"jammy-platform-portal-web\"} > 0) or (max by (site) (kube_deployment_spec_replicas{namespace=\"jammy\",deployment=~\"jammy-platform-portal-web\"} == 0) * 0 - 1 unless on () (max(jammy_dispatcher_lease_active{site=\"jammy-b\"} == 1) or max(kube_deployment_spec_replicas{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-dispatcher\"} > 0))) or (max by (site) (kube_deployment_spec_replicas{namespace=\"jammy\",deployment=~\"jammy-platform-portal-web\"} == 0) * 0 and on () (max(jammy_dispatcher_lease_active{site=\"jammy-b\"} == 1) or max(kube_deployment_spec_replicas{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-dispatcher\"} > 0))) or label_replace(((vector(-1)) unless on () (max(jammy_dispatcher_lease_active{site=\"jammy-b\"} == 1) or max(kube_deployment_spec_replicas{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-dispatcher\"} > 0))) or ((vector(0)) and on () (max(jammy_dispatcher_lease_active{site=\"jammy-b\"} == 1) or max(kube_deployment_spec_replicas{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-dispatcher\"} > 0))), \"site\", \"jammy-b\", \"\", \"\"), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"))",
+          "legendFormat": "portal-web",
+          "refId": "H",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (s) (label_replace(label_replace(label_replace(min(label_replace((1 - max_over_time(sum(kube_pod_container_resource_requests{namespace=\"jammy\",site=\"jammy-a\",resource=\"cpu\"})[1d:10m]) / sum(kube_node_status_allocatable{site=\"jammy-b\",node=~\"app-b.*\",resource=\"cpu\"})), \"r\", \"cpu\", \"\", \"\") or label_replace((1 - max_over_time(sum(kube_pod_container_resource_requests{namespace=\"jammy\",site=\"jammy-a\",resource=\"memory\"})[1d:10m]) / sum(kube_node_status_allocatable{site=\"jammy-b\",node=~\"app-b.*\",resource=\"memory\"})), \"r\", \"mem\", \"\", \"\")) * 100, \"site\", \"jammy-b\", \"\", \"\"), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"))",
+          "legendFormat": "",
+          "refId": "I",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (s) (label_replace(label_replace(min by (site) (pg_up{job=\"postgres\"}), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"))",
+          "legendFormat": "",
+          "refId": "J",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (s) (label_replace(label_replace(min by (site) (up{job=\"nats\"}), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"))",
+          "legendFormat": "",
+          "refId": "K",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (s) (label_replace(label_replace(min by (site) (up{job=\"garage\"}) or label_replace(vector(-2), \"site\", \"jammy-b\", \"\", \"\"), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"))",
+          "legendFormat": "",
+          "refId": "L",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "min by (s) (label_replace(label_replace(probe_success{job=\"blackbox_path\"}, \"s\", \"Site A\", \"site\", \"jammy-(main|a1|a2)\"), \"s\", \"Site B\", \"site\", \"jammy-b[12]\"))",
+          "legendFormat": "",
+          "refId": "M",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (s) (label_replace(label_replace(label_replace(max(label_replace(sum(kube_pod_container_resource_requests{namespace=\"jammy\",site=\"jammy-a\",resource=\"cpu\"}) / (sum(kube_node_status_allocatable{site=\"jammy-a\",node=~\"app-.*\",resource=\"cpu\"}) - max(kube_node_status_allocatable{site=\"jammy-a\",node=~\"app-.*\",resource=\"cpu\"})), \"k\", \"cpu요청\", \"\", \"\") or label_replace(sum(rate(container_cpu_usage_seconds_total{namespace=\"jammy\",site=\"jammy-a\",container!=\"\"}[5m])) / (sum(kube_node_status_allocatable{site=\"jammy-a\",node=~\"app-.*\",resource=\"cpu\"}) - max(kube_node_status_allocatable{site=\"jammy-a\",node=~\"app-.*\",resource=\"cpu\"})), \"k\", \"cpu사용\", \"\", \"\") or label_replace(sum(kube_pod_container_resource_requests{namespace=\"jammy\",site=\"jammy-a\",resource=\"memory\"}) / (sum(kube_node_status_allocatable{site=\"jammy-a\",node=~\"app-.*\",resource=\"memory\"}) - max(kube_node_status_allocatable{site=\"jammy-a\",node=~\"app-.*\",resource=\"memory\"})), \"k\", \"memory요청\", \"\", \"\") or label_replace(sum(container_memory_working_set_bytes{namespace=\"jammy\",site=\"jammy-a\",container!=\"\"}) / (sum(kube_node_status_allocatable{site=\"jammy-a\",node=~\"app-.*\",resource=\"memory\"}) - max(kube_node_status_allocatable{site=\"jammy-a\",node=~\"app-.*\",resource=\"memory\"})), \"k\", \"memory사용\", \"\", \"\")) * 100, \"site\", \"jammy-a\", \"\", \"\"), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"))",
+          "legendFormat": "",
+          "refId": "N",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#24452F",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "1": {
+                  "text": "✓",
+                  "color": "#24452F",
+                  "index": 0
+                },
+                "0": {
+                  "text": "✗ 장애",
+                  "color": "#C4162A",
+                  "index": 1
+                },
+                "-1": {
+                  "text": "◇ DR 대기",
+                  "color": "#3D5A80",
+                  "index": 2
+                },
+                "-2": {
+                  "text": "- 없음",
+                  "color": "#4A4A4A",
+                  "index": 3
+                }
+              }
+            },
+            {
+              "type": "range",
+              "options": {
+                "from": 0.01,
+                "to": 0.99,
+                "result": {
+                  "text": "! 일부",
+                  "color": "#E0B400",
+                  "index": 4
+                }
+              }
+            },
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "-",
+                  "color": "transparent",
+                  "index": 5
+                }
+              }
+            }
+          ],
+          "custom": {
+            "align": "center",
+            "cellOptions": {
+              "type": "color-background",
+              "mode": "basic"
+            },
+            "inspect": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "s"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "auto"
+                }
+              },
+              {
+                "id": "custom.align",
+                "value": "left"
+              },
+              {
+                "id": "custom.width",
+                "value": 90
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #A"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 126
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #B"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 126
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #C"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 126
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #D"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 126
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #E"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 126
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #F"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 126
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #G"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 126
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #H"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 126
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #I"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 126
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #J"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 126
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #K"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 126
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #L"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 126
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #M"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 126
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #N"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 126
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "s"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "사이트"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #I"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#C4162A",
+                      "value": null
+                    },
+                    {
+                      "color": "#E0B400",
+                      "value": 0
+                    },
+                    {
+                      "color": "#24452F",
+                      "value": 20
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #N"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#24452F",
+                      "value": null
+                    },
+                    {
+                      "color": "#E0B400",
+                      "value": 80
+                    },
+                    {
+                      "color": "#C4162A",
+                      "value": 100
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        },
+        "sortBy": [
+          {
+            "displayName": "s",
+            "desc": false
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "joinByField",
+          "options": {
+            "byField": "s",
+            "mode": "outer"
+          }
+        },
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "exclude": {
+              "pattern": "^Time.*"
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "renameByName": {
+              "Value #A": "instruction-api",
+              "Value #B": "op-dashboard",
+              "Value #C": "dispatcher",
+              "Value #D": "ingest",
+              "Value #E": "processor",
+              "Value #F": "archiver",
+              "Value #G": "portal-publisher",
+              "Value #H": "portal-web",
+              "Value #I": "B 수용 여력",
+              "Value #J": "PostgreSQL",
+              "Value #K": "NATS",
+              "Value #L": "Garage S3",
+              "Value #M": "경로",
+              "Value #N": "A N-1 점유"
+            },
+            "indexByName": {},
+            "excludeByName": {}
+          }
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "state-timeline",
+      "title": "리더·리스 위치",
+      "description": "dispatcher pod별 리더 여부(노드)와 Site B dispatcher. 파랑 = 리더(lease 보유), 회색 = 대기, 남색 = Site B dispatcher DR 대기(replicas 0, failover 때 기동). failover 후에는 Site B dispatcher pod가 리더 행으로 나타난다. 리더가 한 노드에서 계속 파랑이면 정상. lease epoch·holder 변경 이력은 미수집.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 8,
+        "h": 9
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "label_replace(label_replace(max by (site, node) (jammy_dispatcher_is_leader), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\")",
+          "legendFormat": "{{s}} · {{node}}",
+          "refId": "A",
+          "range": true,
+          "instant": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(kube_deployment_spec_replicas{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-dispatcher\"} == 0) * 0 - 1",
+          "legendFormat": "Site B · dispatcher",
+          "refId": "B",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#808080"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#3D5A80",
+                "value": null
+              },
+              {
+                "color": "#4A4A4A",
+                "value": 0
+              },
+              {
+                "color": "#3274D9",
+                "value": 1
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "1": {
+                  "text": "리더",
+                  "color": "#3274D9",
+                  "index": 0
+                },
+                "0": {
+                  "text": "대기",
+                  "color": "#4A4A4A",
+                  "index": 1
+                },
+                "-1": {
+                  "text": "DR 대기 (replicas 0)",
+                  "color": "#3D5A80",
+                  "index": 2
+                }
+              }
+            }
+          ],
+          "custom": {
+            "lineWidth": 0,
+            "fillOpacity": 85
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "mergeValues": true,
+        "showValue": "always",
+        "alignValue": "center",
+        "rowHeight": 0.8,
+        "legend": {
+          "showLegend": false,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 9,
+      "type": "table",
+      "title": "PostgreSQL 복제",
+      "description": "역할, up, replay 지연(초: 10 노랑, 60 빨강), primary 기준 WAL 차이(bytes, 16MB 노랑). db-a1·db-a2는 사이트 내 동기, db-b2는 사이트 간 비동기.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 8,
+        "w": 8,
+        "h": 9
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (db_node) (pg_replication_is_replica{job=\"postgres\"})",
+          "legendFormat": "",
+          "refId": "A",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (db_node) (pg_up{job=\"postgres\"})",
+          "legendFormat": "",
+          "refId": "B",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (db_node) (pg_replication_last_replay_seconds{job=\"postgres\"} and on (db_node) pg_replication_is_replica{job=\"postgres\"} == 1)",
+          "legendFormat": "",
+          "refId": "C",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (db_node) (label_replace(max by (slot_name) (pg_stat_replication_pg_wal_lsn_diff{job=\"postgres\",state=\"streaming\"}), \"db_node\", \"db-$1\", \"slot_name\", \"db_(.*)\"))",
+          "legendFormat": "",
+          "refId": "D",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#24452F",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "-",
+                  "color": "transparent",
+                  "index": 99
+                }
+              }
+            }
+          ],
+          "custom": {
+            "align": "center",
+            "cellOptions": {
+              "type": "color-background",
+              "mode": "basic"
+            },
+            "inspect": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "db_node"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "auto"
+                }
+              },
+              {
+                "id": "custom.align",
+                "value": "left"
+              },
+              {
+                "id": "custom.width",
+                "value": 90
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #A"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 95
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #B"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 55
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "db_node"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "DB"
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "db-main": {
+                        "text": "A · db-main",
+                        "index": 0
+                      },
+                      "db-a1": {
+                        "text": "A · db-a1",
+                        "index": 1
+                      },
+                      "db-a2": {
+                        "text": "A · db-a2",
+                        "index": 2
+                      },
+                      "db-b2": {
+                        "text": "B · db-b2",
+                        "index": 3
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #A"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "auto"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "0": {
+                        "text": "primary (A)",
+                        "index": 0
+                      },
+                      "1": {
+                        "text": "replica",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #B"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "1": {
+                        "text": "✓",
+                        "color": "#24452F",
+                        "index": 0
+                      },
+                      "0": {
+                        "text": "✗ 장애",
+                        "color": "#C4162A",
+                        "index": 1
+                      },
+                      "-1": {
+                        "text": "◇ DR 대기",
+                        "color": "#3D5A80",
+                        "index": 2
+                      },
+                      "-2": {
+                        "text": "- 없음",
+                        "color": "#4A4A4A",
+                        "index": 3
+                      }
+                    }
+                  },
+                  {
+                    "type": "range",
+                    "options": {
+                      "from": 0.01,
+                      "to": 0.99,
+                      "result": {
+                        "text": "! 일부",
+                        "color": "#E0B400",
+                        "index": 4
+                      }
+                    }
+                  },
+                  {
+                    "type": "special",
+                    "options": {
+                      "match": "null",
+                      "result": {
+                        "text": "-",
+                        "color": "transparent",
+                        "index": 5
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #C"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#24452F",
+                      "value": null
+                    },
+                    {
+                      "color": "#E0B400",
+                      "value": 10
+                    },
+                    {
+                      "color": "#C4162A",
+                      "value": 60
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #D"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "bytes"
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#24452F",
+                      "value": null
+                    },
+                    {
+                      "color": "#E0B400",
+                      "value": 16000000.0
+                    },
+                    {
+                      "color": "#C4162A",
+                      "value": 256000000.0
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        },
+        "sortBy": [
+          {
+            "displayName": "db_node",
+            "desc": false
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "joinByField",
+          "options": {
+            "byField": "db_node",
+            "mode": "outer"
+          }
+        },
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "exclude": {
+              "pattern": "^Time.*"
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "renameByName": {
+              "Value #A": "역할",
+              "Value #B": "상태",
+              "Value #C": "replay 지연",
+              "Value #D": "WAL 차이"
+            },
+            "indexByName": {},
+            "excludeByName": {}
+          }
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "type": "table",
+      "title": "pgBackRest 백업 (Site A)",
+      "description": "노드별 repo 상태(info ok), 실패 유닛(현재 상태), 마지막 full·diff 성공 경과. full은 8일 노랑·15일 빨강, diff는 26시간 노랑·50시간 빨강. repo1에는 12-05 이후 full 백업이 없다(있는 그대로 표시). Site B(db-b2) 백업 지표 없음.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 8,
+        "w": 8,
+        "h": 9
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "min by (node) (jammy_pgbackrest_info_ok)",
+          "legendFormat": "",
+          "refId": "A",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (node) (jammy_pgbackrest_backup_unit_failed)",
+          "legendFormat": "",
+          "refId": "B",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "time() - max by (node) (jammy_pgbackrest_last_success_timestamp_seconds{type=\"full\"}) and on () (time() - max(timestamp(jammy_pgbackrest_last_success_timestamp_seconds)) < 600)",
+          "legendFormat": "",
+          "refId": "C",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "time() - max by (node) (jammy_pgbackrest_last_success_timestamp_seconds{type=\"diff\"}) and on () (time() - max(timestamp(jammy_pgbackrest_last_success_timestamp_seconds)) < 600)",
+          "legendFormat": "",
+          "refId": "D",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#24452F",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "-",
+                  "color": "transparent",
+                  "index": 99
+                }
+              }
+            }
+          ],
+          "custom": {
+            "align": "center",
+            "cellOptions": {
+              "type": "color-background",
+              "mode": "basic"
+            },
+            "inspect": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "node"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "auto"
+                }
+              },
+              {
+                "id": "custom.align",
+                "value": "left"
+              },
+              {
+                "id": "custom.width",
+                "value": 75
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #A"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 55
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #B"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 55
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "node"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "노드"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #A"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "1": {
+                        "text": "✓",
+                        "color": "#24452F",
+                        "index": 0
+                      },
+                      "0": {
+                        "text": "✗ 장애",
+                        "color": "#C4162A",
+                        "index": 1
+                      },
+                      "-1": {
+                        "text": "◇ DR 대기",
+                        "color": "#3D5A80",
+                        "index": 2
+                      },
+                      "-2": {
+                        "text": "- 없음",
+                        "color": "#4A4A4A",
+                        "index": 3
+                      }
+                    }
+                  },
+                  {
+                    "type": "range",
+                    "options": {
+                      "from": 0.01,
+                      "to": 0.99,
+                      "result": {
+                        "text": "! 일부",
+                        "color": "#E0B400",
+                        "index": 4
+                      }
+                    }
+                  },
+                  {
+                    "type": "special",
+                    "options": {
+                      "match": "null",
+                      "result": {
+                        "text": "-",
+                        "color": "transparent",
+                        "index": 5
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #B"
+            },
+            "properties": [
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#24452F",
+                      "value": null
+                    },
+                    {
+                      "color": "#C4162A",
+                      "value": 1
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "0": {
+                        "text": "✓ 0",
+                        "index": 0
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #C"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#24452F",
+                      "value": null
+                    },
+                    {
+                      "color": "#E0B400",
+                      "value": 691200
+                    },
+                    {
+                      "color": "#C4162A",
+                      "value": 1296000
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #D"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#24452F",
+                      "value": null
+                    },
+                    {
+                      "color": "#E0B400",
+                      "value": 93600
+                    },
+                    {
+                      "color": "#C4162A",
+                      "value": 180000
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        },
+        "sortBy": [
+          {
+            "displayName": "node",
+            "desc": false
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "joinByField",
+          "options": {
+            "byField": "node",
+            "mode": "outer"
+          }
+        },
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "exclude": {
+              "pattern": "^Time.*"
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "renameByName": {
+              "Value #A": "repo",
+              "Value #B": "실패",
+              "Value #C": "full 경과",
+              "Value #D": "diff 경과"
+            },
+            "indexByName": {},
+            "excludeByName": {}
+          }
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "type": "table",
+      "title": "JetStream 미러 (A → B)",
+      "description": "Site B가 source로 복제하는 스트림 4개: A·B 메시지 수, A→B 지연(건, 0 정상), Site B consumer 대기. evt-* 스트림은 현재 비어 있다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 17,
+        "w": 7,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (stream_name) (jetstream_stream_total_messages{job=\"nats\",site=\"jammy-a\",is_stream_leader=\"true\"}) and on (stream_name) jetstream_stream_source_lag{site=\"jammy-b\"}",
+          "legendFormat": "",
+          "refId": "A",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (stream_name) (jetstream_stream_total_messages{job=\"nats\",site=\"jammy-b\"}) and on (stream_name) jetstream_stream_source_lag{site=\"jammy-b\"}",
+          "legendFormat": "",
+          "refId": "B",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (stream_name) (jetstream_stream_source_lag{job=\"nats\",site=\"jammy-b\"})",
+          "legendFormat": "",
+          "refId": "C",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (stream_name) (jetstream_consumer_num_pending{job=\"nats\",site=\"jammy-b\"})",
+          "legendFormat": "",
+          "refId": "D",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#24452F",
+                "value": null
+              },
+              {
+                "color": "#E0B400",
+                "value": 100
+              },
+              {
+                "color": "#C4162A",
+                "value": 1000
+              }
+            ]
+          },
+          "decimals": 0,
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "-",
+                  "color": "transparent",
+                  "index": 99
+                }
+              }
+            }
+          ],
+          "custom": {
+            "align": "center",
+            "cellOptions": {
+              "type": "color-background",
+              "mode": "basic"
+            },
+            "inspect": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "stream_name"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "auto"
+                }
+              },
+              {
+                "id": "custom.align",
+                "value": "left"
+              },
+              {
+                "id": "custom.width",
+                "value": 140
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #A"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 85
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #B"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 85
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #C"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 90
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "stream_name"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "스트림"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #A"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "auto"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #B"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "auto"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        },
+        "sortBy": [
+          {
+            "displayName": "A→B 지연",
+            "desc": true
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "joinByField",
+          "options": {
+            "byField": "stream_name",
+            "mode": "outer"
+          }
+        },
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "exclude": {
+              "pattern": "^Time.*"
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "renameByName": {
+              "Value #A": "A 메시지",
+              "Value #B": "B 메시지",
+              "Value #C": "A→B 지연",
+              "Value #D": "B 대기"
+            },
+            "indexByName": {},
+            "excludeByName": {}
+          }
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "type": "stat",
+      "title": "객체 저장 (S3 / Garage)",
+      "description": "Garage(s3-main, Site A) 상태와 /data 사용률, 사이트별 archiver 업로드 파일/min. Site B archiver는 평상시 꺼져 있어 'DR 대기'(failover 때 기동). 최신 객체 경과(S3 RPO)는 미수집.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 7,
+        "y": 17,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "min(up{job=\"garage\"})",
+          "legendFormat": "Garage A",
+          "refId": "A",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(1 - node_filesystem_avail_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"} / node_filesystem_size_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"})",
+          "legendFormat": "Garage /data",
+          "refId": "B",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(rate(jammy_archiver_files_total{result=\"ok\",site=\"jammy-a\"}[$__rate_interval])) * 60",
+          "legendFormat": "A 업로드/min",
+          "refId": "C",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(rate(jammy_archiver_files_total{result=\"ok\",site=\"jammy-b\"}[$__rate_interval])) * 60 or ((vector(-1)) unless on () (max(jammy_dispatcher_lease_active{site=\"jammy-b\"} == 1) or max(kube_deployment_spec_replicas{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-dispatcher\"} > 0))) or ((vector(0)) and on () (max(jammy_dispatcher_lease_active{site=\"jammy-b\"} == 1) or max(kube_deployment_spec_replicas{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-dispatcher\"} > 0)))",
+          "legendFormat": "B 업로드",
+          "refId": "D",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 1
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Garage A"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "1": {
+                        "text": "✓",
+                        "color": "green",
+                        "index": 0
+                      },
+                      "0": {
+                        "text": "✗ 장애",
+                        "color": "red",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Garage /data"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "yellow",
+                      "value": 0.7
+                    },
+                    {
+                      "color": "red",
+                      "value": 0.85
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "B 업로드"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "-1": {
+                        "text": "DR 대기",
+                        "color": "#3D5A80",
+                        "index": 0
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "orientation": "horizontal",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "text": {
+          "valueSize": 16,
+          "titleSize": 11
+        }
+      }
+    },
+    {
+      "id": 13,
+      "type": "stat",
+      "title": "효율 지표",
+      "description": "CPU 1초당 처리 이벤트 수(높을수록 좋음), 수신 압축비(압축 해제 ÷ 전송), Parquet 압축비(원본 ÷ 업로드. 1 미만이면 업로드가 원본보다 큼(작은 파일의 Parquet 오버헤드). 현재 ~1 KB 파일이라 0.47 수준). Site A 기준, 최근 10분. 색으로 좋고 나쁨을 표시하지 않음.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 7,
+        "y": 21,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(rate(jammy_ingest_events_total{site=\"jammy-a\",result=\"accepted\",site=~\".*\"}[10m])) / (sum(rate(container_cpu_usage_seconds_total{site=\"jammy-a\",namespace=\"jammy\",container=~\"ingest|processor|archiver\",site=~\".*\"}[10m])) > 0)",
+          "legendFormat": "events / CPU초",
+          "refId": "A",
+          "range": true,
+          "instant": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(rate(jammy_ingest_bytes_total{kind=\"decompressed\",site=~\".*\"}[10m])) / sum(rate(jammy_ingest_bytes_total{kind=\"wire\",site=~\".*\"}[10m]))",
+          "legendFormat": "수신 압축비",
+          "refId": "B",
+          "range": true,
+          "instant": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(rate(jammy_archiver_raw_bytes_total{site=~\".*\"}[10m])) / sum(rate(jammy_archiver_upload_bytes_total{site=~\".*\"}[10m]))",
+          "legendFormat": "Parquet 압축비",
+          "refId": "C",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 2,
+          "noValue": "데이터 없음 (Site B = DR 대기)"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "text": {
+          "valueSize": 22,
+          "titleSize": 12
+        }
+      }
+    },
+    {
+      "id": 14,
+      "type": "state-timeline",
+      "title": "경로 상태",
+      "description": "관측 서버에서 각 사이트 호스트까지 도달 여부. 전부 초록(정상)이 정상, 빨강은 장애.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 11,
+        "y": 21,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "label_replace(max by (path) (probe_success{job=\"blackbox_path\",path=~\"obs->(.*)\"}), \"dst\", \"jammy-$1\", \"path\", \"obs->jammy-(.*)\")",
+          "legendFormat": "{{dst}}",
+          "refId": "A",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 0.5
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          },
+          "custom": {
+            "lineWidth": 0,
+            "fillOpacity": 85
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "1": {
+                  "text": "정상",
+                  "color": "green",
+                  "index": 0
+                },
+                "0": {
+                  "text": "장애",
+                  "color": "red",
+                  "index": 1
+                }
+              }
+            },
+            {
+              "type": "range",
+              "options": {
+                "from": 0.01,
+                "to": 0.99,
+                "result": {
+                  "text": "일부 장애",
+                  "color": "yellow",
+                  "index": 2
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "mergeValues": true,
+        "showValue": "never",
+        "alignValue": "left",
+        "rowHeight": 0.8,
+        "legend": {
+          "showLegend": false,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 15,
+      "type": "timeseries",
+      "title": "WAN 경로 RTT",
+      "description": "관측 서버(jammy-obs)에서 각 사이트 호스트까지 ICMP RTT. A↔B 직접 경로와 AWS SQS 도달성은 미수집.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 11,
+        "y": 17,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (hostname, zone) (probe_icmp_duration_seconds{job=\"blackbox_path\",phase=\"rtt\"})",
+          "legendFormat": "{{zone}} · {{hostname}}",
+          "refId": "A",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 6,
+            "gradientMode": "none",
+            "showPoints": "never",
+            "spanNulls": true,
+            "axisPlacement": "auto",
+            "axisSoftMin": 0,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "stacking": {
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 16,
+      "type": "bargauge",
+      "title": "복제·백업 유입/처리 비율 (15분)",
+      "description": "15분 유입 ÷ 처리. 100% 부근이 정상, 102% 넘게 지속되면 뒤처진다. 유휴 = 유입이 거의 없음, ∞ = 들어오는데 처리 0. A→B 스트림: A control·evt 게시 ÷ B 게시(source lag이 쌓인다). WAL 재생: db-main WAL 생성 bytes ÷ standby별 재생(lsn_diff가 쌓인다, failover 때 손실·지연). WAL 아카이브: WAL 생성 ÷ 아카이브 세그먼트×16 MiB(primary pg_wal이 쌓이고 복구 가능 시점이 늦어진다).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 17,
+        "y": 17,
+        "w": 7,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sort_desc(label_replace(label_replace(label_replace(label_replace((clamp_max(avg_over_time((sum(max by (stream_name) (rate(jetstream_stream_last_seq{site=\"jammy-a\",stream_name=~\"control-jammy-a|evt-.*\"}[5m]))))[15m:1m]) / clamp_min(avg_over_time((sum(max by (stream_name) (rate(jetstream_stream_last_seq{site=\"jammy-b\",stream_name=~\"control-jammy-a|evt-.*\"}[5m]))))[15m:1m]) or avg_over_time((sum(max by (stream_name) (rate(jetstream_stream_last_seq{site=\"jammy-a\",stream_name=~\"control-jammy-a|evt-.*\"}[5m]))))[15m:1m]) * 0, 1e-9), 9.99) and (avg_over_time((sum(max by (stream_name) (rate(jetstream_stream_last_seq{site=\"jammy-a\",stream_name=~\"control-jammy-a|evt-.*\"}[5m]))))[15m:1m]) >= 0.016666666666666666)) or (avg_over_time((sum(max by (stream_name) (rate(jetstream_stream_last_seq{site=\"jammy-a\",stream_name=~\"control-jammy-a|evt-.*\"}[5m]))))[15m:1m]) * 0 - 1), \"stage\", \"A→B 스트림\", \"\", \"\"), \"s\", \"$1\", \"s\", \"Site (.)\"), \"service\", \"instr-api\", \"service\", \"instruction-api\"), \"service\", \"op-dash\", \"service\", \"operator-dashboard\"))",
+          "legendFormat": "{{stage}}",
+          "refId": "A",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sort_desc(label_replace(label_replace(label_replace(label_replace((clamp_max(avg_over_time((max(rate(pg_stat_replication_pg_current_wal_lsn_bytes{db_node=\"db-main\"}[5m])))[15m:1m]) / clamp_min(avg_over_time((clamp_min(max(rate(pg_stat_replication_pg_current_wal_lsn_bytes{db_node=\"db-main\"}[5m])) - max(deriv(pg_stat_replication_pg_wal_lsn_diff{db_node=\"db-main\",application_name=\"db_a1\"}[5m])), 0))[15m:1m]) or avg_over_time((max(rate(pg_stat_replication_pg_current_wal_lsn_bytes{db_node=\"db-main\"}[5m])))[15m:1m]) * 0, 1e-9), 9.99) and (avg_over_time((max(rate(pg_stat_replication_pg_current_wal_lsn_bytes{db_node=\"db-main\"}[5m])))[15m:1m]) >= 1000)) or (avg_over_time((max(rate(pg_stat_replication_pg_current_wal_lsn_bytes{db_node=\"db-main\"}[5m])))[15m:1m]) * 0 - 1), \"stage\", \"WAL→db-a1\", \"\", \"\"), \"s\", \"$1\", \"s\", \"Site (.)\"), \"service\", \"instr-api\", \"service\", \"instruction-api\"), \"service\", \"op-dash\", \"service\", \"operator-dashboard\"))",
+          "legendFormat": "{{stage}}",
+          "refId": "B",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sort_desc(label_replace(label_replace(label_replace(label_replace((clamp_max(avg_over_time((max(rate(pg_stat_replication_pg_current_wal_lsn_bytes{db_node=\"db-main\"}[5m])))[15m:1m]) / clamp_min(avg_over_time((clamp_min(max(rate(pg_stat_replication_pg_current_wal_lsn_bytes{db_node=\"db-main\"}[5m])) - max(deriv(pg_stat_replication_pg_wal_lsn_diff{db_node=\"db-main\",application_name=\"db_a2\"}[5m])), 0))[15m:1m]) or avg_over_time((max(rate(pg_stat_replication_pg_current_wal_lsn_bytes{db_node=\"db-main\"}[5m])))[15m:1m]) * 0, 1e-9), 9.99) and (avg_over_time((max(rate(pg_stat_replication_pg_current_wal_lsn_bytes{db_node=\"db-main\"}[5m])))[15m:1m]) >= 1000)) or (avg_over_time((max(rate(pg_stat_replication_pg_current_wal_lsn_bytes{db_node=\"db-main\"}[5m])))[15m:1m]) * 0 - 1), \"stage\", \"WAL→db-a2\", \"\", \"\"), \"s\", \"$1\", \"s\", \"Site (.)\"), \"service\", \"instr-api\", \"service\", \"instruction-api\"), \"service\", \"op-dash\", \"service\", \"operator-dashboard\"))",
+          "legendFormat": "{{stage}}",
+          "refId": "C",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sort_desc(label_replace(label_replace(label_replace(label_replace((clamp_max(avg_over_time((max(rate(pg_stat_replication_pg_current_wal_lsn_bytes{db_node=\"db-main\"}[5m])))[15m:1m]) / clamp_min(avg_over_time((clamp_min(max(rate(pg_stat_replication_pg_current_wal_lsn_bytes{db_node=\"db-main\"}[5m])) - max(deriv(pg_stat_replication_pg_wal_lsn_diff{db_node=\"db-main\",application_name=\"db_b2\"}[5m])), 0))[15m:1m]) or avg_over_time((max(rate(pg_stat_replication_pg_current_wal_lsn_bytes{db_node=\"db-main\"}[5m])))[15m:1m]) * 0, 1e-9), 9.99) and (avg_over_time((max(rate(pg_stat_replication_pg_current_wal_lsn_bytes{db_node=\"db-main\"}[5m])))[15m:1m]) >= 1000)) or (avg_over_time((max(rate(pg_stat_replication_pg_current_wal_lsn_bytes{db_node=\"db-main\"}[5m])))[15m:1m]) * 0 - 1), \"stage\", \"WAL→db-b2\", \"\", \"\"), \"s\", \"$1\", \"s\", \"Site (.)\"), \"service\", \"instr-api\", \"service\", \"instruction-api\"), \"service\", \"op-dash\", \"service\", \"operator-dashboard\"))",
+          "legendFormat": "{{stage}}",
+          "refId": "D",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sort_desc(label_replace(label_replace(label_replace(label_replace((clamp_max(avg_over_time((max(rate(pg_stat_replication_pg_current_wal_lsn_bytes{db_node=\"db-main\"}[5m])))[15m:1m]) / clamp_min(avg_over_time((max(rate(pg_stat_archiver_archived_count{db_node=\"db-main\"}[5m])) * 16777216)[15m:1m]) or avg_over_time((max(rate(pg_stat_replication_pg_current_wal_lsn_bytes{db_node=\"db-main\"}[5m])))[15m:1m]) * 0, 1e-9), 9.99) and (avg_over_time((max(rate(pg_stat_replication_pg_current_wal_lsn_bytes{db_node=\"db-main\"}[5m])))[15m:1m]) >= 1000)) or (avg_over_time((max(rate(pg_stat_replication_pg_current_wal_lsn_bytes{db_node=\"db-main\"}[5m])))[15m:1m]) * 0 - 1), \"stage\", \"WAL 아카이브\", \"\", \"\"), \"s\", \"$1\", \"s\", \"Site (.)\"), \"service\", \"instr-api\", \"service\", \"instruction-api\"), \"service\", \"op-dash\", \"service\", \"operator-dashboard\"))",
+          "legendFormat": "{{stage}}",
+          "refId": "E",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1.02
+              }
+            ]
+          },
+          "decimals": 1,
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "-1": {
+                  "text": "유휴",
+                  "color": "#4A4A4A",
+                  "index": 0
+                }
+              }
+            },
+            {
+              "type": "range",
+              "options": {
+                "from": 9.98,
+                "to": 100,
+                "result": {
+                  "text": "∞",
+                  "color": "red",
+                  "index": 1
+                }
+              }
+            }
+          ],
+          "min": 0,
+          "max": 1.5
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "valueMode": "color",
+        "namePlacement": "left",
+        "showUnfilled": true,
+        "sizing": "manual",
+        "minVizHeight": 18,
+        "minVizWidth": 8,
+        "maxVizHeight": 22,
+        "text": {
+          "titleSize": 12,
+          "valueSize": 13
+        },
+        "legend": {
+          "showLegend": false,
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      }
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "type": "custom",
+        "name": "site",
+        "label": "사이트",
+        "hide": 2,
+        "multi": false,
+        "includeAll": true,
+        "allValue": "jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2",
+        "query": "Site A : jammy-a|jammy-main|jammy-a1|jammy-a2,Site B : jammy-b|jammy-b1|jammy-b2",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "options": [],
+        "skipUrlSync": false,
+        "description": "Site A / Site B. 호스트 site 라벨(jammy-a1 등)과 k8s site 라벨(jammy-a)을 함께 거른다."
+      }
+    ]
+  },
+  "links": [
+    {
+      "title": "Service Health",
+      "type": "link",
+      "url": "/d/jammy-service-health/?${__url_time_range}&${site:queryparam}",
+      "targetBlank": false,
+      "icon": "dashboard",
+      "tooltip": "",
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": false,
+      "tags": []
+    },
+    {
+      "title": "Infra Optimal",
+      "type": "link",
+      "url": "/d/jammy-infra-optimal/?${__url_time_range}&${site:queryparam}",
+      "targetBlank": false,
+      "icon": "dashboard",
+      "tooltip": "",
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": false,
+      "tags": []
+    },
+    {
+      "title": "Workload Detail",
+      "type": "link",
+      "url": "/d/jammy-workload-detail/?${__url_time_range}&${site:queryparam}",
+      "targetBlank": false,
+      "icon": "dashboard",
+      "tooltip": "",
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": false,
+      "tags": []
+    },
+    {
+      "title": "DR·HA",
+      "type": "link",
+      "url": "/d/jammy-dr-ha/?${__url_time_range}&${site:queryparam}",
+      "targetBlank": false,
+      "icon": "dashboard",
+      "tooltip": "",
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": false,
+      "tags": []
+    }
+  ]
+}

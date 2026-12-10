@@ -54,6 +54,7 @@ auth = base64.b64encode(f"{admin_user}:{admin_pass}".encode()).decode()
 FOLDER_BY_UID = {
     "jammy-fleet-overview": "01. Overview",
     "jammy-service-health": "01. Overview",
+    "jammy-dr-ha": "01. Overview",
     "jammy-signal-traffic": "02. By Signal",
     "jammy-signal-latency": "02. By Signal",
     "jammy-signal-errors": "02. By Signal",
@@ -61,6 +62,7 @@ FOLDER_BY_UID = {
     "jammy-host-detail": "03. By Server & Service",
     "jammy-k8s-node": "03. By Server & Service",
     "jammy-service-detail": "03. By Server & Service",
+    "jammy-workload-detail": "03. By Server & Service",
     "jammy-postgres": "04. Infrastructure",
     "jammy-nats": "04. Infrastructure",
     "jammy-network-paths": "04. Infrastructure",
@@ -146,10 +148,11 @@ for uid in sorted(FOLDER_BY_UID.keys() & live_uids):
 
     def subst_vars(s):
         for k, val in var_map.items():
-            s = s.replace("${" + k + ":regex}", val).replace("${" + k + "}", val).replace("$" + k, val)
+            s = s.replace("${" + k + ":regex}", val).replace("${" + k + ":raw}", val).replace("${" + k + "}", val).replace("$" + k, val)
         return s
 
     var_map = {}
+    var_values = {}
     for v in d.get("templating", {}).get("list", []):
         v_name = v["name"]
         if replay and v_name in {"run_id", "arm"} and v.get("type") != "query":
@@ -181,6 +184,7 @@ for uid in sorted(FOLDER_BY_UID.keys() & live_uids):
                 url = f"{prom_url}/api/v1/label/{lbl}/values?" + urllib.parse.urlencode(params)
                 with urllib.request.urlopen(url, timeout=10) as r:
                     vals = json.load(r).get("data", [])
+                var_values[v_name] = vals
                 print(f"  Variable ${v_name}: {len(vals)} values (default={var_map[v_name]})")
                 if not vals:
                     errors.append(f"{uid}: variable ${v_name} returned 0 values")
@@ -189,7 +193,22 @@ for uid in sorted(FOLDER_BY_UID.keys() & live_uids):
         errors.append(f"{uid}: missing run_id or arm replay variable")
     metric_targets = 0
     replay_series = 0
-    for panel in walk_panels(d.get("panels", [])):
+    def expand_repeats(panels):
+        """A repeated panel is checked once per variable value, with that value in place of the variable."""
+        for p in walk_panels(panels):
+            rv = p.get("repeat")
+            if not (rv and var_values.get(rv)):
+                yield p
+                continue
+            for val in var_values[rv]:
+                q = json.loads(json.dumps(p))
+                q.pop("repeat")
+                q["title"] = q.get("title", "").replace("$" + rv, val)
+                for t in q.get("targets", []):
+                    t["expr"] = t.get("expr", "").replace("${" + rv + "}", val).replace("$" + rv, val)
+                yield q
+
+    for panel in expand_repeats(d.get("panels", [])):
         ptype = panel.get("type")
         ptitle = panel.get("title", "")
         if ptype in ("row", "text", "alertlist"):
@@ -262,5 +281,5 @@ if errors:
     for e in errors:
         print(" -", e, file=sys.stderr)
     sys.exit(1)
-print("\nPASS: 15 dashboards, 5 folders, VictoriaMetrics ingest and recent VictoriaLogs verified.")
+print("\nPASS: 17 dashboards, 5 folders, VictoriaMetrics ingest and recent VictoriaLogs verified.")
 PY
