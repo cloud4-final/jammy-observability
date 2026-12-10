@@ -751,7 +751,7 @@
         "x": 0,
         "y": 5,
         "w": 8,
-        "h": 7
+        "h": 6
       },
       "targets": [
         {
@@ -1336,7 +1336,7 @@
         "x": 8,
         "y": 5,
         "w": 5,
-        "h": 7
+        "h": 6
       },
       "targets": [
         {
@@ -1389,7 +1389,7 @@
             }
           ],
           "min": 0,
-          "max": null,
+          "max": 0.5,
           "noValue": "데이터 없음 (Site B = DR 대기)"
         },
         "overrides": []
@@ -1410,10 +1410,10 @@
         "sizing": "manual",
         "minVizHeight": 18,
         "minVizWidth": 8,
-        "maxVizHeight": 22,
+        "maxVizHeight": 20,
         "text": {
-          "titleSize": 12,
-          "valueSize": 13
+          "titleSize": 11,
+          "valueSize": 11
         },
         "legend": {
           "showLegend": false,
@@ -1435,7 +1435,7 @@
         "x": 13,
         "y": 5,
         "w": 5,
-        "h": 7
+        "h": 6
       },
       "targets": [
         {
@@ -1547,12 +1547,12 @@
         "namePlacement": "left",
         "showUnfilled": true,
         "sizing": "manual",
-        "minVizHeight": 18,
+        "minVizHeight": 16,
         "minVizWidth": 8,
-        "maxVizHeight": 22,
+        "maxVizHeight": 18,
         "text": {
-          "titleSize": 12,
-          "valueSize": 13
+          "titleSize": 11,
+          "valueSize": 11
         },
         "legend": {
           "showLegend": false,
@@ -1572,9 +1572,9 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 12,
+        "y": 11,
         "w": 6,
-        "h": 5
+        "h": 6
       },
       "targets": [
         {
@@ -1661,9 +1661,9 @@
       },
       "gridPos": {
         "x": 6,
-        "y": 12,
+        "y": 11,
         "w": 6,
-        "h": 5
+        "h": 6
       },
       "targets": [
         {
@@ -1742,9 +1742,9 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 12,
+        "y": 11,
         "w": 6,
-        "h": 5
+        "h": 6
       },
       "targets": [
         {
@@ -1823,9 +1823,9 @@
       },
       "gridPos": {
         "x": 18,
-        "y": 12,
+        "y": 11,
         "w": 6,
-        "h": 5
+        "h": 6
       },
       "targets": [
         {
@@ -2323,7 +2323,7 @@
         "x": 18,
         "y": 5,
         "w": 6,
-        "h": 7
+        "h": 6
       },
       "targets": [
         {

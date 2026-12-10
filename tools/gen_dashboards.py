@@ -581,7 +581,7 @@ def service_health():
         return {"id": "links", "value": [detail_link(tip, "${__data.fields.node}", svc)]}
     m = table("서비스 상태",
               "행 = 노드(app-main·app-a1·app-a2 = Site A, app-b1·app-b2 = Site B), 열 = 서비스(proc = processor, arch = archiver, pub = portal-publisher, web = portal-web, instr = instruction-api, disp = dispatcher, dash = operator-dashboard). 칸: UP(초록) = ready replica 있음, UP 2 = 2개, DOWN(빨강) = Pod가 있으나 ready 0(노드 NotReady 포함), DR(파랑) = DR 대기, 없음(회색) = 배치 없음, ?(회색) = 지표 미수집. 칸을 누르면 Workload Detail로 간다. 평상시(Site A 활성) Site B 행: DR = 지금 꺼져 있고 failover 때 기동(ingest·processor·archiver·publisher·portal-web·dispatcher). failover(Site B가 lease 보유 또는 B dispatcher replicas > 0) 때는 Site B에 모든 서비스가 있어야 해서 빠진 칸이 빨강, Site A 행은 빨강(중단)으로 바뀐다. 행은 kube_node_info의 app 노드 전부다(jammy pod가 없는 app-b1 포함). b1/b2의 jammy 밖 워크로드는 보지 않는다. 상세는 패널 제목 옆 링크(Workload Detail).",
-              (0, 5, 8, 7), tg, "node", dict(zip("ABCDEFGH", names)), mappings=cells,
+              (0, 5, 8, 6), tg, "node", dict(zip("ABCDEFGH", names)), mappings=cells,
               overrides=[ov("node", [{"id": "displayName", "value": "노드"}], "byName")]
               + [ov(n, [{"id": "custom.cellOptions", "value": {"type": "color-background", "mode": "gradient"}}, cell_link(n, c)], "byName") for n, (c, _) in zip(names, svcs)],
               sort=("노드", False), key_width=80, widths={f"Value #{chr(65 + i)}": 64 for i in range(len(svcs))})
@@ -597,9 +597,10 @@ def service_health():
     panels.append(bars(
         "응답 p95 (성공, 사이트·서비스별)",
         "성공 요청(5xx 제외)의 p95 응답 시간, 사이트·서비스별, 느린 순. 0.35초 이상 노랑, 0.5초 이상 빨강(alert IngestHighLatency 값, 용량 knee 미측정). 넘은 채 지속되면 요청이 서비스에 쌓이고 호출자 timeout·재시도로 이어진다. 실패 요청은 빠르게 끝나 지연을 왜곡하므로 뺐다. 노드별 추이는 Workload Detail.",
-        (8, 5, 5, 7),
+        (8, 5, 5, 6),
         [tgt(f'sort_desc({site(p95_svc)})', "{{s}} · {{service}}")],
-        "s", th("green", (P95_WARN, "yellow"), (P95_CRIT, "red")), 0))
+        "s", th("green", (P95_WARN, "yellow"), (P95_CRIT, "red")), 0, vmax=P95_CRIT))
+    panels[-1]["options"].update({"minVizHeight": 18, "maxVizHeight": 20, "text": {"titleSize": 11, "valueSize": 11}})
 
     pipe = [tgt(site(f'label_replace({ratio15(i, o, f)}, "stage", "{n}", "", "")'), "{{s}} · {{stage}}", instant=True)
             for n, (i, o, f, g) in stages(',site=~"$site"').items() if g == "pipe"]
@@ -609,23 +610,24 @@ def service_health():
         "① HTTP /v1/batches 요청 ÷ raw 스트림 게시(ingest 안에 대기·거부). ② raw 게시 ÷ processor ack(pending·처리 지연). "
         "③ raw 게시 ÷ archiver ack(pending). ④ 분당 1건 ÷ portal 발행 성공(밀린 분 → 데이터 신선도). "
         "processor→PG, archiver→S3, 명령 처리, outbox 발행은 지표가 없어 그리지 않는다.",
-        (13, 5, 5, 7), pipe, "percentunit", th("green", (RATIO_CRIT, "red")), 1, vmax=1.5))
+        (13, 5, 5, 6), pipe, "percentunit", th("green", (RATIO_CRIT, "red")), 1, vmax=1.5))
+    panels[-1]["options"].update({"minVizHeight": 16, "maxVizHeight": 18, "text": {"titleSize": 11, "valueSize": 11}})
     panels[-1]["fieldConfig"]["defaults"]["mappings"] = RATIO_MAPPINGS
 
     def by_node(e):
         return site(f'sum by (site, node) ({e})')
 
     panels += [
-        ts("① Ingest 수락 (/min)", "노드별 분당 수락 이벤트. 거부는 '오류' 패널. 점선(용량 사용률): 노드당 검증 부하 424,560/min(10 MB/s, 사이트 20 MB/s ≈ 14,152 events/s)의 70%·100%(2026-12-06 Task 09, 15분 통과, raw 리더 분산). 100% 위는 검증 범위 초과이며 되는지 측정하지 않았다. 넘은 채 지속되면 ingest 대기·raw 스트림에 쌓인다(40 MB/s 제공 시험에서 NATS OOM·stall). 평소에는 선이 축 밖이다. processor·archiver는 최대 처리량 미확정이라 선을 두지 않는다.", (0, 12, 6, 5),
+        ts("① Ingest 수락 (/min)", "노드별 분당 수락 이벤트. 거부는 '오류' 패널. 점선(용량 사용률): 노드당 검증 부하 424,560/min(10 MB/s, 사이트 20 MB/s ≈ 14,152 events/s)의 70%·100%(2026-12-06 Task 09, 15분 통과, raw 리더 분산). 100% 위는 검증 범위 초과이며 되는지 측정하지 않았다. 넘은 채 지속되면 ingest 대기·raw 스트림에 쌓인다(40 MB/s 제공 시험에서 NATS OOM·stall). 평소에는 선이 축 밖이다. processor·archiver는 최대 처리량 미확정이라 선을 두지 않는다.", (0, 11, 6, 6),
            [tgt(by_node(f'rate(jammy_ingest_events_total{{result="accepted",site=~"$site"}}[{RI}]) * 60'), "{{node}}")],
            "suffix:/min", site_node),
-        ts("② Processor 배치 (/min)", "노드별 분당 처리 배치(정상+중복). 일정한 선이 정상. 처리 실패는 '오류' 패널, 처리 지연은 Workload Detail.", (6, 12, 6, 5),
+        ts("② Processor 배치 (/min)", "노드별 분당 처리 배치(정상+중복). 일정한 선이 정상. 처리 실패는 '오류' 패널, 처리 지연은 Workload Detail.", (6, 11, 6, 6),
            [tgt(by_node(f'rate(jammy_processor_batches_total{{result=~"ok|duplicate",site=~"$site"}}[{RI}]) * 60'), "{{node}}")],
            "suffix:/min", site_node),
-        ts("③ Archiver 업로드 (/min)", "노드별 분당 S3 업로드 성공 파일 수. 일정한 선이 정상. 실패는 '오류' 패널, Seal 건수는 '제어 흐름'.", (12, 12, 6, 5),
+        ts("③ Archiver 업로드 (/min)", "노드별 분당 S3 업로드 성공 파일 수. 일정한 선이 정상. 실패는 '오류' 패널, Seal 건수는 '제어 흐름'.", (12, 11, 6, 6),
            [tgt(by_node(f'rate(jammy_archiver_files_total{{result="ok",site=~"$site"}}[{RI}]) * 60'), "{{node}}")],
            "suffix:/min", site_node),
-        ts("④ Portal 발행 (/min)", "노드별 분당 portal 발행 성공 수. 1분 주기라 약 1/min이 정상.", (18, 12, 6, 5),
+        ts("④ Portal 발행 (/min)", "노드별 분당 portal 발행 성공 수. 1분 주기라 약 1/min이 정상.", (18, 11, 6, 6),
            [tgt(by_node(f'rate(jammy_portal_publish_total{{result="ok",site=~"$site"}}[{RI}]) * 60'), "{{node}}")],
            "suffix:/min", site_node),
     ]
@@ -665,7 +667,7 @@ def service_health():
 
     panels.append(bars(
         "제어 흐름·산출 (최근 1h)", "최근 1시간 완료 건수: 지시 수락 → SQS 삽입 → 명령 ACK → plant ACK, 그리고 Seal·Portal 발행(약 60이 정상). 지시·명령은 운영자가 보낼 때만 생긴다. 카운터가 없으면 No data.",
-        (18, 5, 6, 7),
+        (18, 5, 6, 6),
         [inc1h('jammy_instruction_requests_total{result="accepted"}', "지시 수락"),
          inc1h('jammy_dispatcher_sqs_total{result="inserted"}', "SQS 삽입"),
          inc1h('jammy_dispatcher_commands_total{result="acked"}', "명령 ACK"),
