@@ -990,7 +990,7 @@ def infra_optimal():
     net = risk(133, "대역폭 포화", "호스트별 가장 바쁜 NIC 방향 ÷ 링크 속도. bond0는 활성 링크 수를 곱해 한 링크가 내려가면 "
                "한도가 절반으로 줄어든다. VLAN·슬레이브 중복 제외. VM 링크 속도 미수집. 점선 56%·80%는 §24 "
                "잠정 운영선(주의는 위험의 70%). 지속하면 NIC 큐에 쌓여 ingest·복제가 지연된다.",
-               (12, 12, 12, 7), [tgt(compact_host(by_host(saturation, 'vector(0) < 0', "max")), "{{h}}")],
+               (12, 16, 12, 6), [tgt(compact_host(by_host(saturation, 'vector(0) < 0', "max")), "{{h}}")],
                "percentunit", .56, .8, symlog=False)
     nic_errors = ts("NIC 오류·드롭 (/s)", "링크 저하의 선행 신호인 5분 오류·드롭률 합. 정상 0. "
                     "bond0 수신 drop은 대기 링크의 정상 폐기 프레임을 포함해 제외한다. bond0 오류·송신 drop과 "
@@ -1005,7 +1005,7 @@ def infra_optimal():
     tcp_retrans = ts("TCP 재전송률 (%) · 잠정", "호스트·데이터 VM별 TCP 세그먼트 재전송 비율(15분, 상위 4). "
                      "분모가 작은 유휴 호스트의 1~2패킷 노이즈를 거르기 위해 최근 24시간 실측(유휴 호스트 중앙값 2.7~4.2/s, 데이터 VM 최소 25.2/s)에 따라 "
                      "OutSegs ≥ 20/s일 때만 계산한다. 점선 1% 주의·2% 위험은 잠정(일반 운영 경험치, 이 배치 실측 아님).",
-                     (6, 18, 6, 4), [tgt(compact_host(retrans_top), "{{h}}")], "percentunit", decimals=2)
+                     (6, 18, 6, 8), [tgt(compact_host(retrans_top), "{{h}}")], "percentunit", decimals=2)
     lines(tcp_retrans, 0.01, 0.02, softmax=False)
     tcp_retrans["fieldConfig"]["defaults"]["min"] = 0
     tcp_retrans["fieldConfig"]["defaults"]["custom"]["thresholdsStyle"] = {"mode": "dashed"}
@@ -1013,14 +1013,14 @@ def infra_optimal():
     tcp_retrans["options"]["legend"] = {"showLegend": True, "displayMode": "list", "placement": "bottom"}
     wg_sel = f'{net_sel},device="wg2"'
     wg = ts("사이트 간 경로 · wg2", "wg2 인터페이스별 수신·송신 중 큰 값. 터널 자체의 용량 한도는 미측정.",
-            (0, 18, 6, 4), [tgt(compact_host(by_host(directions("bytes", wg_sel), 'vector(0) < 0', "max")), "{{h}}")], "Bps")
+            (0, 18, 6, 8), [tgt(compact_host(by_host(directions("bytes", wg_sel), 'vector(0) < 0', "max")), "{{h}}")], "Bps")
     wg["options"]["legend"] = {"showLegend": True, "displayMode": "list", "placement": "bottom"}
 
     # Backlog per consumer; the lines are 42 s and 60 s of the current inflow (design §16).
     cons = lambda m, c: (f'sum(max by (stream_name) (jetstream_consumer_{m}{{job="nats",site="jammy-a",consumer_name="{c}"}}))')
     inflow = 'sum(max by (stream_name) (rate(jetstream_stream_last_seq{job="nats",site="jammy-a",stream_name=~"raw-.*"}[10m])))'
     back = risk(134, "메시지 적체 (건)", "consumer별 미전달 대기(pending)와 A→B 복제 지연. 점선 = 지금 유입량의 42초분(주의)·60초분(위험): 넘게 지속되면 처리가 유입을 못 따라가 stream에 쌓이고, 한도에 닿으면 유실·차단된다(머신 디스크의 '가득 참'). 축은 symlog.",
-                (12, 19, 12, 7),
+                (12, 22, 12, 4),
                 [tgt(cons("num_pending", "processor"), "processor 대기"),
                  tgt(cons("num_pending", "archiver"), "archiver 대기"),
                  tgt('max(jetstream_stream_source_lag{job="nats",site="jammy-b"})', "A→B 지연"),
@@ -1220,19 +1220,20 @@ def infra_optimal():
         await_device.append(zone(f'({per_device}) and topk(1, max_over_time(({per_device})[$__range:1m] @ end()))'))
     io = risk(138, "디스크 IO busy", "장치별 5분 busy 비율 중 노드 최대(A 상위 2대, B의 DB·JetStream). "
               "56%·80% 점선은 §24 잠정 운영선. 포화가 지속하면 JetStream fsync, PG WAL, Garage 쓰기가 밀린다.",
-              (12, 0, 12, 6), [tgt(compact_host(f'({io_b}) or on (h) ({io_a})'), "{{h}}")],
+              (12, 0, 12, 5), [tgt(compact_host(f'({io_b}) or on (h) ({io_a})'), "{{h}}")],
               "percentunit", .56, .8, symlog=False)
     io["fieldConfig"]["defaults"].update({"min": 0, "max": 1})
     io["fieldConfig"]["defaults"]["custom"]["axisSoftMax"] = 1
     await_panel = ts("디스크 IO 지연 (await)", "장치별 5분 읽기·쓰기 소요 시간 변화율 ÷ 완료 건수 변화율. "
                      "사이트·워크로드별 표시 구간 최대 await 장치를 한 개 표시한다. 완료율 0이면 값이 없다. "
                      "이 배치에서의 await 한계는 미측정이다.",
-                     (0, 22, 12, 4),
+                     (12, 5, 12, 6),
                      [tgt(compact_host(" or ".join(f"({e})" for e in await_device)), "{{h}}·{{device}}")], "ms")
     await_panel["id"] = 142
     await_panel["fieldConfig"]["defaults"]["min"] = 0
     await_panel["fieldConfig"]["defaults"]["custom"]["axisSoftMax"] = 25
-    await_panel["options"]["legend"] = {"displayMode": "list", "placement": "bottom", "showLegend": True}
+    await_panel["options"]["legend"] = {"displayMode": "table", "placement": "right", "showLegend": True,
+                                        "calcs": ["lastNotNull", "max"]}
 
     psi_sel = 'job="node_datavm",node=~"js-.*|db-.*|s3-main"'
     def pressure(kind, scope):
@@ -1242,7 +1243,7 @@ def infra_optimal():
     psi = f'(({psi_a}) and on (h) {chosen}) or {pressure("stalled", "jammy-b")}'
     memory = ts("메모리 압박 (PSI full)", "메모리 때문에 작업 전체가 동시에 멈춘 시간 비율(5분). "
                 "A 상위 2대와 B DB·JetStream. §24에 따라 full > 0이 지속되면 메모리 회수가 작업을 지연시키는 신호다(1% 주의·5% 위험).",
-                (12, 6, 12, 6), [tgt(compact_host(psi), "{{h}}")], "percentunit", decimals=3)
+                (12, 11, 12, 5), [tgt(compact_host(psi), "{{h}}")], "percentunit", decimals=3)
     memory["options"]["legend"] = {"displayMode": "table", "placement": "right", "showLegend": True,
                                    "calcs": ["lastNotNull", "max"]}
     lines(memory, 0.01, 0.05)

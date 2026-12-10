@@ -317,9 +317,9 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 12,
+        "y": 16,
         "w": 12,
-        "h": 7
+        "h": 6
       },
       "targets": [
         {
@@ -407,9 +407,9 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 19,
+        "y": 22,
         "w": 12,
-        "h": 7
+        "h": 4
       },
       "targets": [
         {
@@ -775,7 +775,7 @@
         "x": 0,
         "y": 18,
         "w": 6,
-        "h": 4
+        "h": 8
       },
       "targets": [
         {
@@ -930,7 +930,7 @@
         "x": 6,
         "y": 18,
         "w": 6,
-        "h": 4
+        "h": 8
       },
       "targets": [
         {
@@ -1113,7 +1113,7 @@
         "x": 12,
         "y": 0,
         "w": 12,
-        "h": 6
+        "h": 5
       },
       "targets": [
         {
@@ -1202,10 +1202,10 @@
         "uid": "prometheus"
       },
       "gridPos": {
-        "x": 0,
-        "y": 22,
+        "x": 12,
+        "y": 5,
         "w": 12,
-        "h": 4
+        "h": 6
       },
       "targets": [
         {
@@ -1261,9 +1261,13 @@
       },
       "options": {
         "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
         },
         "tooltip": {
           "mode": "multi",
@@ -1282,9 +1286,9 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 6,
+        "y": 11,
         "w": 12,
-        "h": 6
+        "h": 5
       },
       "targets": [
         {
