@@ -1534,3 +1534,45 @@ tests:
         values: '5+0x25'
     alert_rule_test:
       - {eval_time: 11m, alertname: SolarsimDropping, exp_alerts: []}
+
+  # BondDegraded: one slave lost for 2m fires; a healthy bond and a short flap do not.
+  - interval: 30s
+    input_series:
+      - series: 'node_bonding_active{site="jammy-main",master="bond0"}'
+        values: '2x2 1x10'
+      - series: 'node_bonding_slaves{site="jammy-main",master="bond0"}'
+        values: '2x12'
+      - series: 'node_bonding_active{site="jammy-a1",master="bond0"}'
+        values: '2x12'
+      - series: 'node_bonding_slaves{site="jammy-a1",master="bond0"}'
+        values: '2x12'
+      - series: 'node_bonding_active{site="jammy-a2",master="bond0"}'
+        values: '2x2 1x2 2x8'
+      - series: 'node_bonding_slaves{site="jammy-a2",master="bond0"}'
+        values: '2x12'
+    alert_rule_test:
+      - {eval_time: 3m, alertname: BondDegraded, exp_alerts: []}
+      - eval_time: 4m
+        alertname: BondDegraded
+        exp_alerts:
+          - exp_labels: {severity: warning, site: jammy-main, master: bond0}
+            exp_annotations:
+              summary: "Bond degraded on jammy-main (bond0)"
+              description: "A bond slave has been down for 2 minutes. Check /proc/net/bonding/bond0, the NIC, the cable and the switch on that path."
+
+  # SiteRouterUnreachable: 2m of failure fires; a healthy router and a short loss do not.
+  - interval: 30s
+    input_series:
+      - series: 'jammy_router_probe_success{router="jammy-r1",vantage="jammy-a1",site="jammy-a1"}'
+        values: '1x2 0x10'
+      - series: 'jammy_router_probe_success{router="jammy-r2",vantage="jammy-a1",site="jammy-a1"}'
+        values: '1x2 0x2 1x8'
+    alert_rule_test:
+      - {eval_time: 3m, alertname: SiteRouterUnreachable, exp_alerts: []}
+      - eval_time: 4m
+        alertname: SiteRouterUnreachable
+        exp_alerts:
+          - exp_labels: {severity: warning, site: jammy-a1, router: jammy-r1, vantage: jammy-a1}
+            exp_annotations:
+              summary: "Router jammy-r1 unreachable from jammy-a1"
+              description: "ICMP probe has failed for 2 minutes. Check router power and hang state, then the network path from jammy-a1."
