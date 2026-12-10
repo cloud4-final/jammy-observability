@@ -921,12 +921,16 @@ def infra_optimal():
 
     # Keep a common scale so all streams, including unbounded ones, are comparable.
     stream_sel = 'job="nats",site=~"jammy-a|jammy-b"'
-    used = f'max by (site, stream_name) ({cur(f"jetstream_stream_total_bytes{{{stream_sel}}}")})'
+    stream_used = f'max by (site, stream_name) ({cur(f"jetstream_stream_total_bytes{{{stream_sel}}}")})'
+    stream_limit = f'(max by (site, stream_name) (jetstream_stream_limit_bytes{{{stream_sel}}}) > 0)'
+    used = f'{stream_used} / {stream_limit}'
     streams = f'label_replace({site(used)}, "stream_name", "q-$1", "stream_name", "quarantine-(.*)")'
-    streams = f'label_replace({streams}, "stream_name", "ctl-$1", "stream_name", "control-(.*)")'
-    js = bars("JetStream 스트림", "사이트·스트림별 replica exporter 최대 크기. 양수 한도가 없는 스트림까지 같은 "
-              "바이트 축으로 비교한다. q-는 quarantine-, ctl-은 control-. 빈 스트림도 표시하며 아래로 스크롤하면 나머지 행을 볼 수 있다.",
-              (0, 7, 4, 7), [tgt(streams, "{{s}}·{{stream_name}}")], "bytes", th("green"), 1)
+    streams = f'label_replace({streams}, "stream_name", "ctl-$1", "stream_name", "control-jammy-(.*)")'
+    js = bars("JetStream 스트림", "사이트·스트림별 replica exporter 최대 크기 ÷ max_bytes 한도. "
+              "양수 한도가 없는 스트림은 제외한다. 70% 주의·85% 위험은 §24 잠정 운영선. "
+              "q-는 quarantine-, ctl-은 control-jammy-. 아래로 스크롤하면 나머지 행을 볼 수 있다.",
+              (0, 7, 4, 7), [tgt(streams, "{{s}}·{{stream_name}}")], "percentunit",
+              th("green", (0.7, "yellow"), (0.85, "red")), 1, vmax=1)
     js["options"].update({"minVizHeight": 26, "maxVizHeight": 26, "text": {"titleSize": 11, "valueSize": 10}})
     js["id"] = 131
     keep.append(js)
@@ -935,6 +939,7 @@ def infra_optimal():
         p = ts(title, desc, pos, targets, unit)
         lines(p, warn, crit)
         p["fieldConfig"]["defaults"]["custom"]["axisSoftMax"] = crit * 1.1
+        p["fieldConfig"]["defaults"]["custom"]["thresholdsStyle"] = {"mode": "dashed"}
         if symlog:  # small values stay readable and the danger line stays on screen
             c = p["fieldConfig"]["defaults"]["custom"]
             c["scaleDistribution"] = {"type": "symlog", "log": 10, "linearThreshold": 1}
@@ -971,36 +976,36 @@ def infra_optimal():
     errors = "sum(" + " or ".join(
         f'label_replace({rate}, "counter", "{idx}", "", "")' for idx, rate in enumerate(error_rates)
     ) + ")"
-    net = risk(133, "대역폭 포화", "호스트별 가장 바쁜 NIC 방향 ÷ 링크 속도. bond0는 활성 링크 수를 곱해 한 링크가 내려가면 "
+    net = risk(133, "대역폭 포화 · §24", "호스트별 가장 바쁜 NIC 방향 ÷ 링크 속도. bond0는 활성 링크 수를 곱해 한 링크가 내려가면 "
                "한도가 절반으로 줄어든다. VLAN·슬레이브 중복 제외. VM 링크 속도 미수집. 점선 56%·80%는 §24 "
-               "잠정 운영선(주의는 위험의 70%). 지속하면 NIC 큐에 쌓여 ingest·복제가 지연된다. "
-               "bond0 수신 drop은 대기 링크의 정상 폐기 프레임을 포함해 제외한다. bond0 오류와 송신 drop, "
-               "물리 NIC 수신 drop과 독립 NIC 송수신 오류·송신 drop은 유지한다.",
-               (12, 12, 12, 6), [tgt(compact_host(by_host(saturation, 'vector(0) < 0', "max")), "{{h}}"),
-                                 tgt(f'({errors}) > 0', "NIC 오류·드롭")],
+               "잠정 운영선(주의는 위험의 70%). 지속하면 NIC 큐에 쌓여 ingest·복제가 지연된다.",
+               (12, 12, 12, 6), [tgt(compact_host(by_host(saturation, 'vector(0) < 0', "max")), "{{h}}")],
                "percentunit", .56, .8, symlog=False)
-    net["fieldConfig"]["overrides"] = [
-        ov("NIC 오류·드롭", [{"id": "unit", "value": "cps"}, {"id": "min", "value": 0}, {"id": "custom.axisPlacement", "value": "right"},
-                          {"id": "custom.thresholdsStyle", "value": {"mode": "off"}}], "byName")]
+    nic_errors = ts("NIC 오류·드롭 (/s)", "링크 저하의 선행 신호인 5분 오류·드롭률 합. 정상 0. "
+                    "bond0 수신 drop은 대기 링크의 정상 폐기 프레임을 포함해 제외한다. bond0 오류·송신 drop과 "
+                    "물리 NIC 수신 drop, 독립 NIC 오류·송신 drop은 중복 없이 집계한다.",
+                    (4, 14, 4, 5), [tgt(errors, "오류·드롭")], "suffix: /s", legend=False)
+    nic_errors["fieldConfig"]["defaults"]["custom"]["axisSoftMax"] = 1
     wg_sel = f'{net_sel},device="wg2"'
     wg = ts("사이트 간 경로 · wg2", "wg2 인터페이스별 수신·송신 중 큰 값. 터널 자체의 용량 한도는 미측정.",
-            (0, 14, 12, 12), [tgt(compact_host(by_host(directions("bytes", wg_sel), 'vector(0) < 0', "max")), "{{h}}")], "Bps")
+            (0, 14, 4, 5), [tgt(compact_host(by_host(directions("bytes", wg_sel), 'vector(0) < 0', "max")), "{{h}}")], "Bps")
     wg["options"]["legend"] = {"showLegend": True, "displayMode": "list", "placement": "bottom"}
 
     # Backlog per consumer; the lines are 42 s and 60 s of the current inflow (design §16).
     cons = lambda m, c: (f'sum(max by (stream_name) (jetstream_consumer_{m}{{job="nats",site="jammy-a",consumer_name="{c}"}}))')
     inflow = 'sum(max by (stream_name) (rate(jetstream_stream_last_seq{job="nats",site="jammy-a",stream_name=~"raw-.*"}[10m])))'
-    back = risk(134, "메시지 적체 (건)", "consumer별 대기(pending)와 처리 중(ack pending), A→B 복제 지연. 점선 = 지금 유입량의 42초분(주의)·60초분(위험): 넘게 지속되면 처리가 유입을 못 따라가 stream에 쌓이고, 한도에 닿으면 유실·차단된다(머신 디스크의 '가득 참'). 축은 symlog.",
-                (12, 18, 12, 8),
-                [tgt(cons("num_pending", "processor"), "processor 대기"), tgt(cons("num_ack_pending", "processor"), "processor 처리 중"),
-                 tgt(cons("num_pending", "archiver"), "archiver 대기"), tgt(cons("num_ack_pending", "archiver"), "archiver 처리 중"),
+    back = risk(134, "메시지 적체 (건) · §16", "consumer별 미전달 대기(pending)와 A→B 복제 지연. 점선 = 지금 유입량의 42초분(주의)·60초분(위험): 넘게 지속되면 처리가 유입을 못 따라가 stream에 쌓이고, 한도에 닿으면 유실·차단된다(머신 디스크의 '가득 참'). 축은 symlog.",
+                (12, 18, 12, 7),
+                [tgt(cons("num_pending", "processor"), "processor 대기"),
+                 tgt(cons("num_pending", "archiver"), "archiver 대기"),
                  tgt('max(jetstream_stream_source_lag{job="nats",site="jammy-b"})', "A→B 지연"),
                  tgt(f'42 * {inflow}', "주의 (42초분)"), tgt(f'60 * {inflow}', "위험 (60초분)")], "none", 100, 1000)
     d = back["fieldConfig"]["defaults"]
     d["min"] = 0
     d["custom"]["thresholdsStyle"] = {"mode": "off"}  # the two inflow-based series are the lines
     back["fieldConfig"]["overrides"] = [ov(n, [{"id": "color", "value": {"mode": "fixed", "fixedColor": c}},
-                                               {"id": "custom.lineStyle", "value": {"fill": "dash", "dash": [8, 6]}}], "byName")
+                                               {"id": "custom.lineStyle", "value": {"fill": "dash", "dash": [8, 6]}},
+                                               {"id": "custom.hideFrom", "value": {"legend": True, "tooltip": False, "viz": False}}], "byName")
                                         for n, c in (("주의 (42초분)", WARN), ("위험 (60초분)", CRIT))]
 
     # DB·WAL·backup sizes: the trend, and a table with growth per day and backup age.
@@ -1021,7 +1026,8 @@ def infra_optimal():
                   + [tgt(f'{factor} * {wal_max}', n) for n, factor, _ in wal_lines], "bytes")
     trend_db["fieldConfig"]["overrides"] = [
         ov(n, [{"id": "color", "value": {"mode": "fixed", "fixedColor": color}},
-               {"id": "custom.lineStyle", "value": {"fill": "dash", "dash": [8, 6]}}], "byName")
+               {"id": "custom.lineStyle", "value": {"fill": "dash", "dash": [8, 6]}},
+                                               {"id": "custom.hideFrom", "value": {"legend": True, "tooltip": False, "viz": False}}], "byName")
         for n, _, color in wal_lines]
     named = lambda e, n: f'label_replace({e}, "item", "{n}", "", "")'
     pick = {(r[0].split(" · ")[1], r[0].split(" · ")[0]): r for r in rows}
@@ -1045,7 +1051,22 @@ def infra_optimal():
         target["legendFormat"] = "{{s}}·" + target["legendFormat"]
     cache["options"].update({"sizing": "manual", "minVizHeight": 26, "maxVizHeight": 26, "namePlacement": "left",
                              "text": {"titleSize": 11, "valueSize": 11}})
-    keep += [net, back, cache, wg]
+    cache_hit = copy.deepcopy(cache)
+    cache_hit["id"] = 141
+    cache_hit["title"] = "PG 캐시 적중"
+    cache_hit["description"] = "DB별 버퍼 캐시 적중률. 낮아지면 디스크 읽기가 늘 수 있다. 색상은 기존 Infra 기준(90%·95%)을 따른다."
+    cache_hit["fieldConfig"]["defaults"]["thresholds"] = cache_hit["fieldConfig"]["overrides"][0]["properties"][0]["value"]
+    place(cache_hit, 8, 13, 4, 6)
+    cache_hit["targets"] = cache_hit["targets"][1:]
+    cache["title"] = "PG 연결 사용률"
+    cache["description"] = "DB별 현재 연결 수 ÷ max_connections. 100%에서 새 연결이 대기하거나 거절될 수 있어 기존 Infra의 70% 주의·90% 위험을 표시한다."
+    cache["targets"] = cache["targets"][:1]
+    for panel in (cache, cache_hit):
+        panel["fieldConfig"]["overrides"] = []
+        for target in panel["targets"]:
+            target["legendFormat"] = "{{s}}·{{db_node}}"
+    place(cache, 8, 7, 4, 6)
+    keep += [net, back, cache, cache_hit, wg, nic_errors]
     node, vm = f'job="node",{S}', f'job="node_datavm",{S}'
     both = f'job=~"node|node_datavm",{S}'
     fs_t = 'fstype=~"ext4|xfs|btrfs"'
@@ -1159,7 +1180,6 @@ def infra_optimal():
     busiest = zone(f'max by (node) (rate(node_disk_io_time_seconds_total{{{io_sel},site="jammy-a"}}[5m]))')
     io_a = f'({busiest}) and on (h) topk(2, max_over_time(({busiest})[$__range:1m] @ end()))'
     io_b = f'label_replace(max by (node) (rate(node_disk_io_time_seconds_total{{{io_sel},site="jammy-b"}}[5m])), "h", "B · $1", "node", "(.*)")'
-    queued = f'max(rate(node_disk_io_time_weighted_seconds_total{{{io_sel}}}[5m]))'
     completed = " + ".join(f'rate(node_disk_{kind}_completed_total{{{io_sel}}}[5m])'
                            for kind in ("reads", "writes"))
     service_time = " + ".join(f'rate(node_disk_{kind}_time_seconds_total{{{io_sel}}}[5m])'
@@ -1168,64 +1188,72 @@ def infra_optimal():
     # Retain one device per storage workload to keep the overview within the
     # eight-series display budget. Choose by peak await in the visible range.
     await_device = []
-    for pattern in ("js-.*", "db-.*", "s3-main"):
-        query = await_ms.replace('node=~"js-.*|db-.*|s3-main"', f'node=~"{pattern}"')
+    for site_name, pattern in (("jammy-a", "js-.*"), ("jammy-b", "js-.*"), ("jammy-a", "db-.*"),
+                               ("jammy-b", "db-.*"), ("jammy-a", "s3-main")):
+        query = await_ms.replace('node=~"js-.*|db-.*|s3-main"', f'site="{site_name}",node=~"{pattern}"')
         per_device = f'max by (node, device) ({query})'
         await_device.append(zone(f'({per_device}) and topk(1, max_over_time(({per_device})[$__range:1m] @ end()))'))
-    io = risk(138, "디스크 IO 포화", "busy는 장치별 5분 비율 중 노드 최대(A 상위 2대, B의 DB·JetStream). "
-              "대기열은 weighted I/O 시간의 5분 변화율 중 최대. await는 5분 읽기·쓰기 소요 시간 변화율 ÷ 완료 건수 변화율로, "
-              "JetStream·PG·Garage 그룹마다 표시 구간의 최대 await 장치를 한 개 표시한다. 완료가 0이면 await 수집값을 표시하지 않는다. "
-              "busy 56%·80% 점선은 §24 잠정값이다. await 운영 기준은 미측정이다. "
-              "포화가 지속하면 JetStream fsync, PG WAL, Garage 쓰기가 밀린다.",
-              (12, 0, 12, 6), [tgt(queued, "최대 IO 대기열"), tgt(compact_host(" or ".join(f"({e})" for e in await_device)),
-                                                               "{{h}} · {{device}} await"),
-                               tgt(compact_host(f'({io_b}) or on (h) ({io_a})'), "{{h}}")],
+    io = risk(138, "디스크 IO busy · §24", "장치별 5분 busy 비율 중 노드 최대(A 상위 2대, B의 DB·JetStream). "
+              "56%·80% 점선은 §24 잠정 운영선. 포화가 지속하면 JetStream fsync, PG WAL, Garage 쓰기가 밀린다.",
+              (12, 0, 12, 6), [tgt(compact_host(f'({io_b}) or on (h) ({io_a})'), "{{h}}")],
               "percentunit", .56, .8, symlog=False)
     io["fieldConfig"]["defaults"].update({"min": 0, "max": 1})
     io["fieldConfig"]["defaults"]["custom"]["axisSoftMax"] = 1
-    io["fieldConfig"]["overrides"] = [
-        ov("/ await$/", [{"id": "unit", "value": "ms"}, {"id": "max", "value": None}, {"id": "custom.axisPlacement", "value": "right"},
-                         {"id": "custom.axisLabel", "value": "await"},
-                         {"id": "custom.thresholdsStyle", "value": {"mode": "off"}},
-                         {"id": "custom.axisSoftMax", "value": None},
-                         {"id": "custom.lineStyle", "value": {"fill": "dash", "dash": [4, 4]}}]),
-        ov("최대 IO 대기열", [{"id": "unit", "value": "short"}, {"id": "max", "value": None},
-                            {"id": "custom.axisPlacement", "value": "hidden"},
-                            {"id": "custom.thresholdsStyle", "value": {"mode": "off"}},
-                            {"id": "color", "value": {"mode": "fixed", "fixedColor": "#A0A7B8"}},
-                            {"id": "custom.lineStyle", "value": {"fill": "dash", "dash": [6, 4]}}], "byName")]
+    await_panel = ts("디스크 IO 지연 (await)", "장치별 5분 읽기·쓰기 소요 시간 변화율 ÷ 완료 건수 변화율. "
+                     "사이트·워크로드별 표시 구간 최대 await 장치를 한 개 표시한다. 완료율 0이면 값이 없다. "
+                     "이 배치에서의 await 한계는 미측정이다.",
+                     (0, 19, 12, 6),
+                     [tgt(compact_host(" or ".join(f"({e})" for e in await_device)), "{{h}} · {{device}}")], "ms")
+    await_panel["id"] = 142
+    await_panel["fieldConfig"]["defaults"]["min"] = 0
+    await_panel["fieldConfig"]["defaults"]["custom"]["axisSoftMax"] = 25
+    await_panel["options"]["legend"] = {"displayMode": "table", "placement": "right", "showLegend": True,
+                                        "calcs": ["lastNotNull", "max"]}
 
     psi_sel = 'job="node_datavm",node=~"js-.*|db-.*|s3-main"'
     def pressure(kind, scope):
         return zone(f'max by (node) (rate(node_pressure_memory_{kind}_seconds_total{{{psi_sel},site=~"{scope}"}}[5m]))')
-    some_a = pressure("waiting", "jammy-a")
-    full_a = pressure("stalled", "jammy-a")
-    score = f'({some_a}) + on (h) (({full_a}) > bool 0)'
-    chosen = f'topk(2, max_over_time(({score})[$__range:1m] @ end()))'
-    def psi(kind):
-        return f'(({pressure(kind, "jammy-a")}) and on (h) {chosen}) or {pressure(kind, "jammy-b")}'
-    oom = by_host('round(increase(node_vmstat_oom_kill{job="node",site!="jammy-obs"}[7d]))',
-                  'round(increase(node_vmstat_oom_kill{job="node_datavm"}[7d]))', "max")
-    memory = ts("메모리 압박 (PSI)", "메모리 때문에 일부 작업이 멈춘 some, 전체가 멈춘 full(5분 PSI). "
-                "A full 발생 우선·some 상위 2대와 B DB·JetStream. §24 위험 기준은 full > 0 지속 또는 OOM 1건부터. "
-                "12-06 40 MB/s 시험에서 OOM·정체가 발생했다. 노드별 OOM은 왼쪽 패널.",
-                (12, 6, 12, 6), [tgt(compact_host(psi("waiting")), "{{h}} some"), tgt(compact_host(psi("stalled")), "{{h}} full")], "percentunit")
+    psi_a = pressure("stalled", "jammy-a")
+    chosen = f'topk(2, max_over_time(({psi_a})[$__range:1m] @ end()))'
+    psi = f'(({psi_a}) and on (h) {chosen}) or {pressure("stalled", "jammy-b")}'
+    memory = ts("메모리 압박 (PSI full) · §24", "메모리 때문에 작업 전체가 동시에 멈춘 시간 비율(5분). "
+                "A 상위 2대와 B DB·JetStream. §24에 따라 full > 0이 지속되면 메모리 회수가 작업을 지연시키는 신호다(1% 주의·5% 위험).",
+                (12, 6, 12, 6), [tgt(compact_host(psi), "{{h}}")], "percentunit", decimals=3)
     memory["options"]["legend"] = {"displayMode": "table", "placement": "right", "showLegend": True,
                                    "calcs": ["lastNotNull", "max"]}
+    lines(memory, 0.01, 0.05)
     memory["fieldConfig"]["defaults"]["min"] = 0
-    memory["fieldConfig"]["defaults"]["custom"]["axisSoftMax"] = 0.1
-    memory["fieldConfig"]["overrides"] = [
-        ov("/ full$/", [{"id": "custom.lineStyle", "value": {"fill": "dash", "dash": [6, 4]}},
-                       {"id": "thresholds", "value": th("transparent", (0, CRIT))},
-                       {"id": "custom.thresholdsStyle", "value": {"mode": "dashed"}}])]
-    k3s_oom = zone('round(max by (node) (increase(container_oom_events_total{job="cadvisor",id="/"}[7d])))')
-    obs_oom = 'label_replace(round(max(increase(node_vmstat_oom_kill{job="node",site="jammy-obs"}[7d]))), "h", "관측 · obs", "", "")'
-    oom_panel = bars("OOM · 최근 7일", "호스트·데이터 VM은 node_vmstat_oom_kill, k3s VM은 cAdvisor 루트 cgroup OOM 이벤트. "
-                     "카운터별 7일 증가량이며 위험은 1건부터(§24).",
-                     (4, 7, 4, 7), [tgt(compact_host(f'{oom} or on (h) {k3s_oom} or on (h) {obs_oom}'), "{{h}}")], "short", th(OK_BG, (1, CRIT)), 0)
-    oom_panel["options"].update({"minVizHeight": 26, "maxVizHeight": 26, "text": {"titleSize": 11, "valueSize": 11}})
-    oom_panel["fieldConfig"]["defaults"]["noValue"] = "수집 없음"
-    panels = keep + [io, memory, oom_panel]
+    memory["fieldConfig"]["defaults"]["custom"]["thresholdsStyle"] = {"mode": "dashed"}
+    memory["fieldConfig"]["defaults"]["custom"]["axisSoftMax"] = 0.06
+    # A pod ranks by its closest container limit. Exclude partial limits:
+    # a pod with an unlimited container has no complete limit-based reading.
+    container_key = "site, namespace, pod, container"
+    pod_key = "site, namespace, pod"
+    pod_selector = 'namespace!="",site=~"jammy-a|jammy-b"'
+    limits = (f'(max by ({container_key}) '
+              f'(kube_pod_container_resource_limits{{{pod_selector},resource="memory"}}) > 0)')
+    working_set = (f'max by ({container_key}) (container_memory_working_set_bytes'
+                   f'{{job="cadvisor",{pod_selector},container!="",container!="POD"}})')
+    pod_containers = f'max by ({container_key}) (kube_pod_container_info{{{pod_selector}}})'
+    running = f'max by ({pod_key}) (kube_pod_status_phase{{{pod_selector},phase="Running"}} == 1)'
+    missing = f'({pod_containers} unless on ({container_key}) {limits})'
+    pod_ratio = (f'(max by ({pod_key}) ({working_set} / {limits}) and on ({pod_key}) ({running})) '
+                 f'unless on ({pod_key}) ({missing})')
+    pod_name = (f'label_replace(label_replace({site(pod_ratio)}, "prefix", "$1", "s", "Site (.)"), '
+                f'"workload", "$1", "pod", "(?:jammy-platform-)?(.*)")')
+    pod_name = f'label_replace({pod_name}, "workload", "instruction$1", "workload", "instruction-api(.*)")'
+    pod_name = f'label_replace({pod_name}, "workload", "dashboard$1", "workload", "operator-dashboard(.*)")'
+    pod_name = f'label_replace({pod_name}, "workload", "${{1}}-${{2}}", "workload", "(.*)-[a-z0-9]{{8,10}}-([a-z0-9]{{5}})")'
+    pod_name = f'label_replace({pod_name}, "workload", "pub-$1", "workload", "portal-publisher-(.*)")'
+    pod_name = f'label_join({pod_name}, "h", "·", "prefix", "workload")'
+    limit_panel = bars("Pod 메모리 ÷ limit", "모든 namespace의 Running Pod에서 컨테이너별 working set ÷ memory limit 중 최대. "
+                       "양수 한도가 없는 컨테이너가 있는 Pod는 제외한다. 커널·k8s의 100% 한도에서 OOM 위험이 커져 "
+                       "80% 주의·90% 위험으로 앞서 표시한다. Pod 이름에서 공통 접두어와 ReplicaSet 해시를 생략하고 마지막 식별자를 표시한다.",
+                       (4, 7, 4, 7), [tgt(pod_name, "{{h}}")],
+                       "percentunit", th("green", (0.8, "yellow"), (0.9, "red")), 1, vmax=1)
+    limit_panel["options"].update({"minVizHeight": 26, "maxVizHeight": 26, "text": {"titleSize": 11, "valueSize": 11}})
+    limit_panel["id"] = 109
+    panels = keep + [io, await_panel, memory, limit_panel]
     def trend(title, desc, pos, targets, unit, warn=None, table_legend=False):
         p = ts(title, desc, pos, targets, unit)
         p["fieldConfig"]["defaults"]["custom"].update({"lineWidth": 2, "fillOpacity": 0})
