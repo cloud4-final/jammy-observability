@@ -54,6 +54,7 @@ auth = base64.b64encode(f"{admin_user}:{admin_pass}".encode()).decode()
 FOLDER_BY_UID = {
     "jammy-fleet-overview": "01. Overview",
     "jammy-service-health": "01. Overview",
+    "jammy-dr-ha": "01. Overview",
     "jammy-signal-traffic": "02. By Signal",
     "jammy-signal-latency": "02. By Signal",
     "jammy-signal-errors": "02. By Signal",
@@ -61,6 +62,7 @@ FOLDER_BY_UID = {
     "jammy-host-detail": "03. By Server & Service",
     "jammy-k8s-node": "03. By Server & Service",
     "jammy-service-detail": "03. By Server & Service",
+    "jammy-workload-detail": "03. By Server & Service",
     "jammy-postgres": "04. Infrastructure",
     "jammy-nats": "04. Infrastructure",
     "jammy-network-paths": "04. Infrastructure",
