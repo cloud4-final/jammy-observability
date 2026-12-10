@@ -96,7 +96,7 @@
       "id": 2,
       "type": "stat",
       "title": "Standby(B) 인계 준비",
-      "description": "Site B 필수 구성요소가 모두 준비됐는지: instruction-api·operator-dashboard ready, PostgreSQL(db-b2) up, NATS(js-b1) up, A→B 스트림 source 4개, B 수용 여력 0% 이상(A 서비스 요청을 B 워커가 다 받을 수 있음). 6개가 모두 수집되고 정상일 때만 ✓ 준비, 하나라도 없거나 비정상이면 ✗ 미준비(누락을 준비로 보지 않는다). dispatcher 등 DR 대기 서비스는 failover 때 기동하므로 포함하지 않는다.",
+      "description": "Site B 필수 구성요소가 모두 준비됐는지: instruction-api·operator-dashboard ready, PostgreSQL(db-b2) up, NATS(js-b1) up, A→B 스트림 source 4개, B 수용 여력 0% 이상(A 서비스 요청을 B 워커가 다 받을 수 있음). 6개가 모두 수집되고 정상일 때만 준비, 하나라도 없거나 비정상이면 미준비(누락을 준비로 보지 않는다). dispatcher 등 DR 대기 서비스는 failover 때 기동하므로 포함하지 않는다.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -144,12 +144,12 @@
               "type": "value",
               "options": {
                 "1": {
-                  "text": "✓ 준비",
+                  "text": "준비",
                   "color": "#37743B",
                   "index": 0
                 },
                 "0": {
-                  "text": "✗ 미준비",
+                  "text": "미준비",
                   "color": "#B3212F",
                   "index": 1
                 }
@@ -493,7 +493,7 @@
       "id": 7,
       "type": "table",
       "title": "사이트 준비 상태 (구성요소 × 사이트)",
-      "description": "✓ 동작(ready), ✗ 장애, ◇ DR 대기 = 지금 꺼져 있고 failover 때 Site B에서 기동, '- 없음' = 설계상 없음(Site B Garage). 평상시 Site B의 ingest·processor·archiver·publisher·portal-web·dispatcher는 DR 대기. failover 모드(Site B가 lease 보유 또는 B dispatcher replicas > 0)에서는 빠지거나 replicas 0인 칸이 ✗. B 수용 여력 = Site B 워커 노드(app-b1·app-b2) 할당 가능 CPU·메모리에서 Site A jammy 요청 합(최근 1일 최대)을 뺀 남는 비율, CPU·메모리 중 작은 값. 0% 미만이면 B가 A 서비스를 다 못 올린다(빨강), 20% 미만 노랑. b1/b2의 jammy 밖 워크로드는 failover 때 내려가므로 계산·판정에서 제외. js-b2 VM은 설계상 꺼져 있어 표시하지 않는다. A N-1 점유 = CPU·메모리의 요청·사용 중 가장 큰 값. N-1 = Site A jammy의 요청·사용 ÷ 가장 큰 app 노드를 뺀 나머지 할당 가능량. 80% 노랑, 100% 빨강: 넘은 상태에서 노드 1대를 잃으면 Pod가 Pending으로 쌓이거나 CPU 대기·OOM이 난다.",
+      "description": "OK 동작(ready), DOWN 장애, DR 대기 = 지금 꺼져 있고 failover 때 Site B에서 기동, 없음 = 설계상 없음(Site B Garage). 평상시 Site B의 ingest·processor·archiver·publisher·portal-web·dispatcher는 DR 대기. failover 모드(Site B가 lease 보유 또는 B dispatcher replicas > 0)에서는 빠지거나 replicas 0인 칸이 DOWN. B 수용 여력 = Site B 워커 노드(app-b1·app-b2) 할당 가능 CPU·메모리에서 Site A jammy 요청 합(최근 1일 최대)을 뺀 남는 비율, CPU·메모리 중 작은 값. 0% 미만이면 B가 A 서비스를 다 못 올린다(빨강), 20% 미만 노랑. b1/b2의 jammy 밖 워크로드는 failover 때 내려가므로 계산·판정에서 제외. js-b2 VM은 설계상 꺼져 있어 표시하지 않는다. A N-1 점유 = CPU·메모리의 요청·사용 중 가장 큰 값. N-1 = Site A jammy의 요청·사용 ÷ 가장 큰 app 노드를 뺀 나머지 할당 가능량. 80% 노랑, 100% 빨강: 넘은 상태에서 노드 1대를 잃으면 Pod가 Pending으로 쌓이거나 CPU 대기·OOM이 난다.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -694,22 +694,22 @@
               "type": "value",
               "options": {
                 "1": {
-                  "text": "✓",
+                  "text": "OK",
                   "color": "#24452F",
                   "index": 0
                 },
                 "0": {
-                  "text": "✗ 장애",
+                  "text": "DOWN",
                   "color": "#C4162A",
                   "index": 1
                 },
                 "-1": {
-                  "text": "◇ DR 대기",
+                  "text": "DR 대기",
                   "color": "#3D5A80",
                   "index": 2
                 },
                 "-2": {
-                  "text": "- 없음",
+                  "text": "없음",
                   "color": "#4A4A4A",
                   "index": 3
                 }
@@ -721,7 +721,7 @@
                 "from": 0.01,
                 "to": 0.99,
                 "result": {
-                  "text": "! 일부",
+                  "text": "일부",
                   "color": "#E0B400",
                   "index": 4
                 }
@@ -1419,22 +1419,22 @@
                     "type": "value",
                     "options": {
                       "1": {
-                        "text": "✓",
+                        "text": "OK",
                         "color": "#24452F",
                         "index": 0
                       },
                       "0": {
-                        "text": "✗ 장애",
+                        "text": "DOWN",
                         "color": "#C4162A",
                         "index": 1
                       },
                       "-1": {
-                        "text": "◇ DR 대기",
+                        "text": "DR 대기",
                         "color": "#3D5A80",
                         "index": 2
                       },
                       "-2": {
-                        "text": "- 없음",
+                        "text": "없음",
                         "color": "#4A4A4A",
                         "index": 3
                       }
@@ -1446,7 +1446,7 @@
                       "from": 0.01,
                       "to": 0.99,
                       "result": {
-                        "text": "! 일부",
+                        "text": "일부",
                         "color": "#E0B400",
                         "index": 4
                       }
@@ -1755,22 +1755,22 @@
                     "type": "value",
                     "options": {
                       "1": {
-                        "text": "✓",
+                        "text": "OK",
                         "color": "#24452F",
                         "index": 0
                       },
                       "0": {
-                        "text": "✗ 장애",
+                        "text": "DOWN",
                         "color": "#C4162A",
                         "index": 1
                       },
                       "-1": {
-                        "text": "◇ DR 대기",
+                        "text": "DR 대기",
                         "color": "#3D5A80",
                         "index": 2
                       },
                       "-2": {
-                        "text": "- 없음",
+                        "text": "없음",
                         "color": "#4A4A4A",
                         "index": 3
                       }
@@ -1782,7 +1782,7 @@
                       "from": 0.01,
                       "to": 0.99,
                       "result": {
-                        "text": "! 일부",
+                        "text": "일부",
                         "color": "#E0B400",
                         "index": 4
                       }
@@ -1824,20 +1824,6 @@
                     }
                   ]
                 }
-              },
-              {
-                "id": "mappings",
-                "value": [
-                  {
-                    "type": "value",
-                    "options": {
-                      "0": {
-                        "text": "✓ 0",
-                        "index": 0
-                      }
-                    }
-                  }
-                ]
               }
             ]
           },
@@ -1972,7 +1958,7 @@
         "x": 0,
         "y": 13,
         "w": 7,
-        "h": 6
+        "h": 7
       },
       "targets": [
         {
@@ -2227,8 +2213,8 @@
       "gridPos": {
         "x": 7,
         "y": 13,
-        "w": 4,
-        "h": 3
+        "w": 5,
+        "h": 4
       },
       "targets": [
         {
@@ -2248,7 +2234,7 @@
             "uid": "prometheus"
           },
           "expr": "max(1 - node_filesystem_avail_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"} / node_filesystem_size_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"})",
-          "legendFormat": "Garage /data",
+          "legendFormat": "/data 사용률",
           "refId": "B",
           "range": false,
           "instant": true
@@ -2259,7 +2245,7 @@
             "uid": "prometheus"
           },
           "expr": "sum(rate(jammy_archiver_files_total{result=\"ok\",site=\"jammy-a\"}[$__rate_interval])) * 60",
-          "legendFormat": "A 업로드/min",
+          "legendFormat": "A 업로드",
           "refId": "C",
           "range": false,
           "instant": true
@@ -2307,12 +2293,12 @@
                     "type": "value",
                     "options": {
                       "1": {
-                        "text": "✓",
+                        "text": "OK",
                         "color": "green",
                         "index": 0
                       },
                       "0": {
-                        "text": "✗ 장애",
+                        "text": "DOWN",
                         "color": "red",
                         "index": 1
                       }
@@ -2325,7 +2311,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Garage /data"
+              "options": "/data 사용률"
             },
             "properties": [
               {
@@ -2367,9 +2353,29 @@
           {
             "matcher": {
               "id": "byName",
+              "options": "A 업로드"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix:/min"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
               "options": "B 업로드"
             },
             "properties": [
+              {
+                "id": "unit",
+                "value": "suffix:/min"
+              },
               {
                 "id": "mappings",
                 "value": [
@@ -2401,12 +2407,12 @@
         "graphMode": "none",
         "textMode": "value_and_name",
         "justifyMode": "center",
-        "orientation": "horizontal",
+        "orientation": "vertical",
         "wideLayout": true,
         "showPercentChange": false,
         "text": {
-          "valueSize": 16,
-          "titleSize": 11
+          "valueSize": 14,
+          "titleSize": 10
         }
       }
     },
@@ -2421,8 +2427,8 @@
       },
       "gridPos": {
         "x": 7,
-        "y": 16,
-        "w": 4,
+        "y": 17,
+        "w": 5,
         "h": 3
       },
       "targets": [
@@ -2503,121 +2509,18 @@
     },
     {
       "id": 14,
-      "type": "state-timeline",
-      "title": "경로 상태",
-      "description": "관측 서버에서 각 사이트 호스트까지 도달 여부. 전부 초록(정상)이 정상, 빨강은 장애.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "x": 11,
-        "y": 16,
-        "w": 6,
-        "h": 3
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "label_replace(max by (path) (probe_success{job=\"blackbox_path\",path=~\"obs->(.*)\"}), \"dst\", \"jammy-$1\", \"path\", \"obs->jammy-(.*)\")",
-          "legendFormat": "{{dst}}",
-          "refId": "A",
-          "range": true,
-          "instant": false
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "color": {
-            "mode": "thresholds"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "red",
-                "value": null
-              },
-              {
-                "color": "yellow",
-                "value": 0.5
-              },
-              {
-                "color": "green",
-                "value": 1
-              }
-            ]
-          },
-          "custom": {
-            "lineWidth": 0,
-            "fillOpacity": 85
-          },
-          "mappings": [
-            {
-              "type": "value",
-              "options": {
-                "1": {
-                  "text": "정상",
-                  "color": "green",
-                  "index": 0
-                },
-                "0": {
-                  "text": "장애",
-                  "color": "red",
-                  "index": 1
-                }
-              }
-            },
-            {
-              "type": "range",
-              "options": {
-                "from": 0.01,
-                "to": 0.99,
-                "result": {
-                  "text": "일부 장애",
-                  "color": "yellow",
-                  "index": 2
-                }
-              }
-            }
-          ]
-        },
-        "overrides": []
-      },
-      "options": {
-        "mergeValues": true,
-        "showValue": "never",
-        "alignValue": "left",
-        "rowHeight": 0.8,
-        "legend": {
-          "showLegend": false,
-          "displayMode": "list",
-          "placement": "bottom"
-        },
-        "tooltip": {
-          "mode": "single",
-          "sort": "none"
-        }
-      }
-    },
-    {
-      "id": 15,
       "type": "timeseries",
       "title": "WAN 경로 RTT",
-      "description": "관측 서버(jammy-obs)에서 각 사이트 호스트까지 ICMP RTT. A↔B 직접 경로와 AWS SQS 도달성은 미수집.",
+      "description": "관측 서버(jammy-obs)에서 각 사이트 호스트까지 ICMP RTT(ms). A↔B 직접 경로와 AWS SQS 도달성은 미수집.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
-        "x": 11,
+        "x": 12,
         "y": 13,
         "w": 6,
-        "h": 3
+        "h": 4
       },
       "targets": [
         {
@@ -2625,7 +2528,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max by (hostname, zone) (probe_icmp_duration_seconds{job=\"blackbox_path\",phase=\"rtt\"})",
+          "expr": "max by (hostname, zone) (probe_icmp_duration_seconds{job=\"blackbox_path\",phase=\"rtt\"}) * 1000",
           "legendFormat": "{{zone}}·{{hostname}}",
           "refId": "A",
           "range": true,
@@ -2634,7 +2537,7 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "s",
+          "unit": "ms",
           "color": {
             "mode": "palette-classic"
           },
@@ -2682,6 +2585,140 @@
       }
     },
     {
+      "id": 15,
+      "type": "stat",
+      "title": "경로 상태",
+      "description": "관측 서버(jammy-obs)에서 각 사이트 호스트까지 ICMP 도달성. OK 정상, DOWN 끊김.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 17,
+        "w": 6,
+        "h": 3
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "min(probe_success{job=\"blackbox_path\",hostname=\"jammy-a1\"}) or vector(-1)",
+          "legendFormat": "A·jammy-a1",
+          "refId": "A",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "min(probe_success{job=\"blackbox_path\",hostname=\"jammy-a2\"}) or vector(-1)",
+          "legendFormat": "A·jammy-a2",
+          "refId": "B",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "min(probe_success{job=\"blackbox_path\",hostname=\"jammy-b1\"}) or vector(-1)",
+          "legendFormat": "B·jammy-b1",
+          "refId": "C",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "min(probe_success{job=\"blackbox_path\",hostname=\"jammy-b2\"}) or vector(-1)",
+          "legendFormat": "B·jammy-b2",
+          "refId": "D",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "min(probe_success{job=\"blackbox_path\",hostname=\"jammy-main\"}) or vector(-1)",
+          "legendFormat": "A·jammy-main",
+          "refId": "E",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "1": {
+                  "text": "OK",
+                  "color": "#24452F",
+                  "index": 0
+                },
+                "0": {
+                  "text": "DOWN",
+                  "color": "#C4162A",
+                  "index": 1
+                },
+                "-1": {
+                  "text": "-",
+                  "color": "#4A4A4A",
+                  "index": 2
+                }
+              }
+            }
+          ],
+          "noValue": "-"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background_solid",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "orientation": "vertical",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "text": {
+          "valueSize": 13,
+          "titleSize": 10
+        }
+      }
+    },
+    {
       "id": 16,
       "type": "bargauge",
       "title": "복제·백업 유입/처리 비율 (15분)",
@@ -2691,10 +2728,10 @@
         "uid": "prometheus"
       },
       "gridPos": {
-        "x": 17,
+        "x": 18,
         "y": 13,
-        "w": 7,
-        "h": 6
+        "w": 6,
+        "h": 7
       },
       "targets": [
         {
@@ -2841,7 +2878,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 19,
+        "y": 20,
         "w": 6,
         "h": 6
       },
@@ -3062,7 +3099,7 @@
       },
       "gridPos": {
         "x": 6,
-        "y": 19,
+        "y": 20,
         "w": 6,
         "h": 6
       },
@@ -3407,8 +3444,8 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 19,
-        "w": 5,
+        "y": 20,
+        "w": 6,
         "h": 6
       },
       "targets": [
@@ -3492,10 +3529,10 @@
         "uid": "prometheus"
       },
       "gridPos": {
-        "x": 17,
-        "y": 19,
-        "w": 5,
-        "h": 6
+        "x": 18,
+        "y": 20,
+        "w": 6,
+        "h": 4
       },
       "targets": [
         {
@@ -3607,10 +3644,10 @@
         "uid": "prometheus"
       },
       "gridPos": {
-        "x": 22,
-        "y": 19,
-        "w": 2,
-        "h": 6
+        "x": 18,
+        "y": 24,
+        "w": 6,
+        "h": 2
       },
       "targets": [
         {
@@ -3651,17 +3688,17 @@
                   "index": 0
                 },
                 "0": {
-                  "text": "✓",
+                  "text": "OK",
                   "color": "#24452F",
                   "index": 1
                 },
                 "1": {
-                  "text": "!",
+                  "text": "주의",
                   "color": "#A87F00",
                   "index": 2
                 },
                 "2": {
-                  "text": "✗",
+                  "text": "위험",
                   "color": "#B3212F",
                   "index": 3
                 }
@@ -3687,7 +3724,7 @@
         "wideLayout": true,
         "showPercentChange": false,
         "text": {
-          "valueSize": 16,
+          "valueSize": 13,
           "titleSize": 11
         }
       }
