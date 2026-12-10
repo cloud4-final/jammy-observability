@@ -669,6 +669,17 @@
           "refId": "K",
           "range": false,
           "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(label_replace((((((sum(increase(airflow_dagrun_failed_count{job=\"airflow\"}[15m])) > bool 0) or (max(airflow_dag_processing_import_errors{job=\"airflow\"}) > bool 0) or ((((time() - max(timestamp(airflow_scheduler_heartbeat{job=\"airflow\"}))) > bool 120)) and on () (count(airflow_scheduler_heartbeat{job=\"airflow\"}) > 0)) or vector(0))) > bool 0) * 2) > 0, \"t\", \"Airflow\", \"\", \"\")) + on () group_left (d0) (count_values(\"d0\", round(((sum(increase(airflow_dagrun_failed_count{job=\"airflow\"}[15m])) > bool 0) or (max(airflow_dag_processing_import_errors{job=\"airflow\"}) > bool 0) or ((((time() - max(timestamp(airflow_scheduler_heartbeat{job=\"airflow\"}))) > bool 120)) and on () (count(airflow_scheduler_heartbeat{job=\"airflow\"}) > 0)) or vector(0)))) * 0) or label_replace((((((sum(increase(airflow_dagrun_failed_count{job=\"airflow\"}[15m])) > bool 0) or (max(airflow_dag_processing_import_errors{job=\"airflow\"}) > bool 0) or ((((time() - max(timestamp(airflow_scheduler_heartbeat{job=\"airflow\"}))) > bool 120)) and on () (count(airflow_scheduler_heartbeat{job=\"airflow\"}) > 0)) or vector(0))) > bool 0) * 2) == 0, \"t\", \"Airflow\", \"\", \"\") or on () label_replace(vector(-1), \"t\", \"Airflow\", \"\", \"\")",
+          "legendFormat": "{{t}}",
+          "refId": "L",
+          "range": false,
+          "instant": true
         }
       ],
       "fieldConfig": {
@@ -849,6 +860,18 @@
           "range": false,
           "instant": true,
           "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(min by (node) (kube_pod_status_ready{namespace=\"airflow-test\",condition=\"true\",site=~\"${site:raw}\"} * on (site, pod) group_left (node) kube_pod_info{namespace=\"airflow-test\",site=~\"${site:raw}\"})) or (count by (node) (last_over_time(kube_node_info{node=~\"app-.*\",site=~\"${site:raw}\"}[1d])) * 0 - 2)",
+          "legendFormat": "",
+          "refId": "I",
+          "range": false,
+          "instant": true,
+          "format": "table"
         }
       ],
       "fieldConfig": {
@@ -954,7 +977,7 @@
               },
               {
                 "id": "custom.width",
-                "value": 80
+                "value": 76
               }
             ]
           },
@@ -966,7 +989,7 @@
             "properties": [
               {
                 "id": "custom.width",
-                "value": 64
+                "value": 56
               }
             ]
           },
@@ -978,7 +1001,7 @@
             "properties": [
               {
                 "id": "custom.width",
-                "value": 64
+                "value": 56
               }
             ]
           },
@@ -990,7 +1013,7 @@
             "properties": [
               {
                 "id": "custom.width",
-                "value": 64
+                "value": 56
               }
             ]
           },
@@ -1002,7 +1025,7 @@
             "properties": [
               {
                 "id": "custom.width",
-                "value": 64
+                "value": 56
               }
             ]
           },
@@ -1014,7 +1037,7 @@
             "properties": [
               {
                 "id": "custom.width",
-                "value": 64
+                "value": 56
               }
             ]
           },
@@ -1026,7 +1049,7 @@
             "properties": [
               {
                 "id": "custom.width",
-                "value": 64
+                "value": 56
               }
             ]
           },
@@ -1038,7 +1061,7 @@
             "properties": [
               {
                 "id": "custom.width",
-                "value": 64
+                "value": 56
               }
             ]
           },
@@ -1050,7 +1073,19 @@
             "properties": [
               {
                 "id": "custom.width",
-                "value": 64
+                "value": 56
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #I"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 56
               }
             ]
           },
@@ -1265,6 +1300,31 @@
                 ]
               }
             ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "airflow"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "gradient"
+                }
+              },
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "${__data.fields.node} · api-server|dag-processor|scheduler|postgresql · ready ${__value.raw} (0=중단, -1=DR 대기, -3=미수집, 빈 값=배치 없음)",
+                    "targetBlank": false,
+                    "url": "/d/jammy-workload-detail/?${__url_time_range}&${site:queryparam}&var-node=${__data.fields.node}&var-service=api-server|dag-processor|scheduler|postgresql"
+                  }
+                ]
+              }
+            ]
           }
         ]
       },
@@ -1308,7 +1368,8 @@
               "Value #E": "web",
               "Value #F": "instr",
               "Value #G": "disp",
-              "Value #H": "dash"
+              "Value #H": "dash",
+              "Value #I": "airflow"
             },
             "indexByName": {},
             "excludeByName": {}
@@ -2639,7 +2700,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_replace(((sum by (site, pod) (increase(kube_pod_container_status_restarts_total{namespace=\"jammy\",site=~\"${site:raw}\"}[1h])) > 0) or ((min by (site, pod) (kube_pod_container_status_ready{namespace=\"jammy\",site=~\"${site:raw}\"} or label_replace(kube_pod_status_ready{namespace=\"jammy\",condition=\"true\",site=~\"${site:raw}\"}, \"container\", \"pod-ready\", \"\", \"\")) == 0 unless on (site, pod) (kube_pod_status_phase{namespace=\"jammy\",phase=\"Succeeded\"} == 1)) * 0 - 1)) * on (site, pod) group_left (node) kube_pod_info{namespace=\"jammy\"}, \"service\", \"$1\", \"pod\", \"jammy-platform-(.+)-[a-z0-9]+-[a-z0-9]+\") or label_replace(vector(0), \"service\", \"이상 없음\", \"\", \"\") unless on () count(((sum by (site, pod) (increase(kube_pod_container_status_restarts_total{namespace=\"jammy\",site=~\"${site:raw}\"}[1h])) > 0) or ((min by (site, pod) (kube_pod_container_status_ready{namespace=\"jammy\",site=~\"${site:raw}\"} or label_replace(kube_pod_status_ready{namespace=\"jammy\",condition=\"true\",site=~\"${site:raw}\"}, \"container\", \"pod-ready\", \"\", \"\")) == 0 unless on (site, pod) (kube_pod_status_phase{namespace=\"jammy\",phase=\"Succeeded\"} == 1)) * 0 - 1))) > 0",
+          "expr": "label_replace(((sum by (site, pod) (increase(kube_pod_container_status_restarts_total{namespace=~\"jammy|airflow-test\",site=~\"${site:raw}\"}[1h])) > 0) or ((min by (site, pod) (kube_pod_container_status_ready{namespace=~\"jammy|airflow-test\",site=~\"${site:raw}\"} or label_replace(kube_pod_status_ready{namespace=~\"jammy|airflow-test\",condition=\"true\",site=~\"${site:raw}\"}, \"container\", \"pod-ready\", \"\", \"\")) == 0 unless on (site, pod) (kube_pod_status_phase{namespace=~\"jammy|airflow-test\",phase=\"Succeeded\"} == 1)) * 0 - 1)) * on (site, pod) group_left (node) kube_pod_info{namespace=~\"jammy|airflow-test\"}, \"service\", \"$1\", \"pod\", \"jammy-platform-(.+)-[a-z0-9]+-[a-z0-9]+\") or label_replace(vector(0), \"service\", \"이상 없음\", \"\", \"\") unless on () count(((sum by (site, pod) (increase(kube_pod_container_status_restarts_total{namespace=~\"jammy|airflow-test\",site=~\"${site:raw}\"}[1h])) > 0) or ((min by (site, pod) (kube_pod_container_status_ready{namespace=~\"jammy|airflow-test\",site=~\"${site:raw}\"} or label_replace(kube_pod_status_ready{namespace=~\"jammy|airflow-test\",condition=\"true\",site=~\"${site:raw}\"}, \"container\", \"pod-ready\", \"\", \"\")) == 0 unless on (site, pod) (kube_pod_status_phase{namespace=~\"jammy|airflow-test\",phase=\"Succeeded\"} == 1)) * 0 - 1))) > 0",
           "legendFormat": "{{service}} {{node}}",
           "refId": "A",
           "range": false,
