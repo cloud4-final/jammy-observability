@@ -740,7 +740,7 @@
         "x": 0,
         "y": 5,
         "w": 8,
-        "h": 6
+        "h": 7
       },
       "targets": [
         {
@@ -1325,7 +1325,7 @@
         "x": 8,
         "y": 5,
         "w": 5,
-        "h": 6
+        "h": 7
       },
       "targets": [
         {
@@ -1424,7 +1424,7 @@
         "x": 13,
         "y": 5,
         "w": 5,
-        "h": 6
+        "h": 7
       },
       "targets": [
         {
@@ -1561,7 +1561,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 11,
+        "y": 12,
         "w": 6,
         "h": 5
       },
@@ -1650,7 +1650,7 @@
       },
       "gridPos": {
         "x": 6,
-        "y": 11,
+        "y": 12,
         "w": 6,
         "h": 5
       },
@@ -1731,7 +1731,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 11,
+        "y": 12,
         "w": 6,
         "h": 5
       },
@@ -1812,7 +1812,7 @@
       },
       "gridPos": {
         "x": 18,
-        "y": 11,
+        "y": 12,
         "w": 6,
         "h": 5
       },
@@ -1893,7 +1893,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 16,
+        "y": 17,
         "w": 6,
         "h": 5
       },
@@ -1980,7 +1980,7 @@
       },
       "gridPos": {
         "x": 6,
-        "y": 16,
+        "y": 17,
         "w": 6,
         "h": 5
       },
@@ -2067,7 +2067,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 16,
+        "y": 17,
         "w": 6,
         "h": 5
       },
@@ -2154,7 +2154,7 @@
       },
       "gridPos": {
         "x": 18,
-        "y": 16,
+        "y": 17,
         "w": 6,
         "h": 5
       },
@@ -2312,7 +2312,7 @@
         "x": 18,
         "y": 5,
         "w": 6,
-        "h": 6
+        "h": 7
       },
       "targets": [
         {
@@ -2445,18 +2445,18 @@
     },
     {
       "id": 20,
-      "type": "bargauge",
+      "type": "stat",
       "title": "의존성 지연 p95",
-      "description": "외부 의존성 호출 p95. 초록 0.1초 미만, 노랑 0.1초 이상, 빨강 0.5초 이상. 막대 길이는 가장 느린 값 기준.",
+      "description": "외부 의존성 호출 p95. 초록 0.1초 미만, 노랑 0.1초 이상, 빨강 0.5초 이상.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
         "x": 0,
-        "y": 21,
+        "y": 22,
         "w": 6,
-        "h": 4
+        "h": 3
       },
       "targets": [
         {
@@ -2464,7 +2464,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sort_desc(label_replace(label_replace(label_replace(sort_desc(label_replace(histogram_quantile(0.95, sum by (le) (rate(jammy_ingest_store_duration_seconds_bucket[$__rate_interval]))), \"dep\", \"NATS 게시\", \"\", \"\") or label_replace(histogram_quantile(0.95, sum by (le) (rate(jammy_processor_commit_duration_seconds_bucket[$__rate_interval]))), \"dep\", \"PG 커밋\", \"\", \"\") or label_replace(histogram_quantile(0.95, sum by (le) (rate(jammy_archiver_upload_duration_seconds_bucket[$__rate_interval]))), \"dep\", \"S3 업로드\", \"\", \"\") or label_replace(histogram_quantile(0.95, sum by (le) (rate(jammy_dispatcher_dispatch_duration_seconds_bucket[$__rate_interval]))), \"dep\", \"명령 전송\", \"\", \"\") or label_replace(histogram_quantile(0.95, sum by (le) (rate(api_s3_request_duration_bucket{job=\"garage\"}[$__rate_interval]))), \"dep\", \"Garage API\", \"\", \"\")), \"s\", \"$1\", \"s\", \"Site (.)\"), \"service\", \"instr-api\", \"service\", \"instruction-api\"), \"service\", \"op-dash\", \"service\", \"operator-dashboard\"))",
+          "expr": "label_replace(histogram_quantile(0.95, sum by (le) (rate(jammy_ingest_store_duration_seconds_bucket[$__rate_interval]))), \"dep\", \"NATS 게시\", \"\", \"\") or label_replace(histogram_quantile(0.95, sum by (le) (rate(jammy_processor_commit_duration_seconds_bucket[$__rate_interval]))), \"dep\", \"PG 커밋\", \"\", \"\") or label_replace(histogram_quantile(0.95, sum by (le) (rate(jammy_archiver_upload_duration_seconds_bucket[$__rate_interval]))), \"dep\", \"S3 업로드\", \"\", \"\") or label_replace(histogram_quantile(0.95, sum by (le) (rate(jammy_dispatcher_dispatch_duration_seconds_bucket[$__rate_interval]))), \"dep\", \"명령 전송\", \"\", \"\") or label_replace(histogram_quantile(0.95, sum by (le) (rate(api_s3_request_duration_bucket{job=\"garage\"}[$__rate_interval]))), \"dep\", \"Garage API\", \"\", \"\")",
           "legendFormat": "{{dep}}",
           "refId": "A",
           "range": false,
@@ -2494,22 +2494,7 @@
               }
             ]
           },
-          "decimals": 0,
-          "mappings": [
-            {
-              "type": "special",
-              "options": {
-                "match": "null",
-                "result": {
-                  "text": "No data",
-                  "color": "#4A4A4A",
-                  "index": 0
-                }
-              }
-            }
-          ],
-          "min": 0,
-          "max": null
+          "decimals": 0
         },
         "overrides": []
       },
@@ -2521,23 +2506,16 @@
           "fields": "",
           "values": false
         },
-        "orientation": "horizontal",
-        "displayMode": "basic",
-        "valueMode": "color",
-        "namePlacement": "left",
-        "showUnfilled": true,
-        "sizing": "auto",
-        "minVizHeight": 10,
-        "minVizWidth": 8,
-        "maxVizHeight": 22,
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "orientation": "vertical",
+        "wideLayout": true,
+        "showPercentChange": false,
         "text": {
-          "titleSize": 11,
-          "valueSize": 11
-        },
-        "legend": {
-          "showLegend": false,
-          "displayMode": "list",
-          "placement": "bottom"
+          "valueSize": 16,
+          "titleSize": 11
         }
       }
     },
@@ -2552,9 +2530,9 @@
       },
       "gridPos": {
         "x": 6,
-        "y": 21,
+        "y": 22,
         "w": 3,
-        "h": 4
+        "h": 3
       },
       "targets": [
         {
@@ -2640,9 +2618,9 @@
       },
       "gridPos": {
         "x": 9,
-        "y": 21,
+        "y": 22,
         "w": 3,
-        "h": 4
+        "h": 3
       },
       "targets": [
         {
@@ -2740,9 +2718,9 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 21,
+        "y": 22,
         "w": 12,
-        "h": 4
+        "h": 3
       },
       "targets": [
         {

@@ -1255,7 +1255,7 @@
       "id": 112,
       "type": "stat",
       "title": "전원 · 라우터 · 링크",
-      "description": "✗ = 하나라도 비정상. AC 전원(노트북 어댑터 이탈 시 배터리 소진 후 종료), 라우터 R1·R2(probe는 jammy-a1에서만), bond0 슬레이브가 모두 활성인지(주 링크 전환 감지는 bond-probe 지표 대기), 관측 서버에서 호스트까지 ICMP. wg2 상태는 인터페이스 지표가 항상 down으로 보여 쓰지 않는다.",
+      "description": "✗ = 하나라도 비정상. AC 전원(노트북 어댑터 이탈 시 배터리 소진 후 종료), 라우터 R1·R2(probe는 jammy-a1에서만), 관측 서버에서 호스트까지 ICMP. wg2 상태는 인터페이스 지표가 항상 down으로 보여 쓰지 않는다.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -1263,7 +1263,7 @@
       "gridPos": {
         "x": 18,
         "y": 3,
-        "w": 6,
+        "w": 3,
         "h": 4
       },
       "targets": [
@@ -1305,20 +1305,9 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "min(node_bonding_active{job=~\"node|node_datavm\",site=~\"${site:raw}\"} == bool node_bonding_slaves{job=~\"node|node_datavm\",site=~\"${site:raw}\"})",
-          "legendFormat": "bond0 (probe 대기)",
-          "refId": "D",
-          "range": false,
-          "instant": true
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
           "expr": "min(probe_success{job=\"blackbox_path\"})",
           "legendFormat": "관측→호스트",
-          "refId": "E",
+          "refId": "D",
           "range": false,
           "instant": true
         }
@@ -1383,6 +1372,114 @@
     },
     {
       "id": 113,
+      "type": "stat",
+      "title": "bond0",
+      "description": "Site A 호스트별 활성 슬레이브 / 전체 (node_bonding_active ÷ node_bonding_slaves, PR #30 규칙과 같은 지표). 하나라도 빠지면 빨강: 남은 링크가 단일 장애점이다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 21,
+        "y": 3,
+        "w": 3,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(count_values(\"r\", sum(node_bonding_active{job=\"node\",site=\"jammy-main\",site=~\"${site:raw}\"})) * on () group_left (n) count_values(\"n\", sum(node_bonding_slaves{job=\"node\",site=\"jammy-main\",site=~\"${site:raw}\"}))) * 0 + on () group_left () sum(node_bonding_active{job=\"node\",site=\"jammy-main\",site=~\"${site:raw}\"} == bool node_bonding_slaves{job=\"node\",site=\"jammy-main\",site=~\"${site:raw}\"})",
+          "legendFormat": "main {{r}}/{{n}}",
+          "refId": "A",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(count_values(\"r\", sum(node_bonding_active{job=\"node\",site=\"jammy-a1\",site=~\"${site:raw}\"})) * on () group_left (n) count_values(\"n\", sum(node_bonding_slaves{job=\"node\",site=\"jammy-a1\",site=~\"${site:raw}\"}))) * 0 + on () group_left () sum(node_bonding_active{job=\"node\",site=\"jammy-a1\",site=~\"${site:raw}\"} == bool node_bonding_slaves{job=\"node\",site=\"jammy-a1\",site=~\"${site:raw}\"})",
+          "legendFormat": "a1 {{r}}/{{n}}",
+          "refId": "B",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(count_values(\"r\", sum(node_bonding_active{job=\"node\",site=\"jammy-a2\",site=~\"${site:raw}\"})) * on () group_left (n) count_values(\"n\", sum(node_bonding_slaves{job=\"node\",site=\"jammy-a2\",site=~\"${site:raw}\"}))) * 0 + on () group_left () sum(node_bonding_active{job=\"node\",site=\"jammy-a2\",site=~\"${site:raw}\"} == bool node_bonding_slaves{job=\"node\",site=\"jammy-a2\",site=~\"${site:raw}\"})",
+          "legendFormat": "a2 {{r}}/{{n}}",
+          "refId": "C",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#2B303A",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 0,
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "1": {
+                  "text": "✓",
+                  "color": "#2B303A",
+                  "index": 0
+                },
+                "0": {
+                  "text": "✗",
+                  "color": "red",
+                  "index": 1
+                }
+              }
+            }
+          ],
+          "noValue": "-"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background_solid",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "orientation": "horizontal",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "text": {
+          "valueSize": 12,
+          "titleSize": 12
+        }
+      }
+    },
+    {
+      "id": 114,
       "type": "timeseries",
       "title": "호스트 CPU",
       "description": "물리 호스트별. 점선 66%: Site A 3대 중 1대를 잃으면 나머지가 1.5배를 받는다(§18.1). 코어당 load는 아래 칩과 Workload Detail.",
@@ -1468,7 +1565,7 @@
       }
     },
     {
-      "id": 114,
+      "id": 115,
       "type": "timeseries",
       "title": "호스트 메모리",
       "description": "물리 호스트별. 점선 66%(N-1): 넘은 채 노드를 잃으면 OOM·Pending. OOM·swap은 아래 칩.",
@@ -1554,7 +1651,7 @@
       }
     },
     {
-      "id": 115,
+      "id": 116,
       "type": "table",
       "title": "디스크 사용 · 가득 참 예상",
       "description": "호스트·데이터 VM·PVC의 가장 찬 파일시스템, 사용률 순(스크롤). 예상 = 남은 공간 ÷ 최근 24시간 감소 속도. 24시간 미만 빨강, 72시간 미만 노랑.",
@@ -1841,7 +1938,7 @@
       ]
     },
     {
-      "id": 116,
+      "id": 117,
       "type": "timeseries",
       "title": "디스크 IO busy",
       "description": "상위 5(호스트·VM). 점선 70%: 100%에 가까우면 쓰기가 쌓이고 WAL·etcd fsync가 늦어진다. 지연(await)은 아래 칩.",
@@ -1923,10 +2020,10 @@
       }
     },
     {
-      "id": 117,
+      "id": 118,
       "type": "timeseries",
       "title": "네트워크 (위 수신 · 아래 송신)",
-      "description": "물리 NIC 처리량, 수신·송신 각 상위 3개 호스트. 오류·drop은 아래 칩, bond는 위 링크 타일, 경로 RTT는 DR·HA.",
+      "description": "물리 NIC 처리량, 수신·송신 각 상위 3개 호스트. 오류·drop은 아래 칩, bond는 위 bond0 타일, 경로 RTT는 DR·HA.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -2011,7 +2108,7 @@
       }
     },
     {
-      "id": 118,
+      "id": 119,
       "type": "table",
       "title": "JetStream 스트림",
       "description": "스트림별 크기, 한도 대비 채움, 지금 속도(1시간)로 한도에 닿기까지. 한도에 닿으면 오래된 원본이 삭제된다(DiscardOld). 한도 없는 스트림은 '-'.",
@@ -2310,7 +2407,7 @@
       ]
     },
     {
-      "id": 119,
+      "id": 120,
       "type": "timeseries",
       "title": "JetStream 소비 대기",
       "description": "processor·archiver의 pending(아직 전달 안 됨)·ack pending(처리 중), A→B 복제 지연(건). 계속 늘면 raw 스트림에 쌓인다. A→B 상세는 DR·HA.",
@@ -2409,7 +2506,7 @@
       }
     },
     {
-      "id": 120,
+      "id": 121,
       "type": "stat",
       "title": "객체 저장 · PVC",
       "description": "Garage(s3-main) /data 사용량·전체·사용률, 클러스터 상태(1 정상), S3 API 오류 1시간, 가장 찬 PVC. 가득 참 예상은 '디스크 사용' 표의 s3-main.",
@@ -2741,7 +2838,7 @@
       }
     },
     {
-      "id": 121,
+      "id": 122,
       "type": "timeseries",
       "title": "PG DB 크기",
       "description": "jammy DB 크기, 노드별. 늘어나는 속도가 db VM 디스크의 '가득 참' 예상에 반영된다.",
@@ -2818,7 +2915,7 @@
       }
     },
     {
-      "id": 122,
+      "id": 123,
       "type": "timeseries",
       "title": "PG 연결 ÷ 최대",
       "description": "연결 수 ÷ max_connections. 점선 80%(잠정): 다 차면 새 연결이 거절되고 요청이 ingest에 쌓인다.",
@@ -2900,7 +2997,7 @@
       }
     },
     {
-      "id": 123,
+      "id": 124,
       "type": "timeseries",
       "title": "PG 커밋 (TPS)",
       "description": "jammy DB의 초당 커밋. 유입이 있는데 0이면 processor 적재가 멈춘 것이다.",
@@ -2977,7 +3074,7 @@
       }
     },
     {
-      "id": 124,
+      "id": 125,
       "type": "timeseries",
       "title": "PG 복제 지연 (standby)",
       "description": "standby별 replay 지연. 점선 10초: 넘으면 primary에 WAL이 남고 승격 때 잃는 구간(RPO)이 커진다.",
@@ -3059,7 +3156,7 @@
       }
     },
     {
-      "id": 125,
+      "id": 126,
       "type": "timeseries",
       "title": "PG WAL 크기",
       "description": "pg_wal 디렉터리 크기. 아카이브 실패나 끊긴 replication slot이 있으면 계속 늘어 db 디스크를 채운다.",
@@ -3136,7 +3233,7 @@
       }
     },
     {
-      "id": 127,
+      "id": 128,
       "type": "stat",
       "title": "이상 신호",
       "description": "정상이면 ✓(회색), 아니면 값과 색. load = 코어당 1분 load 최대, OOM = 1시간 OOM kill, swap = 사용률, IO = 디스크 busy, IO지연 = 요청당 평균 시간(잠정), 시계 = timex offset, 인증서 = k3s·서비스 TLS 남은 시간, 긴 TX = 가장 오래 열린 트랜잭션(잠정), 실패 = pgBackRest 유닛·WAL 아카이브.",

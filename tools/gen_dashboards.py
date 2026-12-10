@@ -573,7 +573,7 @@ def service_health():
         return {"id": "links", "value": [detail_link(tip, "${__data.fields.node}", svc)]}
     m = table("서비스 상태",
               "행 = 노드(app-main·app-a1·app-a2 = Site A, app-b2 = Site B), 열 = 서비스(proc = processor, arch = archiver, pub = portal-publisher, web = portal-web, instr = instruction-api, disp = dispatcher, dash = operator-dashboard). 칸: UP(초록) = ready replica 있음, UP 2 = 2개, DOWN(빨강) = Pod가 있으나 ready 0(노드 NotReady 포함), DR(파랑) = DR 대기, 없음(회색) = 배치 없음, ?(회색) = 지표 미수집. 칸을 누르면 Workload Detail로 간다. 평상시(Site A 활성) Site B 행: DR = 지금 꺼져 있고 failover 때 기동(ingest·processor·archiver·publisher·portal-web·dispatcher). failover(Site B가 lease 보유 또는 B dispatcher replicas > 0) 때는 Site B에 모든 서비스가 있어야 해서 빠진 칸이 빨강, Site A 행은 빨강(중단)으로 바뀐다. app-b1에는 jammy pod가 없고, b1/b2의 jammy 밖 워크로드는 보지 않는다. 상세는 패널 제목 옆 링크(Workload Detail).",
-              (0, 5, 8, 6), tg, "node", dict(zip("ABCDEFGH", names)), mappings=cells,
+              (0, 5, 8, 7), tg, "node", dict(zip("ABCDEFGH", names)), mappings=cells,
               overrides=[ov("node", [{"id": "displayName", "value": "노드"}], "byName")]
               + [ov(n, [{"id": "custom.cellOptions", "value": {"type": "color-background", "mode": "gradient"}}, cell_link(n, c)], "byName") for n, (c, _) in zip(names, svcs)],
               sort=("노드", False), key_width=80, widths={f"Value #{chr(65 + i)}": 64 for i in range(len(svcs))})
@@ -589,7 +589,7 @@ def service_health():
     panels.append(bars(
         "응답 p95 (성공, 사이트·서비스별)",
         "성공 요청(5xx 제외)의 p95 응답 시간, 사이트·서비스별, 느린 순. 0.35초 이상 노랑, 0.5초 이상 빨강(alert IngestHighLatency 값, 용량 knee 미측정). 넘은 채 지속되면 요청이 서비스에 쌓이고 호출자 timeout·재시도로 이어진다. 실패 요청은 빠르게 끝나 지연을 왜곡하므로 뺐다. 노드별 추이는 Workload Detail.",
-        (8, 5, 5, 6),
+        (8, 5, 5, 7),
         [tgt(f'sort_desc({site(p95_svc)})', "{{s}} · {{service}}")],
         "s", th("green", (P95_WARN, "yellow"), (P95_CRIT, "red")), 0))
 
@@ -601,23 +601,23 @@ def service_health():
         "① HTTP /v1/batches 요청 ÷ raw 스트림 게시(ingest 안에 대기·거부). ② raw 게시 ÷ processor ack(pending·처리 지연). "
         "③ raw 게시 ÷ archiver ack(pending). ④ 분당 1건 ÷ portal 발행 성공(밀린 분 → 데이터 신선도). "
         "processor→PG, archiver→S3, 명령 처리, outbox 발행은 지표가 없어 그리지 않는다.",
-        (13, 5, 5, 6), pipe, "percentunit", th("green", (RATIO_CRIT, "red")), 1, vmax=1.5))
+        (13, 5, 5, 7), pipe, "percentunit", th("green", (RATIO_CRIT, "red")), 1, vmax=1.5))
     panels[-1]["fieldConfig"]["defaults"]["mappings"] = RATIO_MAPPINGS
 
     def by_node(e):
         return site(f'sum by (site, node) ({e})')
 
     panels += [
-        ts("① Ingest 수락 (/min)", "노드별 분당 수락 이벤트. 거부는 '오류' 패널. 점선(용량 사용률): 노드당 검증 부하 424,560/min(10 MB/s, 사이트 20 MB/s ≈ 14,152 events/s)의 70%·100%(2026-12-06 Task 09, 15분 통과, raw 리더 분산). 100% 위는 검증 범위 초과이며 되는지 측정하지 않았다. 넘은 채 지속되면 ingest 대기·raw 스트림에 쌓인다(40 MB/s 제공 시험에서 NATS OOM·stall). 평소에는 선이 축 밖이다. processor·archiver는 최대 처리량 미확정이라 선을 두지 않는다.", (0, 11, 6, 5),
+        ts("① Ingest 수락 (/min)", "노드별 분당 수락 이벤트. 거부는 '오류' 패널. 점선(용량 사용률): 노드당 검증 부하 424,560/min(10 MB/s, 사이트 20 MB/s ≈ 14,152 events/s)의 70%·100%(2026-12-06 Task 09, 15분 통과, raw 리더 분산). 100% 위는 검증 범위 초과이며 되는지 측정하지 않았다. 넘은 채 지속되면 ingest 대기·raw 스트림에 쌓인다(40 MB/s 제공 시험에서 NATS OOM·stall). 평소에는 선이 축 밖이다. processor·archiver는 최대 처리량 미확정이라 선을 두지 않는다.", (0, 12, 6, 5),
            [tgt(by_node(f'rate(jammy_ingest_events_total{{result="accepted",site=~"$site"}}[{RI}]) * 60'), "{{node}}")],
            "suffix:/min", site_node),
-        ts("② Processor 배치 (/min)", "노드별 분당 처리 배치(정상+중복). 일정한 선이 정상. 처리 실패는 '오류' 패널, 처리 지연은 Workload Detail.", (6, 11, 6, 5),
+        ts("② Processor 배치 (/min)", "노드별 분당 처리 배치(정상+중복). 일정한 선이 정상. 처리 실패는 '오류' 패널, 처리 지연은 Workload Detail.", (6, 12, 6, 5),
            [tgt(by_node(f'rate(jammy_processor_batches_total{{result=~"ok|duplicate",site=~"$site"}}[{RI}]) * 60'), "{{node}}")],
            "suffix:/min", site_node),
-        ts("③ Archiver 업로드 (/min)", "노드별 분당 S3 업로드 성공 파일 수. 일정한 선이 정상. 실패는 '오류' 패널, Seal 건수는 '제어 흐름'.", (12, 11, 6, 5),
+        ts("③ Archiver 업로드 (/min)", "노드별 분당 S3 업로드 성공 파일 수. 일정한 선이 정상. 실패는 '오류' 패널, Seal 건수는 '제어 흐름'.", (12, 12, 6, 5),
            [tgt(by_node(f'rate(jammy_archiver_files_total{{result="ok",site=~"$site"}}[{RI}]) * 60'), "{{node}}")],
            "suffix:/min", site_node),
-        ts("④ Portal 발행 (/min)", "노드별 분당 portal 발행 성공 수. 1분 주기라 약 1/min이 정상.", (18, 11, 6, 5),
+        ts("④ Portal 발행 (/min)", "노드별 분당 portal 발행 성공 수. 1분 주기라 약 1/min이 정상.", (18, 12, 6, 5),
            [tgt(by_node(f'rate(jammy_portal_publish_total{{result="ok",site=~"$site"}}[{RI}]) * 60'), "{{node}}")],
            "suffix:/min", site_node),
     ]
@@ -625,11 +625,11 @@ def service_health():
     for p in panels[-4:]:
         p["options"]["legend"]["calcs"] = ["lastNotNull"]
     panels += [
-        lines(ts("Processor 처리 지연 (5분 최대)", "수신 후 DB 반영까지 걸린 시간, 노드별. 점선: 42초 주의, 60초 위험(1분 요약 창, alert ProcessorLagHigh). 계속 넘으면 raw 스트림에 쌓이고 portal 분 집계가 창 단위로 밀린다.", (0, 16, 6, 5),
+        lines(ts("Processor 처리 지연 (5분 최대)", "수신 후 DB 반영까지 걸린 시간, 노드별. 점선: 42초 주의, 60초 위험(1분 요약 창, alert ProcessorLagHigh). 계속 넘으면 raw 스트림에 쌓이고 portal 분 집계가 창 단위로 밀린다.", (0, 17, 6, 5),
                  [tgt(site('max by (site, node) (max_over_time(jammy_processor_lag_seconds{site=~"$site"}[5m]))'), "{{node}}")], "s"), LAG_WARN, LAG_CRIT),
-        lines(ts("적체 해소 시간", DRAIN_DESC, (6, 16, 6, 5),
+        lines(ts("적체 해소 시간", DRAIN_DESC, (6, 17, 6, 5),
                  [tgt(site(drain_time()), "{{s}} · {{consumer_name}}")], "s"), LAG_WARN, LAG_CRIT),
-        lines(ts("응답 지연 p95 (성공)", "성공 요청 p95 추이, 사이트·서비스별. 점선: 0.35초 주의, 0.5초 위험(alert IngestHighLatency 값, 용량 knee 미측정). 넘은 채 지속되면 요청이 서비스에 쌓이고 호출자 timeout·재시도로 이어진다.", (12, 16, 6, 5),
+        lines(ts("응답 지연 p95 (성공)", "성공 요청 p95 추이, 사이트·서비스별. 점선: 0.35초 주의, 0.5초 위험(alert IngestHighLatency 값, 용량 knee 미측정). 넘은 채 지속되면 요청이 서비스에 쌓이고 호출자 timeout·재시도로 이어진다.", (12, 17, 6, 5),
                  [tgt(site(p95_svc), "{{s}} · {{service}}")], "s"), P95_WARN, P95_CRIT),
     ]
 
@@ -640,7 +640,7 @@ def service_health():
               f'or (rate({http}_count{{{sel}}}[{RI}]) * 0)) * 60')
     panels.append(ts(
         "오류: 서버 vs 클라이언트 (/min)", "서버 측 실패(5xx, instruction 내부 오류, processor·archiver 실패)는 빨강. 클라이언트 측 404와 그 밖의 4xx·ingest 거부는 노랑 계열이며 장애가 아니다. 빨강이 0이면 정상.",
-        (18, 16, 6, 5),
+        (18, 17, 6, 5),
         [tgt(site(server), "{{s}} · 서버"),
          tgt(site(f'sum by (site, service) ((rate({http}_count{{{sel},http_response_status_code=~"5.."}}[{RI}])) '
                   f'or label_replace(rate(jammy_instruction_requests_total{{result="error",site=~"$site"}}[{RI}]), "service", "instruction", "", "") '
@@ -657,7 +657,7 @@ def service_health():
 
     panels.append(bars(
         "제어 흐름·산출 (최근 1h)", "최근 1시간 완료 건수: 지시 수락 → SQS 삽입 → 명령 ACK → plant ACK, 그리고 Seal·Portal 발행(약 60이 정상). 지시·명령은 운영자가 보낼 때만 생긴다. 카운터가 없으면 No data.",
-        (18, 5, 6, 6),
+        (18, 5, 6, 7),
         [inc1h('jammy_instruction_requests_total{result="accepted"}', "지시 수락"),
          inc1h('jammy_dispatcher_sqs_total{result="inserted"}', "SQS 삽입"),
          inc1h('jammy_dispatcher_commands_total{result="acked"}', "명령 ACK"),
@@ -680,13 +680,13 @@ def service_health():
     errs = " or ".join(dep_name(f'(sum(increase({e}[1h])) or sum(increase({e.split("{")[0]}[1h])) * 0)', n) for n, _, e in deps)
     errs += ' or ' + dep_name('max(jetstream_consumer_num_redelivered{job="nats",is_consumer_leader="true",consumer_name!~"b1-.*"})', "JetStream 재전송(현재)")
     errs += ' or ' + dep_name('sum(increase(jammy_ingest_interest_check_errors_total[1h]))', "interest 확인")
-    panels.append(bars(
-        "의존성 지연 p95", "외부 의존성 호출 p95. 초록 0.1초 미만, 노랑 0.1초 이상, 빨강 0.5초 이상. 막대 길이는 가장 느린 값 기준.",
-        (0, 21, 6, 4), [tgt(f"sort_desc({p95})", "{{dep}}", instant=True)], "s", th("green", (0.1, "yellow"), (0.5, "red")), 0))
-    panels[-1]["options"].update({"sizing": "auto", "minVizHeight": 10, "text": {"titleSize": 11, "valueSize": 11}})
+    panels.append(stat(
+        "의존성 지연 p95", "외부 의존성 호출 p95. 초록 0.1초 미만, 노랑 0.1초 이상, 빨강 0.5초 이상.",
+        (0, 22, 6, 3), [tgt(p95, "{{dep}}", instant=True)], "s", th("green", (0.1, "yellow"), (0.5, "red")), 0,
+        color_mode="value", text_mode="value_and_name", value_size=16, title_size=11, orientation="vertical"))
     panels.append(stat(
         "의존성 오류 (1h)", "최근 1시간 오류가 있는 의존성만 표시(건수). JetStream 재전송은 현재 대기 수. 아무것도 없으면 '✓ 오류 없음'.",
-        (6, 21, 3, 4), [tgt(f"({errs}) > 0 or on () label_replace(vector(0), \"dep\", \"오류 없음\", \"\", \"\")", "{{dep}}", instant=True)],
+        (6, 22, 3, 3), [tgt(f"({errs}) > 0 or on () label_replace(vector(0), \"dep\", \"오류 없음\", \"\", \"\")", "{{dep}}", instant=True)],
         "none", th(OK_BG, (1, "#A87F00"), (10, "#B3212F")), 0, color_mode="background_solid", text_mode="value_and_name",
         value_size=14, title_size=10, orientation="vertical",
         mappings=[{"type": "value", "options": {"0": {"text": "✓", "color": OK_BG, "index": 0}}}]))
@@ -702,7 +702,7 @@ def service_health():
     ok_row = f'label_replace(vector(0), "service", "이상 없음", "", "") unless on () count({anomal}) > 0'
     pods = stat(
         "Pod 이상", "이상 Pod만 타일로 표시: ✗ = not ready, 숫자 = 최근 1시간 재시작 수(1 노랑, 3 빨강). 없으면 '✓ 이상 없음'. 타일을 누르면 해당 노드·서비스 상세로 이동.",
-        (9, 21, 3, 4), [tgt(f'{with_node} or {ok_row}', "{{service}} {{node}}", instant=True)], "none",
+        (9, 22, 3, 3), [tgt(f'{with_node} or {ok_row}', "{{service}} {{node}}", instant=True)], "none",
         th(OK_BG, (1, "#A87F00"), (3, "#B3212F")), 0, color_mode="background_solid", text_mode="value_and_name",
         value_size=12, title_size=9, orientation="auto",
         mappings=[{"type": "value", "options": {"-1": {"text": "✗", "color": "#B3212F", "index": 0},
@@ -723,7 +723,7 @@ def service_health():
     ]
     panels.append(stat(
         "의존성 상태", "✓ 정상, ✗ 장애, '-' 지표 없음(회색). AWS SQS는 lease를 가진 사이트 dispatcher의 최근 10분 SQS 오류 여부(사이트별 매칭)(직접 도달성 probe는 미수집). 경로 = 관측 서버에서 사이트 호스트까지 ICMP. 부하기 = 부하 발생기(solarsim).",
-        (12, 21, 12, 4), [tgt(f"({e}) or vector(-1)", n, instant=True) for n, e in strip], "none", th("text"), color_mode="background_solid",
+        (12, 22, 12, 3), [tgt(f"({e}) or vector(-1)", n, instant=True) for n, e in strip], "none", th("text"), color_mode="background_solid",
         text_mode="value_and_name", value_size=13, title_size=10, orientation="vertical", mappings=copy.deepcopy(STATUS_MAP[:2]) + [{"type": "value", "options": {"-1": {"text": "-", "color": "#808080", "index": 6}}},
             {"type": "special", "options": {"match": "null", "result": {"text": "-", "color": "#808080", "index": 5}}}],
         no_value="-", overrides=[]))
@@ -848,12 +848,23 @@ def infra_optimal():
             mappings=up_down, no_value="-"))
     links = [("AC 전원", f'min(node_power_supply_online{{power_supply="ADP1",{both}}})'),
              ("R1", f'min(jammy_router_probe_success{{router="jammy-r1"}})'), ("R2", f'min(jammy_router_probe_success{{router="jammy-r2"}})'),
-             ("bond0 (probe 대기)", f'min(node_bonding_active{{{both}}} == bool node_bonding_slaves{{{both}}})'),
              ("관측→호스트", 'min(probe_success{job="blackbox_path"})')]
     panels.append(stat(
-        "전원 · 라우터 · 링크", "✗ = 하나라도 비정상. AC 전원(노트북 어댑터 이탈 시 배터리 소진 후 종료), 라우터 R1·R2(probe는 jammy-a1에서만), bond0 슬레이브가 모두 활성인지"
-        "(주 링크 전환 감지는 bond-probe 지표 대기), 관측 서버에서 호스트까지 ICMP. wg2 상태는 인터페이스 지표가 항상 down으로 보여 쓰지 않는다.",
-        (18, 3, 6, 4), [tgt(q, name, instant=True) for name, q in links], "none", th(grey), 0, color_mode="background_solid",
+        "전원 · 라우터 · 링크", "✗ = 하나라도 비정상. AC 전원(노트북 어댑터 이탈 시 배터리 소진 후 종료), 라우터 R1·R2(probe는 jammy-a1에서만)"
+        ", 관측 서버에서 호스트까지 ICMP. wg2 상태는 인터페이스 지표가 항상 down으로 보여 쓰지 않는다.",
+        (18, 3, 3, 4), [tgt(q, name, instant=True) for name, q in links], "none", th(grey), 0, color_mode="background_solid",
+        text_mode="value_and_name", value_size=12, title_size=12, orientation="horizontal", mappings=up_down, no_value="-"))
+
+    bonds = []
+    for h in ("main", "a1", "a2"):
+        sel_ = f'{{job="node",site="jammy-{h}",{S}}}'
+        act, tot = f"node_bonding_active{sel_}", f"node_bonding_slaves{sel_}"
+        # The series name carries "active/slaves"; the value is 1 only when every slave is active.
+        bonds.append(tgt(f'(count_values("r", sum({act})) * on () group_left (n) count_values("n", sum({tot}))) * 0 '
+                         f'+ on () group_left () sum({act} == bool {tot})', f"{h} {{{{r}}}}/{{{{n}}}}", instant=True))
+    panels.append(stat(
+        "bond0", "Site A 호스트별 활성 슬레이브 / 전체 (node_bonding_active ÷ node_bonding_slaves, PR #30 규칙과 같은 지표). 하나라도 빠지면 빨강: 남은 링크가 단일 장애점이다.",
+        (21, 3, 3, 4), bonds, "none", th(grey), 0, color_mode="background_solid",
         text_mode="value_and_name", value_size=12, title_size=12, orientation="horizontal", mappings=up_down, no_value="-"))
 
     def trend(title, desc, pos, targets, unit, warn=None, table_legend=False):
@@ -937,7 +948,7 @@ def infra_optimal():
              ("API 오류(1h)", 'round(sum(increase(api_s3_error_counter{job="garage"}[1h]))) or vector(0)', "none", th("text", (1, "yellow")), 0),
              ("PVC 최대", f'max(kubelet_volume_stats_used_bytes{{{S}}} / kubelet_volume_stats_capacity_bytes{{{S}}})', "percentunit", fill_th, 0)]
     panels += [
-        trend("네트워크 (위 수신 · 아래 송신)", "물리 NIC 처리량, 수신·송신 각 상위 3개 호스트. 오류·drop은 아래 칩, bond는 위 링크 타일, 경로 RTT는 DR·HA.", (0, 13, 6, 5),
+        trend("네트워크 (위 수신 · 아래 송신)", "물리 NIC 처리량, 수신·송신 각 상위 3개 호스트. 오류·drop은 아래 칩, bond는 위 bond0 타일, 경로 RTT는 DR·HA.", (0, 13, 6, 5),
               [tgt(short(rx("receive")), "{{h}} 수신"), tgt(f'-({short(rx("transmit"))})', "{{h}} 송신")], "Bps"),
         grid("JetStream 스트림", "스트림별 크기, 한도 대비 채움, 지금 속도(1시간)로 한도에 닿기까지. 한도에 닿으면 오래된 원본이 삭제된다(DiscardOld). 한도 없는 스트림은 '-'.",
              (6, 13, 7, 5), [tgt(zone(f'max by (site, stream_name) ({sb})')), tgt(js_fill), tgt(js_eta)], "s", {"A": "크기", "B": "채움", "C": "가득 참"},
