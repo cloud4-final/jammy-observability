@@ -9,7 +9,6 @@ services:
       - -storageDataPath=/storage
       - -retentionPeriod=90d
       - -httpListenAddr=0.0.0.0:8428
-      - -selfScrapeInterval=15s
       - -dedup.minScrapeInterval=30s
     volumes:
       - ${OBS_ROOT:-/opt/jammy-obs}/data/victoriametrics:/storage

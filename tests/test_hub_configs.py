@@ -8,7 +8,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 HUB_DIR = REPO_ROOT / "hub"
 COMPOSE_PATH = HUB_DIR / "compose.yaml"
 VMAGENT_YML = HUB_DIR / "vmagent" / "scrape.yml"
-SITES_YML = HUB_DIR / "prometheus" / "targets" / "sites.yml"
+PATHS_YML = HUB_DIR / "prometheus" / "targets" / "paths.yml"
 ALERTMANAGER_YML = HUB_DIR / "alertmanager" / "alertmanager.yml"
 DATASOURCES_YAML = (
     HUB_DIR / "grafana" / "provisioning" / "datasources" / "datasources.yaml"
@@ -36,30 +36,29 @@ def test_blackbox_jobs_use_file_sd_with_vantage():
     scrape_configs = {
         job["job_name"]: job for job in scrape_cfg.get("scrape_configs", [])
     }
-    assert "blackbox_icmp" in scrape_configs, (
-        "blackbox_icmp job missing in vmagent scrape config"
+    # One ICMP job probes every host; the old A-only blackbox_icmp job is gone.
+    assert "blackbox_path" in scrape_configs, (
+        "blackbox_path job missing in vmagent scrape config"
+    )
+    assert "blackbox_icmp" not in scrape_configs, (
+        "blackbox_icmp should be absent: blackbox_path probes the same hosts"
     )
     assert "blackbox_ssh" not in scrape_configs, (
         "blackbox_ssh should be absent from vmagent scrape config"
     )
 
-    job = scrape_configs["blackbox_icmp"]
+    job = scrape_configs["blackbox_path"]
     file_sds = job.get("file_sd_configs", [])
     files = [f for sd in file_sds for f in sd.get("files", [])]
-    assert any("targets/sites.yml" in f for f in files), (
-        "blackbox_icmp does not reference targets/sites.yml in file_sd_configs"
+    assert any("targets/paths.yml" in f for f in files), (
+        "blackbox_path does not reference targets/paths.yml in file_sd_configs"
     )
     relabel = job.get("relabel_configs", [])
     vantage_set = any(
         r.get("target_label") == "vantage" and r.get("replacement") == "jammy-obs"
         for r in relabel
     )
-    assert vantage_set, "blackbox_icmp relabel_configs does not set vantage=jammy-obs"
-    target_site_set = any(
-        r.get("target_label") == "target_site"
-        for r in relabel
-    )
-    assert target_site_set, "blackbox_icmp relabel_configs does not set target_site"
+    assert vantage_set, "blackbox_path relabel_configs does not set vantage=jammy-obs"
 
 
 def test_vmagent_internal_targets_no_localhost():
@@ -83,26 +82,28 @@ def test_readme_requirements():
 
 
 
-def test_sites_targets_exact():
-    assert SITES_YML.exists()
-    with open(SITES_YML, "r", encoding="utf-8") as f:
-        sites_cfg = yaml.safe_load(f)
-    assert isinstance(sites_cfg, list)
+def test_path_probe_targets_cover_every_host():
+    assert PATHS_YML.exists()
+    with open(PATHS_YML, "r", encoding="utf-8") as f:
+        paths_cfg = yaml.safe_load(f)
+    assert isinstance(paths_cfg, list)
 
     sites_found = set()
     targets_found = set()
-    for entry in sites_cfg:
+    for entry in paths_cfg:
         labels = entry.get("labels", {})
         if "site" in labels:
             sites_found.add(labels["site"])
         for t in entry.get("targets", []):
             targets_found.add(t)
 
-    assert sites_found == {"jammy-a1", "jammy-a2", "jammy-main"}, (
+    # SiteProbeDown reads these probes, so the B hosts must be here as well as the A hosts.
+    assert sites_found == {"jammy-main", "jammy-a1", "jammy-a2", "jammy-b1", "jammy-b2"}, (
         f"Sites mismatch: {sites_found}"
     )
-    # Tailscale IPs of jammy-a1, jammy-a2, jammy-main (same targets as live).
-    assert targets_found == {"100.79.12.79", "100.111.251.123", "100.105.186.89"}
+    assert targets_found == {
+        "100.105.186.89", "100.79.12.79", "100.111.251.123", "100.75.178.67", "100.66.19.28",
+    }
 
 
 def test_alertmanager_slack_uses_file():

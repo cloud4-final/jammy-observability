@@ -1,6 +1,7 @@
 # Hub vmagent (VictoriaMetrics v1.157.0) scrape config. Prometheus server removed 2026-11-26 (P4).
 # Targets: hub-local services (127.0.0.1), host node_exporter via file_sd (targets/nodes.yml: main/a1/a2 zone A, b1/b2 zone B),
-# blackbox ICMP probes. Site -> hub push and k3s live federation are blocked by Tailscale ACL (only obs->site :9100 is open).
+# blackbox ICMP path probes (targets/paths.yml). Site vmagents remote-write their k3s metrics to the hub VictoriaMetrics;
+# the hub scrapes the hosts' node_exporter over Tailscale (obs -> host :9100).
 global:
   scrape_interval: 15s
 
@@ -29,6 +30,8 @@ scrape_configs:
           layer: central-obs
 
   - job_name: grafana
+    # No dashboard or alert reads Grafana self-metrics (~8.7k series); 60s keeps them for ad-hoc checks.
+    scrape_interval: 60s
     static_configs:
       - targets:
           - 127.0.0.1:3000
@@ -46,25 +49,10 @@ scrape_configs:
     file_sd_configs:
       - files:
           - targets/nodes.yml
-
-  - job_name: blackbox_icmp
-    metrics_path: /probe
-    params:
-      module: [icmp]
-    file_sd_configs:
-      - files:
-          - targets/sites.yml
-    relabel_configs:
-      - source_labels: [__address__]
-        target_label: __param_target
-      - source_labels: [__param_target]
-        target_label: instance
-      - source_labels: [__param_target]
-        target_label: target_site
-      - target_label: __address__
-        replacement: 127.0.0.1:9115
-      - target_label: vantage
-        replacement: jammy-obs
+    metric_relabel_configs:
+      # Keep node_systemd_unit_state only for the units the hosts exist to run.
+      - action: drop
+        if: '{__name__="node_systemd_unit_state", name!~"(containerd|docker|tailscaled|wg-quick@.+|libvirtd|qemu-kvm|jammy-.+|prometheus-node-exporter|chrony|systemd-timesyncd|ssh)\\.service"}'
 
   - job_name: vmagent
     static_configs:
@@ -90,7 +78,8 @@ scrape_configs:
           site: jammy-obs
           layer: central-obs
 
-  # P6: obs -> every Tailscale host ICMP path probe (labels: site, zone, hostname, path)
+  # P6: obs -> every Tailscale host ICMP path probe (labels: site, zone, hostname, path).
+  # SiteProbeDown and PathProbeDown both read this job (the old blackbox_icmp job probed only the A hosts).
   - job_name: blackbox_path
     metrics_path: /probe
     params:
@@ -103,6 +92,9 @@ scrape_configs:
         target_label: __param_target
       - source_labels: [__param_target]
         target_label: instance
+      # C-OBS-001: blackbox targets carry target_site (the probed host's site).
+      - source_labels: [site]
+        target_label: target_site
       - target_label: __address__
         replacement: 127.0.0.1:9115
       - target_label: vantage

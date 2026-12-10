@@ -79,31 +79,16 @@ groups:
           summary: "Failed to parse TLS certificate {{ $labels.cert }} on {{ $labels.node }}"
           description: "Certificate expiry exporter could not parse {{ $labels.path }} on {{ $labels.node }}."
 
-  - name: instruction_compliance_db
+  # The old Postgres-query rules (jammy_instructions_status_count, jammy_compliance_verdict_count) are removed:
+  # postgres-exporter custom queries are disabled, so those metrics never exist. Expired and
+  # partially_dispatched instructions have no app-metric equivalent.
+  - name: instruction_compliance
     rules:
-      - alert: InstructionExpiredIncreasing
-        expr: increase(jammy_instructions_status_count{status="expired"}[15m]) > 0
-        for: 5m
-        labels:
-          severity: warning
-        annotations:
-          summary: "Expired instructions increasing (site: {{ $labels.site }})"
-          description: "Count of instructions in expired state increased over the last 15 minutes."
-
-      - alert: InstructionPartiallyDispatchedIncreasing
-        expr: increase(jammy_instructions_status_count{status="partially_dispatched"}[15m]) > 0
-        for: 5m
-        labels:
-          severity: warning
-        annotations:
-          summary: "Partially dispatched instructions increasing (site: {{ $labels.site }})"
-          description: "Count of instructions in partially_dispatched state increased over the last 15 minutes."
-
       - alert: ComplianceNotMet
-        expr: increase(jammy_compliance_verdict_count{verdict="not_met"}[15m]) > 0
+        expr: sum by (site) (increase(jammy_dispatcher_compliance_total{result="not_met"}[15m])) > 0
         for: 5m
         labels:
           severity: warning
         annotations:
           summary: "Instruction compliance not_met detected (site: {{ $labels.site }})"
-          description: "Compliance verdict not_met increased over the last 15 minutes."
+          description: "The dispatcher recorded a not_met compliance verdict in the last 15 minutes."

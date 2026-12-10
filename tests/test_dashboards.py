@@ -73,5 +73,5 @@ def test_dashboard_json_has_no_private_ip_literals():
 def test_vmagent_blackbox_job_sets_target_site():
     scrape_file = REPO_ROOT / "hub" / "vmagent" / "scrape.yml"
     scrape_config = yaml.safe_load(scrape_file.read_text(encoding="utf-8"))
-    blackbox = next(job for job in scrape_config["scrape_configs"] if job["job_name"] == "blackbox_icmp")
+    blackbox = next(job for job in scrape_config["scrape_configs"] if job["job_name"] == "blackbox_path")
     assert any(rule.get("target_label") == "target_site" for rule in blackbox.get("relabel_configs", []))
