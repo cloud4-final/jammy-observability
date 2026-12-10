@@ -48,8 +48,8 @@
           "expr": "label_replace(label_replace(max by (site) (jammy_dispatcher_lease_active == 1), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\")",
           "legendFormat": "{{s}}",
           "refId": "A",
-          "range": false,
-          "instant": true
+          "range": true,
+          "instant": false
         }
       ],
       "fieldConfig": {
@@ -62,7 +62,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "text",
+                "color": "#2F5D9E",
                 "value": null
               }
             ]
@@ -79,8 +79,8 @@
           "fields": "",
           "values": false
         },
-        "colorMode": "value",
-        "graphMode": "none",
+        "colorMode": "background_solid",
+        "graphMode": "area",
         "textMode": "name",
         "justifyMode": "center",
         "orientation": "auto",
@@ -116,8 +116,8 @@
           "expr": "count((label_replace(min(kube_deployment_status_replicas_ready{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-instruction-api\"} > bool 0), \"c\", \"1\", \"\", \"\") or label_replace(min(kube_deployment_status_replicas_ready{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-operator-dashboard\"} > bool 0), \"c\", \"2\", \"\", \"\") or label_replace(min(pg_up{job=\"postgres\",site=\"jammy-b\"}), \"c\", \"3\", \"\", \"\") or label_replace(min(up{job=\"nats\",site=\"jammy-b\",target=\"js-b1\"}), \"c\", \"4\", \"\", \"\") or label_replace(count(jetstream_stream_source_lag{site=\"jammy-b\"}) >= bool 4, \"c\", \"5\", \"\", \"\") or label_replace(min(label_replace((1 - max_over_time(sum(kube_pod_container_resource_requests{namespace=\"jammy\",site=\"jammy-a\",resource=\"cpu\"})[1d:10m]) / sum(kube_node_status_allocatable{site=\"jammy-b\",node=~\"app-b.*\",resource=\"cpu\"})), \"r\", \"cpu\", \"\", \"\") or label_replace((1 - max_over_time(sum(kube_pod_container_resource_requests{namespace=\"jammy\",site=\"jammy-a\",resource=\"memory\"})[1d:10m]) / sum(kube_node_status_allocatable{site=\"jammy-b\",node=~\"app-b.*\",resource=\"memory\"})), \"r\", \"mem\", \"\", \"\")) >= bool 0, \"c\", \"6\", \"\", \"\")) == 1) == bool 6 or vector(0)",
           "legendFormat": "Standby(B) 인계 준비",
           "refId": "A",
-          "range": false,
-          "instant": true
+          "range": true,
+          "instant": false
         }
       ],
       "fieldConfig": {
@@ -130,11 +130,11 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "red",
+                "color": "#B3212F",
                 "value": null
               },
               {
-                "color": "green",
+                "color": "#37743B",
                 "value": 1
               }
             ]
@@ -145,12 +145,12 @@
               "options": {
                 "1": {
                   "text": "✓ 준비",
-                  "color": "green",
+                  "color": "#37743B",
                   "index": 0
                 },
                 "0": {
                   "text": "✗ 미준비",
-                  "color": "red",
+                  "color": "#B3212F",
                   "index": 1
                 }
               }
@@ -168,15 +168,15 @@
           "fields": "",
           "values": false
         },
-        "colorMode": "value",
-        "graphMode": "none",
+        "colorMode": "background_solid",
+        "graphMode": "area",
         "textMode": "value",
         "justifyMode": "center",
         "orientation": "auto",
         "wideLayout": true,
         "showPercentChange": false,
         "text": {
-          "valueSize": 26,
+          "valueSize": 30,
           "titleSize": 12
         }
       }
@@ -205,8 +205,8 @@
           "expr": "max(pg_replication_last_replay_seconds{job=\"postgres\",site=\"jammy-b\"})",
           "legendFormat": "RPO · PG (A→B)",
           "refId": "A",
-          "range": false,
-          "instant": true
+          "range": true,
+          "instant": false
         }
       ],
       "fieldConfig": {
@@ -219,15 +219,15 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
+                "color": "#37743B",
                 "value": null
               },
               {
-                "color": "yellow",
+                "color": "#A87F00",
                 "value": 10
               },
               {
-                "color": "red",
+                "color": "#B3212F",
                 "value": 60
               }
             ]
@@ -245,15 +245,15 @@
           "fields": "",
           "values": false
         },
-        "colorMode": "value",
-        "graphMode": "none",
+        "colorMode": "background_solid",
+        "graphMode": "area",
         "textMode": "value",
         "justifyMode": "center",
         "orientation": "auto",
         "wideLayout": true,
         "showPercentChange": false,
         "text": {
-          "valueSize": 26,
+          "valueSize": 30,
           "titleSize": 12
         }
       }
@@ -282,8 +282,8 @@
           "expr": "max(jetstream_stream_source_lag{job=\"nats\",site=\"jammy-b\"})",
           "legendFormat": "RPO · JetStream (A→B)",
           "refId": "A",
-          "range": false,
-          "instant": true
+          "range": true,
+          "instant": false
         }
       ],
       "fieldConfig": {
@@ -296,15 +296,15 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
+                "color": "#37743B",
                 "value": null
               },
               {
-                "color": "yellow",
+                "color": "#A87F00",
                 "value": 100
               },
               {
-                "color": "red",
+                "color": "#B3212F",
                 "value": 1000
               }
             ]
@@ -322,15 +322,15 @@
           "fields": "",
           "values": false
         },
-        "colorMode": "value",
-        "graphMode": "none",
+        "colorMode": "background_solid",
+        "graphMode": "area",
         "textMode": "value",
         "justifyMode": "center",
         "orientation": "auto",
         "wideLayout": true,
         "showPercentChange": false,
         "text": {
-          "valueSize": 26,
+          "valueSize": 30,
           "titleSize": 12
         }
       }
@@ -359,8 +359,8 @@
           "expr": "time() - max(jammy_pgbackrest_last_success_timestamp_seconds{job=\"node_datavm\",type=\"all\"}) and on () (time() - max(timestamp(jammy_pgbackrest_last_success_timestamp_seconds{job=\"node_datavm\",type=\"all\"})) < 600)",
           "legendFormat": "백업 경과 (A)",
           "refId": "A",
-          "range": false,
-          "instant": true
+          "range": true,
+          "instant": false
         }
       ],
       "fieldConfig": {
@@ -373,15 +373,15 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
+                "color": "#37743B",
                 "value": null
               },
               {
-                "color": "yellow",
+                "color": "#A87F00",
                 "value": 93600
               },
               {
-                "color": "red",
+                "color": "#B3212F",
                 "value": 180000
               }
             ]
@@ -399,15 +399,15 @@
           "fields": "",
           "values": false
         },
-        "colorMode": "value",
-        "graphMode": "none",
+        "colorMode": "background_solid",
+        "graphMode": "area",
         "textMode": "value",
         "justifyMode": "center",
         "orientation": "auto",
         "wideLayout": true,
         "showPercentChange": false,
         "text": {
-          "valueSize": 26,
+          "valueSize": 30,
           "titleSize": 12
         }
       }
@@ -436,8 +436,8 @@
           "expr": "max(pg_stat_archiver_last_archive_age{job=\"postgres\"} and on (db_node) pg_replication_is_replica{job=\"postgres\"} == 0) and on () (time() - max(timestamp(pg_stat_archiver_last_archive_age{job=\"postgres\"})) < 300)",
           "legendFormat": "WAL 아카이브 경과 (A)",
           "refId": "A",
-          "range": false,
-          "instant": true
+          "range": true,
+          "instant": false
         }
       ],
       "fieldConfig": {
@@ -450,15 +450,15 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
+                "color": "#37743B",
                 "value": null
               },
               {
-                "color": "yellow",
+                "color": "#A87F00",
                 "value": 600
               },
               {
-                "color": "red",
+                "color": "#B3212F",
                 "value": 3600
               }
             ]
@@ -476,15 +476,15 @@
           "fields": "",
           "values": false
         },
-        "colorMode": "value",
-        "graphMode": "none",
+        "colorMode": "background_solid",
+        "graphMode": "area",
         "textMode": "value",
         "justifyMode": "center",
         "orientation": "auto",
         "wideLayout": true,
         "showPercentChange": false,
         "text": {
-          "valueSize": 26,
+          "valueSize": 30,
           "titleSize": 12
         }
       }
@@ -523,7 +523,7 @@
             "uid": "prometheus"
           },
           "expr": "max by (s) (label_replace(label_replace(max by (site) (kube_deployment_status_replicas_ready{namespace=\"jammy\",deployment=~\"jammy-platform-operator-dashboard\"} > bool 0 and on (site, deployment) kube_deployment_spec_replicas{namespace=\"jammy\",deployment=~\"jammy-platform-operator-dashboard\"} > 0) or (max by (site) (kube_deployment_spec_replicas{namespace=\"jammy\",deployment=~\"jammy-platform-operator-dashboard\"} == 0) * 0 - 1 unless on () (max(jammy_dispatcher_lease_active{site=\"jammy-b\"} == 1) or max(kube_deployment_spec_replicas{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-dispatcher\"} > 0))) or (max by (site) (kube_deployment_spec_replicas{namespace=\"jammy\",deployment=~\"jammy-platform-operator-dashboard\"} == 0) * 0 and on () (max(jammy_dispatcher_lease_active{site=\"jammy-b\"} == 1) or max(kube_deployment_spec_replicas{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-dispatcher\"} > 0))), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"))",
-          "legendFormat": "operator-dashboard",
+          "legendFormat": "op-dashboard",
           "refId": "B",
           "range": false,
           "instant": true,
@@ -999,7 +999,7 @@
           "options": {
             "renameByName": {
               "Value #A": "instruction-api",
-              "Value #B": "operator-dashboard",
+              "Value #B": "op-dashboard",
               "Value #C": "dispatcher",
               "Value #D": "ingest",
               "Value #E": "processor",
@@ -2412,83 +2412,7 @@
             }
           }
         },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byRegexp",
-              "options": "/jammy-main/"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#1F60C4"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byRegexp",
-              "options": "/jammy-a1/"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#3274D9"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byRegexp",
-              "options": "/jammy-a2/"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#8AB8FF"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byRegexp",
-              "options": "/jammy-b1/"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#A352CC"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byRegexp",
-              "options": "/jammy-b2/"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#CA95E5"
-                }
-              }
-            ]
-          }
-        ]
+        "overrides": []
       },
       "options": {
         "legend": {
