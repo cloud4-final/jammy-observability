@@ -37,7 +37,7 @@
       "gridPos": {
         "x": 0,
         "y": 0,
-        "w": 6,
+        "w": 4,
         "h": 7
       },
       "targets": [
@@ -46,7 +46,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sort_desc((label_replace(label_replace(label_replace(label_replace(max by (site) ((max by (site) (last_over_time(up{job=\"node\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\",site!=\"jammy-obs\"}[1d])) unless max by (site) (up{job=\"node\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\",site!=\"jammy-obs\"} == 1)) * 0 + 2), \"host\", \"$1\", \"site\", \"(.*)\") or label_replace(max by (node, site) ((max by (node, site) (last_over_time(up{job=\"node_datavm\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"}[1d])) unless max by (node, site) (up{job=\"node_datavm\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"} == 1)) * 0 + 2), \"host\", \"$1\", \"node\", \"(.*)\"), \"h\", \"A · $1\", \"host\", \"(.*)\"), \"h\", \"B · $1\", \"host\", \"(.*-b[12])\"), \"h\", \"B · $1\", \"host\", \"(jammy-b[12])\")) or on (h) label_replace(label_replace(max by (node) (kube_node_status_condition{condition=\"Ready\",status=\"true\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"} == 0) * 0 + 2, \"h\", \"A · $1\", \"node\", \"(.*)\"), \"h\", \"B · $1\", \"node\", \"(.*-b[12])\") or on (h) (label_replace((max by (site) (last_over_time(up{job=\"node\",site=\"jammy-obs\"}[1d])) unless max by (site) (up{job=\"node\",site=\"jammy-obs\"} == 1)) * 0 + 2, \"h\", \"관측 · obs\", \"\", \"\") and on () count(count by (site) (up{site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\",site=~\"jammy-a|jammy-b\"})) == 2) or on (h) (label_replace(label_replace(label_replace(label_replace(avg by (site) (1 - rate(node_cpu_seconds_total{job=\"node\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\",mode=\"idle\"}[$__rate_interval])), \"host\", \"$1\", \"site\", \"(.*)\") or label_replace(avg by (node, site) (1 - rate(node_cpu_seconds_total{job=\"node_datavm\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\",mode=\"idle\"}[$__rate_interval])), \"host\", \"$1\", \"node\", \"(.*)\"), \"h\", \"A · $1\", \"host\", \"(.*)\"), \"h\", \"B · $1\", \"host\", \"(.*-b[12])\"), \"h\", \"B · $1\", \"host\", \"(jammy-b[12])\") or (label_replace(avg by (site) (1 - rate(node_cpu_seconds_total{job=\"node\",site=\"jammy-obs\",mode=\"idle\"}[$__rate_interval])), \"h\", \"관측 · obs\", \"\", \"\") and on () count(count by (site) (up{site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\",site=~\"jammy-a|jammy-b\"})) == 2)) or on (h) label_replace(label_replace(sum by (node) (rate(container_cpu_usage_seconds_total{id=\"/\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"}[$__rate_interval])) / sum by (node) (kube_node_status_allocatable{resource=\"cpu\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"}), \"h\", \"A · $1\", \"node\", \"(.*)\"), \"h\", \"B · $1\", \"node\", \"(.*-b[12])\"))",
+          "expr": "sort_desc(label_replace((label_replace(label_replace(label_replace(label_replace(max by (site) ((max by (site) (last_over_time(up{job=\"node\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\",site!=\"jammy-obs\"}[1d])) unless max by (site) (up{job=\"node\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\",site!=\"jammy-obs\"} == 1)) * 0 + 2), \"host\", \"$1\", \"site\", \"(.*)\") or label_replace(max by (node, site) ((max by (node, site) (last_over_time(up{job=\"node_datavm\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"}[1d])) unless max by (node, site) (up{job=\"node_datavm\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"} == 1)) * 0 + 2), \"host\", \"$1\", \"node\", \"(.*)\"), \"h\", \"A · $1\", \"host\", \"(.*)\"), \"h\", \"B · $1\", \"host\", \"(.*-b[12])\"), \"h\", \"B · $1\", \"host\", \"(jammy-b[12])\")) or on (h) label_replace(label_replace(max by (node) (kube_node_status_condition{condition=\"Ready\",status=\"true\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"} == 0) * 0 + 2, \"h\", \"A · $1\", \"node\", \"(.*)\"), \"h\", \"B · $1\", \"node\", \"(.*-b[12])\") or on (h) (label_replace((max by (site) (last_over_time(up{job=\"node\",site=\"jammy-obs\"}[1d])) unless max by (site) (up{job=\"node\",site=\"jammy-obs\"} == 1)) * 0 + 2, \"h\", \"관측 · obs\", \"\", \"\") and on () count(count by (site) (up{site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\",site=~\"jammy-a|jammy-b\"})) == 2) or on (h) (label_replace(label_replace(label_replace(label_replace(avg by (site) (1 - rate(node_cpu_seconds_total{job=\"node\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\",mode=\"idle\"}[$__rate_interval])), \"host\", \"$1\", \"site\", \"(.*)\") or label_replace(avg by (node, site) (1 - rate(node_cpu_seconds_total{job=\"node_datavm\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\",mode=\"idle\"}[$__rate_interval])), \"host\", \"$1\", \"node\", \"(.*)\"), \"h\", \"A · $1\", \"host\", \"(.*)\"), \"h\", \"B · $1\", \"host\", \"(.*-b[12])\"), \"h\", \"B · $1\", \"host\", \"(jammy-b[12])\") or (label_replace(avg by (site) (1 - rate(node_cpu_seconds_total{job=\"node\",site=\"jammy-obs\",mode=\"idle\"}[$__rate_interval])), \"h\", \"관측 · obs\", \"\", \"\") and on () count(count by (site) (up{site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\",site=~\"jammy-a|jammy-b\"})) == 2)) or on (h) label_replace(label_replace(sum by (node) (rate(container_cpu_usage_seconds_total{id=\"/\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"}[$__rate_interval])) / sum by (node) (kube_node_status_allocatable{resource=\"cpu\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"}), \"h\", \"A · $1\", \"node\", \"(.*)\"), \"h\", \"B · $1\", \"node\", \"(.*-b[12])\"), \"h\", \"${1}·${2}\", \"h\", \"([AB]) · (.*)\"))",
           "legendFormat": "{{h}}",
           "refId": "A",
           "range": false,
@@ -112,8 +112,8 @@
         "minVizWidth": 8,
         "maxVizHeight": 26,
         "text": {
-          "titleSize": 12,
-          "valueSize": 13
+          "titleSize": 11,
+          "valueSize": 11
         }
       }
     },
@@ -127,9 +127,9 @@
         "uid": "prometheus"
       },
       "gridPos": {
-        "x": 6,
+        "x": 4,
         "y": 0,
-        "w": 6,
+        "w": 4,
         "h": 7
       },
       "targets": [
@@ -138,7 +138,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sort_desc((label_replace(label_replace(label_replace(label_replace(max by (site) ((max by (site) (last_over_time(up{job=\"node\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\",site!=\"jammy-obs\"}[1d])) unless max by (site) (up{job=\"node\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\",site!=\"jammy-obs\"} == 1)) * 0 + 2), \"host\", \"$1\", \"site\", \"(.*)\") or label_replace(max by (node, site) ((max by (node, site) (last_over_time(up{job=\"node_datavm\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"}[1d])) unless max by (node, site) (up{job=\"node_datavm\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"} == 1)) * 0 + 2), \"host\", \"$1\", \"node\", \"(.*)\"), \"h\", \"A · $1\", \"host\", \"(.*)\"), \"h\", \"B · $1\", \"host\", \"(.*-b[12])\"), \"h\", \"B · $1\", \"host\", \"(jammy-b[12])\")) or on (h) label_replace(label_replace(max by (node) (kube_node_status_condition{condition=\"Ready\",status=\"true\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"} == 0) * 0 + 2, \"h\", \"A · $1\", \"node\", \"(.*)\"), \"h\", \"B · $1\", \"node\", \"(.*-b[12])\") or on (h) (label_replace((max by (site) (last_over_time(up{job=\"node\",site=\"jammy-obs\"}[1d])) unless max by (site) (up{job=\"node\",site=\"jammy-obs\"} == 1)) * 0 + 2, \"h\", \"관측 · obs\", \"\", \"\") and on () count(count by (site) (up{site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\",site=~\"jammy-a|jammy-b\"})) == 2) or on (h) (label_replace(label_replace(label_replace(label_replace(max by (site) (1 - node_memory_MemAvailable_bytes{job=\"node\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"} / node_memory_MemTotal_bytes{job=\"node\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"}), \"host\", \"$1\", \"site\", \"(.*)\") or label_replace(max by (node, site) (1 - node_memory_MemAvailable_bytes{job=\"node_datavm\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"} / node_memory_MemTotal_bytes{job=\"node_datavm\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"}), \"host\", \"$1\", \"node\", \"(.*)\"), \"h\", \"A · $1\", \"host\", \"(.*)\"), \"h\", \"B · $1\", \"host\", \"(.*-b[12])\"), \"h\", \"B · $1\", \"host\", \"(jammy-b[12])\") or (label_replace(max by (site) (1 - node_memory_MemAvailable_bytes{job=\"node\",site=\"jammy-obs\"} / node_memory_MemTotal_bytes{job=\"node\",site=\"jammy-obs\"}), \"h\", \"관측 · obs\", \"\", \"\") and on () count(count by (site) (up{site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\",site=~\"jammy-a|jammy-b\"})) == 2)) or on (h) label_replace(label_replace(sum by (node) (container_memory_working_set_bytes{id=\"/\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"}) / sum by (node) (kube_node_status_allocatable{resource=\"memory\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"}), \"h\", \"A · $1\", \"node\", \"(.*)\"), \"h\", \"B · $1\", \"node\", \"(.*-b[12])\"))",
+          "expr": "sort_desc(label_replace((label_replace(label_replace(label_replace(label_replace(max by (site) ((max by (site) (last_over_time(up{job=\"node\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\",site!=\"jammy-obs\"}[1d])) unless max by (site) (up{job=\"node\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\",site!=\"jammy-obs\"} == 1)) * 0 + 2), \"host\", \"$1\", \"site\", \"(.*)\") or label_replace(max by (node, site) ((max by (node, site) (last_over_time(up{job=\"node_datavm\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"}[1d])) unless max by (node, site) (up{job=\"node_datavm\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"} == 1)) * 0 + 2), \"host\", \"$1\", \"node\", \"(.*)\"), \"h\", \"A · $1\", \"host\", \"(.*)\"), \"h\", \"B · $1\", \"host\", \"(.*-b[12])\"), \"h\", \"B · $1\", \"host\", \"(jammy-b[12])\")) or on (h) label_replace(label_replace(max by (node) (kube_node_status_condition{condition=\"Ready\",status=\"true\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"} == 0) * 0 + 2, \"h\", \"A · $1\", \"node\", \"(.*)\"), \"h\", \"B · $1\", \"node\", \"(.*-b[12])\") or on (h) (label_replace((max by (site) (last_over_time(up{job=\"node\",site=\"jammy-obs\"}[1d])) unless max by (site) (up{job=\"node\",site=\"jammy-obs\"} == 1)) * 0 + 2, \"h\", \"관측 · obs\", \"\", \"\") and on () count(count by (site) (up{site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\",site=~\"jammy-a|jammy-b\"})) == 2) or on (h) (label_replace(label_replace(label_replace(label_replace(max by (site) (1 - node_memory_MemAvailable_bytes{job=\"node\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"} / node_memory_MemTotal_bytes{job=\"node\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"}), \"host\", \"$1\", \"site\", \"(.*)\") or label_replace(max by (node, site) (1 - node_memory_MemAvailable_bytes{job=\"node_datavm\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"} / node_memory_MemTotal_bytes{job=\"node_datavm\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"}), \"host\", \"$1\", \"node\", \"(.*)\"), \"h\", \"A · $1\", \"host\", \"(.*)\"), \"h\", \"B · $1\", \"host\", \"(.*-b[12])\"), \"h\", \"B · $1\", \"host\", \"(jammy-b[12])\") or (label_replace(max by (site) (1 - node_memory_MemAvailable_bytes{job=\"node\",site=\"jammy-obs\"} / node_memory_MemTotal_bytes{job=\"node\",site=\"jammy-obs\"}), \"h\", \"관측 · obs\", \"\", \"\") and on () count(count by (site) (up{site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\",site=~\"jammy-a|jammy-b\"})) == 2)) or on (h) label_replace(label_replace(sum by (node) (container_memory_working_set_bytes{id=\"/\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"}) / sum by (node) (kube_node_status_allocatable{resource=\"memory\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"}), \"h\", \"A · $1\", \"node\", \"(.*)\"), \"h\", \"B · $1\", \"node\", \"(.*-b[12])\"), \"h\", \"${1}·${2}\", \"h\", \"([AB]) · (.*)\"))",
           "legendFormat": "{{h}}",
           "refId": "A",
           "range": false,
@@ -204,8 +204,8 @@
         "minVizWidth": 8,
         "maxVizHeight": 26,
         "text": {
-          "titleSize": 12,
-          "valueSize": 13
+          "titleSize": 11,
+          "valueSize": 11
         }
       }
     },
@@ -213,15 +213,15 @@
       "id": 131,
       "type": "bargauge",
       "title": "JetStream 스트림",
-      "description": "사이트·스트림별 replica exporter 최대 크기. 양수 한도가 없는 스트림까지 같은 바이트 축으로 비교한다. 빈 스트림도 표시하며 아래로 스크롤하면 나머지 행을 볼 수 있다.",
+      "description": "사이트·스트림별 replica exporter 최대 크기. 양수 한도가 없는 스트림까지 같은 바이트 축으로 비교한다. q-는 quarantine-, ctl-은 control-. 빈 스트림도 표시하며 아래로 스크롤하면 나머지 행을 볼 수 있다.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
-        "x": 7,
+        "x": 0,
         "y": 7,
-        "w": 5,
+        "w": 4,
         "h": 12
       },
       "targets": [
@@ -230,8 +230,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sort_desc(label_replace(label_replace(label_replace(label_replace(label_replace(max by (site, stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\",site=~\"jammy-a|jammy-b\"}[1d])), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"), \"s\", \"$1\", \"s\", \"Site (.)\"), \"service\", \"instr-api\", \"service\", \"instruction-api\"), \"service\", \"op-dash\", \"service\", \"operator-dashboard\"))",
-          "legendFormat": "{{s}} · {{stream_name}}",
+          "expr": "sort_desc(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(max by (site, stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\",site=~\"jammy-a|jammy-b\"}[1d])), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"), \"stream_name\", \"q-$1\", \"stream_name\", \"quarantine-(.*)\"), \"stream_name\", \"ctl-$1\", \"stream_name\", \"control-(.*)\"), \"s\", \"$1\", \"s\", \"Site (.)\"), \"service\", \"instr-api\", \"service\", \"instruction-api\"), \"service\", \"op-dash\", \"service\", \"operator-dashboard\"))",
+          "legendFormat": "{{s}}·{{stream_name}}",
           "refId": "A",
           "range": false,
           "instant": true
@@ -285,12 +285,12 @@
         "namePlacement": "left",
         "showUnfilled": true,
         "sizing": "manual",
-        "minVizHeight": 56,
+        "minVizHeight": 57,
         "minVizWidth": 8,
-        "maxVizHeight": 56,
+        "maxVizHeight": 57,
         "text": {
-          "titleSize": 12,
-          "valueSize": 13
+          "titleSize": 11,
+          "valueSize": 10
         },
         "legend": {
           "showLegend": false,
@@ -647,10 +647,10 @@
         "uid": "prometheus"
       },
       "gridPos": {
-        "x": 7,
-        "y": 19,
-        "w": 5,
-        "h": 7
+        "x": 8,
+        "y": 7,
+        "w": 4,
+        "h": 12
       },
       "targets": [
         {
@@ -658,8 +658,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_replace(label_replace(sum by (site, db_node) (pg_stat_activity_count{job=\"postgres\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"}) / max by (site, db_node) (pg_settings_max_connections{job=\"postgres\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"}), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\")",
-          "legendFormat": "{{s}} · {{db_node}} · 연결",
+          "expr": "label_replace(label_replace(label_replace(sum by (site, db_node) (pg_stat_activity_count{job=\"postgres\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"}) / max by (site, db_node) (pg_settings_max_connections{job=\"postgres\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"}), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"), \"s\", \"$1\", \"s\", \"Site (.)\")",
+          "legendFormat": "{{s}}·{{db_node}} · 연결",
           "refId": "A",
           "range": false,
           "instant": true
@@ -669,8 +669,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_replace(label_replace(sum by (site, db_node) (pg_stat_database_blks_hit{job=\"postgres\",datname=\"jammy\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"}) / (sum by (site, db_node) (pg_stat_database_blks_hit{job=\"postgres\",datname=\"jammy\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"}) + sum by (site, db_node) (pg_stat_database_blks_read{job=\"postgres\",datname=\"jammy\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"})), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\")",
-          "legendFormat": "{{s}} · {{db_node}} · 캐시 적중",
+          "expr": "label_replace(label_replace(label_replace(sum by (site, db_node) (pg_stat_database_blks_hit{job=\"postgres\",datname=\"jammy\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"}) / (sum by (site, db_node) (pg_stat_database_blks_hit{job=\"postgres\",datname=\"jammy\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"}) + sum by (site, db_node) (pg_stat_database_blks_read{job=\"postgres\",datname=\"jammy\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"})), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"), \"s\", \"$1\", \"s\", \"Site (.)\")",
+          "legendFormat": "{{s}}·{{db_node}} · 캐시 적중",
           "refId": "B",
           "range": false,
           "instant": true
@@ -749,9 +749,9 @@
         "namePlacement": "left",
         "showUnfilled": true,
         "sizing": "manual",
-        "minVizHeight": 15,
+        "minVizHeight": 57,
         "minVizWidth": 8,
-        "maxVizHeight": 15,
+        "maxVizHeight": 57,
         "text": {
           "titleSize": 11,
           "valueSize": 11
@@ -770,7 +770,7 @@
       "gridPos": {
         "x": 0,
         "y": 19,
-        "w": 7,
+        "w": 12,
         "h": 7
       },
       "targets": [
@@ -839,15 +839,15 @@
       "id": 9,
       "type": "bargauge",
       "title": "머신 디스크",
-      "description": "DOWN 먼저, 72시간 이내 가득 찰 디스크와 서비스 볼륨을 우선한다. 막대는 사용률, 이름 옆 일수는 현재 여유 ÷ 증가율. A/B monitoring vm-data는 6시간·3일 선형 회귀 중 더 큰 양의 증가율을 사용하고, 나머지는 6시간을 사용한다. 72시간과 24시간은 §16 잠정 운영 대응 창이다.",
+      "description": "DOWN 먼저, 72시간 이내 가득 찰 디스크와 서비스 볼륨을 우선한다. 막대는 사용률, 이름 옆 일수는 현재 여유 ÷ 증가율. A/B monitoring vm-data는 6시간·3일 선형 회귀 중 더 큰 양의 증가율을 사용하고, 나머지는 6시간을 사용한다. Garage는 /data 볼륨이며 물리 호스트명에서는 jammy-를 줄여 표시한다. 72시간과 24시간은 §16 잠정 운영 대응 창이다.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
-        "x": 0,
-        "y": 7,
-        "w": 7,
+        "x": 8,
+        "y": 0,
+        "w": 4,
         "h": 7
       },
       "targets": [
@@ -856,7 +856,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "WITH (\n        usage = (((label_replace(label_replace(label_replace(label_replace(max by (site) ((max by (site) (last_over_time(up{job=\"node\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\",site!=\"jammy-obs\"}[1d])) unless max by (site) (up{job=\"node\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\",site!=\"jammy-obs\"} == 1)) * 0 + 2), \"host\", \"$1\", \"site\", \"(.*)\") or label_replace(max by (node, site) ((max by (node, site) (last_over_time(up{job=\"node_datavm\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"}[1d])) unless max by (node, site) (up{job=\"node_datavm\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"} == 1)) * 0 + 2), \"host\", \"$1\", \"node\", \"(.*)\"), \"h\", \"A · $1\", \"host\", \"(.*)\"), \"h\", \"B · $1\", \"host\", \"(.*-b[12])\"), \"h\", \"B · $1\", \"host\", \"(jammy-b[12])\")) or on (h) label_replace(label_replace(max by (node) (kube_node_status_condition{condition=\"Ready\",status=\"true\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"} == 0) * 0 + 2, \"h\", \"A · $1\", \"node\", \"(.*)\"), \"h\", \"B · $1\", \"node\", \"(.*-b[12])\") or on (h) (label_replace((max by (site) (last_over_time(up{job=\"node\",site=\"jammy-obs\"}[1d])) unless max by (site) (up{job=\"node\",site=\"jammy-obs\"} == 1)) * 0 + 2, \"h\", \"관측 · obs\", \"\", \"\") and on () count(count by (site) (up{site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\",site=~\"jammy-a|jammy-b\"})) == 2)) or on (h) ((sort_desc(label_replace(label_replace(label_replace(label_replace(max by (site) (1 - node_filesystem_avail_bytes{job=\"node\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\",fstype=~\"ext4|xfs|btrfs\",mountpoint!=\"/data\"} / node_filesystem_size_bytes{job=\"node\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\",fstype=~\"ext4|xfs|btrfs\",mountpoint!=\"/data\"}), \"host\", \"$1\", \"site\", \"(.*)\") or label_replace(max by (node, site) (1 - node_filesystem_avail_bytes{job=\"node_datavm\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\",fstype=~\"ext4|xfs|btrfs\",mountpoint!=\"/data\"} / node_filesystem_size_bytes{job=\"node_datavm\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\",fstype=~\"ext4|xfs|btrfs\",mountpoint!=\"/data\"}), \"host\", \"$1\", \"node\", \"(.*)\"), \"h\", \"A · $1\", \"host\", \"(.*)\"), \"h\", \"B · $1\", \"host\", \"(.*-b[12])\"), \"h\", \"B · $1\", \"host\", \"(jammy-b[12])\") or (label_replace(max by (site) (1 - node_filesystem_avail_bytes{job=\"node\",site=\"jammy-obs\",fstype=~\"ext4|xfs|btrfs\",mountpoint!=\"/data\"} / node_filesystem_size_bytes{job=\"node\",site=\"jammy-obs\",fstype=~\"ext4|xfs|btrfs\",mountpoint!=\"/data\"}), \"h\", \"관측 · obs\", \"\", \"\") and on () count(count by (site) (up{site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\",site=~\"jammy-a|jammy-b\"})) == 2))) or on (h) label_replace(label_replace(max by (node) (container_fs_usage_bytes{job=\"cadvisor\",id=\"/\",device=\"/dev/vda1\"}) / max by (node) (container_fs_limit_bytes{job=\"cadvisor\",id=\"/\",device=\"/dev/vda1\"}), \"h\", \"A · $1\", \"node\", \"(.*)\"), \"h\", \"B · $1\", \"node\", \"(.*-b[12])\") or label_replace(max(node_filesystem_size_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"} - node_filesystem_avail_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"}) / max(node_filesystem_size_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"}), \"h\", \"A · Garage /data\", \"\", \"\") or label_replace(max(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"}) / max(kubelet_volume_stats_capacity_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"}), \"h\", \"A · vm-data\", \"\", \"\") or label_replace(max(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"}) / max(kubelet_volume_stats_capacity_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"}), \"h\", \"B · vm-data\", \"\", \"\"))),\n        down = ((label_replace(label_replace(label_replace(label_replace(max by (site) ((max by (site) (last_over_time(up{job=\"node\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\",site!=\"jammy-obs\"}[1d])) unless max by (site) (up{job=\"node\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\",site!=\"jammy-obs\"} == 1)) * 0 + 2), \"host\", \"$1\", \"site\", \"(.*)\") or label_replace(max by (node, site) ((max by (node, site) (last_over_time(up{job=\"node_datavm\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"}[1d])) unless max by (node, site) (up{job=\"node_datavm\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"} == 1)) * 0 + 2), \"host\", \"$1\", \"node\", \"(.*)\"), \"h\", \"A · $1\", \"host\", \"(.*)\"), \"h\", \"B · $1\", \"host\", \"(.*-b[12])\"), \"h\", \"B · $1\", \"host\", \"(jammy-b[12])\")) or on (h) label_replace(label_replace(max by (node) (kube_node_status_condition{condition=\"Ready\",status=\"true\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"} == 0) * 0 + 2, \"h\", \"A · $1\", \"node\", \"(.*)\"), \"h\", \"B · $1\", \"node\", \"(.*-b[12])\") or on (h) (label_replace((max by (site) (last_over_time(up{job=\"node\",site=\"jammy-obs\"}[1d])) unless max by (site) (up{job=\"node\",site=\"jammy-obs\"} == 1)) * 0 + 2, \"h\", \"관측 · obs\", \"\", \"\") and on () count(count by (site) (up{site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\",site=~\"jammy-a|jammy-b\"})) == 2)),\n        eta = ((label_replace(clamp_min((max(node_filesystem_size_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"}) - max(node_filesystem_size_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"} - node_filesystem_avail_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"})) / ((-max(deriv(node_filesystem_avail_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"}[6h]))) > 0), 0) or (max(node_filesystem_size_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"} - node_filesystem_avail_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"}) * 0 - 1), \"h\", \"A · Garage /data\", \"\", \"\") or label_replace(clamp_min((max(kubelet_volume_stats_capacity_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"}) - max(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"})) / ((max(label_replace(deriv(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"}[6h]), \"window\", \"6h\", \"\", \"\") or deriv(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"}[3d]))) > 0), 0) or (max(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"}) * 0 - 1), \"h\", \"A · vm-data\", \"\", \"\") or label_replace(clamp_min((max(kubelet_volume_stats_capacity_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"}) - max(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"})) / ((max(label_replace(deriv(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"}[6h]), \"window\", \"6h\", \"\", \"\") or deriv(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"}[3d]))) > 0), 0) or (max(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"}) * 0 - 1), \"h\", \"B · vm-data\", \"\", \"\")) or (label_replace(label_replace(label_replace(label_replace(min by (site) (clamp_min(node_filesystem_avail_bytes{job=\"node\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\",fstype=~\"ext4|xfs|btrfs\",mountpoint!=\"/data\"} / ((-deriv(node_filesystem_avail_bytes{job=\"node\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\",fstype=~\"ext4|xfs|btrfs\",mountpoint!=\"/data\"}[6h])) > 0), 0)), \"host\", \"$1\", \"site\", \"(.*)\") or label_replace(min by (node, site) (clamp_min(node_filesystem_avail_bytes{job=\"node_datavm\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\",fstype=~\"ext4|xfs|btrfs\",mountpoint!=\"/data\"} / ((-deriv(node_filesystem_avail_bytes{job=\"node_datavm\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\",fstype=~\"ext4|xfs|btrfs\",mountpoint!=\"/data\"}[6h])) > 0), 0)), \"host\", \"$1\", \"node\", \"(.*)\"), \"h\", \"A · $1\", \"host\", \"(.*)\"), \"h\", \"B · $1\", \"host\", \"(.*-b[12])\"), \"h\", \"B · $1\", \"host\", \"(jammy-b[12])\")) or (label_replace(min(clamp_min(node_filesystem_avail_bytes{job=\"node\",site=\"jammy-obs\",fstype=~\"ext4|xfs|btrfs\",mountpoint!=\"/data\"} / ((-deriv(node_filesystem_avail_bytes{job=\"node\",site=\"jammy-obs\",fstype=~\"ext4|xfs|btrfs\",mountpoint!=\"/data\"}[6h])) > 0), 0)), \"h\", \"관측 · obs\", \"\", \"\") and on () count(count by (site) (up{site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\",site=~\"jammy-a|jammy-b\"})) == 2) or (label_replace(label_replace(clamp_min((max by (node) (container_fs_limit_bytes{job=\"cadvisor\",id=\"/\",device=\"/dev/vda1\"}) - max by (node) (container_fs_usage_bytes{job=\"cadvisor\",id=\"/\",device=\"/dev/vda1\"})) / (max by (node) (deriv(container_fs_usage_bytes{job=\"cadvisor\",id=\"/\",device=\"/dev/vda1\"}[6h])) > 0), 0), \"h\", \"A · $1\", \"node\", \"(.*)\"), \"h\", \"B · $1\", \"node\", \"(.*-b[12])\"))),\n        named_order = (label_replace(vector(130), \"h\", \"A · Garage /data\", \"\", \"\") or label_replace(vector(140), \"h\", \"A · vm-data\", \"\", \"\") or label_replace(vector(150), \"h\", \"B · vm-data\", \"\", \"\")),\n        rank = ((down * 0 + 400)\n            or on (h) (300 - round((eta >= 0 <= 259200) / 86400))\n            or on (h) (named_order and on (h) usage)\n            or on (h) round(100 * usage)),\n        forecast = (round((eta >= 0 < 365 * 86400) / 86400, 0.1) unless on (h) down),\n        caption = (label_replace(count_values by (h) (\"days\", forecast), \"estimate\", \" · ${1}일\", \"days\", \"(.*)\")\n            or on (h) label_replace(((eta >= 365 * 86400) unless on (h) down), \"estimate\", \" · 1년+\", \"\", \"\")\n            or on (h) label_replace(usage, \"estimate\", \" \", \"\", \"\"))\n    )\n    sort_by_label_numeric_desc(\n        (usage + on (h) group_left(estimate) (caption * 0))\n        + on (h) group_left(order) (count_values by (h) (\"order\", rank) * 0),\n        \"order\"\n    )\n    ",
+          "expr": "WITH (\n        usage = (((label_replace(label_replace(label_replace(label_replace(max by (site) ((max by (site) (last_over_time(up{job=\"node\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\",site!=\"jammy-obs\"}[1d])) unless max by (site) (up{job=\"node\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\",site!=\"jammy-obs\"} == 1)) * 0 + 2), \"host\", \"$1\", \"site\", \"(.*)\") or label_replace(max by (node, site) ((max by (node, site) (last_over_time(up{job=\"node_datavm\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"}[1d])) unless max by (node, site) (up{job=\"node_datavm\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"} == 1)) * 0 + 2), \"host\", \"$1\", \"node\", \"(.*)\"), \"h\", \"A · $1\", \"host\", \"(.*)\"), \"h\", \"B · $1\", \"host\", \"(.*-b[12])\"), \"h\", \"B · $1\", \"host\", \"(jammy-b[12])\")) or on (h) label_replace(label_replace(max by (node) (kube_node_status_condition{condition=\"Ready\",status=\"true\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"} == 0) * 0 + 2, \"h\", \"A · $1\", \"node\", \"(.*)\"), \"h\", \"B · $1\", \"node\", \"(.*-b[12])\") or on (h) (label_replace((max by (site) (last_over_time(up{job=\"node\",site=\"jammy-obs\"}[1d])) unless max by (site) (up{job=\"node\",site=\"jammy-obs\"} == 1)) * 0 + 2, \"h\", \"관측 · obs\", \"\", \"\") and on () count(count by (site) (up{site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\",site=~\"jammy-a|jammy-b\"})) == 2)) or on (h) ((sort_desc(label_replace(label_replace(label_replace(label_replace(max by (site) (1 - node_filesystem_avail_bytes{job=\"node\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\",fstype=~\"ext4|xfs|btrfs\",mountpoint!=\"/data\"} / node_filesystem_size_bytes{job=\"node\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\",fstype=~\"ext4|xfs|btrfs\",mountpoint!=\"/data\"}), \"host\", \"$1\", \"site\", \"(.*)\") or label_replace(max by (node, site) (1 - node_filesystem_avail_bytes{job=\"node_datavm\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\",fstype=~\"ext4|xfs|btrfs\",mountpoint!=\"/data\"} / node_filesystem_size_bytes{job=\"node_datavm\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\",fstype=~\"ext4|xfs|btrfs\",mountpoint!=\"/data\"}), \"host\", \"$1\", \"node\", \"(.*)\"), \"h\", \"A · $1\", \"host\", \"(.*)\"), \"h\", \"B · $1\", \"host\", \"(.*-b[12])\"), \"h\", \"B · $1\", \"host\", \"(jammy-b[12])\") or (label_replace(max by (site) (1 - node_filesystem_avail_bytes{job=\"node\",site=\"jammy-obs\",fstype=~\"ext4|xfs|btrfs\",mountpoint!=\"/data\"} / node_filesystem_size_bytes{job=\"node\",site=\"jammy-obs\",fstype=~\"ext4|xfs|btrfs\",mountpoint!=\"/data\"}), \"h\", \"관측 · obs\", \"\", \"\") and on () count(count by (site) (up{site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\",site=~\"jammy-a|jammy-b\"})) == 2))) or on (h) label_replace(label_replace(max by (node) (container_fs_usage_bytes{job=\"cadvisor\",id=\"/\",device=\"/dev/vda1\"}) / max by (node) (container_fs_limit_bytes{job=\"cadvisor\",id=\"/\",device=\"/dev/vda1\"}), \"h\", \"A · $1\", \"node\", \"(.*)\"), \"h\", \"B · $1\", \"node\", \"(.*-b[12])\") or label_replace(max(node_filesystem_size_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"} - node_filesystem_avail_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"}) / max(node_filesystem_size_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"}), \"h\", \"A · Garage /data\", \"\", \"\") or label_replace(max(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"}) / max(kubelet_volume_stats_capacity_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"}), \"h\", \"A · vm-data\", \"\", \"\") or label_replace(max(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"}) / max(kubelet_volume_stats_capacity_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"}), \"h\", \"B · vm-data\", \"\", \"\"))),\n        down = ((label_replace(label_replace(label_replace(label_replace(max by (site) ((max by (site) (last_over_time(up{job=\"node\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\",site!=\"jammy-obs\"}[1d])) unless max by (site) (up{job=\"node\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\",site!=\"jammy-obs\"} == 1)) * 0 + 2), \"host\", \"$1\", \"site\", \"(.*)\") or label_replace(max by (node, site) ((max by (node, site) (last_over_time(up{job=\"node_datavm\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"}[1d])) unless max by (node, site) (up{job=\"node_datavm\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"} == 1)) * 0 + 2), \"host\", \"$1\", \"node\", \"(.*)\"), \"h\", \"A · $1\", \"host\", \"(.*)\"), \"h\", \"B · $1\", \"host\", \"(.*-b[12])\"), \"h\", \"B · $1\", \"host\", \"(jammy-b[12])\")) or on (h) label_replace(label_replace(max by (node) (kube_node_status_condition{condition=\"Ready\",status=\"true\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"} == 0) * 0 + 2, \"h\", \"A · $1\", \"node\", \"(.*)\"), \"h\", \"B · $1\", \"node\", \"(.*-b[12])\") or on (h) (label_replace((max by (site) (last_over_time(up{job=\"node\",site=\"jammy-obs\"}[1d])) unless max by (site) (up{job=\"node\",site=\"jammy-obs\"} == 1)) * 0 + 2, \"h\", \"관측 · obs\", \"\", \"\") and on () count(count by (site) (up{site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\",site=~\"jammy-a|jammy-b\"})) == 2)),\n        eta = ((label_replace(clamp_min((max(node_filesystem_size_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"}) - max(node_filesystem_size_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"} - node_filesystem_avail_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"})) / ((-max(deriv(node_filesystem_avail_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"}[6h]))) > 0), 0) or (max(node_filesystem_size_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"} - node_filesystem_avail_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"}) * 0 - 1), \"h\", \"A · Garage /data\", \"\", \"\") or label_replace(clamp_min((max(kubelet_volume_stats_capacity_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"}) - max(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"})) / ((max(label_replace(deriv(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"}[6h]), \"window\", \"6h\", \"\", \"\") or deriv(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"}[3d]))) > 0), 0) or (max(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"}) * 0 - 1), \"h\", \"A · vm-data\", \"\", \"\") or label_replace(clamp_min((max(kubelet_volume_stats_capacity_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"}) - max(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"})) / ((max(label_replace(deriv(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"}[6h]), \"window\", \"6h\", \"\", \"\") or deriv(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"}[3d]))) > 0), 0) or (max(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"}) * 0 - 1), \"h\", \"B · vm-data\", \"\", \"\")) or (label_replace(label_replace(label_replace(label_replace(min by (site) (clamp_min(node_filesystem_avail_bytes{job=\"node\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\",fstype=~\"ext4|xfs|btrfs\",mountpoint!=\"/data\"} / ((-deriv(node_filesystem_avail_bytes{job=\"node\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\",fstype=~\"ext4|xfs|btrfs\",mountpoint!=\"/data\"}[6h])) > 0), 0)), \"host\", \"$1\", \"site\", \"(.*)\") or label_replace(min by (node, site) (clamp_min(node_filesystem_avail_bytes{job=\"node_datavm\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\",fstype=~\"ext4|xfs|btrfs\",mountpoint!=\"/data\"} / ((-deriv(node_filesystem_avail_bytes{job=\"node_datavm\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\",fstype=~\"ext4|xfs|btrfs\",mountpoint!=\"/data\"}[6h])) > 0), 0)), \"host\", \"$1\", \"node\", \"(.*)\"), \"h\", \"A · $1\", \"host\", \"(.*)\"), \"h\", \"B · $1\", \"host\", \"(.*-b[12])\"), \"h\", \"B · $1\", \"host\", \"(jammy-b[12])\")) or (label_replace(min(clamp_min(node_filesystem_avail_bytes{job=\"node\",site=\"jammy-obs\",fstype=~\"ext4|xfs|btrfs\",mountpoint!=\"/data\"} / ((-deriv(node_filesystem_avail_bytes{job=\"node\",site=\"jammy-obs\",fstype=~\"ext4|xfs|btrfs\",mountpoint!=\"/data\"}[6h])) > 0), 0)), \"h\", \"관측 · obs\", \"\", \"\") and on () count(count by (site) (up{site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\",site=~\"jammy-a|jammy-b\"})) == 2) or (label_replace(label_replace(clamp_min((max by (node) (container_fs_limit_bytes{job=\"cadvisor\",id=\"/\",device=\"/dev/vda1\"}) - max by (node) (container_fs_usage_bytes{job=\"cadvisor\",id=\"/\",device=\"/dev/vda1\"})) / (max by (node) (deriv(container_fs_usage_bytes{job=\"cadvisor\",id=\"/\",device=\"/dev/vda1\"}[6h])) > 0), 0), \"h\", \"A · $1\", \"node\", \"(.*)\"), \"h\", \"B · $1\", \"node\", \"(.*-b[12])\"))),\n        named_order = (label_replace(vector(130), \"h\", \"A · Garage /data\", \"\", \"\") or label_replace(vector(140), \"h\", \"A · vm-data\", \"\", \"\") or label_replace(vector(150), \"h\", \"B · vm-data\", \"\", \"\")),\n        rank = ((down * 0 + 400)\n            or on (h) (300 - round((eta >= 0 <= 259200) / 86400))\n            or on (h) (named_order and on (h) usage)\n            or on (h) round(100 * usage)),\n        forecast = (round((eta >= 0 < 365 * 86400) / 86400, 0.1) unless on (h) down),\n        caption = (label_replace(count_values by (h) (\"days\", forecast), \"estimate\", \" ${1}일\", \"days\", \"(.*)\")\n            or on (h) label_replace(((eta >= 365 * 86400) unless on (h) down), \"estimate\", \" 1년+\", \"\", \"\")\n            or on (h) label_replace(usage, \"estimate\", \" \", \"\", \"\")),\n        ranked = ((usage + on (h) group_left(estimate) (caption * 0))\n            + on (h) group_left(order) (count_values by (h) (\"order\", rank) * 0)),\n        compact = label_replace(ranked, \"h\", \"${1}·${2}\", \"h\", \"([AB]) · (.*)\"),\n        short_host = label_replace(compact, \"h\", \"${1}·${2}\", \"h\", \"([AB])·jammy-(.*)\")\n    )\n    sort_by_label_numeric_desc(\n        label_replace(short_host, \"h\", \"A·Garage\", \"h\", \"A·Garage /data\"),\n        \"order\"\n    )\n    ",
           "legendFormat": "{{h}}{{estimate}}",
           "refId": "A",
           "range": false,
@@ -914,8 +914,8 @@
         "minVizWidth": 8,
         "maxVizHeight": 26,
         "text": {
-          "titleSize": 12,
-          "valueSize": 13
+          "titleSize": 11,
+          "valueSize": 11
         },
         "legend": {
           "showLegend": false,
@@ -1259,10 +1259,10 @@
         "uid": "prometheus"
       },
       "gridPos": {
-        "x": 0,
-        "y": 14,
-        "w": 7,
-        "h": 5
+        "x": 4,
+        "y": 7,
+        "w": 4,
+        "h": 12
       },
       "targets": [
         {
@@ -1330,12 +1330,12 @@
         "namePlacement": "left",
         "showUnfilled": true,
         "sizing": "manual",
-        "minVizHeight": 18,
+        "minVizHeight": 57,
         "minVizWidth": 8,
-        "maxVizHeight": 22,
+        "maxVizHeight": 57,
         "text": {
-          "titleSize": 12,
-          "valueSize": 13
+          "titleSize": 11,
+          "valueSize": 11
         },
         "legend": {
           "showLegend": false,

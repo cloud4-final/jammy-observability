@@ -909,19 +909,21 @@ def infra_optimal():
     keep = []
     def cur(m):  # last value within a day, so an idle or silent series keeps its row
         return f'last_over_time({m}[1d])'
-    for title, x in (("머신 CPU", 0), ("머신 메모리", 6)):
-        p = place(by[title], x, 0, 6, 7)
+    for title, x in (("머신 CPU", 0), ("머신 메모리", 4)):
+        p = place(by[title], x, 0, 4, 7)
         p["options"].update({"sizing": "manual", "minVizHeight": 26, "maxVizHeight": 26,
-                             "text": {"titleSize": 12, "valueSize": 13}})
+                             "text": {"titleSize": 11, "valueSize": 11}})
         keep.append(p)
 
     # Keep a common scale so all streams, including unbounded ones, are comparable.
     stream_sel = 'job="nats",site=~"jammy-a|jammy-b"'
     used = f'max by (site, stream_name) ({cur(f"jetstream_stream_total_bytes{{{stream_sel}}}")})'
+    streams = f'label_replace({site(used)}, "stream_name", "q-$1", "stream_name", "quarantine-(.*)")'
+    streams = f'label_replace({streams}, "stream_name", "ctl-$1", "stream_name", "control-(.*)")'
     js = bars("JetStream 스트림", "사이트·스트림별 replica exporter 최대 크기. 양수 한도가 없는 스트림까지 같은 "
-              "바이트 축으로 비교한다. 빈 스트림도 표시하며 아래로 스크롤하면 나머지 행을 볼 수 있다.",
-              (7, 7, 5, 12), [tgt(site(used), "{{s}} · {{stream_name}}")], "bytes", th("green"), 1)
-    js["options"].update({"minVizHeight": 56, "maxVizHeight": 56, "text": {"titleSize": 12, "valueSize": 13}})
+              "바이트 축으로 비교한다. q-는 quarantine-, ctl-은 control-. 빈 스트림도 표시하며 아래로 스크롤하면 나머지 행을 볼 수 있다.",
+              (0, 7, 4, 12), [tgt(streams, "{{s}}·{{stream_name}}")], "bytes", th("green"), 1)
+    js["options"].update({"minVizHeight": 57, "maxVizHeight": 57, "text": {"titleSize": 11, "valueSize": 10}})
     js["id"] = 131
     keep.append(js)
 
@@ -978,7 +980,7 @@ def infra_optimal():
                           {"id": "custom.thresholdsStyle", "value": {"mode": "off"}}], "byName")]
     wg_sel = f'{net_sel},device="wg2"'
     wg = ts("사이트 간 경로 · wg2", "wg2 인터페이스별 수신·송신 중 큰 값. 터널 자체의 용량 한도는 미측정.",
-            (0, 19, 7, 7), [tgt(by_host(directions("bytes", wg_sel), 'vector(0) < 0', "max"), "{{h}}")], "Bps")
+            (0, 19, 12, 7), [tgt(by_host(directions("bytes", wg_sel), 'vector(0) < 0', "max"), "{{h}}")], "Bps")
     wg["options"]["legend"] = {"showLegend": True, "displayMode": "list", "placement": "bottom"}
 
     # Backlog per consumer; the lines are 42 s and 60 s of the current inflow (design §16).
@@ -1032,11 +1034,12 @@ def infra_optimal():
 
     MOVED_DR.extend((trend_db, tab_db))
 
-    cache = place(by["PG 연결·캐시"], 7, 19, 5, 7)
+    cache = place(by["PG 연결·캐시"], 8, 7, 4, 12)
     for target in cache["targets"]:
-        target["expr"] = site(target["expr"].replace("by (db_node)", "by (site, db_node)"))
-        target["legendFormat"] = "{{s}} · " + target["legendFormat"]
-    cache["options"].update({"sizing": "manual", "minVizHeight": 15, "maxVizHeight": 15, "namePlacement": "left",
+        expr = site(target["expr"].replace("by (db_node)", "by (site, db_node)"))
+        target["expr"] = f'label_replace({expr}, "s", "$1", "s", "Site (.)")'
+        target["legendFormat"] = "{{s}}·" + target["legendFormat"]
+    cache["options"].update({"sizing": "manual", "minVizHeight": 57, "maxVizHeight": 57, "namePlacement": "left",
                              "text": {"titleSize": 11, "valueSize": 11}})
     keep += [net, back, cache, wg]
     node, vm = f'job="node",{S}', f'job="node_datavm",{S}'
@@ -1064,7 +1067,8 @@ def infra_optimal():
         p = by[title]
         t = p["targets"][0]
         values = t["expr"].removeprefix("sort_desc(").removesuffix(")")
-        t["expr"] = f'sort_desc(({down_hosts}) or on (h) {k3s_down} or on (h) ({obs_down}) or on (h) ({values}) or on (h) {k3s[title]})'
+        rows = f'({down_hosts}) or on (h) {k3s_down} or on (h) ({obs_down}) or on (h) ({values}) or on (h) {k3s[title]}'
+        t["expr"] = f'sort_desc(label_replace({rows}, "h", "${{1}}·${{2}}", "h", "([AB]) · (.*)"))'
         d = p["fieldConfig"]["defaults"]
         d["min"], d["max"] = 0, 1
         d["mappings"] = [{"type": "value", "options": {"2": {"text": "DOWN", "color": "red", "index": 0}}}]
@@ -1120,25 +1124,28 @@ def infra_optimal():
             or on (h) (named_order and on (h) usage)
             or on (h) round(100 * usage)),
         forecast = (round((eta >= 0 < 365 * 86400) / 86400, 0.1) unless on (h) down),
-        caption = (label_replace(count_values by (h) ("days", forecast), "estimate", " · ${{1}}일", "days", "(.*)")
-            or on (h) label_replace(((eta >= 365 * 86400) unless on (h) down), "estimate", " · 1년+", "", "")
-            or on (h) label_replace(usage, "estimate", " ", "", ""))
+        caption = (label_replace(count_values by (h) ("days", forecast), "estimate", " ${{1}}일", "days", "(.*)")
+            or on (h) label_replace(((eta >= 365 * 86400) unless on (h) down), "estimate", " 1년+", "", "")
+            or on (h) label_replace(usage, "estimate", " ", "", "")),
+        ranked = ((usage + on (h) group_left(estimate) (caption * 0))
+            + on (h) group_left(order) (count_values by (h) ("order", rank) * 0)),
+        compact = label_replace(ranked, "h", "${{1}}·${{2}}", "h", "([AB]) · (.*)"),
+        short_host = label_replace(compact, "h", "${{1}}·${{2}}", "h", "([AB])·jammy-(.*)")
     )
     sort_by_label_numeric_desc(
-        (usage + on (h) group_left(estimate) (caption * 0))
-        + on (h) group_left(order) (count_values by (h) ("order", rank) * 0),
+        label_replace(short_host, "h", "A·Garage", "h", "A·Garage /data"),
         "order"
     )
     """
     disk = bars("머신 디스크", "DOWN 먼저, 72시간 이내 가득 찰 디스크와 서비스 볼륨을 우선한다. 막대는 사용률, "
                 "이름 옆 일수는 현재 여유 ÷ 증가율. A/B monitoring vm-data는 6시간·3일 선형 회귀 중 더 큰 양의 "
-                "증가율을 사용하고, 나머지는 6시간을 사용한다. 72시간과 24시간은 §16 잠정 운영 대응 창이다.",
-                (0, 7, 7, 7), [tgt(usage, "{{h}}{{estimate}}")],
+                "증가율을 사용하고, 나머지는 6시간을 사용한다. Garage는 /data 볼륨이며 물리 호스트명에서는 jammy-를 줄여 표시한다. 72시간과 24시간은 §16 잠정 운영 대응 창이다.",
+                (8, 0, 4, 7), [tgt(usage, "{{h}}{{estimate}}")],
                 "percentunit", th("green"), 1, vmax=1)
     disk["targets"][0]["expr"] = disk_rows
     disk["fieldConfig"]["defaults"]["mappings"] = [
         {"type": "value", "options": {"2": {"text": "DOWN", "color": "red", "index": 0}}}]
-    disk["options"].update({"minVizHeight": 26, "maxVizHeight": 26, "text": {"titleSize": 12, "valueSize": 13}})
+    disk["options"].update({"minVizHeight": 26, "maxVizHeight": 26, "text": {"titleSize": 11, "valueSize": 11}})
     disk["id"] = by["머신 디스크"]["id"]
     keep.append(disk)
 
@@ -1206,7 +1213,8 @@ def infra_optimal():
     obs_oom = 'label_replace(round(max(increase(node_vmstat_oom_kill{job="node",site="jammy-obs"}[7d]))), "h", "관측 · obs", "", "")'
     oom_panel = bars("OOM · 최근 7일", "호스트·데이터 VM은 node_vmstat_oom_kill, k3s VM은 cAdvisor 루트 cgroup OOM 이벤트. "
                      "카운터별 7일 증가량이며 위험은 1건부터(§24).",
-                     (0, 14, 7, 5), [tgt(f'{oom} or on (h) {k3s_oom} or on (h) {obs_oom}', "{{h}}")], "short", th(OK_BG, (1, CRIT)), 0)
+                     (4, 7, 4, 12), [tgt(f'{oom} or on (h) {k3s_oom} or on (h) {obs_oom}', "{{h}}")], "short", th(OK_BG, (1, CRIT)), 0)
+    oom_panel["options"].update({"minVizHeight": 57, "maxVizHeight": 57, "text": {"titleSize": 11, "valueSize": 11}})
     oom_panel["fieldConfig"]["defaults"]["noValue"] = "수집 없음"
     panels = keep + [io, memory, oom_panel]
     def trend(title, desc, pos, targets, unit, warn=None, table_legend=False):
