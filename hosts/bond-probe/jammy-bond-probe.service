@@ -1,8 +1,0 @@
-[Unit]
-Description=Collect bond active slave state for Node Exporter
-
-[Service]
-Type=oneshot
-EnvironmentFile=/etc/default/jammy-bond-probe
-ExecStart=/usr/local/libexec/jammy-bond-probe /var/lib/prometheus/node-exporter/jammy-bond-probe.prom ${BOND} ${PRIMARY}
-TimeoutStartSec=10s

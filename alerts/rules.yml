@@ -197,6 +197,23 @@ groups:
         annotations:
           summary: "NVMe wear high on {{ $labels.site }} ({{ $labels.device }})"
           description: "NVMe percentage used ratio exceeds 80% on {{ $labels.site }} {{ $labels.device }}."
+      # 8. A-host bond slave loss (either switch) and site router reachability from A1
+      - alert: BondDegraded
+        expr: node_bonding_active < node_bonding_slaves
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Bond degraded on {{ $labels.site }} ({{ $labels.master }})"
+          description: "A bond slave has been down for 2 minutes. Check /proc/net/bonding/{{ $labels.master }}, the NIC, the cable and the switch on that path."
+      - alert: SiteRouterUnreachable
+        expr: jammy_router_probe_success == 0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Router {{ $labels.router }} unreachable from {{ $labels.vantage }}"
+          description: "ICMP probe has failed for 2 minutes. Check router power and hang state, then the network path from {{ $labels.vantage }}."
   - name: postgres_replication
     rules:
       - alert: PostgresExporterDown
