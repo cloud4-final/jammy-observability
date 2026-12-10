@@ -23,9 +23,22 @@ datasources:
     editable: false
     jsonData:
       httpMethod: GET
+      # VictoriaLogs has no Loki-style trace filter: search the stdout JSON line
+      # (logx writes trace_id) for the trace ID as a phrase. $$ escapes provisioning env expansion.
       tracesToLogsV2:
         datasourceUid: victorialogs
-        filterByTraceID: true
+        customQuery: true
+        query: '"$${__trace.traceId}"'
+        spanStartTimeShift: "-5m"
+        spanEndTimeShift: "5m"
+      tracesToMetrics:
+        datasourceUid: prometheus
+        tags:
+          - key: service.name
+            value: service
+        queries:
+          - name: Request rate
+            query: 'sum(rate(http_server_request_duration_seconds_count{$$__tags}[5m]))'
       serviceMap:
         datasourceUid: prometheus
 
