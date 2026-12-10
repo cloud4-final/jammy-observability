@@ -813,6 +813,16 @@ def infra_optimal():
 
     panels[0]["targets"][0].update({"instant": True, "range": False})
     panels[0]["options"]["graphMode"] = "none"
+    plain = {v: k for k, v in CALM.items()}  # coloured value on a neutral tile, so use the bright text colours (§21.5)
+    for p in panels[:6]:
+        p["options"]["colorMode"] = "value"
+        d = p["fieldConfig"]["defaults"]
+        for step in d["thresholds"]["steps"]:
+            step["color"] = plain.get(step["color"], step["color"])
+        for m in d.get("mappings", []):
+            for o in (m["options"].values() if m["type"] == "value" else [m["options"].get("result", {})]):
+                if "color" in o:
+                    o["color"] = plain.get(o["color"], o["color"])
     panels[5]["fieldConfig"]["overrides"] = [ov("WAL", [{"id": "thresholds", "value": {"mode": "absolute", "steps": [
         {**step, "value": v} for step, v in zip(panels[5]["fieldConfig"]["defaults"]["thresholds"]["steps"], (None, 3600, 6 * 3600))]}}], "byName")]
 
@@ -904,14 +914,13 @@ def infra_optimal():
              ("IO>90%", over(f"max({io})", 0.9), "percentunit", 0, amber), ("NIC 오류", over(errs, 0), "none", 2, amber),
              ("시계>50ms", over(f'max(abs(node_timex_offset_seconds{{{both}}}))', 0.05), "s", 2, amber),
              ("온도≥85", over(f'max(node_hwmon_temp_celsius{{{node}}})', 84.9), "celsius", 0, amber),
-             ("throttle(1h)", over(f'round(sum(increase(node_cpu_package_throttles_total{{{node}}}[1h])))', 0), "none", 0, red),
              ("NVMe 마모>80%", over(f'max(nvme_percentage_used_ratio{{{S}}})', 0.8), "percentunit", 0, amber),
              ("인증서<30d", f'min(label_replace(min(k3s_certificate_expiration_seconds{{{S}}}), "c", "k", "", "") or label_replace(min(jammy_tls_cert_expiry_timestamp_seconds - time()), "c", "t", "", "")) < 2592000', "s", 0, amber),
              ("Pending", over(pending_count("," + S), 0), "none", 0, red), ("재시작(1h)", over(f"round({restarts})", 0), "none", 0, amber),
              ("백업·WAL 실패", over(f'sum(jammy_pgbackrest_backup_unit_failed{{{S}}}) + sum(increase(pg_stat_archiver_failed_count{{{S}}}[1h]))', 0.5), "none", 0, red)]
     panels.append(stat(
         "이상 신호", "정상이면 ✓(회색), 아니면 값과 색. load = 코어당 1분 load 최대, OOM = 1시간 OOM kill, IO = 디스크 busy, 시계 = timex offset, "
-        "throttle = 1시간 써멀 throttle 횟수(발열로 성능이 깎인다), 인증서 = k3s·서비스 TLS 남은 시간, 실패 = pgBackRest 유닛·WAL 아카이브.",
+        "인증서 = k3s·서비스 TLS 남은 시간, 실패 = pgBackRest 유닛·WAL 아카이브.",
         (0, 23, 24, 2), [tgt(f"({e}) or on () vector(0)", name, instant=True) for name, e, _, _, _ in chips], "none", th(grey), None,
         color_mode="background_solid", text_mode="value_and_name", value_size=14, title_size=12, orientation="vertical",
         mappings=[{"type": "value", "options": {"0": {"text": "✓", "color": grey, "index": 0}}}],
@@ -946,7 +955,9 @@ def infra_optimal():
     HISTORY[:] = [status, waiting,
                   sat("코어당 load", "1분 load ÷ 코어 수, 상위 5.", load, "short"),
                   sat("메모리 압박 (PSI)", "메모리를 기다린 시간 비율, 상위 5.", psi, "percentunit"),
-                  sat("디스크 IO busy", "상위 5.", io, "percentunit")]
+                  sat("디스크 IO busy", "상위 5.", io, "percentunit"),
+                  sat("써멀 throttle (15분 횟수)", "CPU 패키지 열 throttle 횟수. 노트북 호스트(a1·a2)는 평소에도 발생해(7일 15분 창의 69%·20%) 위험선이 없다. 온도 경보는 Infra '온도≥85' 칩.",
+                      f'sum by (h) (label_replace(increase(node_cpu_package_throttles_total{{{node}}}[15m]), "h", "$1", "site", "(.*)"))', "short")]
     return panels
 
 
@@ -1071,8 +1082,8 @@ def workload_detail():
         p["id"] = next(_ids)
         g = p["gridPos"]
         if n >= 2:
-            g["x"], g["y"] = (n - 2) * 8, y + 10
-            g["w"] = 8
+            g["x"], g["y"] = (n - 2) * 6, y + 10
+            g["w"] = 6
         else:
             g["y"] = y
         panels.append(p)

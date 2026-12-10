@@ -1962,7 +1962,7 @@
       "gridPos": {
         "x": 0,
         "y": 56,
-        "w": 8,
+        "w": 6,
         "h": 6
       },
       "targets": [
@@ -2037,9 +2037,9 @@
         "uid": "prometheus"
       },
       "gridPos": {
-        "x": 8,
+        "x": 6,
         "y": 56,
-        "w": 8,
+        "w": 6,
         "h": 6
       },
       "targets": [
@@ -2114,9 +2114,9 @@
         "uid": "prometheus"
       },
       "gridPos": {
-        "x": 16,
+        "x": 12,
         "y": 56,
-        "w": 8,
+        "w": 6,
         "h": 6
       },
       "targets": [
@@ -2135,6 +2135,83 @@
       "fieldConfig": {
         "defaults": {
           "unit": "percentunit",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 6,
+            "gradientMode": "none",
+            "showPoints": "never",
+            "spanNulls": true,
+            "axisPlacement": "auto",
+            "axisSoftMin": 0,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "stacking": {
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 25,
+      "type": "timeseries",
+      "title": "써멀 throttle (15분 횟수)",
+      "description": "CPU 패키지 열 throttle 횟수. 노트북 호스트(a1·a2)는 평소에도 발생해(7일 15분 창의 69%·20%) 위험선이 없다. 온도 경보는 Infra '온도≥85' 칩.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 56,
+        "w": 6,
+        "h": 6
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(sum by (h) (label_replace(increase(node_cpu_package_throttles_total{job=\"node\",site=~\"${site:raw}\"}[15m]), \"h\", \"$1\", \"site\", \"(.*)\"))) and topk(5, (sum by (h) (label_replace(increase(node_cpu_package_throttles_total{job=\"node\",site=~\"${site:raw}\"}[15m]), \"h\", \"$1\", \"site\", \"(.*)\"))) @ end())",
+          "legendFormat": "{{h}}",
+          "refId": "A",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
           "color": {
             "mode": "palette-classic"
           },

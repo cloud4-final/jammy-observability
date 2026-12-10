@@ -81,11 +81,11 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "#37743B",
+                "color": "green",
                 "value": null
               },
               {
-                "color": "#B3212F",
+                "color": "red",
                 "value": 1
               }
             ]
@@ -102,7 +102,7 @@
           "fields": "",
           "values": false
         },
-        "colorMode": "background_solid",
+        "colorMode": "value",
         "graphMode": "none",
         "textMode": "name",
         "justifyMode": "center",
@@ -153,15 +153,15 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "#37743B",
+                "color": "green",
                 "value": null
               },
               {
-                "color": "#A87F00",
+                "color": "yellow",
                 "value": 0.66
               },
               {
-                "color": "#B3212F",
+                "color": "red",
                 "value": 0.85
               }
             ]
@@ -178,7 +178,7 @@
           "fields": "",
           "values": false
         },
-        "colorMode": "background_solid",
+        "colorMode": "value",
         "graphMode": "area",
         "textMode": "value",
         "justifyMode": "center",
@@ -229,15 +229,15 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "#37743B",
+                "color": "green",
                 "value": null
               },
               {
-                "color": "#A87F00",
+                "color": "yellow",
                 "value": 0.66
               },
               {
-                "color": "#B3212F",
+                "color": "red",
                 "value": 0.85
               }
             ]
@@ -254,7 +254,7 @@
           "fields": "",
           "values": false
         },
-        "colorMode": "background_solid",
+        "colorMode": "value",
         "graphMode": "area",
         "textMode": "value",
         "justifyMode": "center",
@@ -305,15 +305,15 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "#37743B",
+                "color": "green",
                 "value": null
               },
               {
-                "color": "#A87F00",
+                "color": "yellow",
                 "value": 0.7
               },
               {
-                "color": "#B3212F",
+                "color": "red",
                 "value": 0.85
               }
             ]
@@ -330,7 +330,7 @@
           "fields": "",
           "values": false
         },
-        "colorMode": "background_solid",
+        "colorMode": "value",
         "graphMode": "area",
         "textMode": "value",
         "justifyMode": "center",
@@ -381,15 +381,15 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "#37743B",
+                "color": "green",
                 "value": null
               },
               {
-                "color": "#A87F00",
+                "color": "yellow",
                 "value": 0.8
               },
               {
-                "color": "#B3212F",
+                "color": "red",
                 "value": 1.0
               }
             ]
@@ -407,7 +407,7 @@
           "fields": "",
           "values": false
         },
-        "colorMode": "background_solid",
+        "colorMode": "value",
         "graphMode": "area",
         "textMode": "value",
         "justifyMode": "center",
@@ -469,15 +469,15 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "#37743B",
+                "color": "green",
                 "value": null
               },
               {
-                "color": "#A87F00",
+                "color": "yellow",
                 "value": 93600
               },
               {
-                "color": "#B3212F",
+                "color": "red",
                 "value": 180000
               }
             ]
@@ -498,15 +498,15 @@
                   "mode": "absolute",
                   "steps": [
                     {
-                      "color": "#37743B",
+                      "color": "green",
                       "value": null
                     },
                     {
-                      "color": "#A87F00",
+                      "color": "yellow",
                       "value": 3600
                     },
                     {
-                      "color": "#B3212F",
+                      "color": "red",
                       "value": 21600
                     }
                   ]
@@ -524,7 +524,7 @@
           "fields": "",
           "values": false
         },
-        "colorMode": "background_solid",
+        "colorMode": "value",
         "graphMode": "area",
         "textMode": "value_and_name",
         "justifyMode": "center",
@@ -2159,7 +2159,7 @@
       "id": 119,
       "type": "stat",
       "title": "이상 신호",
-      "description": "정상이면 ✓(회색), 아니면 값과 색. load = 코어당 1분 load 최대, OOM = 1시간 OOM kill, IO = 디스크 busy, 시계 = timex offset, throttle = 1시간 써멀 throttle 횟수(발열로 성능이 깎인다), 인증서 = k3s·서비스 TLS 남은 시간, 실패 = pgBackRest 유닛·WAL 아카이브.",
+      "description": "정상이면 ✓(회색), 아니면 값과 색. load = 코어당 1분 load 최대, OOM = 1시간 OOM kill, IO = 디스크 busy, 시계 = timex offset, 인증서 = k3s·서비스 TLS 남은 시간, 실패 = pgBackRest 유닛·WAL 아카이브.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -2242,20 +2242,9 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "((round(sum(increase(node_cpu_package_throttles_total{job=\"node\",site=~\"${site:raw}\"}[1h])))) > 0) or on () vector(0)",
-          "legendFormat": "throttle(1h)",
-          "refId": "G",
-          "range": false,
-          "instant": true
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
           "expr": "((max(nvme_percentage_used_ratio{site=~\"${site:raw}\"})) > 0.8) or on () vector(0)",
           "legendFormat": "NVMe 마모>80%",
-          "refId": "H",
+          "refId": "G",
           "range": false,
           "instant": true
         },
@@ -2266,7 +2255,7 @@
           },
           "expr": "(min(label_replace(min(k3s_certificate_expiration_seconds{site=~\"${site:raw}\"}), \"c\", \"k\", \"\", \"\") or label_replace(min(jammy_tls_cert_expiry_timestamp_seconds - time()), \"c\", \"t\", \"\", \"\")) < 2592000) or on () vector(0)",
           "legendFormat": "인증서<30d",
-          "refId": "I",
+          "refId": "H",
           "range": false,
           "instant": true
         },
@@ -2277,7 +2266,7 @@
           },
           "expr": "(((count(kube_pod_status_scheduled{namespace=\"jammy\",condition=\"false\",site=~\"${site:raw}\"} == 1) or vector(0))) > 0) or on () vector(0)",
           "legendFormat": "Pending",
-          "refId": "J",
+          "refId": "I",
           "range": false,
           "instant": true
         },
@@ -2288,7 +2277,7 @@
           },
           "expr": "((round(sum(increase(kube_pod_container_status_restarts_total{namespace=\"jammy\",site=~\"${site:raw}\"}[1h])))) > 0) or on () vector(0)",
           "legendFormat": "재시작(1h)",
-          "refId": "K",
+          "refId": "J",
           "range": false,
           "instant": true
         },
@@ -2299,7 +2288,7 @@
           },
           "expr": "((sum(jammy_pgbackrest_backup_unit_failed{site=~\"${site:raw}\"}) + sum(increase(pg_stat_archiver_failed_count{site=~\"${site:raw}\"}[1h]))) > 0.5) or on () vector(0)",
           "legendFormat": "백업·WAL 실패",
-          "refId": "L",
+          "refId": "K",
           "range": false,
           "instant": true
         }
@@ -2518,38 +2507,6 @@
                     },
                     {
                       "color": "#A87F00",
-                      "value": 1e-06
-                    }
-                  ]
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "throttle(1h)"
-            },
-            "properties": [
-              {
-                "id": "unit",
-                "value": "none"
-              },
-              {
-                "id": "decimals",
-                "value": 0
-              },
-              {
-                "id": "thresholds",
-                "value": {
-                  "mode": "absolute",
-                  "steps": [
-                    {
-                      "color": "#2B303A",
-                      "value": null
-                    },
-                    {
-                      "color": "#B3212F",
                       "value": 1e-06
                     }
                   ]
