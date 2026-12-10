@@ -1534,3 +1534,86 @@ tests:
         values: '5+0x25'
     alert_rule_test:
       - {eval_time: 11m, alertname: SolarsimDropping, exp_alerts: []}
+
+  # Bond: failover to the backup slave fires after 1m; primary stays quiet.
+  - interval: 30s
+    input_series:
+      - series: 'jammy_bond_active_is_primary{site="jammy-main",bond="bond0",primary="eno1",active="enx1"}'
+        values: '0x10'
+      - series: 'jammy_bond_active_is_primary{site="jammy-a1",bond="bond0",primary="enp2s0",active="enp2s0"}'
+        values: '1x10'
+    alert_rule_test:
+      - {eval_time: 30s, alertname: JammyBondNotPrimary, exp_alerts: []}
+      - eval_time: 1m30s
+        alertname: JammyBondNotPrimary
+        exp_alerts:
+          - exp_labels: {severity: warning, site: jammy-main, bond: bond0, primary: eno1, active: enx1}
+            exp_annotations:
+              summary: "Bond not on primary / jammy-main bond0"
+              description: "Active slave is enx1, primary is eno1 (switch 1). Check the primary NIC, cable and switch 1."
+
+  # Bond: a count that grows fires; a new series and a reboot reset do not.
+  - interval: 30s
+    input_series:
+      - series: 'jammy_bond_slave_link_failures_total{site="jammy-main",bond="bond0",slave="enx1"}'
+        values: '2+0x20 3+0x30'
+      - series: 'jammy_bond_slave_link_failures_total{site="jammy-a1",bond="bond0",slave="enp2s0"}'
+        values: '_x10 4+0x40'
+      - series: 'jammy_bond_slave_link_failures_total{site="jammy-a2",bond="bond0",slave="enp2s0"}'
+        values: '4+0x20 0+0x30'
+    alert_rule_test:
+      - {eval_time: 8m, alertname: JammyBondFailoverRecent, exp_alerts: []}
+      - eval_time: 11m
+        alertname: JammyBondFailoverRecent
+        exp_alerts:
+          - exp_labels: {severity: warning, site: jammy-main, bond: bond0, slave: enx1}
+            exp_annotations:
+              summary: "Bond link failure in the last 10m / jammy-main enx1"
+              description: "Link Failure Count of enx1 grew. A short flip can end before JammyBondNotPrimary fires. For a later check, query jammy_bond_slave_link_failures_total over that time range (like jammy-main on 12/04)."
+      - {eval_time: 22m, alertname: JammyBondFailoverRecent, exp_alerts: []}
+
+  # Bond probe: stale timestamp (main), parse failure (a1), missing host (a2).
+  # vmalert-tool starts time() at 946684800 (2000-01-01).
+  - interval: 30s
+    input_series:
+      - series: 'jammy_bond_probe_timestamp_seconds{site="jammy-main",bond="bond0"}'
+        values: '0x20'
+      - series: 'jammy_bond_probe_success{site="jammy-main",bond="bond0"}'
+        values: '1x20'
+      - series: 'jammy_bond_probe_success{site="jammy-a1",bond="bond0"}'
+        values: '0x20'
+    alert_rule_test:
+      - {eval_time: 30s, alertname: JammyBondProbeStale, exp_alerts: []}
+      - eval_time: 5m
+        alertname: JammyBondProbeStale
+        exp_alerts:
+          - exp_labels: {severity: warning, site: jammy-main, bond: bond0}
+            exp_annotations:
+              summary: "Unknown: bond probe stale, failing or missing / jammy-main"
+              description: "Bond state is not known (not a confirmed failover). Check jammy-bond-probe.timer and /proc/net/bonding on the host."
+          - exp_labels: {severity: warning, site: jammy-a1, bond: bond0}
+            exp_annotations:
+              summary: "Unknown: bond probe stale, failing or missing / jammy-a1"
+              description: "Bond state is not known (not a confirmed failover). Check jammy-bond-probe.timer and /proc/net/bonding on the host."
+          - exp_labels: {severity: warning, site: jammy-a2}
+            exp_annotations:
+              summary: "Unknown: bond probe stale, failing or missing / jammy-a2"
+              description: "Bond state is not known (not a confirmed failover). Check jammy-bond-probe.timer and /proc/net/bonding on the host."
+
+  # Bond probe: fresh data from all three hosts stays quiet.
+  - interval: 30s
+    input_series:
+      - series: 'jammy_bond_probe_success{site="jammy-main",bond="bond0"}'
+        values: '1x20'
+      - series: 'jammy_bond_probe_timestamp_seconds{site="jammy-main",bond="bond0"}'
+        values: '946684800+30x20'
+      - series: 'jammy_bond_probe_success{site="jammy-a1",bond="bond0"}'
+        values: '1x20'
+      - series: 'jammy_bond_probe_timestamp_seconds{site="jammy-a1",bond="bond0"}'
+        values: '946684800+30x20'
+      - series: 'jammy_bond_probe_success{site="jammy-a2",bond="bond0"}'
+        values: '1x20'
+      - series: 'jammy_bond_probe_timestamp_seconds{site="jammy-a2",bond="bond0"}'
+        values: '946684800+30x20'
+    alert_rule_test:
+      - {eval_time: 5m, alertname: JammyBondProbeStale, exp_alerts: []}

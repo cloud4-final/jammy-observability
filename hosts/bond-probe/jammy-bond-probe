@@ -1,0 +1,57 @@
+#!/bin/sh
+# Writes active-backup bond state as a node_exporter textfile.
+# Usage: jammy-bond-probe <out.prom> <bond> <primary>
+# BOND_PROC_DIR overrides /proc/net/bonding (tests only).
+set -eu
+
+if [ "$#" -ne 3 ]; then
+    echo "usage: $0 <out.prom> <bond> <primary>" >&2
+    exit 2
+fi
+out=$1
+bond=$2
+primary=$3
+src=${BOND_PROC_DIR:-/proc/net/bonding}/$bond
+
+scratch=$(mktemp "$out.XXXXXX")
+trap 'rm -f "$scratch"' EXIT
+
+# awk exits non-zero without output when the file is not a complete active-backup status.
+if metrics=$(awk -v bond="$bond" -v primary="$primary" '
+    /^Currently Active Slave: / { active = $4 }
+    /^Slave Interface: / { slave = $3; slaves[++n] = slave }
+    slave != "" && /^MII Status: / { up[slave] = ($3 == "up") ? 1 : 0 }
+    slave != "" && /^Link Failure Count: [0-9]+$/ { failures[slave] = $4 }
+    END {
+        if (active == "" || n == 0) exit 1
+        for (i = 1; i <= n; i++)
+            if (!(slaves[i] in up) || !(slaves[i] in failures)) exit 1
+        if (active == "None") active = "none"
+        printf "# TYPE jammy_bond_active_is_primary gauge\n"
+        printf "jammy_bond_active_is_primary{bond=\"%s\",primary=\"%s\",active=\"%s\"} %d\n", bond, primary, active, (active == primary)
+        printf "# TYPE jammy_bond_slave_link_failures_total counter\n"
+        for (i = 1; i <= n; i++)
+            printf "jammy_bond_slave_link_failures_total{bond=\"%s\",slave=\"%s\"} %s\n", bond, slaves[i], failures[slaves[i]]
+        printf "# TYPE jammy_bond_slave_up gauge\n"
+        for (i = 1; i <= n; i++)
+            printf "jammy_bond_slave_up{bond=\"%s\",slave=\"%s\"} %d\n", bond, slaves[i], up[slaves[i]]
+    }
+' "$src" 2>/dev/null); then
+    success=1
+else
+    success=0
+    metrics=
+fi
+
+{
+    if [ -n "$metrics" ]; then
+        printf '%s\n' "$metrics"
+    fi
+    printf '# TYPE jammy_bond_probe_success gauge\n'
+    printf 'jammy_bond_probe_success{bond="%s"} %s\n' "$bond" "$success"
+    printf '# TYPE jammy_bond_probe_timestamp_seconds gauge\n'
+    printf 'jammy_bond_probe_timestamp_seconds{bond="%s"} %s\n' "$bond" "$(date +%s)"
+} > "$scratch"
+
+chmod 0644 "$scratch"
+mv -f "$scratch" "$out"
