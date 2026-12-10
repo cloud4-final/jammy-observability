@@ -199,23 +199,19 @@ def risk(pos, items, desc):
     """
     targets = []
     for title, state, details, fmt in items:
-        bad = f'(({state}) > 0)'
+        bad = f'label_replace(({state}) > 0, "t", "{title}", "", "")'
         for i, d in enumerate(details):
             bad = f'({bad}) + on () group_left (d{i}) (count_values("d{i}", round({d})) * 0)'
-        names = ", ".join(f'"d{i}"' for i in range(len(details)))
-        regex = "\\\\|".join("(.*)" for _ in details)
-        text = f"{title} · {fmt.format(*[f'${{{i + 1}}}' for i in range(len(details))])}"
-        bad = f'label_replace(label_join({bad}, "t", "|", {names}), "t", "{text}", "t", "{regex}")'
         ok = f'label_replace(({state}) == 0, "t", "{title}", "", "")'
         none = f'label_replace(vector(-1), "t", "{title}", "", "")'
         targets.append(tgt(f'{bad} or {ok} or on () {none}', "{{t}}", instant=True))
     mapping = [{"type": "value", "options": {
         "-1": {"text": "-", "color": GREY, "index": 0},
-        "0": {"text": "✓", "color": OK_BG, "index": 1},
-        "1": {"text": "!", "color": "#A87F00", "index": 2},
-        "2": {"text": "✗", "color": "#B3212F", "index": 3}}}]
+        "0": {"text": "OK", "color": OK_BG, "index": 1},
+        "1": {"text": "주의", "color": "#A87F00", "index": 2},
+        "2": {"text": "위험", "color": "#B3212F", "index": 3}}}]
     return stat("위험 신호", desc, pos, targets, "none", th("transparent"), 0, color_mode="background_solid",
-                text_mode="value_and_name", value_size=16, title_size=11, mappings=mapping, orientation="vertical")
+                text_mode="value_and_name", value_size=13, title_size=11, mappings=mapping, orientation="vertical")
 
 
 # Status cell encoding (C2): color + symbol. 1 ok, 0 down, 0<x<1 partial, -1 DR 대기 (starts on failover), -2 absent by design.
@@ -432,8 +428,8 @@ def ratio15(inn, outf, floor):
     return f"(clamp_max({i} / clamp_min({o} or {i} * 0, 1e-9), 9.99) and ({i} >= {floor})) or ({i} * 0 - 1)"
 
 
-def over_minutes(S):
-    """Minutes in the last 15 in which the worst stage was above RATIO_CRIT.
+def over_minutes(S, crit=RATIO_CRIT):
+    """Minutes in the last 15 in which the worst stage was above crit.
 
     Same boundaries as stages(), written compactly: the chip repeats this text and VictoriaMetrics limits a query to 16 KiB.
     """
@@ -447,7 +443,7 @@ def over_minutes(S):
              (wal, replay, 1000), st["WAL 아카이브"][:3]]
     parts = [f'label_replace(({i}) / clamp_min({o}, 1e-9) and ({i}) >= {f:.4g}, "k", "{n}", "", "")'
              for n, (i, o, f) in enumerate(pairs)]
-    return f'(sum_over_time((max({" or ".join(parts)}) > bool {RATIO_CRIT})[15m:1m]) or vector(0))'
+    return f'(sum_over_time((max({" or ".join(parts)}) > bool {crit})[15m:1m]) or vector(0))'
 
 
 RATIO_MAPPINGS = [{"type": "value", "options": {"-1": {"text": "유휴", "color": GREY, "index": 0}}},
@@ -486,7 +482,7 @@ def sh_risk(sel, http):
     stalled = f'(({seal_ok} == bool 0) * (sum(rate(jammy_archiver_rows_total{{{s_}}}[1h])) > bool 0))'
     items.append(("Seal 실패", f'({seal_bad} > bool 0)', [seal_bad], "{0}건"))
     items.append(("Seal 정지", f'2 * {stalled}', [seal_ok], "{0}건/1h"))
-    over = over_minutes(',site=~"$site"')
+    over = over_minutes(',site=~"$site"', crit=1.05)
     items.append(("유입>처리", f'({over} >= bool 3) + ({over} >= bool 10)', [over], "{0}/15분"))
     pods_ = pending_count("," + s_)
     items.append(("재배치 불가", f'({pods_} > bool 0) * 2', [pods_], "{0}개"))
@@ -501,7 +497,7 @@ def sh_risk(sel, http):
                 "적체: processor·archiver 해소 시간 42·60초 — raw 스트림에 쌓이고 한도에서 오래된 원본이 사라진다(1분 창, §16). "
                 "서버 오류: 5xx 1%·5% — 실패 요청이 발행자 버퍼에 쌓여 재전송된다(잠정). "
                 "의존성 오류: Garage·processor·archiver·interest 오류 1건·10건 초과 — 업로드·커밋이 밀려 쌓인다(잠정). "
-                "유입>처리: 어느 단계든 유입÷처리(5분 rate)가 100%(측정 오차 2% 포함, 102%)를 넘은 분이 15분 중 3분 이상이면 주의, 10분 이상이면 위험 — 그 단계의 버퍼(JetStream pending, WAL)가 자란다. "
+                "유입>처리: 어느 단계든 유입÷처리(5분 rate)가 100%(측정 오차 5% 포함 105%, 최근 24시간 정상 구간의 pub÷ack p99 103.5% 실측 기반)를 넘은 분이 15분 중 3분 이상이면 주의, 10분 이상이면 위험 — 그 단계의 버퍼(JetStream pending, WAL)가 자란다. "
                 "재배치 불가: 놓을 노드가 없는 Pending Pod 1개 이상이면 위험 — 그 서비스의 일이 남은 Pod에 쌓인다. "
                 "Seal 실패: archiver seal conflict·error 15분에 1건 이상 주의. Seal 정지: 원본 행이 저장되는데 1시간 동안 성공 seal이 없으면 위험(ingest Pod가 바뀌면 이전 Pod의 마지막 시간대는 seal되지 않는다) — 봉인 안 된 구간이 쌓여 파일 확정이 밀린다(잠정). "
                 "한도 도달: 지금 추세로 디스크·JetStream 스트림·DB 연결(현재 한도의 절반 넘을 때만)이 72h(주의)·24h(위험) 안에 한도에 닿는 곳 수(백업·운영 대응 시간, 잠정). 색은 정상이 아닐 때만.")
@@ -598,11 +594,11 @@ def service_health():
         "응답 p95 (성공, 사이트·서비스별)",
         "성공 요청(5xx 제외)의 p95 응답 시간, 사이트·서비스별, 느린 순. 0.35초 이상 노랑, 0.5초 이상 빨강(alert IngestHighLatency 값, 용량 knee 미측정). 넘은 채 지속되면 요청이 서비스에 쌓이고 호출자 timeout·재시도로 이어진다. 실패 요청은 빠르게 끝나 지연을 왜곡하므로 뺐다. 노드별 추이는 Workload Detail.",
         (8, 5, 5, 6),
-        [tgt(f'sort_desc({site(p95_svc)})', "{{s}} · {{service}}")],
+        [tgt(f'sort_desc({site(p95_svc)})', "{{s}}·{{service}}")],
         "s", th("green", (P95_WARN, "yellow"), (P95_CRIT, "red")), 0, vmax=P95_CRIT))
-    panels[-1]["options"].update({"minVizHeight": 18, "maxVizHeight": 20, "text": {"titleSize": 11, "valueSize": 11}})
+    panels[-1]["options"].update({"minVizHeight": 28, "maxVizHeight": 32, "text": {"titleSize": 11, "valueSize": 11}})
 
-    pipe = [tgt(site(f'label_replace({ratio15(i, o, f)}, "stage", "{n}", "", "")'), "{{s}} · {{stage}}", instant=True)
+    pipe = [tgt(site(f'label_replace({ratio15(i, o, f)}, "stage", "{n}", "", "")'), "{{s}}·{{stage}}", instant=True)
             for n, (i, o, f, g) in stages(',site=~"$site"').items() if g == "pipe"]
     panels.append(bars(
         "유입/처리 비율 (15분)",
@@ -615,32 +611,38 @@ def service_health():
     panels[-1]["fieldConfig"]["defaults"]["mappings"] = RATIO_MAPPINGS
 
     def by_node(e):
-        return site(f'sum by (site, node) ({e})')
+        return f'label_replace({site(f"sum by (site, node) ({e})")}, "s", "$1", "s", "Site (.)")'
+
+    def short_site(e):
+        return f'label_replace({site(e)}, "s", "$1", "s", "Site (.)")'
 
     panels += [
         ts("① Ingest 수락 (/min)", "노드별 분당 수락 이벤트. 거부는 '오류' 패널. 점선(용량 사용률): 노드당 검증 부하 424,560/min(10 MB/s, 사이트 20 MB/s ≈ 14,152 events/s)의 70%·100%(2026-12-06 Task 09, 15분 통과, raw 리더 분산). 100% 위는 검증 범위 초과이며 되는지 측정하지 않았다. 넘은 채 지속되면 ingest 대기·raw 스트림에 쌓인다(40 MB/s 제공 시험에서 NATS OOM·stall). 평소에는 선이 축 밖이다. processor·archiver는 최대 처리량 미확정이라 선을 두지 않는다.", (0, 11, 6, 6),
-           [tgt(by_node(f'rate(jammy_ingest_events_total{{result="accepted",site=~"$site"}}[{RI}]) * 60'), "{{node}}")],
+           [tgt(by_node(f'rate(jammy_ingest_events_total{{result="accepted",site=~"$site"}}[{RI}]) * 60'), "{{s}}·{{node}}")],
            "suffix:/min", site_node),
         ts("② Processor 배치 (/min)", "노드별 분당 처리 배치(정상+중복). 일정한 선이 정상. 처리 실패는 '오류' 패널, 처리 지연은 Workload Detail.", (6, 11, 6, 6),
-           [tgt(by_node(f'rate(jammy_processor_batches_total{{result=~"ok|duplicate",site=~"$site"}}[{RI}]) * 60'), "{{node}}")],
+           [tgt(by_node(f'rate(jammy_processor_batches_total{{result=~"ok|duplicate",site=~"$site"}}[{RI}]) * 60'), "{{s}}·{{node}}")],
            "suffix:/min", site_node),
         ts("③ Archiver 업로드 (/min)", "노드별 분당 S3 업로드 성공 파일 수. 일정한 선이 정상. 실패는 '오류' 패널, Seal 건수는 '제어 흐름'.", (12, 11, 6, 6),
-           [tgt(by_node(f'rate(jammy_archiver_files_total{{result="ok",site=~"$site"}}[{RI}]) * 60'), "{{node}}")],
+           [tgt(by_node(f'rate(jammy_archiver_files_total{{result="ok",site=~"$site"}}[{RI}]) * 60'), "{{s}}·{{node}}")],
            "suffix:/min", site_node),
         ts("④ Portal 발행 (/min)", "노드별 분당 portal 발행 성공 수. 1분 주기라 약 1/min이 정상.", (18, 11, 6, 6),
-           [tgt(by_node(f'rate(jammy_portal_publish_total{{result="ok",site=~"$site"}}[{RI}]) * 60'), "{{node}}")],
+           [tgt(by_node(f'rate(jammy_portal_publish_total{{result="ok",site=~"$site"}}[{RI}]) * 60'), "{{s}}·{{node}}")],
            "suffix:/min", site_node),
     ]
     lines(panels[-4], INGEST_NODE_MIN * 0.7, INGEST_NODE_MIN, softmax=False)
     for p in panels[-4:]:
         p["options"]["legend"]["calcs"] = ["lastNotNull"]
+    def short_svc_label(e):
+        return f'label_replace(label_replace({e}, "service", "instr-api", "service", "instruction-api"), "service", "op-dash", "service", "operator-dashboard")'
+
     panels += [
-        lines(ts("Processor 처리 지연 (5분 최대)", "수신 후 DB 반영까지 걸린 시간, 노드별. 점선: 42초 주의, 60초 위험(1분 요약 창, alert ProcessorLagHigh). 계속 넘으면 raw 스트림에 쌓이고 portal 분 집계가 창 단위로 밀린다.", (0, 17, 6, 5),
-                 [tgt(site('max by (site, node) (max_over_time(jammy_processor_lag_seconds{site=~"$site"}[5m]))'), "{{node}}")], "s"), LAG_WARN, LAG_CRIT),
-        lines(ts("적체 해소 시간", DRAIN_DESC, (6, 17, 6, 5),
-                 [tgt(site(drain_time()), "{{s}} · {{consumer_name}}")], "s"), LAG_WARN, LAG_CRIT),
-        lines(ts("응답 지연 p95 (성공)", "성공 요청 p95 추이, 사이트·서비스별. 점선: 0.35초 주의, 0.5초 위험(alert IngestHighLatency 값, 용량 knee 미측정). 넘은 채 지속되면 요청이 서비스에 쌓이고 호출자 timeout·재시도로 이어진다.", (12, 17, 6, 5),
-                 [tgt(site(p95_svc), "{{s}} · {{service}}")], "s"), P95_WARN, P95_CRIT),
+        lines(ts("Processor 처리 지연 (5분 최대)", "수신 후 DB 반영까지 걸린 시간, 노드별. 점선: 42초 주의, 60초 위험(1분 요약 창, alert ProcessorLagHigh). 계속 넘으면 raw 스트림에 쌓이고 portal 분 집계가 창 단위로 밀린다.", (0, 17, 6, 6),
+                 [tgt(by_node(f'max by (site, node) (max_over_time(jammy_processor_lag_seconds{{site=~"$site"}}[5m]))'), "{{s}}·{{node}}")], "s"), LAG_WARN, LAG_CRIT),
+        lines(ts("적체 해소 시간", DRAIN_DESC, (6, 17, 6, 6),
+                 [tgt(short_site(drain_time()), "{{s}}·{{consumer_name}}")], "s"), LAG_WARN, LAG_CRIT),
+        lines(ts("응답 지연 p95 (성공)", "성공 요청 p95 추이, 사이트·서비스별. 점선: 0.35초 주의, 0.5초 위험(alert IngestHighLatency 값, 용량 knee 미측정). 넘은 채 지속되면 요청이 서비스에 쌓이고 호출자 timeout·재시도로 이어진다.", (12, 17, 6, 6),
+                 [tgt(short_svc_label(short_site(p95_svc)), "{{s}}·{{service}}")], "s"), P95_WARN, P95_CRIT),
     ]
 
     server = (f'sum by (site) ((rate({http}_count{{{sel},http_response_status_code=~"5.."}}[{RI}])) '
@@ -650,12 +652,12 @@ def service_health():
               f'or (rate({http}_count{{{sel}}}[{RI}]) * 0)) * 60')
     panels.append(ts(
         "오류: 서버 vs 클라이언트 (/min)", "서버 측 실패(5xx, instruction 내부 오류, processor·archiver 실패)는 빨강. 클라이언트 측 404와 그 밖의 4xx·ingest 거부는 노랑 계열이며 장애가 아니다. 빨강이 0이면 정상.",
-        (18, 17, 6, 5),
-        [tgt(site(server), "{{s}} · 서버"),
-         tgt(site(f'sum by (site, service) ((rate({http}_count{{{sel},http_response_status_code=~"5.."}}[{RI}])) '
-                  f'or label_replace(rate(jammy_instruction_requests_total{{result="error",site=~"$site"}}[{RI}]), "service", "instruction", "", "") '
-                  f'or label_replace(rate(jammy_processor_batches_total{{result!~"ok|duplicate",site=~"$site"}}[{RI}]), "service", "processor", "", "") '
-                  f'or label_replace(rate(jammy_archiver_files_total{{result!="ok",site=~"$site"}}[{RI}]), "service", "archiver", "", "")) * 60 > 0'), "{{s}} · 서버 {{service}}"),
+        (18, 17, 6, 6),
+        [tgt(short_site(server), "{{s}}·서버"),
+         tgt(short_site(f'sum by (site, service) ((rate({http}_count{{{sel},http_response_status_code=~"5.."}}[{RI}])) '
+                        f'or label_replace(rate(jammy_instruction_requests_total{{result="error",site=~"$site"}}[{RI}]), "service", "instruction", "", "") '
+                        f'or label_replace(rate(jammy_processor_batches_total{{result!~"ok|duplicate",site=~"$site"}}[{RI}]), "service", "processor", "", "") '
+                        f'or label_replace(rate(jammy_archiver_files_total{{result!="ok",site=~"$site"}}[{RI}]), "service", "archiver", "", "")) * 60 > 0'), "{{s}}·서버 {{service}}"),
          tgt(f'sum(rate({http}_count{{{sel},http_response_status_code="404"}}[{RI}])) * 60', "404"),
          tgt(f'sum((rate({http}_count{{{sel},http_response_status_code=~"4..",http_response_status_code!="404"}}[{RI}])) or (rate(jammy_ingest_events_total{{result=~"rejected|too_large",site=~"$site"}}[{RI}]))) * 60', "4xx·거부")],
         "suffix:/min", [color_ov("/서버/", "#E02F44"), color_ov("/^404$/", "#F2CC0C"), color_ov("/4xx/", "#FF9830")]))
@@ -692,14 +694,14 @@ def service_health():
     errs += ' or ' + dep_name('sum(increase(jammy_ingest_interest_check_errors_total[1h]))', "interest 확인")
     panels.append(stat(
         "의존성 지연 p95", "외부 의존성 호출 p95. 초록 0.1초 미만, 노랑 0.1초 이상, 빨강 0.5초 이상.",
-        (0, 22, 6, 3), [tgt(p95, "{{dep}}", instant=True)], "s", th("green", (0.1, "yellow"), (0.5, "red")), 0,
+        (0, 23, 6, 3), [tgt(p95, "{{dep}}", instant=True)], "s", th("green", (0.1, "yellow"), (0.5, "red")), 0,
         color_mode="value", text_mode="value_and_name", value_size=16, title_size=11, orientation="vertical"))
     panels.append(stat(
-        "의존성 오류 (1h)", "최근 1시간 오류가 있는 의존성만 표시(건수). JetStream 재전송은 현재 대기 수. 아무것도 없으면 '✓ 오류 없음'.",
-        (6, 22, 3, 3), [tgt(f"({errs}) > 0 or on () label_replace(vector(0), \"dep\", \"오류 없음\", \"\", \"\")", "{{dep}}", instant=True)],
+        "의존성 오류 (1h)", "최근 1시간 오류가 있는 의존성만 표시(건수). JetStream 재전송은 현재 대기 수. 아무것도 없으면 'OK'.",
+        (6, 23, 3, 3), [tgt(f"({errs}) > 0 or on () label_replace(vector(0), \"dep\", \"오류 없음\", \"\", \"\")", "{{dep}}", instant=True)],
         "none", th(OK_BG, (1, "#A87F00"), (10, "#B3212F")), 0, color_mode="background_solid", text_mode="value_and_name",
         value_size=14, title_size=10, orientation="vertical",
-        mappings=[{"type": "value", "options": {"0": {"text": "✓", "color": OK_BG, "index": 0}}}]))
+        mappings=[{"type": "value", "options": {"0": {"text": "OK", "color": OK_BG, "index": 0}}}]))
 
     # Pod anomalies only (R2): restarts in 1h > 0 (value = restarts) or not ready (value -1). One "이상 없음" row when clean.
     restarts = f'sum by (site, pod) (increase(kube_pod_container_status_restarts_total{{{JS},site=~"$site"}}[1h]))'
@@ -711,18 +713,18 @@ def service_health():
                  f'"service", "$1", "pod", "jammy-platform-(.+)-[a-z0-9]+-[a-z0-9]+")')
     ok_row = f'label_replace(vector(0), "service", "이상 없음", "", "") unless on () count({anomal}) > 0'
     pods = stat(
-        "Pod 이상", "이상 Pod만 타일로 표시: ✗ = not ready, 숫자 = 최근 1시간 재시작 수(1 노랑, 3 빨강). 없으면 '✓ 이상 없음'. 타일을 누르면 해당 노드·서비스 상세로 이동.",
-        (9, 22, 3, 3), [tgt(f'{with_node} or {ok_row}', "{{service}} {{node}}", instant=True)], "none",
+        "Pod 이상", "이상 Pod만 타일로 표시: 장애 = not ready, 숫자 = 최근 1시간 재시작 수(1 노랑, 3 빨강). 없으면 '이상 없음 OK'. 타일을 누르면 해당 노드·서비스 상세로 이동.",
+        (9, 23, 3, 3), [tgt(f'{with_node} or {ok_row}', "{{service}} {{node}}", instant=True)], "none",
         th(OK_BG, (1, "#A87F00"), (3, "#B3212F")), 0, color_mode="background_solid", text_mode="value_and_name",
         value_size=12, title_size=9, orientation="auto",
-        mappings=[{"type": "value", "options": {"-1": {"text": "✗", "color": "#B3212F", "index": 0},
-                                                "0": {"text": "✓", "color": OK_BG, "index": 1}}}])
+        mappings=[{"type": "value", "options": {"-1": {"text": "장애", "color": "#B3212F", "index": 0},
+                                                "0": {"text": "OK", "color": OK_BG, "index": 1}}}])
     pods["fieldConfig"]["defaults"]["links"] = [detail_link("상세", "${__field.labels.node}", "${__field.labels.service}")]
     panels.append(pods)
 
     strip = [
-        ("NATSa", 'min(gnatsd_healthz_status{job="nats",site="jammy-a"} == bool 0)'),
-        ("NATSb", 'min(gnatsd_healthz_status{job="nats",site="jammy-b"} == bool 0)'),
+        ("NATS A", 'min(gnatsd_healthz_status{job="nats",site="jammy-a"} == bool 0)'),
+        ("NATS B", 'min(gnatsd_healthz_status{job="nats",site="jammy-b"} == bool 0)'),
         ("PG A", 'min(pg_up{job="postgres",site="jammy-a"})'),
         ("PG B", 'min(pg_up{job="postgres",site="jammy-b"})'),
         ("Garage", 'min(cluster_healthy{job="garage"})'),
@@ -732,10 +734,13 @@ def service_health():
         ("경로 B", 'min(probe_success{job="blackbox_path",zone="B"})'),
     ]
     panels.append(stat(
-        "의존성 상태", "✓ 정상, ✗ 장애, '-' 지표 없음(회색). AWS SQS는 lease를 가진 사이트 dispatcher의 최근 10분 SQS 오류 여부(사이트별 매칭)(직접 도달성 probe는 미수집). 경로 = 관측 서버에서 사이트 호스트까지 ICMP. 부하기 = 부하 발생기(solarsim).",
-        (12, 22, 12, 3), [tgt(f"({e}) or vector(-1)", n, instant=True) for n, e in strip], "none", th("text"), color_mode="background_solid",
-        text_mode="value_and_name", value_size=13, title_size=10, orientation="vertical", mappings=copy.deepcopy(STATUS_MAP[:2]) + [{"type": "value", "options": {"-1": {"text": "-", "color": "#808080", "index": 6}}},
-            {"type": "special", "options": {"match": "null", "result": {"text": "-", "color": "#808080", "index": 5}}}],
+        "의존성 상태", "OK 정상, 장애, '-' 지표 없음(회색). AWS SQS는 lease를 가진 사이트 dispatcher의 최근 10분 SQS 오류 여부(사이트별 매칭)(직접 도달성 probe는 미수집). 경로 = 관측 서버에서 사이트 호스트까지 ICMP. 부하기 = 부하 발생기(solarsim).",
+        (12, 23, 12, 3), [tgt(f"({e}) or vector(-1)", n, instant=True) for n, e in strip], "none", th("text"), color_mode="background_solid",
+        text_mode="value_and_name", value_size=13, title_size=10, orientation="vertical",
+        mappings=[{"type": "value", "options": {"1": {"text": "OK", "color": OK_BG, "index": 0},
+                                                "0": {"text": "장애", "color": CRIT, "index": 1},
+                                                "-1": {"text": "-", "color": "#808080", "index": 6}}},
+                  {"type": "special", "options": {"match": "null", "result": {"text": "-", "color": "#808080", "index": 5}}}],
         no_value="-", overrides=[]))
     return panels
 
