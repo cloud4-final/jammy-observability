@@ -2228,7 +2228,7 @@
         "x": 7,
         "y": 17,
         "w": 4,
-        "h": 8
+        "h": 4
       },
       "targets": [
         {
@@ -2412,6 +2412,200 @@
     },
     {
       "id": 13,
+      "type": "stat",
+      "title": "효율 지표",
+      "description": "CPU 1초당 처리 이벤트 수(높을수록 좋음), 수신 압축비(압축 해제 ÷ 전송), Parquet 압축비(원본 ÷ 업로드. 1 미만이면 업로드가 원본보다 큼(작은 파일의 Parquet 오버헤드). 현재 ~1 KB 파일이라 0.47 수준). Site A 기준, 최근 10분. 색으로 좋고 나쁨을 표시하지 않음.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 7,
+        "y": 21,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(rate(jammy_ingest_events_total{site=\"jammy-a\",result=\"accepted\",site=~\".*\"}[10m])) / (sum(rate(container_cpu_usage_seconds_total{site=\"jammy-a\",namespace=\"jammy\",container=~\"ingest|processor|archiver\",site=~\".*\"}[10m])) > 0)",
+          "legendFormat": "events / CPU초",
+          "refId": "A",
+          "range": true,
+          "instant": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(rate(jammy_ingest_bytes_total{kind=\"decompressed\",site=~\".*\"}[10m])) / sum(rate(jammy_ingest_bytes_total{kind=\"wire\",site=~\".*\"}[10m]))",
+          "legendFormat": "수신 압축비",
+          "refId": "B",
+          "range": true,
+          "instant": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(rate(jammy_archiver_raw_bytes_total{site=~\".*\"}[10m])) / sum(rate(jammy_archiver_upload_bytes_total{site=~\".*\"}[10m]))",
+          "legendFormat": "Parquet 압축비",
+          "refId": "C",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 2,
+          "noValue": "데이터 없음 (Site B = DR 대기)"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "text": {
+          "valueSize": 22,
+          "titleSize": 12
+        }
+      }
+    },
+    {
+      "id": 14,
+      "type": "state-timeline",
+      "title": "경로 상태",
+      "description": "관측 서버에서 각 사이트 호스트까지 도달 여부. 전부 초록(정상)이 정상, 빨강은 장애.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 11,
+        "y": 21,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "label_replace(max by (path) (probe_success{job=\"blackbox_path\",path=~\"obs->(.*)\"}), \"dst\", \"jammy-$1\", \"path\", \"obs->jammy-(.*)\")",
+          "legendFormat": "{{dst}}",
+          "refId": "A",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 0.5
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          },
+          "custom": {
+            "lineWidth": 0,
+            "fillOpacity": 85
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "1": {
+                  "text": "정상",
+                  "color": "green",
+                  "index": 0
+                },
+                "0": {
+                  "text": "장애",
+                  "color": "red",
+                  "index": 1
+                }
+              }
+            },
+            {
+              "type": "range",
+              "options": {
+                "from": 0.01,
+                "to": 0.99,
+                "result": {
+                  "text": "일부 장애",
+                  "color": "yellow",
+                  "index": 2
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "mergeValues": true,
+        "showValue": "never",
+        "alignValue": "left",
+        "rowHeight": 0.8,
+        "legend": {
+          "showLegend": false,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 15,
       "type": "timeseries",
       "title": "WAN 경로 RTT",
       "description": "관측 서버(jammy-obs)에서 각 사이트 호스트까지 ICMP RTT. A↔B 직접 경로와 AWS SQS 도달성은 미수집.",
@@ -2423,7 +2617,7 @@
         "x": 11,
         "y": 17,
         "w": 6,
-        "h": 8
+        "h": 4
       },
       "targets": [
         {
@@ -2488,7 +2682,7 @@
       }
     },
     {
-      "id": 14,
+      "id": 16,
       "type": "bargauge",
       "title": "복제·백업 유입/처리 비율 (15분)",
       "description": "15분 유입 ÷ 처리. 100% 부근이 정상, 102% 넘게 지속되면 뒤처진다. 유휴 = 유입이 거의 없음, ∞ = 들어오는데 처리 0. A→B 스트림: A control·evt 게시 ÷ B 게시(source lag이 쌓인다). WAL 재생: db-main WAL 생성 bytes ÷ standby별 재생(lsn_diff가 쌓인다, failover 때 손실·지연). WAL 아카이브: WAL 생성 ÷ 아카이브 세그먼트×16 MiB(primary pg_wal이 쌓이고 복구 가능 시점이 늦어진다).",

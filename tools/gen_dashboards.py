@@ -773,13 +773,274 @@ def pending_count(S):
 
 
 HISTORY = []  # node history and saturation trends, shown on Workload Detail
+MOVED_DETAIL, MOVED_DR = [], []  # #28 Infra panels that now live on Workload Detail and DR·HA
 
 
 def infra_optimal():
-    """Design §19: USE basics per host and cluster. KPI, node state, trends, saturation, capacity and data tier."""
+    """PR #28 Infra Optimal (user ruling 12-10 15:4x, design §23) with the machine bars covering every host."""
     global _ids
     _ids = iter(range(100, 200))
+    panels = json.loads(PR28_INFRA.read_text(encoding="utf-8"))["panels"]
+    by = {p["title"]: p for p in panels}
     S = 'site=~"$site"'
+
+    # $site filter on every selector. The blackbox probes run on the hub, so they are filtered by target path.
+    for p in panels:
+        for t in p["targets"]:
+            e = re.sub(r"\{([^{}]*\"[^{}]*)\}",
+                       lambda m: "{" + m.group(1) + "," + ('path=~"obs->(${site:raw})"' if "blackbox_path" in m.group(1) else S) + "}",
+                       t["expr"])
+            t["expr"] = re.sub(r"(jammy_[a-z_]+_total)\[", lambda m: m.group(1) + "{" + S + "}[", e)
+
+    # Host bars: all hosts (15 with the hub), not the top 6; the row grows by 2 so they fit.
+    node_sel, vm_sel, obs_sel = f'job="node",{S}', f'job="node_datavm",{S}', 'job="node",site="jammy-obs"'
+    fs_t = 'fstype=~"ext4|xfs|btrfs"'
+    mem = lambda j: f'1 - node_memory_MemAvailable_bytes{{{j}}} / node_memory_MemTotal_bytes{{{j}}}'
+    fs = lambda j: f'1 - node_filesystem_avail_bytes{{{j},{fs_t}}} / node_filesystem_size_bytes{{{j},{fs_t}}}'
+    # The hub belongs to neither site: shown only when both sites are selected (site=All).
+    both_sel = 'and on () count(count by (site) (up{site=~"$site",site=~"jammy-a|jammy-b"})) == 2'
+
+    def hosts(e_node, e_vm, e_obs):
+        obs = f'label_replace(max by (site) ({e_obs}), "h", "관측 · obs", "", "")'
+        return f'sort_desc({by_host(e_node, e_vm, "max")} or ({obs} {both_sel}))'
+    cpu_avg = lambda j: f'avg by (site) (1 - rate(node_cpu_seconds_total{{{j},mode="idle"}}[{RI}]))'
+    cpu_h = (f'sort_desc(label_replace(label_replace(label_replace(label_replace({cpu_avg(node_sel)}, "host", "$1", "site", "(.*)") '
+             f'or label_replace(avg by (node, site) (1 - rate(node_cpu_seconds_total{{{vm_sel},mode="idle"}}[{RI}])), "host", "$1", "node", "(.*)"), '
+             f'"h", "A · $1", "host", "(.*)"), "h", "B · $1", "host", "(.*-b[12])"), "h", "B · $1", "host", "(jammy-b[12])") '
+             f'or (label_replace({cpu_avg(obs_sel)}, "h", "관측 · obs", "", "") {both_sel}))')
+    for old, new, expr in (("머신 CPU (상위 6)", "머신 CPU", cpu_h),
+                           ("머신 메모리 (상위 6)", "머신 메모리", hosts(mem(node_sel), mem(vm_sel), mem(obs_sel))),
+                           ("머신 디스크 (상위 6)", "머신 디스크", hosts(fs(node_sel), fs(vm_sel), fs(obs_sel)))):
+        p = by[old]
+        p["title"] = new
+        p["targets"][0].update({"expr": expr, "legendFormat": "{{h}}"})
+        p["description"] = ("호스트 전체(A·/B· = 사이트, 관측 = 관측 서버는 사이트 All일 때만), 높은 순. 막대 끝 = 100%. "
+                            "k8s 노드 app-a1은 호스트 jammy-a1 위 VM, db/js/s3-* 는 데이터 VM. 칸이 많으면 패널 안 스크롤.")
+        p["options"].update({"sizing": "manual", "minVizHeight": 8, "maxVizHeight": 10, "text": {"titleSize": 11, "valueSize": 11}})
+    for p in panels:
+        g = p["gridPos"]
+        if g["y"] == 0:
+            g["h"] = 3
+        elif g["y"] == 4:
+            g["y"], g["h"] = 3, 9
+        else:
+            g["y"] += 1
+            if g["y"] == 19:  # one screen: the last row gives back the unit the host row took
+                g["h"] = 6
+    for title, metric, wrap, desc in (
+            ("앱 CPU (cores)", "container_cpu_usage_seconds_total", "rate({}[$__rate_interval])", "CPU 사용 코어"),
+            ("앱 메모리", "container_memory_working_set_bytes", "{}", "working set 메모리")):
+        e = (f'sum by (site, node, container) ('
+             + wrap.format(f'{metric}{{{JS},container!="",container=~"$service",{S}}}') + ')')
+        top = f'{e} and topk(8, {e} @ end())'
+        p = by[title]
+        p["title"] = f"{title} · 상위 8"
+        p["targets"] = [p["targets"][0]]
+        # Short legend names (matrix column names) so all 8 series fit without scrolling.
+        e = f'label_replace(label_replace({top}, "n", "$1", "node", "app-(.*)"), "svc", "$1", "container", "(.*)")'
+        for long, short in (("ingest-a[12]", "ingest"), ("archiver(-a[12])?", "arch"), ("processor", "proc"), ("dispatcher", "disp"),
+                            ("instruction-api", "instr"), ("operator-dashboard", "dash"), ("portal-publisher", "pub"), ("portal-web", "web")):
+            e = f'label_replace({e}, "svc", "{short}", "svc", "{long}")'
+        p["targets"][0].update({"expr": e, "legendFormat": "{{n}} {{svc}}"})
+        p["fieldConfig"]["overrides"] = []
+        p["fieldConfig"]["defaults"]["color"] = {"mode": "palette-classic"}
+        p["description"] = (f"노드·서비스별 {desc} 상위 8개(범위 끝 기준). 범례의 a1·a2·main = Site A 노드, b1·b2 = Site B 노드. arch = archiver, proc = processor, pub = portal-publisher, web = portal-web, instr = instruction-api, disp = dispatcher, dash = operator-dashboard. "
+                            "$service에서 서비스를 고르면 그 서비스의 노드별 값.")
+
+    for title in ("자원 효율 (사용/요청)", "JetStream 스트림 (상위 6)", "PG 연결·캐시", "저장소 용량"):
+        by[title]["fieldConfig"]["defaults"]["displayName"] = "${__field.displayName}"
+
+    # Six bars in the shorter last row: name beside the bar, not above it.
+    by["저장소 용량"]["options"].update({"namePlacement": "left", "text": {"titleSize": 11, "valueSize": 11}})
+
+    # Short names so every label and legend entry stays visible in the shorter row.
+    for title in ("저장소 용량", "DB·WAL·백업 크기"):
+        text = json.dumps(by[title], ensure_ascii=False).replace("Site A", "A").replace("Site B", "B").replace("Garage /data", "Garage")
+        by[title].update(json.loads(text))
+
+    # Staleness guard (review): a stopped textfile must not keep its last age.
+    t = by["백업 경과"]["targets"][0]
+    t["expr"] += (f' and on () (time() - max(timestamp(jammy_pgbackrest_last_success_timestamp_seconds'
+                  f'{{job="node_datavm",type="all",{S}}})) < 600)')
+    t["instant"], t["range"] = True, False
+    d = by["백업 경과"]["fieldConfig"]["defaults"]
+    d["noValue"] = "수집 없음"
+    d["mappings"] = d.get("mappings", []) + [{"type": "special", "options": {"match": "null", "result": {"text": "수집 없음", "color": GREY, "index": 0}}}]
+    by["백업 경과"]["description"] += " 백업 지표는 Site A에만 있다."
+    for title in ("이벤트당 바이트", "효율 지표"):
+        by[title]["fieldConfig"]["defaults"]["noValue"] = "데이터 없음 (Site B = DR 대기)"
+
+    # CPU use/request: low use is over-allocation (a cost signal, blue), not a fault.
+    use = by["CPU 사용/요청"]
+    use["fieldConfig"]["defaults"]["thresholds"] = th(INFO_BLUE, (0.2, "green"), (0.9, "yellow"), (1.0, "red"))
+    eff = by["자원 효율 (사용/요청)"]
+    eff["fieldConfig"]["defaults"]["thresholds"] = copy.deepcopy(use["fieldConfig"]["defaults"]["thresholds"])
+    # CPU throttling folded into the efficiency bars (limit-side risk).
+    cf = f'{JS},site="jammy-a",container=~"ingest|processor|archiver",{S}'
+    eff["targets"].append(tgt(f'sum by (container) (rate(container_cpu_cfs_throttled_periods_total{{{cf}}}[10m])) '
+                              f'/ sum by (container) (rate(container_cpu_cfs_periods_total{{{cf}}}[10m]))',
+                              "{{container}} thr", instant=True))
+    eff["targets"][-1]["refId"] = "D"
+    eff["fieldConfig"]["overrides"].append(ov("/ thr$/", [{"id": "thresholds", "value": th("green", (0.05, "yellow"), (0.2, "red"))}]))
+    eff["description"] += " thr = CPU limit에 걸려 멈춘 구간 비율(5% 노랑, 20% 빨강)."
+
+    # Backlog: leader-only per stream (review), warn/critical lines.
+    q = by["메시지 적체"]
+    lead = lambda m: (f'sum by (consumer_name) (max by (site, stream_name, consumer_name) '
+                      f'(avg_over_time({m}{{job="nats",consumer_name=~"processor|archiver",{S}}}[5m])))')
+    q["targets"][0]["expr"] = (f'label_replace({lead("jetstream_consumer_num_pending")} + {lead("jetstream_consumer_num_ack_pending")}, '
+                               f'"s", "Site A", "", "")')
+    q["targets"][0]["legendFormat"] = "{{s}} · {{consumer_name}}"
+    lines(q, 100, 1000)
+    q["description"] += " 점선: 100 주의(잠정), 1000 위험(alert JetStreamConsumerLagRising)."
+
+    # Failures: a missing signal is not a green zero (review); stale WAL age is hidden.
+    fail = by["실패·경과"]
+    ft = fail["targets"]
+    ft[0]["expr"] += f' and on () (time() - max(timestamp(pg_stat_archiver_last_archive_age{{job="postgres",{S}}})) < 300)'
+    for t in ft[1:]:
+        t["expr"] = t["expr"].replace(" or vector(0)", "")
+    fail["fieldConfig"]["defaults"]["noValue"] = "수집 중단"
+    # Design §23: the deployed #28 look; only what the user asked for changes.
+    by = {p["title"]: p for p in panels}
+    place = lambda p, x, y, w, h: p.update(gridPos={"x": x, "y": y, "w": w, "h": h}) or p
+    MOVED_DETAIL[:] = [by[t] for t in ("앱 CPU (cores) · 상위 8", "앱 메모리 · 상위 8", "자원 효율 (사용/요청)")]
+    MOVED_DR[:] = [by[t] for t in ("효율 지표", "경로 상태")]
+    keep = []
+    def cur(m):  # last value within a day, so an idle or silent series keeps its row
+        return f'last_over_time({m}[1d])'
+    # Design §23.2: top six machines, no scroll; DOWN rows sort first.
+    for n, title in enumerate(("머신 CPU", "머신 메모리", "머신 디스크")):
+        p = place(by[title], n * 4, 0, 4, 7)
+        t = p["targets"][0]
+        t["expr"] = "sort_desc(topk(6, " + t["expr"].removeprefix("sort_desc(").removesuffix(")") + "))"
+        p["title"] = title + " (상위 6)"
+        p["options"].update({"sizing": "manual", "minVizHeight": 25, "maxVizHeight": 25, "text": {"titleSize": 11, "valueSize": 12}})
+        p["description"] = p["description"].replace("호스트 전체(", "호스트·k3s VM·데이터 VM 중 상위 6(").replace(" 칸이 많으면 패널 안 스크롤.", "")
+        keep.append(p)
+
+    eta_th = th(CRIT, (86400, WARN), (3 * 86400, OK_BG))
+    eta_map = [{"type": "range", "options": {"from": 365 * 86400, "to": 1e18, "result": {"text": "1년+", "color": OK_BG, "index": 0}}}]
+    eta_ov = lambda name: ov(name, [{"id": "unit", "value": "s"}, {"id": "decimals", "value": 0}, {"id": "thresholds", "value": eta_th},
+                                    {"id": "mappings", "value": eta_map}, {"id": "noValue", "value": "증가 없음"}], "byName")
+    pct = lambda name: ov(name, [{"id": "unit", "value": "percentunit"}, {"id": "decimals", "value": 1},
+                                 {"id": "thresholds", "value": th(OK_BG, (0.7, WARN), (0.85, CRIT))}], "byName")
+    # JetStream: one fixed row per stream, empty ones included.
+    q_sel = lambda m, site: m + '{job="nats",site="' + site + '"}'
+    sm = lambda m, site: f'max by (stream_name) ({cur(q_sel(m, site))})'
+    sb = 'jetstream_stream_total_bytes{job="nats",site="jammy-a"}'
+    lim = f'({sm("jetstream_stream_limit_bytes", "jammy-a")} > 0)'
+    used = sm("jetstream_stream_total_bytes", "jammy-a")
+    grow = f'(max by (stream_name) (deriv({sb}[6h])) > 0)'
+    js = table("JetStream 스트림", "모든 스트림(빈 것 포함), A·B 크기, 한도가 있는 스트림의 사용률(70% 노랑, 85% 빨강)과 지금 증가 속도라면 한도에 닿는 시간(72시간 노랑, 24시간 빨강, 잠정). '-' = 한도 없음 또는 그 사이트에 없음.",
+               (0, 7, 7, 12),
+               [tgt(used), tgt(sm("jetstream_stream_total_bytes", "jammy-b")), tgt(f'{used} / {lim}'), tgt(f'({lim} - {used}) / {grow}')],
+               "stream_name", {"A": "A 크기", "B": "B 크기", "C": "A 사용률", "D": "가득 참"},
+               unit="bytes", decimals=1,
+               overrides=[ov("stream_name", [{"id": "displayName", "value": "스트림"}], "byName"),
+                          ov("A 크기", [cell("auto")], "byName"), ov("B 크기", [cell("auto")], "byName"), pct("A 사용률"), eta_ov("가득 참")],
+               sort=("스트림", False), key_width=185, widths={"A 크기": 85, "B 크기": 85, "A 사용률": 85, "가득 참": 85})
+    # Storage: five fixed rows.
+    s_node = 'job="node_datavm",node="s3-main",mountpoint="/data"'
+    pvc = 'namespace!~"airflow.*",persistentvolumeclaim="vm-data"'
+    items = []  # (name, used bytes, capacity bytes, used selector for growth)
+    items.append(("A · Garage", f'max({cur(f"node_filesystem_size_bytes{{{s_node}}}")}) - max({cur(f"node_filesystem_avail_bytes{{{s_node}}}")})',
+                  f'max({cur(f"node_filesystem_size_bytes{{{s_node}}}")})', f'-max(deriv(node_filesystem_avail_bytes{{{s_node}}}[6h]))'))
+    for site, x in (("jammy-a", "A"), ("jammy-b", "B")):
+        sel = f'{pvc},site="{site}"'
+        items.append((f"{x} · vm-data", f'max({cur(f"kubelet_volume_stats_used_bytes{{{sel}}}")})',
+                      f'max({cur(f"kubelet_volume_stats_capacity_bytes{{{sel}}}")})', f'max(deriv(kubelet_volume_stats_used_bytes{{{sel}}}[6h]))'))
+    for site, x in (("jammy-a", "A"), ("jammy-b", "B")):
+        sel = f'job="nats",site="{site}"'
+        items.append((f"{x} · JetStream", f'max({cur(f"jetstream_server_total_message_bytes{{{sel}}}")})',
+                      f'max({cur(f"jetstream_server_max_storage{{{sel}}}")})', f'max(deriv(jetstream_server_total_message_bytes{{{sel}}}[6h]))'))
+    named = lambda e, n: f'label_replace({e}, "item", "{n}", "", "")'
+    union = lambda f: " or ".join(named(f(u, c, g), n) for n, u, c, g in items)
+    storage = table("저장소 용량", "고정 5행. 사용률(70% 노랑, 85% 빨강)과 지금 증가 속도라면 가득 차는 시간(72시간 노랑, 24시간 빨강, 잠정).",
+                    (7, 7, 5, 7),
+                    [tgt(union(lambda u, c, g: f'({u}) / ({c})')), tgt(union(lambda u, c, g: f'(({c}) - ({u})) / (({g}) > 0)'))],
+                    "item", {"A": "사용률", "B": "가득 참"},
+                    overrides=[ov("item", [{"id": "displayName", "value": "저장소"}], "byName"), pct("사용률"), eta_ov("가득 참")],
+                    sort=("저장소", False), key_width=130, widths={"사용률": 110})
+    js["id"], storage["id"] = 131, 132
+    keep += [js, storage]
+
+    def risk(i, title, desc, pos, targets, unit, warn, crit, symlog=True):
+        p = ts(title, desc, pos, targets, unit)
+        lines(p, warn, crit, softmax=False)
+        if symlog:  # small values stay readable and the danger line stays on screen
+            c = p["fieldConfig"]["defaults"]["custom"]
+            c["scaleDistribution"] = {"type": "symlog", "log": 10, "linearThreshold": 1}
+        p["fieldConfig"]["defaults"]["color"] = {"mode": "palette-classic"}
+        p["options"]["legend"] = {"displayMode": "table", "placement": "right", "showLegend": True, "calcs": ["lastNotNull", "max"]}
+        p["id"] = i
+        return p
+
+    # Network: the busier direction of each host against its 1 GbE link.
+    nsel = f'job="node",site!="jammy-obs",device=~"en.*|wl.*",{S}'
+    way = lambda d: f'label_replace(sum by (site) (rate(node_network_{d}_bytes_total{{{nsel}}}[$__rate_interval])), "d", "{d}", "", "")'
+    errs = " + ".join(f'sum(rate(node_network_{d}_{k}_total{{{nsel}}}[$__rate_interval]))' for d in ("receive", "transmit") for k in ("errs", "drop"))
+    net = risk(133, "네트워크 처리량 (호스트)", "호스트별 수신·송신 중 큰 값. 점선 = 1GbE 링크 125 MB/s(위험)와 70%(주의). 넘게 지속되면 전송이 밀려 ingest 요청과 복제가 쌓인다. 범례 최대값과 125 MB/s의 차이가 남은 여유. NIC 오류는 있을 때만 보인다. 축은 symlog.",
+               (12, 0, 12, 8), [tgt(f'max by (site) ({way("receive")} or {way("transmit")})', "{{site}}"), tgt(f'({errs}) > 0', "NIC 오류(/s)")],
+               "Bps", 87.5e6, 125e6)
+    net["fieldConfig"]["defaults"]["custom"].update({"scaleDistribution": {"type": "log", "log": 10}})
+    net["fieldConfig"]["defaults"].update({"min": 1e4, "max": 3e8})
+    net["fieldConfig"]["overrides"] = [ov("NIC 오류(/s)", [{"id": "unit", "value": "cps"}, {"id": "custom.axisPlacement", "value": "hidden"}], "byName")]
+
+    # Backlog per consumer; the lines are 42 s and 60 s of the current inflow (design §16).
+    cons = lambda m, c: (f'sum(max by (stream_name) (jetstream_consumer_{m}{{job="nats",site="jammy-a",consumer_name="{c}"}}))')
+    inflow = 'sum(max by (stream_name) (rate(jetstream_stream_last_seq{job="nats",site="jammy-a",stream_name=~"raw-.*"}[10m])))'
+    back = risk(134, "메시지 적체 (건)", "consumer별 대기(pending)와 처리 중(ack pending), A→B 복제 지연. 점선 = 지금 유입량의 42초분(주의)·60초분(위험): 넘게 지속되면 처리가 유입을 못 따라가 stream에 쌓이고, 한도에 닿으면 유실·차단된다(스트림 표의 '가득 참'). 축은 symlog.",
+                (12, 8, 12, 7),
+                [tgt(cons("num_pending", "processor"), "processor 대기"), tgt(cons("num_ack_pending", "processor"), "processor 처리 중"),
+                 tgt(cons("num_pending", "archiver"), "archiver 대기"), tgt(cons("num_ack_pending", "archiver"), "archiver 처리 중"),
+                 tgt('max(jetstream_stream_source_lag{job="nats",site="jammy-b"})', "A→B 지연"),
+                 tgt(f'42 * {inflow}', "주의 (42초분)"), tgt(f'60 * {inflow}', "위험 (60초분)")], "none", 100, 1000)
+    d = back["fieldConfig"]["defaults"]
+    d["custom"]["thresholdsStyle"] = {"mode": "off"}  # the two inflow-based series are the lines
+    back["fieldConfig"]["overrides"] = [ov(n, [{"id": "color", "value": {"mode": "fixed", "fixedColor": c}},
+                                               {"id": "custom.lineStyle", "value": {"fill": "dash", "dash": [8, 6]}}], "byName")
+                                        for n, c in (("주의 (42초분)", WARN), ("위험 (60초분)", CRIT))]
+
+    # DB·WAL·backup sizes: the trend, and a table with growth per day and backup age.
+    wal_max = f'max(pg_settings_max_wal_size_bytes{{{S}}})'
+    sizes = [("DB", 'pg_database_size_bytes{job="postgres",datname="jammy",site="%s"}'),
+             ("WAL", 'pg_wal_size_bytes{job="postgres",site="%s"}')]
+    rows = [(f"{x} · {n}", f'max({m % site})', f'max(deriv({m % site}[1d])) * 86400', None)
+            for n, m in sizes for site, x in (("jammy-a", "A"), ("jammy-b", "B"))]
+    bk = 'jammy_pgbackrest_%s{job="node_datavm",type="%s"}'
+    for kind in ("full", "diff"):
+        m = bk % ("last_backup_repo_size_bytes", kind)
+        rows.append((f"A · 백업 {kind}", f'max({m})', f'max(deriv({m}[1d])) * 86400',
+                     f'time() - max({bk % ("last_success_timestamp_seconds", kind)})'))
+    trend_db = risk(135, "DB·WAL·백업 크기", "추이. 점선 = WAL이 max_wal_size의 1.5배(주의)·2배(위험, 잠정): 넘게 지속되면 아카이브나 replication slot이 막혀 db VM 디스크가 찬다. 증가/일과 백업 경과는 옆 표.",
+                    (12, 15, 6, 10), [tgt(e, n) for n, e, _, _ in rows], "bytes", 1.5 * 2**30, 2 * 2**30, symlog=False)
+    trend_db["options"]["legend"] = {"displayMode": "list", "placement": "bottom", "showLegend": True}
+    trend_db["fieldConfig"]["defaults"]["custom"]["axisSoftMax"] = 2.2 * 2**30
+    named = lambda e, n: f'label_replace({e}, "item", "{n}", "", "")'
+    pick = {(r[0].split(" · ")[1], r[0].split(" · ")[0]): r for r in rows}
+    col = lambda site, k: " or ".join(named(r[k], item) for (item, x), r in pick.items() if x == site and r[k])
+    tab_db = table("DB·WAL·백업 증가", "현재 크기, 최근 1일 기울기로 본 하루 증가량, 마지막 성공 백업 이후 시간(full 8일·diff 26시간 노랑). 백업 지표는 Site A에만 있다. '-' = 해당 없음 또는 수집 없음.",
+                   (0, 19, 7, 6), [tgt(col("A", 1)), tgt(col("A", 2)), tgt(col("B", 1)), tgt(col("B", 2)), tgt(col("A", 3))],
+                   "item", {"A": "A 크기", "B": "A 증가/일", "C": "B 크기", "D": "B 증가/일", "E": "백업 경과"},
+                   unit="bytes", decimals=0,
+                   overrides=[ov("item", [{"id": "displayName", "value": "항목"}], "byName")]
+                   + [ov(n, [cell("auto")], "byName") for n in ("A 크기", "A 증가/일", "B 크기", "B 증가/일")]
+                   + [ov("백업 경과", [{"id": "unit", "value": "s"}, {"id": "thresholds", "value": TH_CELL_LOW(26 * 3600, 8 * 86400)}], "byName")],
+                   sort=("항목", False), key_width=95, widths={n: 87 for n in ("A 크기", "A 증가/일", "B 크기", "B 증가/일", "백업 경과")})
+    tab_db["id"] = 136
+
+    rep_lag = risk(137, "PG 복제 지연 (standby)", "standby별 replay 지연. 점선 10초(주의)·60초(위험, 잠정): 넘게 지속되면 primary에 WAL이 쌓이고 승격 때 잃는 구간(RPO)이 커진다. 축은 symlog.",
+                   (18, 15, 6, 10),
+                   [tgt(f'max by (db_node) (pg_replication_last_replay_seconds{{{S}}} and on (db_node) pg_replication_is_replica == 1)', "{{db_node}}")],
+                   "s", 10, 60)
+    rep_lag["options"]["legend"] = {"displayMode": "list", "placement": "bottom", "showLegend": True}
+
+    cache = place(by["PG 연결·캐시"], 7, 14, 5, 11)
+    cache["options"].update({"sizing": "manual", "minVizHeight": 28, "maxVizHeight": 28, "namePlacement": "left",
+                             "text": {"titleSize": 11, "valueSize": 11}})
+    keep += [net, back, tab_db, cache, trend_db, rep_lag]
+    panels = keep
     node, vm = f'job="node",{S}', f'job="node_datavm",{S}'
     both = f'job=~"node|node_datavm",{S}'
     fs_t = 'fstype=~"ext4|xfs|btrfs"'
@@ -794,87 +1055,27 @@ def infra_optimal():
     def top(e, n=6):
         return f'({e}) and topk({n}, ({e}) @ end())'
 
-    ready = f'max by (site, node) (kube_node_status_condition{{condition="Ready",status="true",{S}}})'
-    n_text = (f'(count_values("r", sum({ready})) * on () group_left (n) count_values("n", count({ready}))) * 0 '
-              f'+ on () group_left () (count({ready} == 0) or vector(0))')
-    n1 = " or ".join(f'label_replace({n_minus_1(r, k)}, "k", "{r}{k}", "", "")' for r in ("cpu", "memory") for k in ("요청", "사용"))
-    panels = [
-        kpi("노드 Ready", "k3s 노드(control plane + app) 중 Ready 수/전체. 1대라도 NotReady면 빨강: 그 노드의 Pod가 옮겨 갈 곳을 찾아야 한다.", 0,
-            [tgt(n_text, "{{r}}/{{n}}", instant=True)], "none", th("green", (1, "red")), text_mode="name", value_size=34,
-            no_value="수집 없음"),
-        kpi("호스트 CPU", "물리 호스트 평균 CPU. 66% 노랑(N-1), 85% 빨강. 추이는 아래.", 4,
-            f'avg({cpu(node)})', "percentunit", TH_LOW(0.66, 0.85), 1),
-        kpi("호스트 메모리", "물리 호스트 사용 메모리 ÷ 전체. 66% 노랑(N-1), 85% 빨강.", 8,
-            f'1 - sum(node_memory_MemAvailable_bytes{{{node}}}) / sum(node_memory_MemTotal_bytes{{{node}}})', "percentunit", TH_LOW(0.66, 0.85), 1),
-        kpi("최대 디스크 사용률", "가장 많이 찬 파일시스템. 70% 노랑, 85% 빨강: 지속해서 늘면 로그·WAL·객체가 쌓여 쓰기가 멈춘다. 어느 호스트인지는 아래 디스크 패널.", 12,
-            f'max({fs(both)})', "percentunit", TH_LOW(0.7, 0.85), 1),
-        kpi("N-1 여력 (점유)", N1_DESC + " 네 값(CPU·메모리 × 요청·사용) 중 최대. Site A만.", 16,
-            f'max({n1}) and on () count(up{{{S},site="jammy-a"}}) > 0', "percentunit", TH_LOW(0.8, 1.0), 0, no_value="Site A만"),
-        kpi("백업 · WAL 경과", "pgBackRest 마지막 성공 백업(26시간 노랑, 50시간 빨강)과 primary의 마지막 WAL 아카이브(1시간 노랑) 이후 경과, Site A. 수집이 멈추면 값이 사라진다.", 20,
-            [tgt(f'time() - max(jammy_pgbackrest_last_success_timestamp_seconds{{job="node_datavm",type="all",{S}}}) and on () '
-                 f'(time() - max(timestamp(jammy_pgbackrest_last_success_timestamp_seconds{{job="node_datavm",type="all",{S}}})) < 600)', "백업", instant=True),
-             tgt(f'max(pg_stat_archiver_last_archive_age{{{S}}} and on (db_node) pg_replication_is_replica == 0)', "WAL", instant=True)],
-            "s", TH_LOW(26 * 3600, 50 * 3600), 0, no_value="수집 없음", text_mode="value_and_name", value_size=22),
-    ]
-
-    panels[0]["targets"][0].update({"instant": True, "range": False})
-    panels[0]["options"]["graphMode"] = "none"
-    plain = {v: k for k, v in CALM.items()}  # coloured value on a neutral tile, so use the bright text colours (§21.5)
-    for p in panels[:6]:
-        p["options"]["colorMode"] = "value"
+    zone = lambda e: f'label_replace(label_replace({e}, "h", "A · $1", "node", "(.*)"), "h", "B · $1", "node", "(.*-b[12])")'
+    gone = lambda j, by_: f'(max by ({by_}) (last_over_time(up{{{j}}}[1d])) unless max by ({by_}) (up{{{j}}} == 1)) * 0 + 2'
+    down_hosts = by_host(gone(node + ',site!="jammy-obs"', "site"), gone(vm, "node, site"), "max")
+    k3s_down = zone(f'max by (node) (kube_node_status_condition{{condition="Ready",status="true",{S}}} == 0) * 0 + 2')
+    k3s = {"머신 CPU": zone(f'sum by (node) (rate(container_cpu_usage_seconds_total{{id="/",{S}}}[{RI}])) / sum by (node) (kube_node_status_allocatable{{resource="cpu",{S}}})'),
+           "머신 메모리": zone(f'sum by (node) (container_memory_working_set_bytes{{id="/",{S}}}) / sum by (node) (kube_node_status_allocatable{{resource="memory",{S}}})')}
+    for title in ("머신 CPU", "머신 메모리", "머신 디스크"):
+        p = by[title]
+        t = p["targets"][0]
+        values = t["expr"].removeprefix("sort_desc(").removesuffix(")")
+        if title in k3s:
+            values = f'({values}) or on (h) {k3s[title]}'
+        t["expr"] = f'sort_desc(({down_hosts}) or on (h) {k3s_down} or on (h) ({values}))'
         d = p["fieldConfig"]["defaults"]
-        for step in d["thresholds"]["steps"]:
-            step["color"] = plain.get(step["color"], step["color"])
-        for m in d.get("mappings", []):
-            for o in (m["options"].values() if m["type"] == "value" else [m["options"].get("result", {})]):
-                if "color" in o:
-                    o["color"] = plain.get(o["color"], o["color"])
-    panels[5]["fieldConfig"]["overrides"] = [ov("WAL", [{"id": "thresholds", "value": {"mode": "absolute", "steps": [
-        {**step, "value": v} for step, v in zip(panels[5]["fieldConfig"]["defaults"]["thresholds"]["steps"], (None, 3600, 6 * 3600))]}}], "byName")]
-
-    # Physical host -> VM (design §21). Placement verified read-only on 2026-12-10 from the qemu process list on each host.
-    hosts_vms = {"jammy-main": ("cp-main", "app-main", "db-main", "js-main", "s3-main"), "jammy-a1": ("cp-a1", "app-a1", "db-a1", "js-a1"),
-                 "jammy-a2": ("cp-a2", "app-a2", "db-a2", "js-a2"), "jammy-b1": ("app-b1", "db-b1", "js-b1"),
-                 "jammy-b2": ("cp-b2", "app-b2", "db-b2"), "jammy-obs": ()}
-    grey, up_down = "#2B303A", [{"type": "value", "options": {"1": {"text": "✓", "color": "#2B303A", "index": 0},
-                                                              "0": {"text": "✗", "color": "red", "index": 1}}}]
-    for n, (h, vms) in enumerate(hosts_vms.items()):
-        z = "jammy-b" if h[6] == "b" else "jammy-a"
-        pick = "" if h == "jammy-obs" else f' and on () count(up{{{S},site="{z}"}}) > 0'
-        items = [("호스트", f'max(up{{job="node",site="{h}"}})')]
-        for v in vms:
-            if v == "db-b1":  # not scraped
-                continue
-            q = (f'max(kube_node_status_condition{{condition="Ready",status="true",node="{v}"}})' if v.startswith(("cp-", "app-"))
-                 else f'max(up{{job="node_datavm",node="{v}"}})')
-            items.append((v, q))
-        panels.append(stat(
-            h.replace("jammy-", ""), f"물리 호스트 {h}와 그 위 VM. ✓ = 응답(k3s VM은 Ready), ✗ = 죽음. 호스트가 죽으면 아래 VM이 함께 죽는다. "
-            "libvirt 상태(paused·shutoff)는 수집하지 않는다." + (" db-b1은 scrape 대상이 아니다." if h == "jammy-b1" else ""),
-            (n * 3, 3, 3, 4), [tgt(f"({q}){pick}", name, instant=True) for name, q in items], "none", th(grey), 0,
-            color_mode="background_solid", text_mode="value_and_name", value_size=12, title_size=12, orientation="horizontal",
-            mappings=up_down, no_value="-"))
-    links = [("AC 전원", f'min(node_power_supply_online{{power_supply="ADP1",{both}}})'),
-             ("R1", f'min(jammy_router_probe_success{{router="jammy-r1"}})'), ("R2", f'min(jammy_router_probe_success{{router="jammy-r2"}})'),
-             ("관측→호스트", 'min(probe_success{job="blackbox_path"})')]
-    panels.append(stat(
-        "전원 · 라우터 · 링크", "✗ = 하나라도 비정상. AC 전원(노트북 어댑터 이탈 시 배터리 소진 후 종료), 라우터 R1·R2(probe는 jammy-a1에서만)"
-        ", 관측 서버에서 호스트까지 ICMP. wg2 상태는 인터페이스 지표가 항상 down으로 보여 쓰지 않는다.",
-        (18, 3, 3, 4), [tgt(q, name, instant=True) for name, q in links], "none", th(grey), 0, color_mode="background_solid",
-        text_mode="value_and_name", value_size=12, title_size=12, orientation="horizontal", mappings=up_down, no_value="-"))
-
-    bonds = []
-    for h in ("main", "a1", "a2"):
-        sel_ = f'{{job="node",site="jammy-{h}",{S}}}'
-        act, tot = f"node_bonding_active{sel_}", f"node_bonding_slaves{sel_}"
-        # The series name carries "active/slaves"; the value is 1 only when every slave is active.
-        bonds.append(tgt(f'(count_values("r", sum({act})) * on () group_left (n) count_values("n", sum({tot}))) * 0 '
-                         f'+ on () group_left () sum({act} == bool {tot})', f"{h} {{{{r}}}}/{{{{n}}}}", instant=True))
-    panels.append(stat(
-        "bond0", "Site A 호스트별 활성 슬레이브 / 전체 (node_bonding_active ÷ node_bonding_slaves, PR #30 규칙과 같은 지표). 하나라도 빠지면 빨강: 남은 링크가 단일 장애점이다.",
-        (21, 3, 3, 4), bonds, "none", th(grey), 0, color_mode="background_solid",
-        text_mode="value_and_name", value_size=12, title_size=12, orientation="horizontal", mappings=up_down, no_value="-"))
-
+        d["min"], d["max"] = 0, 1
+        d["mappings"] = [{"type": "value", "options": {"2": {"text": "DOWN", "color": "red", "index": 0}}}]
+    for title, extra in (("머신 CPU", " app-*·cp-*(k3s VM)는 컨테이너 사용량 ÷ 할당 가능."), ("머신 메모리", " app-*·cp-*(k3s VM)는 working set ÷ 할당 가능."),
+                         ("머신 디스크", " k3s VM 디스크는 수집하지 않아 DOWN일 때만 보인다.")):
+        by[title]["description"] += extra + " 빨간 DOWN = 호스트·VM이 응답하지 않거나 k3s 노드 NotReady(맨 위)."
+    io = host(lambda j: f'rate(node_disk_io_time_seconds_total{{{j},device!~"loop.*|dm.*|sr.*"}}[{RI}])', "max")
+    # PVC names are long (data-airflow-b1-postgresql-0): drop the release prefix and the ordinal.
     def trend(title, desc, pos, targets, unit, warn=None, table_legend=False):
         p = ts(title, desc, pos, targets, unit)
         p["fieldConfig"]["defaults"]["custom"].update({"lineWidth": 2, "fillOpacity": 0})
@@ -887,107 +1088,6 @@ def infra_optimal():
             d["custom"]["axisSoftMax"] = warn * 1.1
         return p
 
-    def grid(title, desc, pos, targets, key, rename, overrides):
-        p = table(title, desc, pos, targets, key, rename, thresholds=th("text"),
-                  overrides=[ov(".*", [cell("color-text")])] + overrides)
-        p["fieldConfig"]["defaults"]["custom"]["cellOptions"] = {"type": "color-text"}
-        return p
-
-    def col(name, unit, thresholds=None, decimals=None, width=None, extra=()):
-        props = [{"id": "unit", "value": unit}] + list(extra)
-        if thresholds:
-            props.append({"id": "thresholds", "value": thresholds})
-        if decimals is not None:
-            props.append({"id": "decimals", "value": decimals})
-        if width:
-            props.append({"id": "custom.width", "value": width})
-        return ov(name, props, "byName")
-
-    # ETA to full: red under 24 h, amber under 72 h (§16). 30 days or more means no foreseeable limit.
-    eta_th = {"mode": "absolute", "steps": [{"color": "red", "value": None}, {"color": "yellow", "value": 86400},
-                                            {"color": "text", "value": 3 * 86400}]}
-    far = [{"id": "mappings", "value": [{"type": "range", "options": {"from": 30 * 86400, "to": 1e18, "result": {"text": "30d+", "color": "text"}}}]}]
-    fill_th = th("text", (0.7, "yellow"), (0.85, "red"))
-
-    short = lambda e: f'label_replace({e}, "h", "$1", "site", "jammy-(.*)")'
-    rx = lambda d: top(f'sum by (site) (rate(node_network_{d}_bytes_total{{{node},{nic}}}[{RI}]))', 3)
-    io = host(lambda j: f'rate(node_disk_io_time_seconds_total{{{j},device!~"loop.*|dm.*|sr.*"}}[{RI}])', "max")
-    # PVC names are long (data-airflow-b1-postgresql-0): drop the release prefix and the ordinal.
-    pvc = lambda e: f'max by (h) (label_replace(max by (persistentvolumeclaim) ({e}), "h", "PVC $1", "persistentvolumeclaim", "(?:.*-b1-)?(.+?)(?:-0)?"))'
-    used = (f'max by (h) ({host(fs, "max")}) or '
-            f'{pvc(f"kubelet_volume_stats_used_bytes{{{S}}} / kubelet_volume_stats_capacity_bytes{{{S}}}")}')
-    left = lambda j: (f'node_filesystem_avail_bytes{{{j},{fs_t}}} / clamp_min(-deriv(node_filesystem_avail_bytes{{{j},{fs_t}}}[24h]), 1)')
-    eta = (f'min by (h) ({by_host(f"min by (instance, site) ({left(node)})", f"min by (instance, node, site) ({left(vm)})", "min")}) or '
-           + pvc(f"kubelet_volume_stats_available_bytes{{{S}}} / clamp_min(-deriv(kubelet_volume_stats_available_bytes{{{S}}}[24h]), 1)"))
-
-    # Row 1: CPU, memory, disk space, disk IO.
-    panels += [
-        trend("호스트 CPU", "물리 호스트별. 점선 66%: Site A 3대 중 1대를 잃으면 나머지가 1.5배를 받는다(§18.1). 코어당 load는 아래 칩과 Workload Detail.", (0, 7, 6, 6),
-              [tgt(short(f"avg by (site) ({cpu(node)})"), "{{h}}")], "percentunit", 0.66, True),
-        trend("호스트 메모리", "물리 호스트별. 점선 66%(N-1): 넘은 채 노드를 잃으면 OOM·Pending. OOM·swap은 아래 칩.", (6, 7, 6, 6),
-              [tgt(short(f"max by (site) ({mem(node)})"), "{{h}}")], "percentunit", 0.66, True),
-        grid("디스크 사용 · 가득 참 예상", "호스트·데이터 VM·PVC의 가장 찬 파일시스템, 사용률 순(스크롤). 예상 = 남은 공간 ÷ 최근 24시간 감소 속도. 24시간 미만 빨강, 72시간 미만 노랑.",
-             (12, 7, 6, 6), [tgt(used), tgt(eta)], "h", {"A": "사용", "B": "가득 참"},
-             [col("h", "none", width=150, extra=[{"id": "displayName", "value": "대상"}]),
-              col("사용", "percentunit", fill_th, 0, extra=[{"id": "custom.cellOptions", "value": {"type": "gauge", "mode": "basic"}},
-                                                           {"id": "min", "value": 0}, {"id": "max", "value": 1},
-                                                           {"id": "color", "value": {"mode": "thresholds"}}]),
-              col("가득 참", "s", eta_th, 0, 90, far)]),
-        trend("디스크 IO busy", "상위 5(호스트·VM). 점선 70%: 100%에 가까우면 쓰기가 쌓이고 WAL·etcd fsync가 늦어진다. 지연(await)은 아래 칩.", (18, 7, 6, 6),
-              [tgt(top(io, 5), "{{h}}")], "percentunit", 0.7),
-    ]
-    panels[-2]["options"]["sortBy"] = [{"displayName": "사용", "desc": True}]
-
-    # Row 2: network, JetStream streams and consumers, object storage.
-    zone = lambda e: f'max by (s) (label_join(label_replace(label_replace({e}, "z", "A", "site", ".*"), "z", "B", "site", "jammy-b"), "s", " · ", "z", "stream_name"))'
-    sb = f'jetstream_stream_total_bytes{{job="nats",{S}}}'
-    sl = f'(jetstream_stream_limit_bytes{{job="nats",{S}}} > 0)'
-    grown = f'clamp_min(deriv(max by (site, stream_name) ({sb})[1h:1m]), 0)'
-    js_fill = zone(f'max by (site, stream_name) ({sb}) / max by (site, stream_name) ({sl})')
-    js_eta = zone(f'(max by (site, stream_name) ({sl}) - max by (site, stream_name) ({sb})) / clamp_min({grown}, 0.001)')
-    cons = lambda m: (f'sum by (consumer_name) (max by (site, stream_name, consumer_name) '
-                      f'(jetstream_consumer_{m}{{job="nats",consumer_name=~"processor|archiver",{S}}}))')
-    garage_fs = f'{vm},node="s3-main",mountpoint="/data"'
-    g_avail, g_size = f'node_filesystem_avail_bytes{{{garage_fs}}}', f'node_filesystem_size_bytes{{{garage_fs}}}'
-    store = [("Garage 사용", f'max({g_size} - {g_avail})', "bytes", th("text"), 1),
-             ("Garage 전체", f'max({g_size})', "bytes", th("text"), 0),
-             ("Garage 사용률", f'max(1 - {g_avail} / {g_size})', "percentunit", fill_th, 0),
-             ("Garage 상태", 'min(cluster_healthy{job="garage"})', "none", th("red", (1, "green")), 0),
-             ("API 오류(1h)", 'round(sum(increase(api_s3_error_counter{job="garage"}[1h]))) or vector(0)', "none", th("text", (1, "yellow")), 0),
-             ("PVC 최대", f'max(kubelet_volume_stats_used_bytes{{{S}}} / kubelet_volume_stats_capacity_bytes{{{S}}})', "percentunit", fill_th, 0)]
-    panels += [
-        trend("네트워크 (위 수신 · 아래 송신)", "물리 NIC 처리량, 수신·송신 각 상위 3개 호스트. 오류·drop은 아래 칩, bond는 위 bond0 타일, 경로 RTT는 DR·HA.", (0, 13, 6, 5),
-              [tgt(short(rx("receive")), "{{h}} 수신"), tgt(f'-({short(rx("transmit"))})', "{{h}} 송신")], "Bps"),
-        grid("JetStream 스트림", "스트림별 크기, 한도 대비 채움, 지금 속도(1시간)로 한도에 닿기까지. 한도에 닿으면 오래된 원본이 삭제된다(DiscardOld). 한도 없는 스트림은 '-'.",
-             (6, 13, 7, 5), [tgt(zone(f'max by (site, stream_name) ({sb})')), tgt(js_fill), tgt(js_eta)], "s", {"A": "크기", "B": "채움", "C": "가득 참"},
-             [col("s", "none", width=150, extra=[{"id": "displayName", "value": "스트림"}]), col("크기", "bytes", decimals=1),
-              col("채움", "percentunit", fill_th, 0, 70), col("가득 참", "s", eta_th, 0, 90, far)]),
-        trend("JetStream 소비 대기", "processor·archiver의 pending(아직 전달 안 됨)·ack pending(처리 중), A→B 복제 지연(건). 계속 늘면 raw 스트림에 쌓인다. A→B 상세는 DR·HA.",
-              (13, 13, 6, 5), [tgt(cons("num_pending"), "pending {{consumer_name}}"), tgt(cons("num_ack_pending"), "ack {{consumer_name}}"),
-                               tgt('max(jetstream_stream_source_lag{job="nats",site="jammy-b"})', "A→B 지연")], "short"),
-        stat("객체 저장 · PVC", "Garage(s3-main) /data 사용량·전체·사용률, 클러스터 상태(1 정상), S3 API 오류 1시간, 가장 찬 PVC. 가득 참 예상은 '디스크 사용' 표의 s3-main.",
-             (19, 13, 5, 5), [tgt(q, name, instant=True) for name, q, _, _, _ in store], "none", th("text"), 0, color_mode="value",
-             text_mode="value_and_name", value_size=18, title_size=12, orientation="horizontal",
-             overrides=[ov(name, [{"id": "unit", "value": u}, {"id": "thresholds", "value": t}, {"id": "decimals", "value": d}]
-                           + ([{"id": "mappings", "value": [{"type": "value", "options": {"1": {"text": "정상"}, "0": {"text": "비정상"}}}]}]
-                              if name == "Garage 상태" else []), "byName") for name, _, u, t, d in store]),
-    ]
-
-    panels[-3]["options"]["sortBy"] = [{"displayName": "크기", "desc": True}]
-    # Row 3: PostgreSQL.
-    per_db = lambda e: f'max by (db_node) ({e})'
-    panels += [
-        trend("PG DB 크기", "jammy DB 크기, 노드별. 늘어나는 속도가 db VM 디스크의 '가득 참' 예상에 반영된다.", (0, 18, 5, 5),
-              [tgt(per_db(f'pg_database_size_bytes{{datname="jammy",{S}}}'), "{{db_node}}")], "bytes"),
-        trend("PG 연결 ÷ 최대", "연결 수 ÷ max_connections. 점선 80%(잠정): 다 차면 새 연결이 거절되고 요청이 ingest에 쌓인다.", (5, 18, 5, 5),
-              [tgt(f'sum by (db_node) (pg_stat_activity_count{{{S}}}) / {per_db(f"pg_settings_max_connections{{{S}}}")}', "{{db_node}}")], "percentunit", 0.8),
-        trend("PG 커밋 (TPS)", "jammy DB의 초당 커밋. 유입이 있는데 0이면 processor 적재가 멈춘 것이다.", (10, 18, 5, 5),
-              [tgt(f'sum by (db_node) (rate(pg_stat_database_xact_commit{{datname="jammy",{S}}}[{RI}]))', "{{db_node}}")], "ops"),
-        trend("PG 복제 지연 (standby)", "standby별 replay 지연. 점선 10초: 넘으면 primary에 WAL이 남고 승격 때 잃는 구간(RPO)이 커진다.", (15, 18, 5, 5),
-              [tgt(per_db(f'pg_replication_last_replay_seconds{{{S}}} and on (db_node) pg_replication_is_replica == 1'), "{{db_node}}")], "s", 10),
-        trend("PG WAL 크기", "pg_wal 디렉터리 크기. 아카이브 실패나 끊긴 replication slot이 있으면 계속 늘어 db 디스크를 채운다.", (20, 18, 4, 5),
-              [tgt(per_db(f'pg_wal_size_bytes{{{S}}}'), "{{db_node}}")], "bytes"),
-    ]
     req = lambda r, by_: (f'sum by ({by_}) (kube_pod_container_resource_requests{{resource="{r}",node=~"app-.*",{S}}} and on (site, pod) '
                           f'(kube_pod_status_phase{{phase="Running",{S}}} == 1)) / sum by ({by_}) (kube_node_status_allocatable{{resource="{r}",node=~"app-.*",{S}}})')
     per_node = f'max by (node) (label_replace({req("cpu", "node")}, "r", "c", "", "") or label_replace({req("memory", "node")}, "r", "m", "", ""))'
@@ -995,35 +1095,8 @@ def infra_optimal():
     requests = trend("노드 요청 ÷ 할당", "app 노드별 requests ÷ 할당 가능(CPU·메모리 중 큰 값)과 Site A N-1. 점선 80%: 100%에 가까우면 옮겨 올 Pod가 Pending으로 쌓인다.",
                      (0, 0, 8, 6), [tgt(per_node, "{{node}}"), tgt(f'max({n1_req}) and on () count(up{{{S},site="jammy-a"}}) > 0', "N-1 (A)")], "percentunit", 0.8)
 
-    # Anomaly chips: only live signals; a number and a colour only when something is not OK.
     load = by_host(*(f'node_load1{{{j}}} / on (instance) group_left () count by (instance) (node_cpu_seconds_total{{{j},mode="idle"}})'
                      for j in (node, vm)), "max")
-    errs = " + ".join(f'sum(rate(node_network_{d}_{k}_total{{{both},{nic}}}[{RI}]))' for d in ("receive", "transmit") for k in ("errs", "drop"))
-    restarts = f'sum(increase(kube_pod_container_status_restarts_total{{{JS},{S}}}[1h]))'
-    disk_t = lambda m: f'rate(node_disk_{m}_total{{{both},device!~"loop.*|dm.*|sr.*"}}[5m])'
-    await_ = (f'max(({disk_t("read_time_seconds")} + {disk_t("write_time_seconds")}) / '
-              f'(({disk_t("reads_completed")} + {disk_t("writes_completed")}) > 1))')
-    amber, red = "#A87F00", "#B3212F"
-    over = lambda e, lim: f'({e}) > {lim}'
-    chips = [("load>1", over(f"max({load})", 1), "none", 1, amber), ("OOM", over(f'sum(increase(node_vmstat_oom_kill{{{both}}}[1h]))', 0.5), "none", 0, red),
-             ("swap>50%", over(f'max(1 - node_memory_SwapFree_bytes{{{both}}} / (node_memory_SwapTotal_bytes{{{both}}} > 0))', 0.5), "percentunit", 0, amber),
-             ("IO>90%", over(f"max({io})", 0.9), "percentunit", 0, amber), ("IO지연>100ms", over(await_, 0.1), "s", 2, amber),
-             ("NIC 오류", over(errs, 0), "none", 2, amber),
-             ("시계>50ms", over(f'max(abs(node_timex_offset_seconds{{{both}}}))', 0.05), "s", 2, amber),
-             ("온도≥85", over(f'max(node_hwmon_temp_celsius{{{node}}})', 84.9), "celsius", 0, amber),
-             ("NVMe>80%", over(f'max(nvme_percentage_used_ratio{{{S}}})', 0.8), "percentunit", 0, amber),
-             ("인증서<30d", f'min(label_replace(min(k3s_certificate_expiration_seconds{{{S}}}), "c", "k", "", "") or label_replace(min(jammy_tls_cert_expiry_timestamp_seconds - time()), "c", "t", "", "")) < 2592000', "s", 0, amber),
-             ("긴 TX>5m", over(f'max(pg_stat_activity_max_tx_duration{{datname="jammy",{S}}})', 300), "s", 0, amber),
-             ("Pending", over(pending_count("," + S), 0), "none", 0, red), ("재시작(1h)", over(f"round({restarts})", 0), "none", 0, amber),
-             ("백업·WAL 실패", over(f'sum(jammy_pgbackrest_backup_unit_failed{{{S}}}) + sum(increase(pg_stat_archiver_failed_count{{{S}}}[1h]))', 0.5), "none", 0, red)]
-    panels.append(stat(
-        "이상 신호", "정상이면 ✓(회색), 아니면 값과 색. load = 코어당 1분 load 최대, OOM = 1시간 OOM kill, swap = 사용률, IO = 디스크 busy, IO지연 = 요청당 평균 시간(잠정), "
-        "시계 = timex offset, 인증서 = k3s·서비스 TLS 남은 시간, 긴 TX = 가장 오래 열린 트랜잭션(잠정), 실패 = pgBackRest 유닛·WAL 아카이브.",
-        (0, 23, 24, 2), [tgt(f"({e}) or on () vector(0)", name, instant=True) for name, e, _, _, _ in chips], "none", th(grey), None,
-        color_mode="background_solid", text_mode="value_and_name", value_size=12, title_size=11, orientation="vertical",
-        mappings=[{"type": "value", "options": {"0": {"text": "✓", "color": grey, "index": 0}}}],
-        overrides=[ov(name, [{"id": "unit", "value": u}, {"id": "decimals", "value": d},
-                             {"id": "thresholds", "value": th(grey, (0.000001, c))}], "byName") for name, _, u, d, c in chips]))
 
     # History and per-host saturation move to Workload Detail.
     pend = f'count by (p) (label_replace({PENDING.format(S="," + S)}, "p", "$1", "pod", "(?:jammy-platform-)?(.+?)-[a-z0-9]+-[a-z0-9]+"))'
@@ -1190,6 +1263,11 @@ def workload_detail():
         else:
             g["y"] += y
         panels.append(p)
+    y = max(p["gridPos"]["y"] + p["gridPos"]["h"] for p in panels)
+    row("6. 서비스 자원 사용 ($service)")
+    for n, p in enumerate(copy.deepcopy(MOVED_DETAIL)):
+        p["id"], p["gridPos"] = next(_ids), {"x": n * 8, "y": y, "w": 8, "h": 8}
+        panels.append(p)
     for panel in panels + rep:
         t = panel.get("title", "")
         if t.startswith("HTTP p95"):
@@ -1345,7 +1423,7 @@ def dr_ha():
 
     panels.append(stat(
         "객체 저장 (S3 / Garage)", "Garage(s3-main, Site A) 상태와 /data 사용률, 사이트별 archiver 업로드 파일/min. Site B archiver는 평상시 꺼져 있어 'DR 대기'(failover 때 기동). 최신 객체 경과(S3 RPO)는 미수집.",
-        (7, 17, 4, 8),
+        (7, 17, 4, 4),
         [tgt('min(up{job="garage"})', "Garage A", instant=True),
          tgt('max(1 - node_filesystem_avail_bytes{job="node_datavm",node="s3-main",mountpoint="/data"} / node_filesystem_size_bytes{job="node_datavm",node="s3-main",mountpoint="/data"})', "Garage /data", instant=True),
          tgt(f'sum(rate(jammy_archiver_files_total{{result="ok",site="jammy-a"}}[{RI}])) * 60', "A 업로드/min", instant=True),
@@ -1356,8 +1434,13 @@ def dr_ha():
                    ov("Garage /data", [{"id": "unit", "value": "percentunit"}, {"id": "decimals", "value": 0}, {"id": "thresholds", "value": TH_LOW(0.7, 0.85)}, {"id": "color", "value": {"mode": "thresholds"}}], "byName"),
                    ov("B 업로드", [{"id": "mappings", "value": [{"type": "value", "options": {"-1": {"text": "DR 대기", "color": STANDBY, "index": 0}}}]}], "byName")]))
 
+    for p, pos in zip(copy.deepcopy(MOVED_DR), ((7, 21, 4, 4), (11, 21, 6, 4))):
+        for t in p["targets"]:
+            t["expr"] = t["expr"].replace("${site:raw}", ".*").replace("$site", ".*")
+        p["id"], p["gridPos"] = next(_ids), dict(zip("xywh", pos))
+        panels.append(p)
     panels.append(ts("WAN 경로 RTT", "관측 서버(jammy-obs)에서 각 사이트 호스트까지 ICMP RTT. A↔B 직접 경로와 AWS SQS 도달성은 미수집.",
-                     (11, 17, 6, 8),
+                     (11, 17, 6, 4),
                      [tgt('max by (hostname, zone) (probe_icmp_duration_seconds{job="blackbox_path",phase="rtt"})', "{{zone}} · {{hostname}}")],
                      "s"))
 

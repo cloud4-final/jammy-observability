@@ -2600,6 +2600,321 @@
           "sort": "desc"
         }
       }
+    },
+    {
+      "id": 30,
+      "type": "row",
+      "title": "6. 서비스 자원 사용 ($service)",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 70,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 31,
+      "type": "timeseries",
+      "title": "앱 CPU (cores) · 상위 8",
+      "description": "노드·서비스별 CPU 사용 코어 상위 8개(범위 끝 기준). 범례의 a1·a2·main = Site A 노드, b1·b2 = Site B 노드. arch = archiver, proc = processor, pub = portal-publisher, web = portal-web, instr = instruction-api, disp = dispatcher, dash = operator-dashboard. $service에서 서비스를 고르면 그 서비스의 노드별 값.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 71,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(sum by (site, node, container) (rate(container_cpu_usage_seconds_total{namespace=\"jammy\",container!=\"\",container=~\"$service\",site=~\"${site:raw}\"}[$__rate_interval])) and topk(8, sum by (site, node, container) (rate(container_cpu_usage_seconds_total{namespace=\"jammy\",container!=\"\",container=~\"$service\",site=~\"${site:raw}\"}[$__rate_interval])) @ end()), \"n\", \"$1\", \"node\", \"app-(.*)\"), \"svc\", \"$1\", \"container\", \"(.*)\"), \"svc\", \"ingest\", \"svc\", \"ingest-a[12]\"), \"svc\", \"arch\", \"svc\", \"archiver(-a[12])?\"), \"svc\", \"proc\", \"svc\", \"processor\"), \"svc\", \"disp\", \"svc\", \"dispatcher\"), \"svc\", \"instr\", \"svc\", \"instruction-api\"), \"svc\", \"dash\", \"svc\", \"operator-dashboard\"), \"svc\", \"pub\", \"svc\", \"portal-publisher\"), \"svc\", \"web\", \"svc\", \"portal-web\")",
+          "legendFormat": "{{n}} {{svc}}",
+          "refId": "A",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 2,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "gradientMode": "none",
+            "showPoints": "never",
+            "spanNulls": true,
+            "axisPlacement": "auto",
+            "axisSoftMin": 0,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "stacking": {
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 32,
+      "type": "timeseries",
+      "title": "앱 메모리 · 상위 8",
+      "description": "노드·서비스별 working set 메모리 상위 8개(범위 끝 기준). 범례의 a1·a2·main = Site A 노드, b1·b2 = Site B 노드. arch = archiver, proc = processor, pub = portal-publisher, web = portal-web, instr = instruction-api, disp = dispatcher, dash = operator-dashboard. $service에서 서비스를 고르면 그 서비스의 노드별 값.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 71,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(sum by (site, node, container) (container_memory_working_set_bytes{namespace=\"jammy\",container!=\"\",container=~\"$service\",site=~\"${site:raw}\"}) and topk(8, sum by (site, node, container) (container_memory_working_set_bytes{namespace=\"jammy\",container!=\"\",container=~\"$service\",site=~\"${site:raw}\"}) @ end()), \"n\", \"$1\", \"node\", \"app-(.*)\"), \"svc\", \"$1\", \"container\", \"(.*)\"), \"svc\", \"ingest\", \"svc\", \"ingest-a[12]\"), \"svc\", \"arch\", \"svc\", \"archiver(-a[12])?\"), \"svc\", \"proc\", \"svc\", \"processor\"), \"svc\", \"disp\", \"svc\", \"dispatcher\"), \"svc\", \"instr\", \"svc\", \"instruction-api\"), \"svc\", \"dash\", \"svc\", \"operator-dashboard\"), \"svc\", \"pub\", \"svc\", \"portal-publisher\"), \"svc\", \"web\", \"svc\", \"portal-web\")",
+          "legendFormat": "{{n}} {{svc}}",
+          "refId": "A",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "gradientMode": "none",
+            "showPoints": "never",
+            "spanNulls": true,
+            "axisPlacement": "auto",
+            "axisSoftMin": 0,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "stacking": {
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 33,
+      "type": "bargauge",
+      "title": "자원 효율 (사용/요청)",
+      "description": "컨테이너 사용량 ÷ request(위 6개, RAM = 메모리)와 사이트별 CPU request ÷ 할당 가능 CPU(아래 2개). 20~90% 초록이 적정, 20% 미만 노랑은 과다 할당, 90~100% 노랑은 여유 부족, 100% 이상 빨강은 부족. thr = CPU limit에 걸려 멈춘 구간 비율(5% 노랑, 20% 빨강).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 71,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (container) (rate(container_cpu_usage_seconds_total{site=\"jammy-a\",namespace=\"jammy\",container=~\"ingest|processor|archiver\",site=~\"${site:raw}\"}[10m])) / sum by (container) (kube_pod_container_resource_requests{site=\"jammy-a\",namespace=\"jammy\",container=~\"ingest|processor|archiver\",resource=\"cpu\",site=~\"${site:raw}\"})",
+          "legendFormat": "{{container}} CPU",
+          "refId": "A",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (container) (container_memory_working_set_bytes{site=\"jammy-a\",namespace=\"jammy\",container=~\"ingest|processor|archiver\",site=~\"${site:raw}\"}) / sum by (container) (kube_pod_container_resource_requests{site=\"jammy-a\",namespace=\"jammy\",container=~\"ingest|processor|archiver\",resource=\"memory\",site=~\"${site:raw}\"})",
+          "legendFormat": "{{container}} RAM",
+          "refId": "B",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "label_replace(label_replace(sum by (site) (kube_pod_container_resource_requests{resource=\"cpu\",site=~\"${site:raw}\"}) / sum by (site) (kube_node_status_allocatable{resource=\"cpu\",site=~\"${site:raw}\"}), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\")",
+          "legendFormat": "{{s}} 할당 CPU",
+          "refId": "C",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (container) (rate(container_cpu_cfs_throttled_periods_total{namespace=\"jammy\",site=\"jammy-a\",container=~\"ingest|processor|archiver\",site=~\"${site:raw}\"}[10m])) / sum by (container) (rate(container_cpu_cfs_periods_total{namespace=\"jammy\",site=\"jammy-a\",container=~\"ingest|processor|archiver\",site=~\"${site:raw}\"}[10m]))",
+          "legendFormat": "{{container}} thr",
+          "refId": "D",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#5794F2",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 0.2
+              },
+              {
+                "color": "yellow",
+                "value": 0.9
+              },
+              {
+                "color": "red",
+                "value": 1.0
+              }
+            ]
+          },
+          "decimals": 1,
+          "min": 0,
+          "max": 1,
+          "displayName": "${__field.displayName}"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/ thr$/"
+            },
+            "properties": [
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "yellow",
+                      "value": 0.05
+                    },
+                    {
+                      "color": "red",
+                      "value": 0.2
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "valueMode": "color",
+        "namePlacement": "left",
+        "showUnfilled": true,
+        "sizing": "auto",
+        "minVizHeight": 8,
+        "minVizWidth": 8,
+        "maxVizHeight": 300,
+        "text": {
+          "titleSize": 12,
+          "valueSize": 12
+        }
+      }
     }
   ],
   "templating": {
