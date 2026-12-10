@@ -407,9 +407,11 @@ def stages(S):
     def ack(c):
         return ('sum by (site) (max by (site, stream_name, consumer_name) (rate(jetstream_consumer_ack_floor_stream_seq'
                 f'{{stream_name=~"raw-.*",consumer_name="{c}"{S}}}[5m])))')
-    http = (f'sum by (site) (rate(http_server_request_duration_seconds_count{{service="ingest",http_route="/v1/batches",'
-            f'http_request_method="POST"{S}}}[5m]))')
-    portal = f'sum by (site) (rate(jammy_portal_publish_total{{result="ok"{S}}}[5m]))'
+    # Per-pod counters use increase() ÷ window, not rate(): after a restart the dead pod's rate lives on for the whole
+    # window beside the new pod's and the sum doubles (123% at the 2026-12-10 15:00 rollout).
+    http = (f'sum by (site) (increase(http_server_request_duration_seconds_count{{service="ingest",http_route="/v1/batches",'
+            f'http_request_method="POST"{S}}}[5m])) / 300')
+    portal = f'sum by (site) (increase(jammy_portal_publish_total{{result="ok"{S}}}[5m])) / 300'
     wal = 'max(rate(pg_stat_replication_pg_current_wal_lsn_bytes{db_node="db-main"}[5m]))'
     mirror = lambda x: (f'sum(max by (stream_name) (rate(jetstream_stream_last_seq{{site="{x}",'
                         'stream_name=~"control-jammy-a|evt-.*"}[5m])))')
@@ -482,7 +484,8 @@ def sh_risk(sel, http):
     seal_bad = f'(sum(increase(jammy_archiver_seals_total{{result!="ok",{s_}}}[15m])) or vector(0))'
     seal_ok = f'(sum(increase(jammy_archiver_seals_total{{result="ok",{s_}}}[1h])) or vector(0))'
     stalled = f'(({seal_ok} == bool 0) * (sum(rate(jammy_archiver_rows_total{{{s_}}}[1h])) > bool 0))'
-    items.append(("Seal", f'clamp_max(({seal_bad} > bool 0) + 2 * {stalled}, 2)', [seal_bad, seal_ok], "실패 {0}건/15분 · 성공 {1}건/1h"))
+    items.append(("Seal 실패", f'({seal_bad} > bool 0)', [seal_bad], "{0}건"))
+    items.append(("Seal 정지", f'2 * {stalled}', [seal_ok], "{0}건/1h"))
     over = over_minutes(',site=~"$site"')
     items.append(("유입>처리", f'({over} >= bool 3) + ({over} >= bool 10)', [over], "{0}/15분"))
     pods_ = pending_count("," + s_)
@@ -500,7 +503,7 @@ def sh_risk(sel, http):
                 "의존성 오류: Garage·processor·archiver·interest 오류 1건·10건 초과 — 업로드·커밋이 밀려 쌓인다(잠정). "
                 "유입>처리: 어느 단계든 유입÷처리(5분 rate)가 100%(측정 오차 2% 포함, 102%)를 넘은 분이 15분 중 3분 이상이면 주의, 10분 이상이면 위험 — 그 단계의 버퍼(JetStream pending, WAL)가 자란다. "
                 "재배치 불가: 놓을 노드가 없는 Pending Pod 1개 이상이면 위험 — 그 서비스의 일이 남은 Pod에 쌓인다. "
-                "Seal: archiver seal conflict·error 1건 이상 주의, 원본 행이 저장되는데 1시간 동안 성공 seal이 없으면 위험 — 봉인 안 된 구간이 쌓여 파일 확정이 밀린다(잠정). "
+                "Seal 실패: archiver seal conflict·error 15분에 1건 이상 주의. Seal 정지: 원본 행이 저장되는데 1시간 동안 성공 seal이 없으면 위험(ingest Pod가 바뀌면 이전 Pod의 마지막 시간대는 seal되지 않는다) — 봉인 안 된 구간이 쌓여 파일 확정이 밀린다(잠정). "
                 "한도 도달: 지금 추세로 디스크·JetStream 스트림·DB 연결(현재 한도의 절반 넘을 때만)이 72h(주의)·24h(위험) 안에 한도에 닿는 곳 수(백업·운영 대응 시간, 잠정). 색은 정상이 아닐 때만.")
 
 
