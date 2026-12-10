@@ -959,8 +959,8 @@ def infra_optimal():
         p["id"] = i
         return p
 
-    def net_rate(direction, kind, selector):
-        return f'rate(node_network_{direction}_{kind}_total{{{selector}}}[5m])'
+    def net_rate(direction, kind, selector, win="5m"):
+        return f'rate(node_network_{direction}_{kind}_total{{{selector}}}[{win}])'
 
     def directions(kind, selector):
         rx, tx = [net_rate(d, kind, selector) for d in ("receive", "transmit")]
@@ -990,12 +990,30 @@ def infra_optimal():
     net = risk(133, "대역폭 포화", "호스트별 가장 바쁜 NIC 방향 ÷ 링크 속도. bond0는 활성 링크 수를 곱해 한 링크가 내려가면 "
                "한도가 절반으로 줄어든다. VLAN·슬레이브 중복 제외. VM 링크 속도 미수집. 점선 56%·80%는 §24 "
                "잠정 운영선(주의는 위험의 70%). 지속하면 NIC 큐에 쌓여 ingest·복제가 지연된다.",
-               (12, 16, 12, 6), [tgt(compact_host(by_host(saturation, 'vector(0) < 0', "max")), "{{h}}")],
+               (12, 13, 12, 4), [tgt(compact_host(by_host(saturation, 'vector(0) < 0', "max")), "{{h}}")],
                "percentunit", .56, .8, symlog=False)
+    rx_28 = 'sum by (s) (label_replace(label_replace(rate(node_network_receive_bytes_total{job="node",site!="jammy-obs",device=~"en.*|wl.*"}[$__rate_interval]), "s", "Site A", "site", "jammy-(main|a1|a2)"), "s", "Site B", "site", "jammy-b[12]"))'
+    tx_28 = 'sum by (s) (label_replace(label_replace(rate(node_network_transmit_bytes_total{job="node",site!="jammy-obs",device=~"en.*|wl.*"}[$__rate_interval]), "s", "Site A", "site", "jammy-(main|a1|a2)"), "s", "Site B", "site", "jammy-b[12]"))'
+    net_tp = ts("네트워크 처리량", "물리 NIC 기준 사이트별 수신(위)·송신(아래, 점선) 처리량. 평소 수준이면 정상. "
+                "호스트별 링크 한도 대비 포화율은 위 '대역폭 포화' 패널에 있다.",
+                (12, 17, 12, 5),
+                [tgt(rx_28, "{{s}} · 수신"), tgt(tx_28, "{{s}} · 송신")], "Bps")
+    net_tp["id"] = 144
+    net_tp["fieldConfig"]["defaults"]["custom"]["fillOpacity"] = 8
+    net_tp["fieldConfig"]["defaults"]["custom"]["lineWidth"] = 2
+    net_tp["fieldConfig"]["defaults"]["custom"]["axisCenteredZero"] = True
+    net_tp["fieldConfig"]["overrides"] = [
+        ov("/^Site A/", [{"id": "color", "value": {"mode": "fixed", "fixedColor": "#3274D9"}}]),
+        ov("/^Site B/", [{"id": "color", "value": {"mode": "fixed", "fixedColor": "#A352CC"}}]),
+        ov("/송신/", [{"id": "custom.transform", "value": "negative-Y"},
+                     {"id": "custom.lineStyle", "value": {"fill": "dash", "dash": [10, 10]}}]),
+    ]
+    net_tp["options"]["legend"] = {"displayMode": "list", "placement": "bottom", "showLegend": True,
+                                   "calcs": ["lastNotNull", "max"]}
     nic_errors = ts("NIC 오류·드롭 (/s)", "링크 저하의 선행 신호인 5분 오류·드롭률 합. 정상 0. "
                     "bond0 수신 drop은 대기 링크의 정상 폐기 프레임을 포함해 제외한다. bond0 오류·송신 drop과 "
                     "물리 NIC 수신 drop, 독립 NIC 오류·송신 drop은 중복 없이 집계한다.",
-                    (8, 14, 4, 4), [tgt(errors, "오류·드롭")], "suffix: /s", legend=False)
+                    (6, 14, 3, 4), [tgt(errors, "오류·드롭")], "suffix: /s", legend=False)
     nic_errors["fieldConfig"]["defaults"]["custom"]["axisSoftMax"] = 1
     retrans_expr = '(rate(node_netstat_Tcp_RetransSegs{%s}[15m]) / rate(node_netstat_Tcp_OutSegs{%s}[15m])) and (rate(node_netstat_Tcp_OutSegs{%s}[15m]) >= 20)'
     retrans_all = by_host(retrans_expr % (net_sel, net_sel, net_sel),
@@ -1019,14 +1037,15 @@ def infra_optimal():
     # Backlog per consumer; the lines are 42 s and 60 s of the current inflow (design §16).
     cons = lambda m, c: (f'sum(max by (stream_name) (jetstream_consumer_{m}{{job="nats",site="jammy-a",consumer_name="{c}"}}))')
     inflow = 'sum(max by (stream_name) (rate(jetstream_stream_last_seq{job="nats",site="jammy-a",stream_name=~"raw-.*"}[10m])))'
-    back = risk(134, "메시지 적체 (건)", "consumer별 미전달 대기(pending)와 A→B 복제 지연. 점선 = 지금 유입량의 42초분(주의)·60초분(위험): 넘게 지속되면 처리가 유입을 못 따라가 stream에 쌓이고, 한도에 닿으면 유실·차단된다(머신 디스크의 '가득 참'). 축은 symlog.",
+    back = risk(134, "메시지 적체 (건)", "consumer별 미전달 대기(pending)와 A→B 복제 지연. 점선 = 지금 유입량의 42초분(주의)·60초분(위험): 넘게 지속되면 처리가 유입을 못 따라가 stream에 쌓이고, 한도에 닿으면 유실·차단된다(머신 디스크의 '가득 참').",
                 (12, 22, 12, 4),
                 [tgt(cons("num_pending", "processor"), "processor 대기"),
                  tgt(cons("num_pending", "archiver"), "archiver 대기"),
                  tgt('max(jetstream_stream_source_lag{job="nats",site="jammy-b"})', "A→B 지연"),
-                 tgt(f'42 * {inflow}', "주의 (42초분)"), tgt(f'60 * {inflow}', "위험 (60초분)")], "none", 100, 1000)
+                 tgt(f'42 * {inflow}', "주의 (42초분)"), tgt(f'60 * {inflow}', "위험 (60초분)")], "none", 100, 1000, symlog=False)
     d = back["fieldConfig"]["defaults"]
     d["min"] = 0
+    d["custom"]["axisSoftMax"] = 28
     d["custom"]["thresholdsStyle"] = {"mode": "off"}  # the two inflow-based series are the lines
     back["fieldConfig"]["overrides"] = [ov(n, [{"id": "color", "value": {"mode": "fixed", "fixedColor": c}},
                                                {"id": "custom.lineStyle", "value": {"fill": "dash", "dash": [8, 6]}},
@@ -1081,7 +1100,7 @@ def infra_optimal():
     cache_hit["title"] = "PG 캐시 적중"
     cache_hit["description"] = "DB별 버퍼 캐시 적중률. 낮아지면 디스크 읽기가 늘 수 있다. 색상은 기존 Infra 기준(90%·95%)을 따른다."
     cache_hit["fieldConfig"]["defaults"]["thresholds"] = cache_hit["fieldConfig"]["overrides"][0]["properties"][0]["value"]
-    place(cache_hit, 4, 14, 4, 4)
+    place(cache_hit, 3, 14, 3, 4)
     cache_hit["targets"] = cache_hit["targets"][1:]
     cache["title"] = "PG 연결 사용률"
     cache["description"] = "DB별 현재 연결 수 ÷ max_connections. 100%에서 새 연결이 대기하거나 거절될 수 있어 기존 Infra의 70% 주의·90% 위험을 표시한다."
@@ -1090,8 +1109,14 @@ def infra_optimal():
         panel["fieldConfig"]["overrides"] = []
         for target in panel["targets"]:
             target["legendFormat"] = "{{s}}·{{db_node}}"
-    place(cache, 0, 14, 4, 4)
-    keep += [net, back, cache, cache_hit, wg, nic_errors, tcp_retrans]
+    place(cache, 0, 14, 3, 4)
+    eff_infra = copy.deepcopy(MOVED_DR[0])
+    for t, lbl in zip(eff_infra["targets"], ("ev/CPU초", "수신 압축", "PQ 압축")):
+        t["expr"] = t["expr"].replace("${site:raw}", SITE_ALL_RE).replace("$site", SITE_ALL_RE)
+        t["legendFormat"] = lbl
+    eff_infra["id"], eff_infra["gridPos"] = 145, dict(x=9, y=14, w=3, h=4)
+    eff_infra["options"]["text"].update({"titleSize": 10, "valueSize": 14})
+    keep += [net, net_tp, back, cache, cache_hit, wg, nic_errors, tcp_retrans, eff_infra]
     node, vm = f'job="node",{S}', f'job="node_datavm",{S}'
     both = f'job=~"node|node_datavm",{S}'
     fs_t = 'fstype=~"ext4|xfs|btrfs"'
@@ -1220,20 +1245,19 @@ def infra_optimal():
         await_device.append(zone(f'({per_device}) and topk(1, max_over_time(({per_device})[$__range:1m] @ end()))'))
     io = risk(138, "디스크 IO busy", "장치별 5분 busy 비율 중 노드 최대(A 상위 2대, B의 DB·JetStream). "
               "56%·80% 점선은 §24 잠정 운영선. 포화가 지속하면 JetStream fsync, PG WAL, Garage 쓰기가 밀린다.",
-              (12, 0, 12, 5), [tgt(compact_host(f'({io_b}) or on (h) ({io_a})'), "{{h}}")],
+              (12, 0, 12, 4), [tgt(compact_host(f'({io_b}) or on (h) ({io_a})'), "{{h}}")],
               "percentunit", .56, .8, symlog=False)
     io["fieldConfig"]["defaults"].update({"min": 0, "max": 1})
     io["fieldConfig"]["defaults"]["custom"]["axisSoftMax"] = 1
     await_panel = ts("디스크 IO 지연 (await)", "장치별 5분 읽기·쓰기 소요 시간 변화율 ÷ 완료 건수 변화율. "
                      "사이트·워크로드별 표시 구간 최대 await 장치를 한 개 표시한다. 완료율 0이면 값이 없다. "
                      "이 배치에서의 await 한계는 미측정이다.",
-                     (12, 5, 12, 6),
+                     (12, 4, 12, 5),
                      [tgt(compact_host(" or ".join(f"({e})" for e in await_device)), "{{h}}·{{device}}")], "ms")
     await_panel["id"] = 142
     await_panel["fieldConfig"]["defaults"]["min"] = 0
     await_panel["fieldConfig"]["defaults"]["custom"]["axisSoftMax"] = 25
-    await_panel["options"]["legend"] = {"displayMode": "table", "placement": "right", "showLegend": True,
-                                        "calcs": ["lastNotNull", "max"]}
+    await_panel["options"]["legend"] = {"displayMode": "list", "placement": "bottom", "showLegend": True}
 
     psi_sel = 'job="node_datavm",node=~"js-.*|db-.*|s3-main"'
     def pressure(kind, scope):
@@ -1243,7 +1267,7 @@ def infra_optimal():
     psi = f'(({psi_a}) and on (h) {chosen}) or {pressure("stalled", "jammy-b")}'
     memory = ts("메모리 압박 (PSI full)", "메모리 때문에 작업 전체가 동시에 멈춘 시간 비율(5분). "
                 "A 상위 2대와 B DB·JetStream. §24에 따라 full > 0이 지속되면 메모리 회수가 작업을 지연시키는 신호다(1% 주의·5% 위험).",
-                (12, 11, 12, 5), [tgt(compact_host(psi), "{{h}}")], "percentunit", decimals=3)
+                (12, 9, 12, 4), [tgt(compact_host(psi), "{{h}}")], "percentunit", decimals=3)
     memory["options"]["legend"] = {"displayMode": "table", "placement": "right", "showLegend": True,
                                    "calcs": ["lastNotNull", "max"]}
     lines(memory, 0.01, 0.05)
@@ -1715,7 +1739,7 @@ def dr_ha():
 
     panels.append(stat(
         "객체 저장 (S3 / Garage)", "Garage(s3-main, Site A) 상태와 /data 사용률, 사이트별 archiver 업로드 파일/min. Site B archiver는 평상시 꺼져 있어 'DR 대기'(failover 때 기동). 최신 객체 경과(S3 RPO)는 미수집.",
-        (7, 13, 5, 4),
+        (7, 13, 5, 3),
         [tgt('min(up{job="garage"})', "Garage A", instant=True),
          tgt('max(1 - node_filesystem_avail_bytes{job="node_datavm",node="s3-main",mountpoint="/data"} / node_filesystem_size_bytes{job="node_datavm",node="s3-main",mountpoint="/data"})', "/data 사용률", instant=True),
          tgt(f'sum(rate(jammy_archiver_files_total{{result="ok",site="jammy-a"}}[{RI}])) * 60', "A 업로드", instant=True),
@@ -1727,14 +1751,8 @@ def dr_ha():
                    ov("A 업로드", [{"id": "unit", "value": "suffix:/min"}, {"id": "decimals", "value": 1}], "byName"),
                    ov("B 업로드", [{"id": "unit", "value": "suffix:/min"}, {"id": "mappings", "value": [{"type": "value", "options": {"-1": {"text": "DR 대기", "color": STANDBY, "index": 0}}}]}], "byName")]))
 
-    eff = copy.deepcopy(MOVED_DR[0])
-    for t in eff["targets"]:
-        t["expr"] = t["expr"].replace("${site:raw}", ".*").replace("$site", ".*")
-    eff["id"], eff["gridPos"] = next(_ids), dict(x=7, y=17, w=5, h=3)
-    panels.append(eff)
-
     panels.append(ts("WAN 경로 RTT", "관측 서버(jammy-obs)에서 각 사이트 호스트까지 ICMP RTT(ms). A↔B 직접 경로와 AWS SQS 도달성은 미수집.",
-                     (12, 13, 6, 4),
+                     (12, 13, 6, 7),
                      [tgt('max by (hostname, zone) (probe_icmp_duration_seconds{job="blackbox_path",phase="rtt"}) * 1000', "{{zone}}·{{hostname}}")],
                      "ms"))
 
@@ -1742,7 +1760,7 @@ def dr_ha():
                   ("B·jammy-b2", "jammy-b2"), ("A·jammy-main", "jammy-main")]
     panels.append(stat(
         "경로 상태", "관측 서버(jammy-obs)에서 각 사이트 호스트까지 ICMP 도달성. OK 정상, DOWN 끊김.",
-        (12, 17, 6, 3),
+        (7, 16, 5, 4),
         [tgt(f'min(probe_success{{job="blackbox_path",hostname="{h}"}}) or vector(-1)', lbl, instant=True) for lbl, h in path_hosts],
         "none", th("text"), color_mode="background_solid", text_mode="value_and_name", value_size=13, title_size=10,
         orientation="vertical",
