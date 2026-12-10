@@ -696,6 +696,8 @@ def infra_optimal():
             g["y"], g["h"] = 3, 9
         else:
             g["y"] += 1
+            if g["y"] == 19:  # one screen: the last row gives back the unit the host row took
+                g["h"] = 6
     for title, metric, wrap, desc in (
             ("앱 CPU (cores)", "container_cpu_usage_seconds_total", "rate({}[$__rate_interval])", "CPU 사용 코어"),
             ("앱 메모리", "container_memory_working_set_bytes", "{}", "working set 메모리")):
@@ -705,14 +707,27 @@ def infra_optimal():
         p = by[title]
         p["title"] = f"{title} · 상위 8"
         p["targets"] = [p["targets"][0]]
-        p["targets"][0].update({"expr": f'label_replace({top}, "svc", "$1", "container", "(.*)")', "legendFormat": "{{node}} · {{svc}}"})
+        # Short legend names (matrix column names) so all 8 series fit without scrolling.
+        e = f'label_replace(label_replace({top}, "n", "$1", "node", "app-(.*)"), "svc", "$1", "container", "(.*)")'
+        for long, short in (("ingest-a[12]", "ingest"), ("archiver(-a[12])?", "arch"), ("processor", "proc"), ("dispatcher", "disp"),
+                            ("instruction-api", "instr"), ("operator-dashboard", "dash"), ("portal-publisher", "pub"), ("portal-web", "web")):
+            e = f'label_replace({e}, "svc", "{short}", "svc", "{long}")'
+        p["targets"][0].update({"expr": e, "legendFormat": "{{n}} {{svc}}"})
         p["fieldConfig"]["overrides"] = []
         p["fieldConfig"]["defaults"]["color"] = {"mode": "palette-classic"}
-        p["description"] = (f"노드·서비스별 {desc} 상위 8개(범위 끝 기준). app-a*·app-main = Site A, app-b* = Site B. "
+        p["description"] = (f"노드·서비스별 {desc} 상위 8개(범위 끝 기준). 범례의 a1·a2·main = Site A 노드, b1·b2 = Site B 노드. arch = archiver, proc = processor, pub = portal-publisher, web = portal-web, instr = instruction-api, disp = dispatcher, dash = operator-dashboard. "
                             "$service에서 서비스를 고르면 그 서비스의 노드별 값.")
 
     for title in ("자원 효율 (사용/요청)", "JetStream 스트림 (상위 6)", "PG 연결·캐시", "저장소 용량"):
         by[title]["fieldConfig"]["defaults"]["displayName"] = "${__field.displayName}"
+
+    # Six bars in the shorter last row: name beside the bar, not above it.
+    by["저장소 용량"]["options"].update({"namePlacement": "left", "text": {"titleSize": 11, "valueSize": 11}})
+
+    # Short names so every label and legend entry stays visible in the shorter row.
+    for title in ("저장소 용량", "DB·WAL·백업 크기"):
+        text = json.dumps(by[title], ensure_ascii=False).replace("Site A", "A").replace("Site B", "B").replace("Garage /data", "Garage")
+        by[title].update(json.loads(text))
 
     # Staleness guard (review): a stopped textfile must not keep its last age.
     t = by["백업 경과"]["targets"][0]
