@@ -1,0 +1,14 @@
+# Review draft. Evaluate against a known sender load before enabling.
+groups:
+  - name: ingest-acceptance
+    rules:
+      - alert: IngestIngressAcceptanceDrop
+        expr: |
+          (((60 * sum by (site, component) (rate(jammy_ingest_events_total{site="jammy-a",job="jammy",component=~"ingest-a[12]",result="accepted"}[1m]))) or (avg_over_time((60 * sum by (site, component) (rate(jammy_ingest_events_total{site="jammy-a",job="jammy",component=~"ingest-a[12]",result="accepted"}[1m])))[15m:30s] offset 3m) * 0)) < 0.5 * avg_over_time((60 * sum by (site, component) (rate(jammy_ingest_events_total{site="jammy-a",job="jammy",component=~"ingest-a[12]",result="accepted"}[1m])))[15m:30s] offset 3m))
+          and (avg_over_time((60 * sum by (site, component) (rate(jammy_ingest_events_total{site="jammy-a",job="jammy",component=~"ingest-a[12]",result="accepted"}[1m])))[15m:30s] offset 3m) >= 1000)
+          and on (site) (max by (site) (60 * sum by (site, component) (rate(jammy_ingest_events_total{site="jammy-a",job="jammy",component=~"ingest-a[12]",result="accepted"}[1m]))) >= 1000)
+        for: 2m
+        labels: {severity: warning, area: ingest}
+        annotations:
+          summary: "수신 입구 수락량 하락 / {{ $labels.site }} {{ $labels.component }}"
+          description: "직전 기준의 절반 미만이 2분 지속됐습니다. 송신기 시도 수·타임아웃과 해당 ingress를 확인하세요."
