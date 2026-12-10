@@ -1353,19 +1353,19 @@
                     "type": "value",
                     "options": {
                       "db-main": {
-                        "text": "A · db-main",
+                        "text": "A·db-main",
                         "index": 0
                       },
                       "db-a1": {
-                        "text": "A · db-a1",
+                        "text": "A·db-a1",
                         "index": 1
                       },
                       "db-a2": {
-                        "text": "A · db-a2",
+                        "text": "A·db-a2",
                         "index": 2
                       },
                       "db-b2": {
-                        "text": "B · db-b2",
+                        "text": "B·db-b2",
                         "index": 3
                       }
                     }
@@ -2626,7 +2626,7 @@
             "uid": "prometheus"
           },
           "expr": "max by (hostname, zone) (probe_icmp_duration_seconds{job=\"blackbox_path\",phase=\"rtt\"})",
-          "legendFormat": "{{zone}} · {{hostname}}",
+          "legendFormat": "{{zone}}·{{hostname}}",
           "refId": "A",
           "range": true,
           "instant": false
@@ -2842,7 +2842,7 @@
       "gridPos": {
         "x": 0,
         "y": 19,
-        "w": 7,
+        "w": 6,
         "h": 6
       },
       "targets": [
@@ -3061,9 +3061,9 @@
         "uid": "prometheus"
       },
       "gridPos": {
-        "x": 7,
+        "x": 6,
         "y": 19,
-        "w": 7,
+        "w": 6,
         "h": 6
       },
       "targets": [
@@ -3406,9 +3406,9 @@
         "uid": "prometheus"
       },
       "gridPos": {
-        "x": 14,
+        "x": 12,
         "y": 19,
-        "w": 7,
+        "w": 5,
         "h": 6
       },
       "targets": [
@@ -3418,7 +3418,7 @@
             "uid": "prometheus"
           },
           "expr": "label_replace(label_replace(label_replace(max by (site, db_node) (pg_replication_last_replay_seconds{job=\"postgres\"} and on (site, db_node) pg_replication_is_replica{job=\"postgres\"} == 1), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"), \"s\", \"$1\", \"s\", \"Site (.)\")",
-          "legendFormat": "{{s}} · {{db_node}}",
+          "legendFormat": "{{s}}·{{db_node}}",
           "refId": "A",
           "range": true,
           "instant": false
@@ -3484,6 +3484,121 @@
     },
     {
       "id": 20,
+      "type": "timeseries",
+      "title": "PG 복제 슬롯 미전송 WAL",
+      "description": "db-main의 복제 슬롯별 미전송 WAL(bytes). 점선 = db-main /var/lib/postgresql 여유 공간(primary WAL 디스크 여유). standby가 끊기면 슬롯이 WAL을 붙잡아 primary 디스크가 찬다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 17,
+        "y": 19,
+        "w": 5,
+        "h": 6
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (slot_name) (pg_replication_slots_pg_wal_lsn_diff{job=\"postgres\",db_node=\"db-main\",slot_name=~\"db_a1|db_a2|db_b2\"})",
+          "legendFormat": "A·slot {{slot_name}}",
+          "refId": "A",
+          "range": true,
+          "instant": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(node_filesystem_avail_bytes{job=\"node_datavm\",node=\"db-main\",mountpoint=\"/var/lib/postgresql\"})",
+          "legendFormat": "한도 (db-main WAL 여유)",
+          "refId": "B",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 6,
+            "gradientMode": "none",
+            "showPoints": "never",
+            "spanNulls": true,
+            "axisPlacement": "auto",
+            "axisSoftMin": 0,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "stacking": {
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "min": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "한도 (db-main WAL 여유)"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#C4162A"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    8,
+                    6
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 21,
       "type": "stat",
       "title": "위험 신호",
       "description": "standby별 마지막 WAL replay 지연. WAL이 계속 생성되는 동안 지연이 지속되면 미반영 WAL이 쌓여 승격 시 손실 가능 구간이 늘어난다. 기존 DR·HA RPO 잠정 위험선 60초, §16 주의선 42초.",
@@ -3492,9 +3607,9 @@
         "uid": "prometheus"
       },
       "gridPos": {
-        "x": 21,
+        "x": 22,
         "y": 19,
-        "w": 3,
+        "w": 2,
         "h": 6
       },
       "targets": [
@@ -3613,7 +3728,7 @@
       "tags": []
     },
     {
-      "title": "Infra Optimal",
+      "title": "Infra Health",
       "type": "link",
       "url": "/d/jammy-infra-optimal/?${__url_time_range}&${site:queryparam}",
       "targetBlank": false,

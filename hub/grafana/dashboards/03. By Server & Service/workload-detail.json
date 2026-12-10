@@ -58,7 +58,7 @@
             "uid": "prometheus"
           },
           "expr": "label_replace(label_replace(sum by (node) (rate(container_cpu_usage_seconds_total{container!=\"\",node=~\"$node\",site=~\"${site:raw}\"}[$__rate_interval])) / sum by (node) (kube_node_status_allocatable{resource=\"cpu\",node=~\"app-.*\",node=~\"$node\",site=~\"${site:raw}\"}), \"s\", \"A\", \"node\", \"app-(main|a[12])\"), \"s\", \"B\", \"node\", \"app-b[12]\")",
-          "legendFormat": "{{s}} · {{node}}",
+          "legendFormat": "{{s}}·{{node}}",
           "refId": "A",
           "range": true,
           "instant": false
@@ -135,7 +135,7 @@
             "uid": "prometheus"
           },
           "expr": "label_replace(label_replace(sum by (node) (container_memory_working_set_bytes{container!=\"\",node=~\"$node\",site=~\"${site:raw}\"}) / sum by (node) (kube_node_status_allocatable{resource=\"memory\",node=~\"app-.*\",node=~\"$node\",site=~\"${site:raw}\"}), \"s\", \"A\", \"node\", \"app-(main|a[12])\"), \"s\", \"B\", \"node\", \"app-b[12]\")",
-          "legendFormat": "{{s}} · {{node}}",
+          "legendFormat": "{{s}}·{{node}}",
           "refId": "A",
           "range": true,
           "instant": false
@@ -212,7 +212,7 @@
             "uid": "prometheus"
           },
           "expr": "label_replace(label_replace(label_replace(label_replace(max by (site) (1 - node_filesystem_avail_bytes{job=\"node\",fstype=~\"ext4|xfs|btrfs\",site=~\"${site:raw}\"} / node_filesystem_size_bytes{job=\"node\",fstype=~\"ext4|xfs|btrfs\",site=~\"${site:raw}\"}), \"node\", \"app-$1\", \"site\", \"jammy-(main|a1|a2|b1|b2)\"), \"node\", \"app-main\", \"node\", \"app-main\") and on (node) kube_node_info{node=~\"$node\"}, \"s\", \"A\", \"node\", \"app-(main|a[12])\"), \"s\", \"B\", \"node\", \"app-b[12]\")",
-          "legendFormat": "{{s}} · {{node}} 호스트",
+          "legendFormat": "{{s}}·{{node}}·호스트",
           "refId": "A",
           "range": true,
           "instant": false
@@ -289,7 +289,7 @@
             "uid": "prometheus"
           },
           "expr": "label_replace(label_replace(label_replace(label_replace(sum by (site) (rate(node_network_receive_bytes_total{job=\"node\",device=~\"en.*|wl.*|eth.*\",site=~\"${site:raw}\"}[$__rate_interval])), \"node\", \"app-$1\", \"site\", \"jammy-(main|a1|a2|b1|b2)\"), \"node\", \"app-main\", \"node\", \"app-main\") and on (node) kube_node_info{node=~\"$node\"}, \"s\", \"A\", \"node\", \"app-(main|a[12])\"), \"s\", \"B\", \"node\", \"app-b[12]\")",
-          "legendFormat": "{{s}} · {{node}} 호스트",
+          "legendFormat": "{{s}}·{{node}}·호스트",
           "refId": "A",
           "range": true,
           "instant": false
@@ -759,23 +759,23 @@
                     "type": "value",
                     "options": {
                       "app-main": {
-                        "text": "A · app-main",
+                        "text": "A·app-main",
                         "index": 0
                       },
                       "app-a1": {
-                        "text": "A · app-a1",
+                        "text": "A·app-a1",
                         "index": 1
                       },
                       "app-a2": {
-                        "text": "A · app-a2",
+                        "text": "A·app-a2",
                         "index": 2
                       },
                       "app-b1": {
-                        "text": "B · app-b1",
+                        "text": "B·app-b1",
                         "index": 3
                       },
                       "app-b2": {
-                        "text": "B · app-b2",
+                        "text": "B·app-b2",
                         "index": 4
                       }
                     }
@@ -902,7 +902,7 @@
       "id": 9,
       "type": "timeseries",
       "title": "$service · CPU (cores)",
-      "description": "Pod별 CPU 사용 코어. 조회 구간 끝 시점의 상위 8 Pod를 구간 전체에 표시(선이 중간에 바뀌지 않음). 노드·pod 이름은 범례.",
+      "description": "Pod별 CPU 사용 코어. 조회 구간 끝 시점의 상위 8 Pod를 구간 전체에 표시(선이 중간에 바뀌지 않음). 노드·워크로드 이름은 범례.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -919,8 +919,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_replace(label_replace(sum by (node, pod) (rate(container_cpu_usage_seconds_total{namespace=\"jammy\",container=\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}[$__rate_interval])) and on (pod) topk(8, sum by (pod) (rate(container_cpu_usage_seconds_total{namespace=\"jammy\",container=\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}[$__rate_interval] @ end()))), \"s\", \"A\", \"node\", \"app-(main|a[12])\"), \"s\", \"B\", \"node\", \"app-b[12]\")",
-          "legendFormat": "{{s}} · {{node}} · {{pod}}",
+          "expr": "label_replace(label_replace(label_replace(label_replace(sum by (node, pod) (rate(container_cpu_usage_seconds_total{namespace=\"jammy\",container=\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}[$__rate_interval])) and on (pod) topk(8, sum by (pod) (rate(container_cpu_usage_seconds_total{namespace=\"jammy\",container=\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}[$__rate_interval] @ end()))), \"s\", \"A\", \"node\", \"app-(main|a[12])\"), \"s\", \"B\", \"node\", \"app-b[12]\"), \"workload\", \"$1\", \"pod\", \"(?:jammy-platform-)?(.*)\"), \"workload\", \"$1\", \"workload\", \"(.*)-[a-z0-9]{8,10}-[a-z0-9]{5}\")",
+          "legendFormat": "{{s}}·{{node}}·{{workload}}",
           "refId": "A",
           "range": true,
           "instant": false
@@ -999,8 +999,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_replace(label_replace(sum by (node, pod) (container_memory_working_set_bytes{namespace=\"jammy\",container=\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}) and on (pod) topk(8, sum by (pod) (container_memory_working_set_bytes{namespace=\"jammy\",container=\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"} @ end())), \"s\", \"A\", \"node\", \"app-(main|a[12])\"), \"s\", \"B\", \"node\", \"app-b[12]\")",
-          "legendFormat": "{{s}} · {{node}} · {{pod}}",
+          "expr": "label_replace(label_replace(label_replace(label_replace(sum by (node, pod) (container_memory_working_set_bytes{namespace=\"jammy\",container=\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}) and on (pod) topk(8, sum by (pod) (container_memory_working_set_bytes{namespace=\"jammy\",container=\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"} @ end())), \"s\", \"A\", \"node\", \"app-(main|a[12])\"), \"s\", \"B\", \"node\", \"app-b[12]\"), \"workload\", \"$1\", \"pod\", \"(?:jammy-platform-)?(.*)\"), \"workload\", \"$1\", \"workload\", \"(.*)-[a-z0-9]{8,10}-[a-z0-9]{5}\")",
+          "legendFormat": "{{s}}·{{node}}·{{workload}}",
           "refId": "A",
           "range": true,
           "instant": false
@@ -1079,8 +1079,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_replace(label_replace((sum by (node, pod) (rate(container_cpu_cfs_throttled_periods_total{namespace=\"jammy\",container=\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}[$__rate_interval])) / sum by (node, pod) (rate(container_cpu_cfs_periods_total{namespace=\"jammy\",container=\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}[$__rate_interval]))) and on (pod) topk(8, sum by (pod) (rate(container_cpu_cfs_throttled_periods_total{namespace=\"jammy\",container=\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}[$__rate_interval] @ end()))), \"s\", \"A\", \"node\", \"app-(main|a[12])\"), \"s\", \"B\", \"node\", \"app-b[12]\")",
-          "legendFormat": "{{s}} · {{node}} · {{pod}}",
+          "expr": "label_replace(label_replace(label_replace(label_replace((sum by (node, pod) (rate(container_cpu_cfs_throttled_periods_total{namespace=\"jammy\",container=\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}[$__rate_interval])) / sum by (node, pod) (rate(container_cpu_cfs_periods_total{namespace=\"jammy\",container=\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}[$__rate_interval]))) and on (pod) topk(8, sum by (pod) (rate(container_cpu_cfs_throttled_periods_total{namespace=\"jammy\",container=\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}[$__rate_interval] @ end()))), \"s\", \"A\", \"node\", \"app-(main|a[12])\"), \"s\", \"B\", \"node\", \"app-b[12]\"), \"workload\", \"$1\", \"pod\", \"(?:jammy-platform-)?(.*)\"), \"workload\", \"$1\", \"workload\", \"(.*)-[a-z0-9]{8,10}-[a-z0-9]{5}\")",
+          "legendFormat": "{{s}}·{{node}}·{{workload}}",
           "refId": "A",
           "range": true,
           "instant": false
@@ -1182,7 +1182,7 @@
             "uid": "prometheus"
           },
           "expr": "label_replace(label_replace(sum by (node, service) (rate(http_server_request_duration_seconds_count{job=\"jammy\",service=~\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}[$__rate_interval])) * 60 and on (node, service) topk(8, sum by (node, service) (rate(http_server_request_duration_seconds_count{job=\"jammy\",service=~\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}[$__rate_interval] @ end()))), \"s\", \"A\", \"node\", \"app-(main|a[12])\"), \"s\", \"B\", \"node\", \"app-b[12]\")",
-          "legendFormat": "{{s}} · {{node}} · {{service}}",
+          "legendFormat": "{{s}}·{{node}}·{{service}}",
           "refId": "A",
           "range": true,
           "instant": false
@@ -1259,7 +1259,7 @@
             "uid": "prometheus"
           },
           "expr": "label_replace(label_replace(histogram_quantile(0.95, sum by (node, service, le) (rate(http_server_request_duration_seconds_bucket{job=\"jammy\",service=~\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\",http_route!=\"unmatched\",http_response_status_code!~\"5..\"}[$__rate_interval]))) and on (node, service) topk(8, sum by (node, service) (rate(http_server_request_duration_seconds_count{job=\"jammy\",service=~\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}[$__rate_interval] @ end()))), \"s\", \"A\", \"node\", \"app-(main|a[12])\"), \"s\", \"B\", \"node\", \"app-b[12]\")",
-          "legendFormat": "{{s}} · {{node}} · {{service}}",
+          "legendFormat": "{{s}}·{{node}}·{{service}}",
           "refId": "A",
           "range": true,
           "instant": false
@@ -1344,8 +1344,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_replace(label_replace(max by (node, pod) (max_over_time(jammy_processor_lag_seconds{site=~\"${site:raw}\",node=~\"$node\",pod=~\"$pod\"}[5m])), \"s\", \"A\", \"node\", \"app-(main|a[12])\"), \"s\", \"B\", \"node\", \"app-b[12]\")",
-          "legendFormat": "{{s}} · {{node}} · {{pod}}",
+          "expr": "label_replace(label_replace(label_replace(label_replace(max by (node, pod) (max_over_time(jammy_processor_lag_seconds{site=~\"${site:raw}\",node=~\"$node\",pod=~\"$pod\"}[5m])), \"s\", \"A\", \"node\", \"app-(main|a[12])\"), \"s\", \"B\", \"node\", \"app-b[12]\"), \"workload\", \"$1\", \"pod\", \"(?:jammy-platform-)?(.*)\"), \"workload\", \"$1\", \"workload\", \"(.*)-[a-z0-9]{8,10}-[a-z0-9]{5}\")",
+          "legendFormat": "{{s}}·{{node}}·{{workload}}",
           "refId": "A",
           "range": true,
           "instant": false
@@ -1431,7 +1431,7 @@
             "uid": "prometheus"
           },
           "expr": "label_replace(label_replace(sum by (node) (rate(jammy_ingest_bytes_total{kind=\"wire\",site=~\"${site:raw}\",node=~\"$node\"}[10m])) / (sum by (node) (rate(jammy_ingest_events_total{result=\"accepted\",site=~\"${site:raw}\",node=~\"$node\"}[10m])) > 0), \"s\", \"A\", \"node\", \"app-(main|a[12])\"), \"s\", \"B\", \"node\", \"app-b[12]\")",
-          "legendFormat": "{{s}} · {{node}} · 수신",
+          "legendFormat": "{{s}}·{{node}}·수신",
           "refId": "A",
           "range": true,
           "instant": false
@@ -1442,7 +1442,7 @@
             "uid": "prometheus"
           },
           "expr": "sum(rate(jammy_archiver_upload_bytes_total{site=~\"${site:raw}\"}[10m])) / (sum(rate(jammy_ingest_events_total{result=\"accepted\",site=~\"${site:raw}\"}[10m])) > 0)",
-          "legendFormat": "전체 · 저장",
+          "legendFormat": "전체·저장",
           "refId": "B",
           "range": true,
           "instant": false
@@ -1519,7 +1519,7 @@
             "uid": "prometheus"
           },
           "expr": "label_replace(label_replace(sum by (node) (jammy_processor_consumer_pending{site=~\"${site:raw}\",node=~\"$node\"}), \"s\", \"A\", \"node\", \"app-(main|a[12])\"), \"s\", \"B\", \"node\", \"app-b[12]\")",
-          "legendFormat": "{{node}}",
+          "legendFormat": "{{s}}·{{node}}·processor",
           "refId": "A",
           "range": true,
           "instant": false
@@ -1530,7 +1530,7 @@
             "uid": "prometheus"
           },
           "expr": "label_replace(label_replace(sum by (node) (jammy_archiver_unacked_messages{site=~\"${site:raw}\",node=~\"$node\"}), \"s\", \"A\", \"node\", \"app-(main|a[12])\"), \"s\", \"B\", \"node\", \"app-b[12]\")",
-          "legendFormat": "{{node}}",
+          "legendFormat": "{{s}}·{{node}}·archiver",
           "refId": "B",
           "range": true,
           "instant": false
@@ -3033,7 +3033,7 @@
       "tags": []
     },
     {
-      "title": "Infra Optimal",
+      "title": "Infra Health",
       "type": "link",
       "url": "/d/jammy-infra-optimal/?${__url_time_range}&${site:queryparam}",
       "targetBlank": false,
