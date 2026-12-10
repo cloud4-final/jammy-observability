@@ -309,7 +309,7 @@
     {
       "id": 133,
       "type": "timeseries",
-      "title": "대역폭 포화 · §24",
+      "title": "대역폭 포화",
       "description": "호스트별 가장 바쁜 NIC 방향 ÷ 링크 속도. bond0는 활성 링크 수를 곱해 한 링크가 내려가면 한도가 절반으로 줄어든다. VLAN·슬레이브 중복 제외. VM 링크 속도 미수집. 점선 56%·80%는 §24 잠정 운영선(주의는 위험의 70%). 지속하면 NIC 큐에 쌓여 ingest·복제가 지연된다.",
       "datasource": {
         "type": "prometheus",
@@ -399,7 +399,7 @@
     {
       "id": 134,
       "type": "timeseries",
-      "title": "메시지 적체 (건) · §16",
+      "title": "메시지 적체 (건)",
       "description": "consumer별 미전달 대기(pending)와 A→B 복제 지연. 점선 = 지금 유입량의 42초분(주의)·60초분(위험): 넘게 지속되면 처리가 유입을 못 따라가 stream에 쌓이고, 한도에 닿으면 유실·차단된다(머신 디스크의 '가득 참'). 축은 symlog.",
       "datasource": {
         "type": "prometheus",
@@ -1103,7 +1103,7 @@
     {
       "id": 138,
       "type": "timeseries",
-      "title": "디스크 IO busy · §24",
+      "title": "디스크 IO busy",
       "description": "장치별 5분 busy 비율 중 노드 최대(A 상위 2대, B의 DB·JetStream). 56%·80% 점선은 §24 잠정 운영선. 포화가 지속하면 JetStream fsync, PG WAL, Garage 쓰기가 밀린다.",
       "datasource": {
         "type": "prometheus",
@@ -1278,7 +1278,7 @@
     {
       "id": 111,
       "type": "timeseries",
-      "title": "메모리 압박 (PSI full) · §24",
+      "title": "메모리 압박 (PSI full)",
       "description": "메모리 때문에 작업 전체가 동시에 멈춘 시간 비율(5분). A 상위 2대와 B DB·JetStream. §24에 따라 full > 0이 지속되면 메모리 회수가 작업을 지연시키는 신호다(1% 주의·5% 위험).",
       "datasource": {
         "type": "prometheus",

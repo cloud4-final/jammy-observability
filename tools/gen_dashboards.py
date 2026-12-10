@@ -978,7 +978,7 @@ def infra_optimal():
     errors = "sum(" + " or ".join(
         f'label_replace({rate}, "counter", "{idx}", "", "")' for idx, rate in enumerate(error_rates)
     ) + ")"
-    net = risk(133, "대역폭 포화 · §24", "호스트별 가장 바쁜 NIC 방향 ÷ 링크 속도. bond0는 활성 링크 수를 곱해 한 링크가 내려가면 "
+    net = risk(133, "대역폭 포화", "호스트별 가장 바쁜 NIC 방향 ÷ 링크 속도. bond0는 활성 링크 수를 곱해 한 링크가 내려가면 "
                "한도가 절반으로 줄어든다. VLAN·슬레이브 중복 제외. VM 링크 속도 미수집. 점선 56%·80%는 §24 "
                "잠정 운영선(주의는 위험의 70%). 지속하면 NIC 큐에 쌓여 ingest·복제가 지연된다.",
                (12, 12, 12, 7), [tgt(compact_host(by_host(saturation, 'vector(0) < 0', "max")), "{{h}}")],
@@ -1010,7 +1010,7 @@ def infra_optimal():
     # Backlog per consumer; the lines are 42 s and 60 s of the current inflow (design §16).
     cons = lambda m, c: (f'sum(max by (stream_name) (jetstream_consumer_{m}{{job="nats",site="jammy-a",consumer_name="{c}"}}))')
     inflow = 'sum(max by (stream_name) (rate(jetstream_stream_last_seq{job="nats",site="jammy-a",stream_name=~"raw-.*"}[10m])))'
-    back = risk(134, "메시지 적체 (건) · §16", "consumer별 미전달 대기(pending)와 A→B 복제 지연. 점선 = 지금 유입량의 42초분(주의)·60초분(위험): 넘게 지속되면 처리가 유입을 못 따라가 stream에 쌓이고, 한도에 닿으면 유실·차단된다(머신 디스크의 '가득 참'). 축은 symlog.",
+    back = risk(134, "메시지 적체 (건)", "consumer별 미전달 대기(pending)와 A→B 복제 지연. 점선 = 지금 유입량의 42초분(주의)·60초분(위험): 넘게 지속되면 처리가 유입을 못 따라가 stream에 쌓이고, 한도에 닿으면 유실·차단된다(머신 디스크의 '가득 참'). 축은 symlog.",
                 (12, 19, 12, 7),
                 [tgt(cons("num_pending", "processor"), "processor 대기"),
                  tgt(cons("num_pending", "archiver"), "archiver 대기"),
@@ -1209,7 +1209,7 @@ def infra_optimal():
         query = await_ms.replace('node=~"js-.*|db-.*|s3-main"', f'site="{site_name}",node=~"{pattern}"')
         per_device = f'max by (node, device) ({query})'
         await_device.append(zone(f'({per_device}) and topk(1, max_over_time(({per_device})[$__range:1m] @ end()))'))
-    io = risk(138, "디스크 IO busy · §24", "장치별 5분 busy 비율 중 노드 최대(A 상위 2대, B의 DB·JetStream). "
+    io = risk(138, "디스크 IO busy", "장치별 5분 busy 비율 중 노드 최대(A 상위 2대, B의 DB·JetStream). "
               "56%·80% 점선은 §24 잠정 운영선. 포화가 지속하면 JetStream fsync, PG WAL, Garage 쓰기가 밀린다.",
               (12, 0, 12, 6), [tgt(compact_host(f'({io_b}) or on (h) ({io_a})'), "{{h}}")],
               "percentunit", .56, .8, symlog=False)
@@ -1232,7 +1232,7 @@ def infra_optimal():
     psi_a = pressure("stalled", "jammy-a")
     chosen = f'topk(2, max_over_time(({psi_a})[$__range:1m] @ end()))'
     psi = f'(({psi_a}) and on (h) {chosen}) or {pressure("stalled", "jammy-b")}'
-    memory = ts("메모리 압박 (PSI full) · §24", "메모리 때문에 작업 전체가 동시에 멈춘 시간 비율(5분). "
+    memory = ts("메모리 압박 (PSI full)", "메모리 때문에 작업 전체가 동시에 멈춘 시간 비율(5분). "
                 "A 상위 2대와 B DB·JetStream. §24에 따라 full > 0이 지속되면 메모리 회수가 작업을 지연시키는 신호다(1% 주의·5% 위험).",
                 (12, 6, 12, 6), [tgt(compact_host(psi), "{{h}}")], "percentunit", decimals=3)
     memory["options"]["legend"] = {"displayMode": "table", "placement": "right", "showLegend": True,
