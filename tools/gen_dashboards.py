@@ -1011,17 +1011,22 @@ def infra_optimal():
     def named(e, label):
         return f'label_replace(label_replace({e}, "h", "A · $1", "{label}", "(.*)"), "h", "B · $1", "{label}", "(.*-b[12])")'
     ready = f'max by (site, node) (kube_node_status_condition{{condition="Ready",status="true",{S}}})'
-    status = base("state-timeline", "노드·VM 상태 이력", "행 = k8s app 노드(Ready)와 데이터 VM. 초록 정상, 빨강 NotReady/응답 없음, 빈칸 지표 없음.",
-                  (0, 0, 16, 10), [tgt(named(ready, "node"), "{{h}}"), tgt(named(f'max by (node) (up{{{vm}}})', "node"), "{{h}}")],
-                  "short", thresholds=th("red", (1, "#37703A")),
-                  mappings=[{"type": "value", "options": {"1": {"text": "Ready", "color": "#37703A", "index": 0},
-                                                          "0": {"text": "Down", "color": "red", "index": 1}}}])
-    waiting = base("state-timeline", "Pending Pod 이력", "PodScheduled=false였던 구간.", (16, 0, 8, 10),
+    # Four timelines so that each stays within the 8-series cap of check_dashboards.sh.
+    by_node = lambda pat: ready.replace('status="true",', f'status="true",node=~"{pat}",')
+    states = [base("state-timeline", f"{title} 상태 이력", "초록 정상, 빨강 NotReady/응답 없음, 빈칸 지표 없음.", (n * 6, 0, 6, 7),
+                   [tgt(named(e, "node"), "{{h}}")], "short", thresholds=th("red", (1, "#37703A")),
+                   mappings=[{"type": "value", "options": {"1": {"text": "Ready", "color": "#37703A", "index": 0},
+                                                           "0": {"text": "Down", "color": "red", "index": 1}}}])
+              for n, (title, e) in enumerate((
+                  ("app 노드", by_node("app-.*")), ("control plane", by_node("cp-.*")),
+                  ("DB VM", f'max by (node) (up{{{vm},node=~"db-.*"}})'),
+                  ("JetStream·S3 VM", f'max by (node) (up{{{vm},node=~"js-.*|s3-.*"}})')))]
+    waiting = base("state-timeline", "Pending Pod 이력", "PodScheduled=false였던 구간.", (0, 7, 24, 5),
                    [tgt(f'{pend} or on () label_replace(vector(0), "p", "Pending 없음", "", "")', "{{p}}")], "short",
                    thresholds=th("#37703A", (1, "red")),
                    mappings=[{"type": "value", "options": {"0": {"text": "없음", "color": "#37703A", "index": 0}}},
                              {"type": "range", "options": {"from": 1, "to": 99, "result": {"text": "Pending", "color": "red", "index": 1}}}])
-    for p in (status, waiting):
+    for p in (*states, waiting):
         p["fieldConfig"]["defaults"]["color"] = {"mode": "fixed", "fixedColor": GREY}
         p["fieldConfig"]["defaults"]["custom"] = {"fillOpacity": 90, "lineWidth": 0}
         p["options"] = {"mergeValues": True, "showValue": "never", "rowHeight": 0.85,
@@ -1031,7 +1036,7 @@ def infra_optimal():
 
     def sat(title, desc, e, unit):
         return ts(title, desc, (0, 0, 8, 6), [tgt(top(e, 5), "{{h}}")], unit)
-    HISTORY[:] = [status, waiting,
+    HISTORY[:] = [*states, waiting,
                   sat("코어당 load", "1분 load ÷ 코어 수, 상위 5.", load, "short"),
                   sat("메모리 압박 (PSI)", "메모리를 기다린 시간 비율, 상위 5.", psi, "percentunit"),
                   sat("디스크 IO busy", "상위 5.", io, "percentunit"),
@@ -1160,11 +1165,11 @@ def workload_detail():
     for n, p in enumerate(copy.deepcopy(HISTORY)):
         p["id"] = next(_ids)
         g = p["gridPos"]
-        if n >= 2:
-            g["x"], g["y"] = (n - 2) % 4 * 6, y + 10 + (n - 2) // 4 * g["h"]
+        if n >= 5:  # saturation trends under the state history, four per row
+            g["x"], g["y"] = (n - 5) % 4 * 6, y + 12 + (n - 5) // 4 * g["h"]
             g["w"] = 6
         else:
-            g["y"] = y
+            g["y"] += y
         panels.append(p)
     for panel in panels + rep:
         t = panel.get("title", "")

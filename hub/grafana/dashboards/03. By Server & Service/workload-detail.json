@@ -1761,8 +1761,8 @@
     {
       "id": 20,
       "type": "state-timeline",
-      "title": "노드·VM 상태 이력",
-      "description": "행 = k8s app 노드(Ready)와 데이터 VM. 초록 정상, 빨강 NotReady/응답 없음, 빈칸 지표 없음.",
+      "title": "app 노드 상태 이력",
+      "description": "초록 정상, 빨강 NotReady/응답 없음, 빈칸 지표 없음.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -1770,8 +1770,8 @@
       "gridPos": {
         "x": 0,
         "y": 46,
-        "w": 16,
-        "h": 10
+        "w": 6,
+        "h": 7
       },
       "targets": [
         {
@@ -1779,20 +1779,9 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_replace(label_replace(max by (site, node) (kube_node_status_condition{condition=\"Ready\",status=\"true\",site=~\"${site:raw}\"}), \"h\", \"A · $1\", \"node\", \"(.*)\"), \"h\", \"B · $1\", \"node\", \"(.*-b[12])\")",
+          "expr": "label_replace(label_replace(max by (site, node) (kube_node_status_condition{condition=\"Ready\",status=\"true\",node=~\"app-.*\",site=~\"${site:raw}\"}), \"h\", \"A · $1\", \"node\", \"(.*)\"), \"h\", \"B · $1\", \"node\", \"(.*-b[12])\")",
           "legendFormat": "{{h}}",
           "refId": "A",
-          "range": true,
-          "instant": false
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "label_replace(label_replace(max by (node) (up{job=\"node_datavm\",site=~\"${site:raw}\"}), \"h\", \"A · $1\", \"node\", \"(.*)\"), \"h\", \"B · $1\", \"node\", \"(.*-b[12])\")",
-          "legendFormat": "{{h}}",
-          "refId": "B",
           "range": true,
           "instant": false
         }
@@ -1859,6 +1848,267 @@
     {
       "id": 21,
       "type": "state-timeline",
+      "title": "control plane 상태 이력",
+      "description": "초록 정상, 빨강 NotReady/응답 없음, 빈칸 지표 없음.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 46,
+        "w": 6,
+        "h": 7
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "label_replace(label_replace(max by (site, node) (kube_node_status_condition{condition=\"Ready\",status=\"true\",node=~\"cp-.*\",site=~\"${site:raw}\"}), \"h\", \"A · $1\", \"node\", \"(.*)\"), \"h\", \"B · $1\", \"node\", \"(.*-b[12])\")",
+          "legendFormat": "{{h}}",
+          "refId": "A",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#4A4A4A"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "#37703A",
+                "value": 1
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "1": {
+                  "text": "Ready",
+                  "color": "#37703A",
+                  "index": 0
+                },
+                "0": {
+                  "text": "Down",
+                  "color": "red",
+                  "index": 1
+                }
+              }
+            }
+          ],
+          "custom": {
+            "fillOpacity": 90,
+            "lineWidth": 0
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "mergeValues": true,
+        "showValue": "never",
+        "rowHeight": 0.85,
+        "legend": {
+          "showLegend": false,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 22,
+      "type": "state-timeline",
+      "title": "DB VM 상태 이력",
+      "description": "초록 정상, 빨강 NotReady/응답 없음, 빈칸 지표 없음.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 46,
+        "w": 6,
+        "h": 7
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "label_replace(label_replace(max by (node) (up{job=\"node_datavm\",site=~\"${site:raw}\",node=~\"db-.*\"}), \"h\", \"A · $1\", \"node\", \"(.*)\"), \"h\", \"B · $1\", \"node\", \"(.*-b[12])\")",
+          "legendFormat": "{{h}}",
+          "refId": "A",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#4A4A4A"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "#37703A",
+                "value": 1
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "1": {
+                  "text": "Ready",
+                  "color": "#37703A",
+                  "index": 0
+                },
+                "0": {
+                  "text": "Down",
+                  "color": "red",
+                  "index": 1
+                }
+              }
+            }
+          ],
+          "custom": {
+            "fillOpacity": 90,
+            "lineWidth": 0
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "mergeValues": true,
+        "showValue": "never",
+        "rowHeight": 0.85,
+        "legend": {
+          "showLegend": false,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 23,
+      "type": "state-timeline",
+      "title": "JetStream·S3 VM 상태 이력",
+      "description": "초록 정상, 빨강 NotReady/응답 없음, 빈칸 지표 없음.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 46,
+        "w": 6,
+        "h": 7
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "label_replace(label_replace(max by (node) (up{job=\"node_datavm\",site=~\"${site:raw}\",node=~\"js-.*|s3-.*\"}), \"h\", \"A · $1\", \"node\", \"(.*)\"), \"h\", \"B · $1\", \"node\", \"(.*-b[12])\")",
+          "legendFormat": "{{h}}",
+          "refId": "A",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#4A4A4A"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "#37703A",
+                "value": 1
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "1": {
+                  "text": "Ready",
+                  "color": "#37703A",
+                  "index": 0
+                },
+                "0": {
+                  "text": "Down",
+                  "color": "red",
+                  "index": 1
+                }
+              }
+            }
+          ],
+          "custom": {
+            "fillOpacity": 90,
+            "lineWidth": 0
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "mergeValues": true,
+        "showValue": "never",
+        "rowHeight": 0.85,
+        "legend": {
+          "showLegend": false,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 24,
+      "type": "state-timeline",
       "title": "Pending Pod 이력",
       "description": "PodScheduled=false였던 구간.",
       "datasource": {
@@ -1866,10 +2116,10 @@
         "uid": "prometheus"
       },
       "gridPos": {
-        "x": 16,
-        "y": 46,
-        "w": 8,
-        "h": 10
+        "x": 0,
+        "y": 53,
+        "w": 24,
+        "h": 5
       },
       "targets": [
         {
@@ -1951,7 +2201,7 @@
       }
     },
     {
-      "id": 22,
+      "id": 25,
       "type": "timeseries",
       "title": "코어당 load",
       "description": "1분 load ÷ 코어 수, 상위 5.",
@@ -1961,7 +2211,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 56,
+        "y": 58,
         "w": 6,
         "h": 6
       },
@@ -2028,7 +2278,7 @@
       }
     },
     {
-      "id": 23,
+      "id": 26,
       "type": "timeseries",
       "title": "메모리 압박 (PSI)",
       "description": "메모리를 기다린 시간 비율, 상위 5.",
@@ -2038,7 +2288,7 @@
       },
       "gridPos": {
         "x": 6,
-        "y": 56,
+        "y": 58,
         "w": 6,
         "h": 6
       },
@@ -2105,7 +2355,7 @@
       }
     },
     {
-      "id": 24,
+      "id": 27,
       "type": "timeseries",
       "title": "디스크 IO busy",
       "description": "상위 5.",
@@ -2115,7 +2365,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 56,
+        "y": 58,
         "w": 6,
         "h": 6
       },
@@ -2182,7 +2432,7 @@
       }
     },
     {
-      "id": 25,
+      "id": 28,
       "type": "timeseries",
       "title": "노드 요청 ÷ 할당",
       "description": "app 노드별 requests ÷ 할당 가능(CPU·메모리 중 큰 값)과 Site A N-1. 점선 80%: 100%에 가까우면 옮겨 올 Pod가 Pending으로 쌓인다.",
@@ -2192,7 +2442,7 @@
       },
       "gridPos": {
         "x": 18,
-        "y": 56,
+        "y": 58,
         "w": 6,
         "h": 6
       },
@@ -2275,7 +2525,7 @@
       }
     },
     {
-      "id": 26,
+      "id": 29,
       "type": "timeseries",
       "title": "써멀 throttle (15분 횟수)",
       "description": "CPU 패키지 열 throttle 횟수. 노트북 호스트(a1·a2)는 평소에도 발생해(7일 15분 창의 69%·20%) 위험선이 없다. 온도 경보는 Infra '온도≥85' 칩.",
@@ -2285,7 +2535,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 62,
+        "y": 64,
         "w": 6,
         "h": 6
       },
