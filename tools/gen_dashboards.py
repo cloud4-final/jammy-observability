@@ -345,12 +345,12 @@ INGEST_SITE_EPS = 14152              # 20 MB/s per site, verified 15 min, raw le
 INGEST_NODE_MIN = 7076 * 60          # 10 MB/s per node, same run
 
 
-def drain_time(extra=""):
+def drain_time(extra="", win=RI):
     """Seconds to drain what is waiting: pending / ack rate, per site and consumer (capped at 1h)."""
     sel = f'job="nats",consumer_name=~"processor|archiver",site=~"$site"{extra}'
     by_ = "max by (site, stream_name, consumer_name)"
     pend = f'{by_} (last_over_time(jetstream_consumer_num_pending{{{sel}}}[2m]))'
-    rate = f'{by_} (rate(jetstream_consumer_ack_floor_consumer_seq{{{sel}}}[5m]))'
+    rate = f'{by_} (rate(jetstream_consumer_ack_floor_consumer_seq{{{sel}}}[{win}]))'
     return f'max by (site, consumer_name) (clamp_max({pend} / clamp_min({rate}, 0.01), 3600))'
 
 
@@ -454,9 +454,9 @@ RATIO_MAPPINGS = [{"type": "value", "options": {"-1": {"text": "유휴", "color"
 def sh_risk(sel, http):
     s_ = 'site=~"$site"'
     p95 = (f'max(histogram_quantile(0.95, sum by (site, service, le) (rate({http}_bucket{{{sel},http_route!="unmatched",'
-           f'http_response_status_code!~"5.."}}[5m]))))')
-    err = (f'(sum(rate({http}_count{{{sel},http_response_status_code=~"5.."}}[5m])) or sum(rate({http}_count{{{sel}}}[5m])) * 0) '
-           f'/ (sum(rate({http}_count{{{sel}}}[5m])) > 0)')
+           f'http_response_status_code!~"5.."}}[1m]))))')
+    err = (f'(sum(rate({http}_count{{{sel},http_response_status_code=~"5.."}}[1m])) or sum(rate({http}_count{{{sel}}}[1m])) * 0) '
+           f'/ (sum(rate({http}_count{{{sel}}}[1m])) > 0)')
     lag = f'max(max_over_time(jammy_processor_lag_seconds{{{s_}}}[1m]))'
     dep = (f'sum(label_replace(sum(increase(api_s3_error_counter{{job="garage",{s_}}}[15m])), "k", "a", "", "") '
            f'or label_replace(sum(increase(jammy_processor_batches_total{{result!~"ok|duplicate",{s_}}}[15m])), "k", "b", "", "") '
@@ -471,7 +471,7 @@ def sh_risk(sel, http):
     for title, e, warn, crit in (("응답 지연", p95, P95_WARN, P95_CRIT), ("처리 지연", lag, LAG_WARN, LAG_CRIT)):
         state, m = timed(e, warn, crit)
         items.append((title, state, [m], "{0}/15분"))
-    state, m = timed(f"max({drain_time()})", LAG_WARN, LAG_CRIT)
+    state, m = timed(f'max({drain_time(win="1m")})', LAG_WARN, LAG_CRIT)
     items.append(("적체", state, [m], "{0}/15분"))
     state, m = timed(err, 0.01, 0.05)
     items.append(("서버 오류", state, [m], "{0}/15분"))
@@ -588,7 +588,9 @@ def service_health():
     # Key numbers as bars (user ruling 12-10): one bar per site·service, value text, threshold color.
     # Trends per node stay in Workload Detail (HTTP 요청, p95) and the pipeline row below.
     p95_svc = (f'histogram_quantile(0.95, sum by (site, service, le) (rate({http}_bucket{{{sel},http_route!="unmatched",'
-               f'http_response_status_code!~"5.."}}[{RI}])))')
+               f'http_response_status_code!~"5.."}}[1m])))')
+    p95_svc_ts = (f'histogram_quantile(0.95, sum by (site, service, le) (rate({http}_bucket{{{sel},http_route!="unmatched",'
+                  f'http_response_status_code!~"5.."}}[{RI}])))')
 
     panels.append(bars(
         "응답 p95 (성공, 사이트·서비스별)",
@@ -642,7 +644,7 @@ def service_health():
         lines(ts("적체 해소 시간", DRAIN_DESC, (6, 17, 6, 6),
                  [tgt(short_site(drain_time()), "{{s}}·{{consumer_name}}")], "s"), LAG_WARN, LAG_CRIT),
         lines(ts("응답 지연 p95 (성공)", "성공 요청 p95 추이, 사이트·서비스별. 점선: 0.35초 주의, 0.5초 위험(alert IngestHighLatency 값, 용량 knee 미측정). 넘은 채 지속되면 요청이 서비스에 쌓이고 호출자 timeout·재시도로 이어진다.", (12, 17, 6, 6),
-                 [tgt(short_svc_label(short_site(p95_svc)), "{{s}}·{{service}}")], "s"), P95_WARN, P95_CRIT),
+                 [tgt(short_svc_label(short_site(p95_svc_ts)), "{{s}}·{{service}}")], "s"), P95_WARN, P95_CRIT),
     ]
 
     server = (f'sum by (site) ((rate({http}_count{{{sel},http_response_status_code=~"5.."}}[{RI}])) '
@@ -688,7 +690,7 @@ def service_health():
     def dep_name(e, n):
         return f'label_replace({e}, "dep", "{n}", "", "")'
 
-    p95 = " or ".join(dep_name(f'histogram_quantile(0.95, sum by (le) (rate({b}[{RI}])))', n) for n, b, _ in deps)
+    p95 = " or ".join(dep_name(f'histogram_quantile(0.95, sum by (le) (rate({b}[1m])))', n) for n, b, _ in deps)
     errs = " or ".join(dep_name(f'(sum(increase({e}[1h])) or sum(increase({e.split("{")[0]}[1h])) * 0)', n) for n, _, e in deps)
     errs += ' or ' + dep_name('max(jetstream_consumer_num_redelivered{job="nats",is_consumer_leader="true",consumer_name!~"b1-.*"})', "JetStream 재전송(현재)")
     errs += ' or ' + dep_name('sum(increase(jammy_ingest_interest_check_errors_total[1h]))', "interest 확인")
@@ -729,7 +731,7 @@ def service_health():
         ("PG B", 'min(pg_up{job="postgres",site="jammy-b"})'),
         ("Garage", 'min(cluster_healthy{job="garage"})'),
         ("부하기", 'max(time() - jammy_solarsim_last_success_timestamp_seconds{job="solarsim"} < bool 120)'),
-        ("SQS", 'max(max by (site) (jammy_dispatcher_lease_active == 1) * on (site) (1 - ((sum by (site) (rate(jammy_dispatcher_sqs_total{result="error"}[10m])) > bool 0) or on (site) (max by (site) (jammy_dispatcher_lease_active == 1) * 0))))'),
+        ("SQS", 'max(max by (site) (jammy_dispatcher_lease_active == 1) * on (site) (1 - ((sum by (site) (rate(jammy_dispatcher_sqs_total{result="error"}[1m])) > bool 0) or on (site) (max by (site) (jammy_dispatcher_lease_active == 1) * 0))))'),
         ("경로 A", 'min(probe_success{job="blackbox_path",zone="A"})'),
         ("경로 B", 'min(probe_success{job="blackbox_path",zone="B"})'),
     ]
