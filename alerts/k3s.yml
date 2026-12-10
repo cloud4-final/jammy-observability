@@ -133,3 +133,12 @@ groups:
         annotations:
           summary: "k3s certificate expiring < 30d / {{ $labels.site }} {{ $labels.node }}"
           description: "k3s certificate on {{ $labels.node }} expires in less than 30 days."
+      - alert: SchedulerPendingPods
+        # Covers every namespace (PodNotStarted covers only jammy, monitoring and kube-system).
+        # The gated queue holds pods that wait for a scheduling gate on purpose.
+        expr: max by (site, queue) (scheduler_pending_pods{queue!="gated"}) > 0
+        for: 10m
+        labels: {severity: warning, area: k8s}
+        annotations:
+          summary: "Pods waiting for the scheduler / {{ $labels.site }} queue={{ $labels.queue }}"
+          description: "The scheduler has kept pods in the {{ $labels.queue }} queue for 10 minutes. Check kubectl get pods -A --field-selector=status.phase=Pending and the pod events."

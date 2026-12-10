@@ -14,6 +14,8 @@ groups:
         annotations:
           summary: "Archiver retries occurring / {{ $labels.site }}"
           description: "Archiver has been retrying file uploads for 3 minutes."
+      # The three ArchiverSecondary* rules stay silent while the secondary archive path is disabled:
+      # the archiver emits jammy_archiver_secondary_* only when secondary is enabled.
       - alert: ArchiverSecondaryBacklogHigh
         expr: |
           (max by (site) (jammy_archiver_secondary_oldest_age_seconds) > 900)

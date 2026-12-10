@@ -119,7 +119,7 @@ tests:
   # Test Case (b): probe_success == 0 for 3m -> SiteProbeDown fires
   - interval: 1m
     input_series:
-      - series: 'probe_success{job="blackbox_icmp",vantage="jammy-obs",site="jammy-c",instance="jammy-c"}'
+      - series: 'probe_success{job="blackbox_path",vantage="jammy-obs",site="jammy-c",instance="jammy-c"}'
         values: '0 0 0 0'
     alert_rule_test:
       - eval_time: 1m
@@ -131,13 +131,38 @@ tests:
           - exp_labels:
               severity: critical
               site: jammy-c
-              job: blackbox_icmp
+              job: blackbox_path
               vantage: jammy-obs
               instance: jammy-c
             exp_annotations:
               runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/SiteProbeDown.md"
               summary: "ICMP probe failed from jammy-obs to site: jammy-c"
               description: "Blackbox ICMP probe to jammy-c (jammy-c) from jammy-obs has been failing for more than 2 minutes."
+
+  # Test Case (b2): a B host probe fails -> SiteProbeDown fires with cluster_site=jammy-b (feeds the jammy-b inhibit)
+  - interval: 1m
+    input_series:
+      - series: 'probe_success{job="blackbox_path",vantage="jammy-obs",site="jammy-b1",zone="B",hostname="jammy-b1",path="obs->jammy-b1",layer="host",instance="100.75.178.67"}'
+        values: '0 0 0 0'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: SiteProbeDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              site: jammy-b1
+              cluster_site: jammy-b
+              job: blackbox_path
+              vantage: jammy-obs
+              zone: B
+              hostname: jammy-b1
+              path: obs->jammy-b1
+              layer: host
+              instance: 100.75.178.67
+            exp_annotations:
+              runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/SiteProbeDown.md"
+              summary: "ICMP probe failed from jammy-obs to site: jammy-b1"
+              description: "Blackbox ICMP probe to jammy-b1 (100.75.178.67) from jammy-obs has been failing for more than 2 minutes."
 
   # Test Case (c): Both normal -> nothing fires
   - interval: 1m
@@ -156,7 +181,7 @@ tests:
         values: '1+0x20'
       - series: 'up{site="jammy-b2",instance="jammy-b2:9100",job="node"}'
         values: '1+0x20'
-      - series: 'probe_success{job="blackbox_icmp",vantage="jammy-obs",site="jammy-a",instance="jammy-a"}'
+      - series: 'probe_success{job="blackbox_path",vantage="jammy-obs",site="jammy-a",instance="jammy-a"}'
         values: '1+0x20'
     alert_rule_test:
       - eval_time: 15m
@@ -185,9 +210,9 @@ tests:
         values: '1+0x30'
       - series: 'up{site="jammy-b",instance="jammy-b:9100",job="node"}'
         values: '1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _'
-      - series: 'up{site="jammy-b",instance="jammy-b",job="blackbox_icmp",vantage="jammy-obs"}'
+      - series: 'up{site="jammy-b",instance="jammy-b",job="blackbox_path",vantage="jammy-obs"}'
         values: '1+0x30'
-      - series: 'probe_success{site="jammy-b",instance="jammy-b",job="blackbox_icmp",vantage="jammy-obs"}'
+      - series: 'probe_success{site="jammy-b",instance="jammy-b",job="blackbox_path",vantage="jammy-obs"}'
         values: '1+0x30'
     alert_rule_test:
       - eval_time: 14m
@@ -1576,3 +1601,84 @@ tests:
             exp_annotations:
               summary: "Router jammy-r1 unreachable from jammy-a1"
               description: "ICMP probe has failed for 2 minutes. Check router power and hang state, then the network path from jammy-a1."
+
+  # ComplianceNotMet: a not_met verdict from the dispatcher fires; met verdicts do not.
+  - interval: 1m
+    input_series:
+      - series: 'jammy_dispatcher_compliance_total{site="jammy-a",pod="d1",result="not_met"}'
+        values: '0 0 1 1 1 1 1 1 1 1 1 1'
+      - series: 'jammy_dispatcher_compliance_total{site="jammy-a",pod="d1",result="met"}'
+        values: '0+1x11'
+    alert_rule_test:
+      - {eval_time: 4m, alertname: ComplianceNotMet, exp_alerts: []}
+      - eval_time: 8m
+        alertname: ComplianceNotMet
+        exp_alerts:
+          - exp_labels: {severity: warning, site: jammy-a}
+            exp_annotations:
+              summary: "Instruction compliance not_met detected (site: jammy-a)"
+              description: "The dispatcher recorded a not_met compliance verdict in the last 15 minutes."
+
+  # RouterProbeMissing: r2 disappears and fires after 10m; r1 keeps reporting.
+  - interval: 1m
+    input_series:
+      - series: 'jammy_router_probe_success{router="jammy-r1",vantage="jammy-a1",site="jammy-a1"}'
+        values: '1x20'
+      - series: 'jammy_router_probe_success{router="jammy-r2",vantage="jammy-a1",site="jammy-a1"}'
+        values: '1x2'
+    alert_rule_test:
+      - {eval_time: 10m, alertname: RouterProbeMissing, exp_alerts: []}
+      - eval_time: 20m
+        alertname: RouterProbeMissing
+        exp_alerts:
+          - exp_labels: {severity: warning, router: jammy-r2, site: jammy-a1}
+            exp_annotations:
+              summary: "Router probe result for jammy-r2 is missing"
+              description: "jammy_router_probe_success for jammy-r2 has been absent for 10 minutes. Check jammy-router-probe.service, its textfile and node_exporter on jammy-a1."
+
+  # RouterProbeStale: the textfile stops being rewritten at t=0 (test clock starts at 946684800),
+  # so it is stale after 5m and fires 5m later. Other textfiles (apt.prom) are ignored.
+  - interval: 1m
+    input_series:
+      - series: 'node_textfile_mtime_seconds{job="node",site="jammy-a1",file="/var/lib/prometheus/node-exporter/jammy-router-probe.prom"}'
+        values: '946684800x20'
+      - series: 'node_textfile_mtime_seconds{job="node",site="jammy-a1",file="/var/lib/prometheus/node-exporter/apt.prom"}'
+        values: '946684800x20'
+    alert_rule_test:
+      - {eval_time: 9m, alertname: RouterProbeStale, exp_alerts: []}
+      - eval_time: 12m
+        alertname: RouterProbeStale
+        exp_alerts:
+          - exp_labels: {severity: warning, job: node, site: jammy-a1, file: /var/lib/prometheus/node-exporter/jammy-router-probe.prom}
+            exp_annotations:
+              summary: "Router probe textfile is stale on jammy-a1"
+              description: "/var/lib/prometheus/node-exporter/jammy-router-probe.prom has not been rewritten for over 5 minutes, so jammy_router_probe_success is frozen. Check jammy-router-probe.timer on jammy-a1."
+
+  # SchedulerPendingPods: unschedulable pods for 10m fire; the gated queue and a short blip do not.
+  - interval: 1m
+    input_series:
+      - series: 'scheduler_pending_pods{job="kubelet",site="jammy-a",node="cp-main",queue="unschedulable"}'
+        values: '0 2x15'
+      - series: 'scheduler_pending_pods{job="kubelet",site="jammy-a",node="cp-a1",queue="unschedulable"}'
+        values: '0x16'
+      - series: 'scheduler_pending_pods{job="kubelet",site="jammy-a",node="cp-main",queue="gated"}'
+        values: '3x16'
+      - series: 'scheduler_pending_pods{job="kubelet",site="jammy-b",node="cp-b2",queue="backoff"}'
+        values: '0 1 1 0x13'
+    alert_rule_test:
+      - {eval_time: 10m, alertname: SchedulerPendingPods, exp_alerts: []}
+      - eval_time: 12m
+        alertname: SchedulerPendingPods
+        exp_alerts:
+          - exp_labels: {severity: warning, area: k8s, site: jammy-a, queue: unschedulable}
+            exp_annotations:
+              summary: "Pods waiting for the scheduler / jammy-a queue=unschedulable"
+              description: "The scheduler has kept pods in the unschedulable queue for 10 minutes. Check kubectl get pods -A --field-selector=status.phase=Pending and the pod events."
+
+  # RouterProbeStale stays quiet while the textfile is rewritten every 30s.
+  - interval: 30s
+    input_series:
+      - series: 'node_textfile_mtime_seconds{job="node",site="jammy-a1",file="/var/lib/prometheus/node-exporter/jammy-router-probe.prom"}'
+        values: '946684800+30x40'
+    alert_rule_test:
+      - {eval_time: 20m, alertname: RouterProbeStale, exp_alerts: []}

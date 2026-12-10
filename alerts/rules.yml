@@ -38,12 +38,12 @@ groups:
           summary: "High 5xx error rate on /v1/batches (site: {{ $labels.site }})"
           description: "5xx error rate on /v1/batches exceeds 5% for the last 5 minutes."
 
-      # 4. 외부 프로브 장애 (obs에서 거점으로의 ICMP ping 실패)
+      # 4. 외부 프로브 장애 (obs에서 호스트로의 ICMP ping 실패, A·B 호스트 모두 blackbox_path로 감시)
       - alert: SiteProbeDown
         expr: |
           label_replace(
             label_replace(
-              probe_success{job="blackbox_icmp",vantage="jammy-obs"} == 0,
+              probe_success{job="blackbox_path",vantage="jammy-obs"} == 0,
               "cluster_site", "jammy-$1", "site", "jammy-(a|b).*"
             ),
             "cluster_site", "jammy-a", "site", "jammy-main"
@@ -214,6 +214,28 @@ groups:
         annotations:
           summary: "Router {{ $labels.router }} unreachable from {{ $labels.vantage }}"
           description: "ICMP probe has failed for 2 minutes. Check router power and hang state, then the network path from {{ $labels.vantage }}."
+      # The router probe is a node_exporter textfile that jammy-router-probe.timer on jammy-a1 rewrites every ~30s.
+      # A missing or frozen probe would silence SiteRouterUnreachable, so watch both cases.
+      - alert: RouterProbeMissing
+        expr: |
+          (
+            label_replace(label_replace(vector(1), "router", "jammy-r1", "", ""), "site", "jammy-a1", "", "")
+            or label_replace(label_replace(vector(1), "router", "jammy-r2", "", ""), "site", "jammy-a1", "", "")
+          ) unless on (router) jammy_router_probe_success
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Router probe result for {{ $labels.router }} is missing"
+          description: "jammy_router_probe_success for {{ $labels.router }} has been absent for 10 minutes. Check jammy-router-probe.service, its textfile and node_exporter on jammy-a1."
+      - alert: RouterProbeStale
+        expr: time() - node_textfile_mtime_seconds{job="node",file=~".*/jammy-router-probe[.]prom"} > 300
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Router probe textfile is stale on {{ $labels.site }}"
+          description: "{{ $labels.file }} has not been rewritten for over 5 minutes, so jammy_router_probe_success is frozen. Check jammy-router-probe.timer on {{ $labels.site }}."
   - name: postgres_replication
     rules:
       - alert: PostgresExporterDown
