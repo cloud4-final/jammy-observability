@@ -1501,8 +1501,8 @@ def workload_detail():
 
     row("3. Pod별 CPU·메모리·throttling (서비스별 반복, 상위 8 Pod)")
     rp = f'{WD_NS},container="$service",node=~"$node",pod=~"$pod",{S}'
-    cpu_lim = f'sum by (site, pod) (kube_pod_container_resource_limits{{{WD_NS},resource="cpu",container="$service",pod=~"$pod",{S}}})'
-    mem_lim = f'sum by (site, pod) (kube_pod_container_resource_limits{{{WD_NS},resource="memory",container="$service",pod=~"$pod",{S}}})'
+    cpu_lim = f'sum by (site, pod, namespace) (kube_pod_container_resource_limits{{{WD_NS},resource="cpu",container="$service",pod=~"$pod",{S}}})'
+    mem_lim = f'sum by (site, pod, namespace) (kube_pod_container_resource_limits{{{WD_NS},resource="memory",container="$service",pod=~"$pod",{S}}})'
     pod_jn = f'* on (site, pod) group_left (node) max by (site, pod, node) ({info})'
     cpu_use = f'sum by (site, pod, namespace) (rate(container_cpu_usage_seconds_total{{{rp}}}[{RI}]))'
     mem_use = f'sum by (site, pod, namespace) (container_memory_working_set_bytes{{{rp}}})'
