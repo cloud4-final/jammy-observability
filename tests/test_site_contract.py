@@ -18,6 +18,7 @@ def _rules():
                     found[name] = rule
     # These alerts intentionally share a name across warning and critical rules.
     assert {name for name, count in counts.items() if count > 1} <= {
+        "AirflowControlHistoryFallingBehind",
         "ArchiverSecondaryBacklogHigh",
         "DataVmDiskLow",
         "JetStreamRawBacklogHigh",

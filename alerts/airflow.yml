@@ -1,0 +1,68 @@
+groups:
+  - name: airflow
+    rules:
+      - alert: AirflowExporterDown
+        expr: up{job="airflow",site="jammy-b"} == 0
+        for: 2m
+        labels: {severity: critical, area: pipeline}
+        annotations:
+          summary: "Airflow statsd-exporter down / {{ $labels.site }} {{ $labels.target }}"
+          description: "Airflow statsd-exporter scrape target has been down for 2 minutes."
+      - alert: AirflowSchedulerHeartbeatMissing
+        expr: |
+          (sum by (site) (increase(airflow_scheduler_heartbeat{site="jammy-b"}[3m])) == 0)
+          and on (site)
+          (up{job="airflow",site="jammy-b"} == 1)
+        for: 2m
+        labels: {severity: critical, area: pipeline}
+        annotations:
+          summary: "Airflow scheduler heartbeat missing / {{ $labels.site }}"
+          description: "Airflow scheduler heartbeat has not increased for 5 minutes."
+      - alert: AirflowDagProcessingImportErrors
+        expr: max by (site) (airflow_dag_processing_import_errors{site="jammy-b"}) > 0
+        for: 2m
+        labels: {severity: critical, area: pipeline}
+        annotations:
+          summary: "Airflow DAG import errors / {{ $labels.site }}"
+          description: "Airflow DAG processor reported import errors for 2 minutes."
+      - alert: AirflowDagRunFailed
+        expr: sum by (site, dag_id) (increase(airflow_dagrun_failed_count{site="jammy-b"}[5m])) > 0
+        labels: {severity: warning, area: pipeline}
+        annotations:
+          summary: "Airflow DAG run failed / {{ $labels.site }} {{ $labels.dag_id }}"
+          description: "DAG {{ $labels.dag_id }} recorded at least one failed run in the last 5 minutes."
+      - alert: AirflowControlHistoryFallingBehind
+        expr: |
+          (
+            (sum by (site, dag_id) (increase(airflow_dagrun_duration_sum{site="jammy-b",dag_id="b1_control_history"}[10m]))
+            / (sum by (site, dag_id) (increase(airflow_dagrun_duration_count{site="jammy-b",dag_id="b1_control_history"}[10m])) > 0)) > 63
+          )
+          and
+          (
+            (sum by (site, dag_id) (increase(airflow_dagrun_duration_sum{site="jammy-b",dag_id="b1_control_history"}[10m]))
+            / (sum by (site, dag_id) (increase(airflow_dagrun_duration_count{site="jammy-b",dag_id="b1_control_history"}[10m])) > 0)) <= 90
+          )
+        for: 4m
+        labels: {severity: warning, area: pipeline}
+        annotations:
+          summary: "Airflow b1_control_history duration warn (>63s) / {{ $labels.site }}"
+          description: "10m average DAG run duration for b1_control_history exceeded 63s (70% of 90s dagrun_timeout) for 4 minutes."
+      - alert: AirflowControlHistoryFallingBehind
+        expr: |
+          (sum by (site, dag_id) (increase(airflow_dagrun_duration_sum{site="jammy-b",dag_id="b1_control_history"}[10m]))
+          / (sum by (site, dag_id) (increase(airflow_dagrun_duration_count{site="jammy-b",dag_id="b1_control_history"}[10m])) > 0)) > 90
+        for: 4m
+        labels: {severity: critical, area: pipeline}
+        annotations:
+          summary: "Airflow b1_control_history falling behind (>90s) / {{ $labels.site }}"
+          description: "10m average DAG run duration for b1_control_history exceeded 90s dagrun_timeout (120s schedule) for 4 minutes."
+      - alert: AirflowExecutorSaturated
+        expr: |
+          (max by (site) (airflow_executor_queued_tasks{site="jammy-b"}) > 0)
+          and
+          (max by (site) (airflow_executor_open_slots{site="jammy-b"}) == 0)
+        for: 4m
+        labels: {severity: warning, area: pipeline}
+        annotations:
+          summary: "Airflow executor saturated / {{ $labels.site }}"
+          description: "Airflow executor has 0 open slots with queued tasks for 4 minutes (2 schedule cycles)."

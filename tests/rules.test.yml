@@ -1728,3 +1728,120 @@ tests:
             exp_annotations:
               summary: "etcd WAL fsync p99 > 0.5s / jammy-a cp-a1:2381"
               description: "etcd WAL fsync p99 has stayed above 0.5 seconds for 10 minutes. The server node disk is too slow."
+
+  # Airflow: normal operation stays silent (including parallelism=1 with open_slots=0 and queued=0).
+  - interval: 30s
+    input_series:
+      - series: 'up{job="airflow",site="jammy-b",target="airflow-b1"}'
+        values: '1+0x30'
+      - series: 'airflow_scheduler_heartbeat{site="jammy-b",type="counter"}'
+        values: '0+6x30'
+      - series: 'airflow_dag_processing_import_errors{site="jammy-b"}'
+        values: '0+0x30'
+      - series: 'airflow_dagrun_failed_count{site="jammy-b",dag_id="b1_control_history"}'
+        values: '0+0x30'
+      - series: 'airflow_dagrun_duration_sum{site="jammy-b",dag_id="b1_control_history"}'
+        values: '0+20x30'
+      - series: 'airflow_dagrun_duration_count{site="jammy-b",dag_id="b1_control_history"}'
+        values: '0+1x30'
+      - series: 'airflow_executor_open_slots{site="jammy-b",executor="LocalExecutor"}'
+        values: '0+0x30'
+      - series: 'airflow_executor_queued_tasks{site="jammy-b",executor="LocalExecutor"}'
+        values: '0+0x30'
+    alert_rule_test:
+      - {eval_time: 15m, alertname: AirflowExporterDown, exp_alerts: []}
+      - {eval_time: 15m, alertname: AirflowSchedulerHeartbeatMissing, exp_alerts: []}
+      - {eval_time: 15m, alertname: AirflowDagProcessingImportErrors, exp_alerts: []}
+      - {eval_time: 15m, alertname: AirflowDagRunFailed, exp_alerts: []}
+      - {eval_time: 15m, alertname: AirflowControlHistoryFallingBehind, exp_alerts: []}
+      - {eval_time: 15m, alertname: AirflowExecutorSaturated, exp_alerts: []}
+
+  # Airflow: failure cases fire at expected severity and duration.
+  - interval: 30s
+    input_series:
+      - series: 'up{job="airflow",site="jammy-b",target="airflow-b1"}'
+        values: '1+0x20'
+      - series: 'airflow_scheduler_heartbeat{site="jammy-b",type="counter"}'
+        values: '10+0x20'
+      - series: 'airflow_dag_processing_import_errors{site="jammy-b"}'
+        values: '1+0x20'
+      - series: 'airflow_dagrun_failed_count{site="jammy-b",dag_id="b1_settlement"}'
+        values: '0 1+0x19'
+      - series: 'airflow_dagrun_duration_sum{site="jammy-b",dag_id="b1_control_history"}'
+        values: '0+70x20'
+      - series: 'airflow_dagrun_duration_count{site="jammy-b",dag_id="b1_control_history"}'
+        values: '0+1x20'
+      - series: 'airflow_executor_open_slots{site="jammy-b",executor="LocalExecutor"}'
+        values: '0+0x20'
+      - series: 'airflow_executor_queued_tasks{site="jammy-b",executor="LocalExecutor"}'
+        values: '1+0x20'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: AirflowSchedulerHeartbeatMissing
+        exp_alerts:
+          - exp_labels: {severity: critical, area: pipeline, site: jammy-b}
+            exp_annotations:
+              summary: "Airflow scheduler heartbeat missing / jammy-b"
+              description: "Airflow scheduler heartbeat has not increased for 5 minutes."
+      - eval_time: 2m
+        alertname: AirflowDagProcessingImportErrors
+        exp_alerts:
+          - exp_labels: {severity: critical, area: pipeline, site: jammy-b}
+            exp_annotations:
+              summary: "Airflow DAG import errors / jammy-b"
+              description: "Airflow DAG processor reported import errors for 2 minutes."
+      - eval_time: 1m
+        alertname: AirflowDagRunFailed
+        exp_alerts:
+          - exp_labels: {severity: warning, area: pipeline, site: jammy-b, dag_id: b1_settlement}
+            exp_annotations:
+              summary: "Airflow DAG run failed / jammy-b b1_settlement"
+              description: "DAG b1_settlement recorded at least one failed run in the last 5 minutes."
+      - eval_time: 5m
+        alertname: AirflowControlHistoryFallingBehind
+        exp_alerts:
+          - exp_labels: {severity: warning, area: pipeline, site: jammy-b, dag_id: b1_control_history}
+            exp_annotations:
+              summary: "Airflow b1_control_history duration warn (>63s) / jammy-b"
+              description: "10m average DAG run duration for b1_control_history exceeded 63s (70% of 90s dagrun_timeout) for 4 minutes."
+      - eval_time: 4m
+        alertname: AirflowExecutorSaturated
+        exp_alerts:
+          - exp_labels: {severity: warning, area: pipeline, site: jammy-b}
+            exp_annotations:
+              summary: "Airflow executor saturated / jammy-b"
+              description: "Airflow executor has 0 open slots with queued tasks for 4 minutes (2 schedule cycles)."
+
+  # Airflow: exporter down + control history > 90s critical + k3s airflow-test pod crashloop.
+  - interval: 30s
+    input_series:
+      - series: 'up{job="airflow",site="jammy-b",target="airflow-b1"}'
+        values: '0+0x20'
+      - series: 'airflow_dagrun_duration_sum{site="jammy-b",dag_id="b1_control_history"}'
+        values: '0+95x20'
+      - series: 'airflow_dagrun_duration_count{site="jammy-b",dag_id="b1_control_history"}'
+        values: '0+1x20'
+      - series: 'kube_pod_container_status_waiting_reason{site="jammy-b",namespace="airflow-test",pod="airflow-b1-scheduler-0",reason="CrashLoopBackOff"}'
+        values: '1+0x20'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: AirflowExporterDown
+        exp_alerts:
+          - exp_labels: {severity: critical, area: pipeline, site: jammy-b, job: airflow, target: airflow-b1}
+            exp_annotations:
+              summary: "Airflow statsd-exporter down / jammy-b airflow-b1"
+              description: "Airflow statsd-exporter scrape target has been down for 2 minutes."
+      - eval_time: 5m
+        alertname: AirflowControlHistoryFallingBehind
+        exp_alerts:
+          - exp_labels: {severity: critical, area: pipeline, site: jammy-b, dag_id: b1_control_history}
+            exp_annotations:
+              summary: "Airflow b1_control_history falling behind (>90s) / jammy-b"
+              description: "10m average DAG run duration for b1_control_history exceeded 90s dagrun_timeout (120s schedule) for 4 minutes."
+      - eval_time: 2m
+        alertname: PodCrashLoopBackOff
+        exp_alerts:
+          - exp_labels: {severity: critical, area: k8s, site: jammy-b, namespace: airflow-test, pod: airflow-b1-scheduler-0, reason: CrashLoopBackOff}
+            exp_annotations:
+              summary: "Pod CrashLoopBackOff / jammy-b airflow-test/airflow-b1-scheduler-0"
+              description: "Container has remained in CrashLoopBackOff for two minutes."
