@@ -67,7 +67,7 @@ FOLDER_BY_UID = {
     "jammy-nats": "04. Infrastructure",
     "jammy-network-paths": "04. Infrastructure",
     "jammy-obs-hub": "04. Infrastructure",
-    "jammy-infra-optimal": "04. Infrastructure",
+    "jammy-infra-optimal": "01. Overview",
     "jammy-exp-compare": "05. Experiments",
 }
 LEGACY_UIDS = {

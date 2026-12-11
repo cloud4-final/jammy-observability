@@ -40,7 +40,7 @@
       "id": 2,
       "type": "timeseries",
       "title": "노드 CPU (사용/할당 가능)",
-      "description": "k8s 노드에서 모든 컨테이너 CPU 사용 ÷ 할당 가능 CPU. 70% 미만 정상.",
+      "description": "k8s 노드에서 모든 컨테이너 CPU 사용 ÷ 할당 가능 CPU. 70% 주의·85% 위험(잠정, 노드 CPU 포화 기준).",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -58,7 +58,7 @@
             "uid": "prometheus"
           },
           "expr": "label_replace(label_replace(sum by (node) (rate(container_cpu_usage_seconds_total{container!=\"\",node=~\"$node\",site=~\"${site:raw}\"}[$__rate_interval])) / sum by (node) (kube_node_status_allocatable{resource=\"cpu\",node=~\"app-.*\",node=~\"$node\",site=~\"${site:raw}\"}), \"s\", \"A\", \"node\", \"app-(main|a[12])\"), \"s\", \"B\", \"node\", \"app-b[12]\")",
-          "legendFormat": "{{s}} · {{node}}",
+          "legendFormat": "{{s}}·{{node}}",
           "refId": "A",
           "range": true,
           "instant": false
@@ -74,15 +74,23 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
+                "color": "transparent",
                 "value": null
+              },
+              {
+                "color": "#E0B400",
+                "value": 0.7
+              },
+              {
+                "color": "#C4162A",
+                "value": 0.85
               }
             ]
           },
           "custom": {
             "drawStyle": "line",
             "lineWidth": 2,
-            "fillOpacity": 6,
+            "fillOpacity": 0,
             "gradientMode": "none",
             "showPoints": "never",
             "spanNulls": true,
@@ -95,9 +103,11 @@
               "mode": "none"
             },
             "thresholdsStyle": {
-              "mode": "off"
-            }
-          }
+              "mode": "dashed+area"
+            },
+            "axisSoftMax": 0.175
+          },
+          "min": 0
         },
         "overrides": []
       },
@@ -117,7 +127,7 @@
       "id": 3,
       "type": "timeseries",
       "title": "노드 메모리 (사용/할당 가능)",
-      "description": "k8s 노드의 컨테이너 working set ÷ 할당 가능 메모리. 75% 미만 정상.",
+      "description": "k8s 노드의 컨테이너 working set ÷ 할당 가능 메모리. 75% 주의·90% 위험(잠정, kubelet eviction 여유 기준).",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -135,7 +145,7 @@
             "uid": "prometheus"
           },
           "expr": "label_replace(label_replace(sum by (node) (container_memory_working_set_bytes{container!=\"\",node=~\"$node\",site=~\"${site:raw}\"}) / sum by (node) (kube_node_status_allocatable{resource=\"memory\",node=~\"app-.*\",node=~\"$node\",site=~\"${site:raw}\"}), \"s\", \"A\", \"node\", \"app-(main|a[12])\"), \"s\", \"B\", \"node\", \"app-b[12]\")",
-          "legendFormat": "{{s}} · {{node}}",
+          "legendFormat": "{{s}}·{{node}}",
           "refId": "A",
           "range": true,
           "instant": false
@@ -151,15 +161,23 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
+                "color": "transparent",
                 "value": null
+              },
+              {
+                "color": "#E0B400",
+                "value": 0.75
+              },
+              {
+                "color": "#C4162A",
+                "value": 0.9
               }
             ]
           },
           "custom": {
             "drawStyle": "line",
             "lineWidth": 2,
-            "fillOpacity": 6,
+            "fillOpacity": 0,
             "gradientMode": "none",
             "showPoints": "never",
             "spanNulls": true,
@@ -172,9 +190,11 @@
               "mode": "none"
             },
             "thresholdsStyle": {
-              "mode": "off"
-            }
-          }
+              "mode": "dashed+area"
+            },
+            "axisSoftMax": 0.1875
+          },
+          "min": 0
         },
         "overrides": []
       },
@@ -194,7 +214,7 @@
       "id": 4,
       "type": "timeseries",
       "title": "호스트 디스크 (노드가 올라간 호스트)",
-      "description": "app-X 노드가 올라간 호스트 jammy-X의 가장 많이 찬 파일시스템. 70% 미만 정상.",
+      "description": "app-X 노드가 올라간 호스트 jammy-X의 가장 많이 찬 파일시스템. 70% 주의·85% 위험(kubelet nodefs/imagefs 기준).",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -212,7 +232,7 @@
             "uid": "prometheus"
           },
           "expr": "label_replace(label_replace(label_replace(label_replace(max by (site) (1 - node_filesystem_avail_bytes{job=\"node\",fstype=~\"ext4|xfs|btrfs\",site=~\"${site:raw}\"} / node_filesystem_size_bytes{job=\"node\",fstype=~\"ext4|xfs|btrfs\",site=~\"${site:raw}\"}), \"node\", \"app-$1\", \"site\", \"jammy-(main|a1|a2|b1|b2)\"), \"node\", \"app-main\", \"node\", \"app-main\") and on (node) kube_node_info{node=~\"$node\"}, \"s\", \"A\", \"node\", \"app-(main|a[12])\"), \"s\", \"B\", \"node\", \"app-b[12]\")",
-          "legendFormat": "{{s}} · {{node}} 호스트",
+          "legendFormat": "{{s}}·{{node}}",
           "refId": "A",
           "range": true,
           "instant": false
@@ -228,15 +248,23 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
+                "color": "transparent",
                 "value": null
+              },
+              {
+                "color": "#E0B400",
+                "value": 0.7
+              },
+              {
+                "color": "#C4162A",
+                "value": 0.85
               }
             ]
           },
           "custom": {
             "drawStyle": "line",
             "lineWidth": 2,
-            "fillOpacity": 6,
+            "fillOpacity": 0,
             "gradientMode": "none",
             "showPoints": "never",
             "spanNulls": true,
@@ -249,9 +277,11 @@
               "mode": "none"
             },
             "thresholdsStyle": {
-              "mode": "off"
-            }
-          }
+              "mode": "dashed+area"
+            },
+            "axisSoftMax": 0.175
+          },
+          "min": 0
         },
         "overrides": []
       },
@@ -270,8 +300,8 @@
     {
       "id": 5,
       "type": "timeseries",
-      "title": "호스트 NIC 수신",
-      "description": "app-X 노드가 올라간 호스트 jammy-X의 물리 NIC 수신 처리량.",
+      "title": "호스트 NIC 수신 ÷ 링크 속도",
+      "description": "app-X 노드가 올라간 호스트 jammy-X의 수신 처리량 ÷ 링크 속도. 56% 주의·80% 위험(§24 잠정 운영선).",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -288,8 +318,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_replace(label_replace(label_replace(label_replace(sum by (site) (rate(node_network_receive_bytes_total{job=\"node\",device=~\"en.*|wl.*|eth.*\",site=~\"${site:raw}\"}[$__rate_interval])), \"node\", \"app-$1\", \"site\", \"jammy-(main|a1|a2|b1|b2)\"), \"node\", \"app-main\", \"node\", \"app-main\") and on (node) kube_node_info{node=~\"$node\"}, \"s\", \"A\", \"node\", \"app-(main|a[12])\"), \"s\", \"B\", \"node\", \"app-b[12]\")",
-          "legendFormat": "{{s}} · {{node}} 호스트",
+          "expr": "label_replace(label_replace(label_replace(label_replace(max by (site) (rate(node_network_receive_bytes_total{job=\"node\",device=~\"eno1|enp2s0|enx.*|bond0\",site=~\"${site:raw}\"}[$__rate_interval]) / on (site, device) group_left() ((node_network_speed_bytes{job=\"node\",device=\"bond0\",site=~\"${site:raw}\"} * on (site) group_left() (max by (site) (node_bonding_active{job=\"node\",master=\"bond0\",site=~\"${site:raw}\"}) > 0)) or (node_network_speed_bytes{job=\"node\",device=~\"eno1|enp2s0|enx.*\",site=~\"${site:raw}\"} unless on (site) node_network_speed_bytes{job=\"node\",device=\"bond0\",site=~\"${site:raw}\"}))), \"node\", \"app-$1\", \"site\", \"jammy-(main|a1|a2|b1|b2)\"), \"node\", \"app-main\", \"node\", \"app-main\") and on (node) kube_node_info{node=~\"$node\"}, \"s\", \"A\", \"node\", \"app-(main|a[12])\"), \"s\", \"B\", \"node\", \"app-b[12]\")",
+          "legendFormat": "{{s}}·{{node}}",
           "refId": "A",
           "range": true,
           "instant": false
@@ -297,7 +327,7 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "Bps",
+          "unit": "percentunit",
           "color": {
             "mode": "palette-classic"
           },
@@ -305,15 +335,23 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
+                "color": "transparent",
                 "value": null
+              },
+              {
+                "color": "#E0B400",
+                "value": 0.56
+              },
+              {
+                "color": "#C4162A",
+                "value": 0.8
               }
             ]
           },
           "custom": {
             "drawStyle": "line",
             "lineWidth": 2,
-            "fillOpacity": 6,
+            "fillOpacity": 0,
             "gradientMode": "none",
             "showPoints": "never",
             "spanNulls": true,
@@ -326,9 +364,11 @@
               "mode": "none"
             },
             "thresholdsStyle": {
-              "mode": "off"
-            }
-          }
+              "mode": "dashed+area"
+            },
+            "axisSoftMax": 0.14
+          },
+          "min": 0
         },
         "overrides": []
       },
@@ -361,7 +401,7 @@
       "id": 7,
       "type": "table",
       "title": "Pod 목록 (노드·서비스별)",
-      "description": "전체 jammy Pod. ready ✓/✗, 최근 1시간 재시작, 나이, CPU·MEM의 limit 대비와 request 대비, CPU throttle. limit 대비 70% 노랑·90% 빨강. request 대비는 색 없음(20% 미만은 과다 할당 신호).",
+      "description": "전체 jammy Pod. ready(OK/DOWN), CPU·MEM의 limit 대비와 request 대비, CPU throttle. limit 대비 70% 노랑·90% 빨강, throttle 10% 노랑·25% 빨강(잠정, §16). 정상 셀은 색을 채우지 않는다.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -370,7 +410,7 @@
         "x": 0,
         "y": 8,
         "w": 24,
-        "h": 14
+        "h": 10
       },
       "targets": [
         {
@@ -378,7 +418,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_replace(label_join(min by (site, pod, container) (kube_pod_container_status_ready{namespace=\"jammy\",container=~\"$service\",site=~\"${site:raw}\"}) * on (site, pod) group_left (node) kube_pod_info{namespace=\"jammy\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}, \"pc\", \" / \", \"pod\", \"container\"), \"pc\", \"$1\", \"pc\", \"jammy-platform-(.*)\")",
+          "expr": "label_replace(label_replace(label_join(min by (site, pod, container) (kube_pod_container_status_ready{namespace=~\"jammy|airflow-test\",container=~\"$service\",site=~\"${site:raw}\"}) * on (site, pod) group_left (node) kube_pod_info{namespace=~\"jammy|airflow-test\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}, \"pc\", \" / \", \"pod\", \"container\"), \"pc\", \"$1\", \"pc\", \"jammy-platform-(.*)\"), \"pc\", \"${1}${2}\", \"pc\", \"(.*)-[a-z0-9]{6,10}(-[a-z0-9]{5} / .*)\")",
           "legendFormat": "",
           "refId": "A",
           "range": false,
@@ -390,7 +430,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_replace(label_join(sum by (site, pod, container) (increase(kube_pod_container_status_restarts_total{namespace=\"jammy\",container=~\"$service\",site=~\"${site:raw}\"}[1h])) * on (site, pod) group_left (node) kube_pod_info{namespace=\"jammy\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}, \"pc\", \" / \", \"pod\", \"container\"), \"pc\", \"$1\", \"pc\", \"jammy-platform-(.*)\")",
+          "expr": "label_replace(label_replace(label_join(sum by (site, pod, container) (rate(container_cpu_usage_seconds_total{namespace=~\"jammy|airflow-test\",container!=\"\",container=~\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}[1m])) / sum by (site, pod, container) (kube_pod_container_resource_limits{namespace=~\"jammy|airflow-test\",resource=\"cpu\",container=~\"$service\",site=~\"${site:raw}\"}), \"pc\", \" / \", \"pod\", \"container\"), \"pc\", \"$1\", \"pc\", \"jammy-platform-(.*)\"), \"pc\", \"${1}${2}\", \"pc\", \"(.*)-[a-z0-9]{6,10}(-[a-z0-9]{5} / .*)\")",
           "legendFormat": "",
           "refId": "B",
           "range": false,
@@ -402,7 +442,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_replace(label_join((time() - max by (site, pod) (kube_pod_start_time{namespace=\"jammy\",site=~\"${site:raw}\"})) * on (site, pod) group_left (node) kube_pod_info{namespace=\"jammy\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"} * on (site, pod) group_left (container) max by (site, pod, container) (kube_pod_container_info{namespace=\"jammy\",container=~\"$service\"}), \"pc\", \" / \", \"pod\", \"container\"), \"pc\", \"$1\", \"pc\", \"jammy-platform-(.*)\")",
+          "expr": "label_replace(label_replace(label_join(sum by (site, pod, container) (container_memory_working_set_bytes{namespace=~\"jammy|airflow-test\",container!=\"\",container=~\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}) / sum by (site, pod, container) (kube_pod_container_resource_limits{namespace=~\"jammy|airflow-test\",resource=\"memory\",container=~\"$service\",site=~\"${site:raw}\"}), \"pc\", \" / \", \"pod\", \"container\"), \"pc\", \"$1\", \"pc\", \"jammy-platform-(.*)\"), \"pc\", \"${1}${2}\", \"pc\", \"(.*)-[a-z0-9]{6,10}(-[a-z0-9]{5} / .*)\")",
           "legendFormat": "",
           "refId": "C",
           "range": false,
@@ -414,7 +454,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_replace(label_join(sum by (site, pod, container) (rate(container_cpu_usage_seconds_total{namespace=\"jammy\",container!=\"\",container=~\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}[$__rate_interval])) / sum by (site, pod, container) (kube_pod_container_resource_limits{namespace=\"jammy\",resource=\"cpu\",container=~\"$service\",site=~\"${site:raw}\"}), \"pc\", \" / \", \"pod\", \"container\"), \"pc\", \"$1\", \"pc\", \"jammy-platform-(.*)\")",
+          "expr": "label_replace(label_replace(label_join(sum by (site, pod, container) (rate(container_cpu_usage_seconds_total{namespace=~\"jammy|airflow-test\",container!=\"\",container=~\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}[1m])) / sum by (site, pod, container) (kube_pod_container_resource_requests{namespace=~\"jammy|airflow-test\",resource=\"cpu\",container=~\"$service\",site=~\"${site:raw}\"}), \"pc\", \" / \", \"pod\", \"container\"), \"pc\", \"$1\", \"pc\", \"jammy-platform-(.*)\"), \"pc\", \"${1}${2}\", \"pc\", \"(.*)-[a-z0-9]{6,10}(-[a-z0-9]{5} / .*)\")",
           "legendFormat": "",
           "refId": "D",
           "range": false,
@@ -426,7 +466,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_replace(label_join(sum by (site, pod, container) (container_memory_working_set_bytes{namespace=\"jammy\",container!=\"\",container=~\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}) / sum by (site, pod, container) (kube_pod_container_resource_limits{namespace=\"jammy\",resource=\"memory\",container=~\"$service\",site=~\"${site:raw}\"}), \"pc\", \" / \", \"pod\", \"container\"), \"pc\", \"$1\", \"pc\", \"jammy-platform-(.*)\")",
+          "expr": "label_replace(label_replace(label_join(sum by (site, pod, container) (container_memory_working_set_bytes{namespace=~\"jammy|airflow-test\",container!=\"\",container=~\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}) / sum by (site, pod, container) (kube_pod_container_resource_requests{namespace=~\"jammy|airflow-test\",resource=\"memory\",container=~\"$service\",site=~\"${site:raw}\"}), \"pc\", \" / \", \"pod\", \"container\"), \"pc\", \"$1\", \"pc\", \"jammy-platform-(.*)\"), \"pc\", \"${1}${2}\", \"pc\", \"(.*)-[a-z0-9]{6,10}(-[a-z0-9]{5} / .*)\")",
           "legendFormat": "",
           "refId": "E",
           "range": false,
@@ -438,33 +478,9 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_replace(label_join(sum by (site, pod, container) (rate(container_cpu_usage_seconds_total{namespace=\"jammy\",container!=\"\",container=~\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}[$__rate_interval])) / sum by (site, pod, container) (kube_pod_container_resource_requests{namespace=\"jammy\",resource=\"cpu\",container=~\"$service\",site=~\"${site:raw}\"}), \"pc\", \" / \", \"pod\", \"container\"), \"pc\", \"$1\", \"pc\", \"jammy-platform-(.*)\")",
+          "expr": "label_replace(label_replace(label_join(sum by (site, pod, container) (rate(container_cpu_cfs_throttled_periods_total{namespace=~\"jammy|airflow-test\",container!=\"\",container=~\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}[1m])) / sum by (site, pod, container) (rate(container_cpu_cfs_periods_total{namespace=~\"jammy|airflow-test\",container!=\"\",container=~\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}[1m])), \"pc\", \" / \", \"pod\", \"container\"), \"pc\", \"$1\", \"pc\", \"jammy-platform-(.*)\"), \"pc\", \"${1}${2}\", \"pc\", \"(.*)-[a-z0-9]{6,10}(-[a-z0-9]{5} / .*)\")",
           "legendFormat": "",
           "refId": "F",
-          "range": false,
-          "instant": true,
-          "format": "table"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "label_replace(label_join(sum by (site, pod, container) (container_memory_working_set_bytes{namespace=\"jammy\",container!=\"\",container=~\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}) / sum by (site, pod, container) (kube_pod_container_resource_requests{namespace=\"jammy\",resource=\"memory\",container=~\"$service\",site=~\"${site:raw}\"}), \"pc\", \" / \", \"pod\", \"container\"), \"pc\", \"$1\", \"pc\", \"jammy-platform-(.*)\")",
-          "legendFormat": "",
-          "refId": "G",
-          "range": false,
-          "instant": true,
-          "format": "table"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "label_replace(label_join(sum by (site, pod, container) (rate(container_cpu_cfs_throttled_periods_total{namespace=\"jammy\",container!=\"\",container=~\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}[$__rate_interval])) / sum by (site, pod, container) (rate(container_cpu_cfs_periods_total{namespace=\"jammy\",container!=\"\",container=~\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}[$__rate_interval])), \"pc\", \" / \", \"pod\", \"container\"), \"pc\", \"$1\", \"pc\", \"jammy-platform-(.*)\")",
-          "legendFormat": "",
-          "refId": "H",
           "range": false,
           "instant": true,
           "format": "table"
@@ -480,7 +496,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "#24452F",
+                "color": "transparent",
                 "value": null
               },
               {
@@ -535,7 +551,7 @@
               },
               {
                 "id": "custom.width",
-                "value": 330
+                "value": 280
               }
             ]
           },
@@ -564,36 +580,14 @@
                     "type": "value",
                     "options": {
                       "1": {
-                        "text": "✓",
-                        "color": "#24452F",
+                        "text": "OK",
+                        "color": "transparent",
                         "index": 0
                       },
                       "0": {
-                        "text": "✗ 장애",
+                        "text": "DOWN",
                         "color": "#C4162A",
                         "index": 1
-                      },
-                      "-1": {
-                        "text": "◇ DR 대기",
-                        "color": "#3D5A80",
-                        "index": 2
-                      },
-                      "-2": {
-                        "text": "- 없음",
-                        "color": "#4A4A4A",
-                        "index": 3
-                      }
-                    }
-                  },
-                  {
-                    "type": "range",
-                    "options": {
-                      "from": 0.01,
-                      "to": 0.99,
-                      "result": {
-                        "text": "! 일부",
-                        "color": "#E0B400",
-                        "index": 4
                       }
                     }
                   },
@@ -604,7 +598,7 @@
                       "result": {
                         "text": "-",
                         "color": "transparent",
-                        "index": 5
+                        "index": 2
                       }
                     }
                   }
@@ -615,31 +609,13 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Value #B"
+              "options": "Value #D"
             },
             "properties": [
               {
-                "id": "unit",
-                "value": "none"
-              },
-              {
-                "id": "thresholds",
+                "id": "custom.cellOptions",
                 "value": {
-                  "mode": "absolute",
-                  "steps": [
-                    {
-                      "color": "#24452F",
-                      "value": null
-                    },
-                    {
-                      "color": "#E0B400",
-                      "value": 1
-                    },
-                    {
-                      "color": "#C4162A",
-                      "value": 3
-                    }
-                  ]
+                  "type": "auto"
                 }
               }
             ]
@@ -647,13 +623,9 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Value #C"
+              "options": "Value #E"
             },
             "properties": [
-              {
-                "id": "unit",
-                "value": "s"
-              },
               {
                 "id": "custom.cellOptions",
                 "value": {
@@ -669,45 +641,17 @@
             },
             "properties": [
               {
-                "id": "custom.cellOptions",
-                "value": {
-                  "type": "auto"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Value #G"
-            },
-            "properties": [
-              {
-                "id": "custom.cellOptions",
-                "value": {
-                  "type": "auto"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Value #H"
-            },
-            "properties": [
-              {
                 "id": "thresholds",
                 "value": {
                   "mode": "absolute",
                   "steps": [
                     {
-                      "color": "#24452F",
+                      "color": "transparent",
                       "value": null
                     },
                     {
                       "color": "#E0B400",
-                      "value": 0.175
+                      "value": 0.1
                     },
                     {
                       "color": "#C4162A",
@@ -720,8 +664,8 @@
           },
           {
             "matcher": {
-              "id": "byName",
-              "options": "container 1"
+              "id": "byRegexp",
+              "options": "/^container( 1)?$/"
             },
             "properties": [
               {
@@ -738,8 +682,8 @@
           },
           {
             "matcher": {
-              "id": "byName",
-              "options": "node 1"
+              "id": "byRegexp",
+              "options": "/^node( 1)?$/"
             },
             "properties": [
               {
@@ -759,23 +703,23 @@
                     "type": "value",
                     "options": {
                       "app-main": {
-                        "text": "A · app-main",
+                        "text": "A·app-main",
                         "index": 0
                       },
                       "app-a1": {
-                        "text": "A · app-a1",
+                        "text": "A·app-a1",
                         "index": 1
                       },
                       "app-a2": {
-                        "text": "A · app-a2",
+                        "text": "A·app-a2",
                         "index": 2
                       },
                       "app-b1": {
-                        "text": "B · app-b1",
+                        "text": "B·app-b1",
                         "index": 3
                       },
                       "app-b2": {
-                        "text": "B · app-b2",
+                        "text": "B·app-b2",
                         "index": 4
                       }
                     }
@@ -826,7 +770,7 @@
           {
             "matcher": {
               "id": "byRegexp",
-              "options": "/^(container|node) 1$/"
+              "options": "/^(container|node)( 1)?$/"
             },
             "properties": [
               {
@@ -871,13 +815,11 @@
           "options": {
             "renameByName": {
               "Value #A": "ready",
-              "Value #B": "재시작 1h",
-              "Value #C": "나이",
-              "Value #D": "CPU/limit",
-              "Value #E": "MEM/limit",
-              "Value #F": "CPU/req",
-              "Value #G": "MEM/req",
-              "Value #H": "throttle"
+              "Value #B": "CPU/limit",
+              "Value #C": "MEM/limit",
+              "Value #D": "CPU/req",
+              "Value #E": "MEM/req",
+              "Value #F": "throttle"
             },
             "indexByName": {},
             "excludeByName": {}
@@ -892,7 +834,7 @@
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 22,
+        "y": 18,
         "w": 24,
         "h": 1
       },
@@ -901,15 +843,15 @@
     {
       "id": 9,
       "type": "timeseries",
-      "title": "$service · CPU (cores)",
-      "description": "Pod별 CPU 사용 코어. 조회 구간 끝 시점의 상위 8 Pod를 구간 전체에 표시(선이 중간에 바뀌지 않음). 노드·pod 이름은 범례.",
+      "title": "$service · CPU ÷ limit",
+      "description": "Pod별 CPU 사용 ÷ limit, 상위 8개. 70% 주의·90% 위험(잠정).",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
         "x": 0,
-        "y": 23,
+        "y": 19,
         "w": 8,
         "h": 7
       },
@@ -919,8 +861,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_replace(label_replace(sum by (node, pod) (rate(container_cpu_usage_seconds_total{namespace=\"jammy\",container=\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}[$__rate_interval])) and on (pod) topk(8, sum by (pod) (rate(container_cpu_usage_seconds_total{namespace=\"jammy\",container=\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}[$__rate_interval] @ end()))), \"s\", \"A\", \"node\", \"app-(main|a[12])\"), \"s\", \"B\", \"node\", \"app-b[12]\")",
-          "legendFormat": "{{s}} · {{node}} · {{pod}}",
+          "expr": "max by (s, node, workload) (label_join(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace((sum by (site, pod, namespace) (rate(container_cpu_usage_seconds_total{namespace=~\"jammy|airflow-test\",container=\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}[$__rate_interval])) / sum by (site, pod, namespace) (kube_pod_container_resource_limits{namespace=~\"jammy|airflow-test\",resource=\"cpu\",container=\"$service\",pod=~\"$pod\",site=~\"${site:raw}\"})) * on (site, pod) group_left (node) max by (site, pod, node) (kube_pod_info{namespace=~\"jammy|airflow-test\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}), \"s\", \"A\", \"node\", \"app-(main|a[12])\"), \"s\", \"B\", \"node\", \"app-b[12]\"), \"workload\", \"$1\", \"pod\", \"(?:jammy-platform-)?(.*)\"), \"workload\", \"instr-api$1\", \"workload\", \"instruction-api(.*)\"), \"workload\", \"op-dash$1\", \"workload\", \"operator-dashboard(.*)\"), \"workload\", \"dag-proc$1\", \"workload\", \"airflow-b1-dag-processor(.*)\"), \"workload\", \"$1\", \"workload\", \"(.*)-[a-z0-9]{6,10}-[a-z0-9]{5}\"), \"ns\", \"af:\", \"namespace\", \"airflow-test\"), \"ns\", \"\", \"ns\", \"^$\"), \"workload\", \"\", \"ns\", \"workload\") and on (pod) topk(8, sum by (pod) (rate(container_cpu_usage_seconds_total{namespace=~\"jammy|airflow-test\",container=\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}[$__rate_interval] @ end()))))",
+          "legendFormat": "{{s}}·{{node}}·{{workload}}",
           "refId": "A",
           "range": true,
           "instant": false
@@ -928,7 +870,7 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
+          "unit": "percentunit",
           "color": {
             "mode": "palette-classic"
           },
@@ -936,15 +878,23 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
+                "color": "transparent",
                 "value": null
+              },
+              {
+                "color": "#E0B400",
+                "value": 0.7
+              },
+              {
+                "color": "#C4162A",
+                "value": 0.9
               }
             ]
           },
           "custom": {
             "drawStyle": "line",
             "lineWidth": 2,
-            "fillOpacity": 6,
+            "fillOpacity": 0,
             "gradientMode": "none",
             "showPoints": "never",
             "spanNulls": true,
@@ -957,9 +907,11 @@
               "mode": "none"
             },
             "thresholdsStyle": {
-              "mode": "off"
-            }
-          }
+              "mode": "dashed+area"
+            },
+            "axisSoftMax": 0.175
+          },
+          "min": 0
         },
         "overrides": []
       },
@@ -981,15 +933,15 @@
     {
       "id": 10,
       "type": "timeseries",
-      "title": "$service · 메모리",
-      "description": "Pod별 working set 메모리, 상위 8개.",
+      "title": "$service · 메모리 ÷ limit",
+      "description": "Pod별 working set ÷ memory limit, 상위 8개. 80% 주의·90% 위험(커널·k8s OOM 한도, 표시 하한 20% = 주의선의 25%).",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
         "x": 8,
-        "y": 23,
+        "y": 19,
         "w": 8,
         "h": 7
       },
@@ -999,8 +951,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_replace(label_replace(sum by (node, pod) (container_memory_working_set_bytes{namespace=\"jammy\",container=\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}) and on (pod) topk(8, sum by (pod) (container_memory_working_set_bytes{namespace=\"jammy\",container=\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"} @ end())), \"s\", \"A\", \"node\", \"app-(main|a[12])\"), \"s\", \"B\", \"node\", \"app-b[12]\")",
-          "legendFormat": "{{s}} · {{node}} · {{pod}}",
+          "expr": "max by (s, node, workload) (label_join(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace((sum by (site, pod, namespace) (container_memory_working_set_bytes{namespace=~\"jammy|airflow-test\",container=\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}) / sum by (site, pod, namespace) (kube_pod_container_resource_limits{namespace=~\"jammy|airflow-test\",resource=\"memory\",container=\"$service\",pod=~\"$pod\",site=~\"${site:raw}\"})) * on (site, pod) group_left (node) max by (site, pod, node) (kube_pod_info{namespace=~\"jammy|airflow-test\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}), \"s\", \"A\", \"node\", \"app-(main|a[12])\"), \"s\", \"B\", \"node\", \"app-b[12]\"), \"workload\", \"$1\", \"pod\", \"(?:jammy-platform-)?(.*)\"), \"workload\", \"instr-api$1\", \"workload\", \"instruction-api(.*)\"), \"workload\", \"op-dash$1\", \"workload\", \"operator-dashboard(.*)\"), \"workload\", \"dag-proc$1\", \"workload\", \"airflow-b1-dag-processor(.*)\"), \"workload\", \"$1\", \"workload\", \"(.*)-[a-z0-9]{6,10}-[a-z0-9]{5}\"), \"ns\", \"af:\", \"namespace\", \"airflow-test\"), \"ns\", \"\", \"ns\", \"^$\"), \"workload\", \"\", \"ns\", \"workload\") and on (pod) topk(8, sum by (pod) (container_memory_working_set_bytes{namespace=~\"jammy|airflow-test\",container=\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"} @ end())))",
+          "legendFormat": "{{s}}·{{node}}·{{workload}}",
           "refId": "A",
           "range": true,
           "instant": false
@@ -1008,7 +960,7 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "bytes",
+          "unit": "percentunit",
           "color": {
             "mode": "palette-classic"
           },
@@ -1016,15 +968,23 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
+                "color": "transparent",
                 "value": null
+              },
+              {
+                "color": "#E0B400",
+                "value": 0.8
+              },
+              {
+                "color": "#C4162A",
+                "value": 0.9
               }
             ]
           },
           "custom": {
             "drawStyle": "line",
             "lineWidth": 2,
-            "fillOpacity": 6,
+            "fillOpacity": 0,
             "gradientMode": "none",
             "showPoints": "never",
             "spanNulls": true,
@@ -1037,9 +997,11 @@
               "mode": "none"
             },
             "thresholdsStyle": {
-              "mode": "off"
-            }
-          }
+              "mode": "dashed+area"
+            },
+            "axisSoftMax": 0.2
+          },
+          "min": 0
         },
         "overrides": []
       },
@@ -1062,14 +1024,14 @@
       "id": 11,
       "type": "timeseries",
       "title": "$service · CPU throttling",
-      "description": "Pod별 CFS throttle 비율, 상위 8개. 점선: 17.5% 주의, 25% 위험(잠정). 넘으면 요청이 CPU를 기다리며 쌓인다.",
+      "description": "Pod별 CFS throttle 비율, 상위 8개. 점선: 10% 주의·25% 위험(잠정, 설계 §16, 표시 하한 2.5% = 주의선의 25%). 넘으면 요청이 CPU를 기다리며 쌓인다.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
         "x": 16,
-        "y": 23,
+        "y": 19,
         "w": 8,
         "h": 7
       },
@@ -1079,8 +1041,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_replace(label_replace((sum by (node, pod) (rate(container_cpu_cfs_throttled_periods_total{namespace=\"jammy\",container=\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}[$__rate_interval])) / sum by (node, pod) (rate(container_cpu_cfs_periods_total{namespace=\"jammy\",container=\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}[$__rate_interval]))) and on (pod) topk(8, sum by (pod) (rate(container_cpu_cfs_throttled_periods_total{namespace=\"jammy\",container=\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}[$__rate_interval] @ end()))), \"s\", \"A\", \"node\", \"app-(main|a[12])\"), \"s\", \"B\", \"node\", \"app-b[12]\")",
-          "legendFormat": "{{s}} · {{node}} · {{pod}}",
+          "expr": "max by (s, node, workload) (label_join(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace((sum by (site, pod, namespace) (rate(container_cpu_cfs_throttled_periods_total{namespace=~\"jammy|airflow-test\",container=\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}[$__rate_interval])) / sum by (site, pod, namespace) (rate(container_cpu_cfs_periods_total{namespace=~\"jammy|airflow-test\",container=\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}[$__rate_interval]))) * on (site, pod) group_left (node) max by (site, pod, node) (kube_pod_info{namespace=~\"jammy|airflow-test\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}), \"s\", \"A\", \"node\", \"app-(main|a[12])\"), \"s\", \"B\", \"node\", \"app-b[12]\"), \"workload\", \"$1\", \"pod\", \"(?:jammy-platform-)?(.*)\"), \"workload\", \"instr-api$1\", \"workload\", \"instruction-api(.*)\"), \"workload\", \"op-dash$1\", \"workload\", \"operator-dashboard(.*)\"), \"workload\", \"dag-proc$1\", \"workload\", \"airflow-b1-dag-processor(.*)\"), \"workload\", \"$1\", \"workload\", \"(.*)-[a-z0-9]{6,10}-[a-z0-9]{5}\"), \"ns\", \"af:\", \"namespace\", \"airflow-test\"), \"ns\", \"\", \"ns\", \"^$\"), \"workload\", \"\", \"ns\", \"workload\") and on (pod) topk(8, sum by (pod) (rate(container_cpu_cfs_throttled_periods_total{namespace=~\"jammy|airflow-test\",container=\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}[$__rate_interval] @ end()))))",
+          "legendFormat": "{{s}}·{{node}}·{{workload}}",
           "refId": "A",
           "range": true,
           "instant": false
@@ -1101,7 +1063,7 @@
               },
               {
                 "color": "#E0B400",
-                "value": 0.175
+                "value": 0.1
               },
               {
                 "color": "#C4162A",
@@ -1127,8 +1089,9 @@
             "thresholdsStyle": {
               "mode": "dashed+area"
             },
-            "axisSoftMax": 0.21
-          }
+            "axisSoftMax": 0.025
+          },
+          "min": 0
         },
         "overrides": []
       },
@@ -1154,7 +1117,7 @@
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 30,
+        "y": 26,
         "w": 24,
         "h": 1
       },
@@ -1171,7 +1134,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 31,
+        "y": 27,
         "w": 8,
         "h": 7
       },
@@ -1182,7 +1145,7 @@
             "uid": "prometheus"
           },
           "expr": "label_replace(label_replace(sum by (node, service) (rate(http_server_request_duration_seconds_count{job=\"jammy\",service=~\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}[$__rate_interval])) * 60 and on (node, service) topk(8, sum by (node, service) (rate(http_server_request_duration_seconds_count{job=\"jammy\",service=~\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}[$__rate_interval] @ end()))), \"s\", \"A\", \"node\", \"app-(main|a[12])\"), \"s\", \"B\", \"node\", \"app-b[12]\")",
-          "legendFormat": "{{s}} · {{node}} · {{service}}",
+          "legendFormat": "{{s}}·{{node}}·{{service}}",
           "refId": "A",
           "range": true,
           "instant": false
@@ -1248,7 +1211,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 31,
+        "y": 27,
         "w": 8,
         "h": 7
       },
@@ -1259,7 +1222,7 @@
             "uid": "prometheus"
           },
           "expr": "label_replace(label_replace(histogram_quantile(0.95, sum by (node, service, le) (rate(http_server_request_duration_seconds_bucket{job=\"jammy\",service=~\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\",http_route!=\"unmatched\",http_response_status_code!~\"5..\"}[$__rate_interval]))) and on (node, service) topk(8, sum by (node, service) (rate(http_server_request_duration_seconds_count{job=\"jammy\",service=~\"$service\",node=~\"$node\",pod=~\"$pod\",site=~\"${site:raw}\"}[$__rate_interval] @ end()))), \"s\", \"A\", \"node\", \"app-(main|a[12])\"), \"s\", \"B\", \"node\", \"app-b[12]\")",
-          "legendFormat": "{{s}} · {{node}} · {{service}}",
+          "legendFormat": "{{s}}·{{node}}·{{service}}",
           "refId": "A",
           "range": true,
           "instant": false
@@ -1306,7 +1269,7 @@
             "thresholdsStyle": {
               "mode": "dashed+area"
             },
-            "axisSoftMax": 0.42
+            "axisSoftMax": 0.0875
           }
         },
         "overrides": []
@@ -1327,14 +1290,14 @@
       "id": 15,
       "type": "timeseries",
       "title": "Processor 처리 지연 (5분 최대)",
-      "description": "processor가 커밋한 배치의 수신 후 반영까지 걸린 시간(jammy_processor_lag_seconds), 5분 구간 최대값. 점선: 42초 주의, 60초 위험(1분 요약 창, alert ProcessorLagHigh). 계속 넘으면 raw 스트림에 쌓이고 portal 집계가 밀린다.",
+      "description": "노드별 processor 커밋 배치의 수신 후 반영까지 걸린 시간(jammy_processor_lag_seconds), 5분 구간 최대값. 점선: 42초 주의, 60초 위험(1분 요약 창, alert ProcessorLagHigh). 계속 넘으면 raw 스트림에 쌓이고 portal 집계가 밀린다.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
         "x": 16,
-        "y": 31,
+        "y": 27,
         "w": 8,
         "h": 7
       },
@@ -1344,8 +1307,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_replace(label_replace(max by (node, pod) (max_over_time(jammy_processor_lag_seconds{site=~\"${site:raw}\",node=~\"$node\",pod=~\"$pod\"}[5m])), \"s\", \"A\", \"node\", \"app-(main|a[12])\"), \"s\", \"B\", \"node\", \"app-b[12]\")",
-          "legendFormat": "{{s}} · {{node}} · {{pod}}",
+          "expr": "label_replace(label_replace(max by (node) (max_over_time(jammy_processor_lag_seconds{site=~\"${site:raw}\",node=~\"$node\",pod=~\"$pod\"}[5m])), \"s\", \"A\", \"node\", \"app-(main|a[12])\"), \"s\", \"B\", \"node\", \"app-b[12]\")",
+          "legendFormat": "{{s}}·{{node}}·processor",
           "refId": "A",
           "range": true,
           "instant": false
@@ -1392,7 +1355,7 @@
             "thresholdsStyle": {
               "mode": "dashed+area"
             },
-            "axisSoftMax": 50.4
+            "axisSoftMax": 10.5
           }
         },
         "overrides": []
@@ -1420,8 +1383,8 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 38,
-        "w": 8,
+        "y": 34,
+        "w": 6,
         "h": 7
       },
       "targets": [
@@ -1430,8 +1393,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_replace(label_replace(sum by (node) (rate(jammy_ingest_bytes_total{kind=\"wire\",site=~\"${site:raw}\",node=~\"$node\"}[10m])) / (sum by (node) (rate(jammy_ingest_events_total{result=\"accepted\",site=~\"${site:raw}\",node=~\"$node\"}[10m])) > 0), \"s\", \"A\", \"node\", \"app-(main|a[12])\"), \"s\", \"B\", \"node\", \"app-b[12]\")",
-          "legendFormat": "{{s}} · {{node}} · 수신",
+          "expr": "label_replace(label_replace(sum by (node) (rate(jammy_ingest_bytes_total{kind=\"wire\",site=~\"${site:raw}\",node=~\"$node\"}[$__rate_interval])) / (sum by (node) (rate(jammy_ingest_events_total{result=\"accepted\",site=~\"${site:raw}\",node=~\"$node\"}[$__rate_interval])) > 0), \"s\", \"A\", \"node\", \"app-(main|a[12])\"), \"s\", \"B\", \"node\", \"app-b[12]\")",
+          "legendFormat": "{{s}}·{{node}}·수신",
           "refId": "A",
           "range": true,
           "instant": false
@@ -1441,8 +1404,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(jammy_archiver_upload_bytes_total{site=~\"${site:raw}\"}[10m])) / (sum(rate(jammy_ingest_events_total{result=\"accepted\",site=~\"${site:raw}\"}[10m])) > 0)",
-          "legendFormat": "전체 · 저장",
+          "expr": "sum(rate(jammy_archiver_upload_bytes_total{site=~\"${site:raw}\"}[$__rate_interval])) / (sum(rate(jammy_ingest_events_total{result=\"accepted\",site=~\"${site:raw}\"}[$__rate_interval])) > 0)",
+          "legendFormat": "전체·저장",
           "refId": "B",
           "range": true,
           "instant": false
@@ -1500,16 +1463,16 @@
     {
       "id": 17,
       "type": "timeseries",
-      "title": "Processor 대기 · Archiver 미확인 (건)",
-      "description": "노드별 processor consumer 대기와 archiver ack 대기 메시지(건). 0 근처 정상. 위험선은 오버뷰의 '적체 해소 시간'(초)에 있다.",
+      "title": "Processor 대기 (건)",
+      "description": "노드별 processor consumer 대기 메시지(건). 0 근처 정상. 위험선은 오버뷰의 '적체 해소 시간'(초)에 있다.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
-        "x": 8,
-        "y": 38,
-        "w": 8,
+        "x": 6,
+        "y": 34,
+        "w": 4,
         "h": 7
       },
       "targets": [
@@ -1519,19 +1482,8 @@
             "uid": "prometheus"
           },
           "expr": "label_replace(label_replace(sum by (node) (jammy_processor_consumer_pending{site=~\"${site:raw}\",node=~\"$node\"}), \"s\", \"A\", \"node\", \"app-(main|a[12])\"), \"s\", \"B\", \"node\", \"app-b[12]\")",
-          "legendFormat": "{{node}}",
+          "legendFormat": "{{s}}·{{node}}·processor",
           "refId": "A",
-          "range": true,
-          "instant": false
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "label_replace(label_replace(sum by (node) (jammy_archiver_unacked_messages{site=~\"${site:raw}\",node=~\"$node\"}), \"s\", \"A\", \"node\", \"app-(main|a[12])\"), \"s\", \"B\", \"node\", \"app-b[12]\")",
-          "legendFormat": "{{node}}",
-          "refId": "B",
           "range": true,
           "instant": false
         }
@@ -1551,10 +1503,11 @@
               }
             ]
           },
+          "decimals": 0,
           "custom": {
             "drawStyle": "line",
             "lineWidth": 2,
-            "fillOpacity": 6,
+            "fillOpacity": 0,
             "gradientMode": "none",
             "showPoints": "never",
             "spanNulls": true,
@@ -1568,7 +1521,8 @@
             },
             "thresholdsStyle": {
               "mode": "off"
-            }
+            },
+            "axisSoftMax": 10
           }
         },
         "overrides": []
@@ -1588,16 +1542,95 @@
     {
       "id": 18,
       "type": "timeseries",
-      "title": "DB·NATS 처리율 (/s)",
+      "title": "Archiver 미확인 (건)",
+      "description": "노드별 archiver ack 대기 메시지(건). 0~2건 정상. 위험선은 오버뷰의 '적체 해소 시간'(초)에 있다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 10,
+        "y": 34,
+        "w": 4,
+        "h": 7
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "label_replace(label_replace(sum by (node) (jammy_archiver_unacked_messages{site=~\"${site:raw}\",node=~\"$node\"}), \"s\", \"A\", \"node\", \"app-(main|a[12])\"), \"s\", \"B\", \"node\", \"app-b[12]\")",
+          "legendFormat": "{{s}}·{{node}}·archiver",
+          "refId": "A",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "showPoints": "never",
+            "spanNulls": true,
+            "axisPlacement": "auto",
+            "axisSoftMin": 0,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "stacking": {
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            },
+            "axisSoftMax": 10
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 19,
+      "type": "timeseries",
+      "title": "DB 커밋 처리율 (/s)",
       "description": "primary PostgreSQL의 초당 커밋·insert 행 수와 사이트별 NATS 초당 수신 메시지. 부하에 비례하면 정상.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
-        "x": 16,
-        "y": 38,
-        "w": 8,
+        "x": 14,
+        "y": 34,
+        "w": 5,
         "h": 7
       },
       "targets": [
@@ -1607,29 +1640,145 @@
             "uid": "prometheus"
           },
           "expr": "sum by (db_node) (rate(pg_stat_database_xact_commit{job=\"postgres\",datname=\"jammy\",site=~\"${site:raw}\"}[$__rate_interval])) and on (db_node) (max by (db_node) (pg_replication_is_replica{job=\"postgres\",site=~\"${site:raw}\"}) == 0)",
-          "legendFormat": "{{db_node}} · 커밋",
+          "legendFormat": "A·db-main·커밋",
           "refId": "A",
           "range": true,
           "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "gradientMode": "none",
+            "showPoints": "never",
+            "spanNulls": true,
+            "axisPlacement": "auto",
+            "axisSoftMin": 0,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "stacking": {
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          }
         },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/커밋/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#12A5A5"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/insert/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#6E77E8"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^Site A/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#3274D9"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^Site B/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#A352CC"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 20,
+      "type": "timeseries",
+      "title": "NATS 수신 처리율 (/s)",
+      "description": "primary PostgreSQL의 초당 커밋·insert 행 수와 사이트별 NATS 초당 수신 메시지. 부하에 비례하면 정상.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 19,
+        "y": 34,
+        "w": 5,
+        "h": 7
+      },
+      "targets": [
         {
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (db_node) (rate(pg_stat_database_tup_inserted{job=\"postgres\",datname=\"jammy\",site=~\"${site:raw}\"}[$__rate_interval])) and on (db_node) (max by (db_node) (pg_replication_is_replica{job=\"postgres\",site=~\"${site:raw}\"}) == 0)",
-          "legendFormat": "{{db_node}} · insert 행",
-          "refId": "B",
-          "range": true,
-          "instant": false
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "label_replace(label_replace(sum by (site) (rate(gnatsd_varz_in_msgs{job=\"nats\",site=~\"${site:raw}\"}[$__rate_interval])), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\")",
-          "legendFormat": "{{s}} · NATS 수신",
+          "expr": "label_replace(label_replace(label_replace(sum by (site) (rate(gnatsd_varz_in_msgs{job=\"nats\",site=~\"${site:raw}\"}[$__rate_interval])), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"), \"s\", \"$1\", \"s\", \"Site (.)\")",
+          "legendFormat": "{{s}}·NATS 수신",
           "refId": "C",
           "range": true,
           "instant": false
@@ -1746,20 +1895,20 @@
       }
     },
     {
-      "id": 19,
+      "id": 21,
       "type": "row",
       "title": "5. 노드 상태 이력·호스트 포화",
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 45,
+        "y": 41,
         "w": 24,
         "h": 1
       },
       "panels": []
     },
     {
-      "id": 20,
+      "id": 22,
       "type": "state-timeline",
       "title": "app 노드 상태 이력",
       "description": "초록 정상, 빨강 NotReady/응답 없음, 빈칸 지표 없음.",
@@ -1769,9 +1918,9 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 46,
+        "y": 42,
         "w": 6,
-        "h": 7
+        "h": 5
       },
       "targets": [
         {
@@ -1779,181 +1928,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_replace(label_replace(max by (site, node) (kube_node_status_condition{condition=\"Ready\",status=\"true\",node=~\"app-.*\",site=~\"${site:raw}\"}), \"h\", \"A · $1\", \"node\", \"(.*)\"), \"h\", \"B · $1\", \"node\", \"(.*-b[12])\")",
-          "legendFormat": "{{h}}",
-          "refId": "A",
-          "range": true,
-          "instant": false
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "#4A4A4A"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "red",
-                "value": null
-              },
-              {
-                "color": "#37703A",
-                "value": 1
-              }
-            ]
-          },
-          "mappings": [
-            {
-              "type": "value",
-              "options": {
-                "1": {
-                  "text": "Ready",
-                  "color": "#37703A",
-                  "index": 0
-                },
-                "0": {
-                  "text": "Down",
-                  "color": "red",
-                  "index": 1
-                }
-              }
-            }
-          ],
-          "custom": {
-            "fillOpacity": 90,
-            "lineWidth": 0
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "mergeValues": true,
-        "showValue": "never",
-        "rowHeight": 0.85,
-        "legend": {
-          "showLegend": false,
-          "displayMode": "list",
-          "placement": "bottom"
-        },
-        "tooltip": {
-          "mode": "single",
-          "sort": "none"
-        }
-      }
-    },
-    {
-      "id": 21,
-      "type": "state-timeline",
-      "title": "control plane 상태 이력",
-      "description": "초록 정상, 빨강 NotReady/응답 없음, 빈칸 지표 없음.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "x": 6,
-        "y": 46,
-        "w": 6,
-        "h": 7
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "label_replace(label_replace(max by (site, node) (kube_node_status_condition{condition=\"Ready\",status=\"true\",node=~\"cp-.*\",site=~\"${site:raw}\"}), \"h\", \"A · $1\", \"node\", \"(.*)\"), \"h\", \"B · $1\", \"node\", \"(.*-b[12])\")",
-          "legendFormat": "{{h}}",
-          "refId": "A",
-          "range": true,
-          "instant": false
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "#4A4A4A"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "red",
-                "value": null
-              },
-              {
-                "color": "#37703A",
-                "value": 1
-              }
-            ]
-          },
-          "mappings": [
-            {
-              "type": "value",
-              "options": {
-                "1": {
-                  "text": "Ready",
-                  "color": "#37703A",
-                  "index": 0
-                },
-                "0": {
-                  "text": "Down",
-                  "color": "red",
-                  "index": 1
-                }
-              }
-            }
-          ],
-          "custom": {
-            "fillOpacity": 90,
-            "lineWidth": 0
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "mergeValues": true,
-        "showValue": "never",
-        "rowHeight": 0.85,
-        "legend": {
-          "showLegend": false,
-          "displayMode": "list",
-          "placement": "bottom"
-        },
-        "tooltip": {
-          "mode": "single",
-          "sort": "none"
-        }
-      }
-    },
-    {
-      "id": 22,
-      "type": "state-timeline",
-      "title": "DB VM 상태 이력",
-      "description": "초록 정상, 빨강 NotReady/응답 없음, 빈칸 지표 없음.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "x": 12,
-        "y": 46,
-        "w": 6,
-        "h": 7
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "label_replace(label_replace(max by (node) (up{job=\"node_datavm\",site=~\"${site:raw}\",node=~\"db-.*\"}), \"h\", \"A · $1\", \"node\", \"(.*)\"), \"h\", \"B · $1\", \"node\", \"(.*-b[12])\")",
+          "expr": "label_replace(label_replace(max by (site, node) (kube_node_status_condition{condition=\"Ready\",status=\"true\",node=~\"app-.*\",site=~\"${site:raw}\"}), \"h\", \"A·$1\", \"node\", \"(.*)\"), \"h\", \"B·$1\", \"node\", \"(.*-b[12])\")",
           "legendFormat": "{{h}}",
           "refId": "A",
           "range": true,
@@ -2022,17 +1997,17 @@
     {
       "id": 23,
       "type": "state-timeline",
-      "title": "JetStream·S3 VM 상태 이력",
+      "title": "control plane 상태 이력",
       "description": "초록 정상, 빨강 NotReady/응답 없음, 빈칸 지표 없음.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
-        "x": 18,
-        "y": 46,
+        "x": 6,
+        "y": 42,
         "w": 6,
-        "h": 7
+        "h": 5
       },
       "targets": [
         {
@@ -2040,7 +2015,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_replace(label_replace(max by (node) (up{job=\"node_datavm\",site=~\"${site:raw}\",node=~\"js-.*|s3-.*\"}), \"h\", \"A · $1\", \"node\", \"(.*)\"), \"h\", \"B · $1\", \"node\", \"(.*-b[12])\")",
+          "expr": "label_replace(label_replace(max by (site, node) (kube_node_status_condition{condition=\"Ready\",status=\"true\",node=~\"cp-.*\",site=~\"${site:raw}\"}), \"h\", \"A·$1\", \"node\", \"(.*)\"), \"h\", \"B·$1\", \"node\", \"(.*-b[12])\")",
           "legendFormat": "{{h}}",
           "refId": "A",
           "range": true,
@@ -2109,16 +2084,16 @@
     {
       "id": 24,
       "type": "state-timeline",
-      "title": "Pending Pod 이력",
-      "description": "PodScheduled=false였던 구간.",
+      "title": "DB VM 상태 이력",
+      "description": "초록 정상, 빨강 NotReady/응답 없음, 빈칸 지표 없음.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
-        "x": 0,
-        "y": 53,
-        "w": 24,
+        "x": 12,
+        "y": 42,
+        "w": 6,
         "h": 5
       },
       "targets": [
@@ -2127,7 +2102,181 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "count by (p) (label_replace(kube_pod_status_scheduled{namespace=\"jammy\",condition=\"false\",site=~\"${site:raw}\"} == 1, \"p\", \"$1\", \"pod\", \"(?:jammy-platform-)?(.+?)-[a-z0-9]+-[a-z0-9]+\")) or on () label_replace(vector(0), \"p\", \"Pending 없음\", \"\", \"\")",
+          "expr": "label_replace(label_replace(max by (node) (up{job=\"node_datavm\",site=~\"${site:raw}\",node=~\"db-.*\"}), \"h\", \"A·$1\", \"node\", \"(.*)\"), \"h\", \"B·$1\", \"node\", \"(.*-b[12])\")",
+          "legendFormat": "{{h}}",
+          "refId": "A",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#4A4A4A"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "#37703A",
+                "value": 1
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "1": {
+                  "text": "Ready",
+                  "color": "#37703A",
+                  "index": 0
+                },
+                "0": {
+                  "text": "Down",
+                  "color": "red",
+                  "index": 1
+                }
+              }
+            }
+          ],
+          "custom": {
+            "fillOpacity": 90,
+            "lineWidth": 0
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "mergeValues": true,
+        "showValue": "never",
+        "rowHeight": 0.85,
+        "legend": {
+          "showLegend": false,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 25,
+      "type": "state-timeline",
+      "title": "JetStream·S3 VM 상태 이력",
+      "description": "초록 정상, 빨강 NotReady/응답 없음, 빈칸 지표 없음.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 42,
+        "w": 6,
+        "h": 5
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "label_replace(label_replace(max by (node) (up{job=\"node_datavm\",site=~\"${site:raw}\",node=~\"js-.*|s3-.*\"}), \"h\", \"A·$1\", \"node\", \"(.*)\"), \"h\", \"B·$1\", \"node\", \"(.*-b[12])\")",
+          "legendFormat": "{{h}}",
+          "refId": "A",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#4A4A4A"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "#37703A",
+                "value": 1
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "1": {
+                  "text": "Ready",
+                  "color": "#37703A",
+                  "index": 0
+                },
+                "0": {
+                  "text": "Down",
+                  "color": "red",
+                  "index": 1
+                }
+              }
+            }
+          ],
+          "custom": {
+            "fillOpacity": 90,
+            "lineWidth": 0
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "mergeValues": true,
+        "showValue": "never",
+        "rowHeight": 0.85,
+        "legend": {
+          "showLegend": false,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 26,
+      "type": "state-timeline",
+      "title": "Pending Pod 이력",
+      "description": "PodScheduled=false였던 구간.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 47,
+        "w": 16,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "count by (p) (label_replace(kube_pod_status_scheduled{namespace=~\"jammy|airflow-test\",condition=\"false\",site=~\"${site:raw}\"} == 1, \"p\", \"$1\", \"pod\", \"(?:jammy-platform-)?(.+?)-[a-z0-9]+-[a-z0-9]+\")) or on () label_replace(vector(0), \"p\", \"Pending 없음\", \"\", \"\")",
           "legendFormat": "{{p}}",
           "refId": "A",
           "range": true,
@@ -2159,7 +2308,7 @@
               "type": "value",
               "options": {
                 "0": {
-                  "text": "없음",
+                  "text": "OK",
                   "color": "#37703A",
                   "index": 0
                 }
@@ -2201,17 +2350,17 @@
       }
     },
     {
-      "id": 25,
+      "id": 27,
       "type": "timeseries",
       "title": "코어당 load",
-      "description": "1분 load ÷ 코어 수, 상위 5.",
+      "description": "1분 load ÷ 코어 수, 상위 5. 0.7 주의·1.0 위험(잠정, 코어당 실행 대기 큐 기준, 표시 하한 0.175 = 주의선의 25%).",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
         "x": 0,
-        "y": 58,
+        "y": 51,
         "w": 6,
         "h": 6
       },
@@ -2221,7 +2370,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "(label_replace(label_replace(label_replace(label_replace(max by (site) (node_load1{job=\"node\",site=~\"${site:raw}\"} / on (instance) group_left () count by (instance) (node_cpu_seconds_total{job=\"node\",site=~\"${site:raw}\",mode=\"idle\"})), \"host\", \"$1\", \"site\", \"(.*)\") or label_replace(max by (node, site) (node_load1{job=\"node_datavm\",site=~\"${site:raw}\"} / on (instance) group_left () count by (instance) (node_cpu_seconds_total{job=\"node_datavm\",site=~\"${site:raw}\",mode=\"idle\"})), \"host\", \"$1\", \"node\", \"(.*)\"), \"h\", \"A · $1\", \"host\", \"(.*)\"), \"h\", \"B · $1\", \"host\", \"(.*-b[12])\"), \"h\", \"B · $1\", \"host\", \"(jammy-b[12])\")) and topk(5, (label_replace(label_replace(label_replace(label_replace(max by (site) (node_load1{job=\"node\",site=~\"${site:raw}\"} / on (instance) group_left () count by (instance) (node_cpu_seconds_total{job=\"node\",site=~\"${site:raw}\",mode=\"idle\"})), \"host\", \"$1\", \"site\", \"(.*)\") or label_replace(max by (node, site) (node_load1{job=\"node_datavm\",site=~\"${site:raw}\"} / on (instance) group_left () count by (instance) (node_cpu_seconds_total{job=\"node_datavm\",site=~\"${site:raw}\",mode=\"idle\"})), \"host\", \"$1\", \"node\", \"(.*)\"), \"h\", \"A · $1\", \"host\", \"(.*)\"), \"h\", \"B · $1\", \"host\", \"(.*-b[12])\"), \"h\", \"B · $1\", \"host\", \"(jammy-b[12])\")) @ end())",
+          "expr": "(label_replace(label_replace(label_replace(label_replace(label_replace(max by (site) (node_load1{job=\"node\",site=~\"${site:raw}\"} / on (instance) group_left () count by (instance) (node_cpu_seconds_total{job=\"node\",site=~\"${site:raw}\",mode=\"idle\"})), \"host\", \"$1\", \"site\", \"(.*)\") or label_replace(max by (node, site) (node_load1{job=\"node_datavm\",site=~\"${site:raw}\"} / on (instance) group_left () count by (instance) (node_cpu_seconds_total{job=\"node_datavm\",site=~\"${site:raw}\",mode=\"idle\"})), \"host\", \"$1\", \"node\", \"(.*)\"), \"h\", \"A · $1\", \"host\", \"(.*)\"), \"h\", \"B · $1\", \"host\", \"(.*-b[12])\"), \"h\", \"B · $1\", \"host\", \"(jammy-b[12])\"), \"h\", \"${1}·${2}\", \"h\", \"(A|B|관측) · (.*)\")) and topk(5, (label_replace(label_replace(label_replace(label_replace(label_replace(max by (site) (node_load1{job=\"node\",site=~\"${site:raw}\"} / on (instance) group_left () count by (instance) (node_cpu_seconds_total{job=\"node\",site=~\"${site:raw}\",mode=\"idle\"})), \"host\", \"$1\", \"site\", \"(.*)\") or label_replace(max by (node, site) (node_load1{job=\"node_datavm\",site=~\"${site:raw}\"} / on (instance) group_left () count by (instance) (node_cpu_seconds_total{job=\"node_datavm\",site=~\"${site:raw}\",mode=\"idle\"})), \"host\", \"$1\", \"node\", \"(.*)\"), \"h\", \"A · $1\", \"host\", \"(.*)\"), \"h\", \"B · $1\", \"host\", \"(.*-b[12])\"), \"h\", \"B · $1\", \"host\", \"(jammy-b[12])\"), \"h\", \"${1}·${2}\", \"h\", \"(A|B|관측) · (.*)\")) @ end())",
           "legendFormat": "{{h}}",
           "refId": "A",
           "range": true,
@@ -2238,169 +2387,23 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
+                "color": "transparent",
                 "value": null
-              }
-            ]
-          },
-          "custom": {
-            "drawStyle": "line",
-            "lineWidth": 2,
-            "fillOpacity": 6,
-            "gradientMode": "none",
-            "showPoints": "never",
-            "spanNulls": true,
-            "axisPlacement": "auto",
-            "axisSoftMin": 0,
-            "scaleDistribution": {
-              "type": "linear"
-            },
-            "stacking": {
-              "mode": "none"
-            },
-            "thresholdsStyle": {
-              "mode": "off"
-            }
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      }
-    },
-    {
-      "id": 26,
-      "type": "timeseries",
-      "title": "메모리 압박 (PSI)",
-      "description": "메모리를 기다린 시간 비율, 상위 5.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "x": 6,
-        "y": 58,
-        "w": 6,
-        "h": 6
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "(label_replace(label_replace(label_replace(label_replace(max by (site) (rate(node_pressure_memory_waiting_seconds_total{job=\"node\",site=~\"${site:raw}\"}[$__rate_interval])), \"host\", \"$1\", \"site\", \"(.*)\") or label_replace(max by (node, site) (rate(node_pressure_memory_waiting_seconds_total{job=\"node_datavm\",site=~\"${site:raw}\"}[$__rate_interval])), \"host\", \"$1\", \"node\", \"(.*)\"), \"h\", \"A · $1\", \"host\", \"(.*)\"), \"h\", \"B · $1\", \"host\", \"(.*-b[12])\"), \"h\", \"B · $1\", \"host\", \"(jammy-b[12])\")) and topk(5, (label_replace(label_replace(label_replace(label_replace(max by (site) (rate(node_pressure_memory_waiting_seconds_total{job=\"node\",site=~\"${site:raw}\"}[$__rate_interval])), \"host\", \"$1\", \"site\", \"(.*)\") or label_replace(max by (node, site) (rate(node_pressure_memory_waiting_seconds_total{job=\"node_datavm\",site=~\"${site:raw}\"}[$__rate_interval])), \"host\", \"$1\", \"node\", \"(.*)\"), \"h\", \"A · $1\", \"host\", \"(.*)\"), \"h\", \"B · $1\", \"host\", \"(.*-b[12])\"), \"h\", \"B · $1\", \"host\", \"(jammy-b[12])\")) @ end())",
-          "legendFormat": "{{h}}",
-          "refId": "A",
-          "range": true,
-          "instant": false
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "percentunit",
-          "color": {
-            "mode": "palette-classic"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
+              },
               {
-                "color": "green",
-                "value": null
-              }
-            ]
-          },
-          "custom": {
-            "drawStyle": "line",
-            "lineWidth": 2,
-            "fillOpacity": 6,
-            "gradientMode": "none",
-            "showPoints": "never",
-            "spanNulls": true,
-            "axisPlacement": "auto",
-            "axisSoftMin": 0,
-            "scaleDistribution": {
-              "type": "linear"
-            },
-            "stacking": {
-              "mode": "none"
-            },
-            "thresholdsStyle": {
-              "mode": "off"
-            }
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      }
-    },
-    {
-      "id": 27,
-      "type": "timeseries",
-      "title": "디스크 IO busy",
-      "description": "상위 5.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "x": 12,
-        "y": 58,
-        "w": 6,
-        "h": 6
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "(label_replace(label_replace(label_replace(label_replace(max by (site) (rate(node_disk_io_time_seconds_total{job=\"node\",site=~\"${site:raw}\",device!~\"loop.*|dm.*|sr.*\"}[$__rate_interval])), \"host\", \"$1\", \"site\", \"(.*)\") or label_replace(max by (node, site) (rate(node_disk_io_time_seconds_total{job=\"node_datavm\",site=~\"${site:raw}\",device!~\"loop.*|dm.*|sr.*\"}[$__rate_interval])), \"host\", \"$1\", \"node\", \"(.*)\"), \"h\", \"A · $1\", \"host\", \"(.*)\"), \"h\", \"B · $1\", \"host\", \"(.*-b[12])\"), \"h\", \"B · $1\", \"host\", \"(jammy-b[12])\")) and topk(5, (label_replace(label_replace(label_replace(label_replace(max by (site) (rate(node_disk_io_time_seconds_total{job=\"node\",site=~\"${site:raw}\",device!~\"loop.*|dm.*|sr.*\"}[$__rate_interval])), \"host\", \"$1\", \"site\", \"(.*)\") or label_replace(max by (node, site) (rate(node_disk_io_time_seconds_total{job=\"node_datavm\",site=~\"${site:raw}\",device!~\"loop.*|dm.*|sr.*\"}[$__rate_interval])), \"host\", \"$1\", \"node\", \"(.*)\"), \"h\", \"A · $1\", \"host\", \"(.*)\"), \"h\", \"B · $1\", \"host\", \"(.*-b[12])\"), \"h\", \"B · $1\", \"host\", \"(jammy-b[12])\")) @ end())",
-          "legendFormat": "{{h}}",
-          "refId": "A",
-          "range": true,
-          "instant": false
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "percentunit",
-          "color": {
-            "mode": "palette-classic"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
+                "color": "#E0B400",
+                "value": 0.7
+              },
               {
-                "color": "green",
-                "value": null
+                "color": "#C4162A",
+                "value": 1.0
               }
             ]
           },
           "custom": {
             "drawStyle": "line",
             "lineWidth": 2,
-            "fillOpacity": 6,
+            "fillOpacity": 0,
             "gradientMode": "none",
             "showPoints": "never",
             "spanNulls": true,
@@ -2413,9 +2416,11 @@
               "mode": "none"
             },
             "thresholdsStyle": {
-              "mode": "off"
-            }
-          }
+              "mode": "dashed"
+            },
+            "axisSoftMax": 0.175
+          },
+          "min": 0
         },
         "overrides": []
       },
@@ -2434,15 +2439,15 @@
     {
       "id": 28,
       "type": "timeseries",
-      "title": "노드 요청 ÷ 할당",
-      "description": "app 노드별 requests ÷ 할당 가능(CPU·메모리 중 큰 값)과 Site A N-1. 점선 80%: 100%에 가까우면 옮겨 올 Pod가 Pending으로 쌓인다.",
+      "title": "메모리 압박 (PSI)",
+      "description": "메모리를 기다린 시간 비율, 상위 5. 1% 주의·5% 위험(잠정, §24, 표시 하한 0.25% = 주의선의 25%).",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
-        "x": 18,
-        "y": 58,
+        "x": 6,
+        "y": 51,
         "w": 6,
         "h": 6
       },
@@ -2452,8 +2457,182 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max by (node) (label_replace(sum by (node) (kube_pod_container_resource_requests{resource=\"cpu\",node=~\"app-.*\",site=~\"${site:raw}\"} and on (site, pod) (kube_pod_status_phase{phase=\"Running\",site=~\"${site:raw}\"} == 1)) / sum by (node) (kube_node_status_allocatable{resource=\"cpu\",node=~\"app-.*\",site=~\"${site:raw}\"}), \"r\", \"c\", \"\", \"\") or label_replace(sum by (node) (kube_pod_container_resource_requests{resource=\"memory\",node=~\"app-.*\",site=~\"${site:raw}\"} and on (site, pod) (kube_pod_status_phase{phase=\"Running\",site=~\"${site:raw}\"} == 1)) / sum by (node) (kube_node_status_allocatable{resource=\"memory\",node=~\"app-.*\",site=~\"${site:raw}\"}), \"r\", \"m\", \"\", \"\"))",
-          "legendFormat": "{{node}}",
+          "expr": "(label_replace(label_replace(label_replace(label_replace(label_replace(max by (site) (rate(node_pressure_memory_waiting_seconds_total{job=\"node\",site=~\"${site:raw}\"}[$__rate_interval])), \"host\", \"$1\", \"site\", \"(.*)\") or label_replace(max by (node, site) (rate(node_pressure_memory_waiting_seconds_total{job=\"node_datavm\",site=~\"${site:raw}\"}[$__rate_interval])), \"host\", \"$1\", \"node\", \"(.*)\"), \"h\", \"A · $1\", \"host\", \"(.*)\"), \"h\", \"B · $1\", \"host\", \"(.*-b[12])\"), \"h\", \"B · $1\", \"host\", \"(jammy-b[12])\"), \"h\", \"${1}·${2}\", \"h\", \"(A|B|관측) · (.*)\")) and topk(5, (label_replace(label_replace(label_replace(label_replace(label_replace(max by (site) (rate(node_pressure_memory_waiting_seconds_total{job=\"node\",site=~\"${site:raw}\"}[$__rate_interval])), \"host\", \"$1\", \"site\", \"(.*)\") or label_replace(max by (node, site) (rate(node_pressure_memory_waiting_seconds_total{job=\"node_datavm\",site=~\"${site:raw}\"}[$__rate_interval])), \"host\", \"$1\", \"node\", \"(.*)\"), \"h\", \"A · $1\", \"host\", \"(.*)\"), \"h\", \"B · $1\", \"host\", \"(.*-b[12])\"), \"h\", \"B · $1\", \"host\", \"(jammy-b[12])\"), \"h\", \"${1}·${2}\", \"h\", \"(A|B|관측) · (.*)\")) @ end())",
+          "legendFormat": "{{h}}",
+          "refId": "A",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              },
+              {
+                "color": "#E0B400",
+                "value": 0.01
+              },
+              {
+                "color": "#C4162A",
+                "value": 0.05
+              }
+            ]
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "showPoints": "never",
+            "spanNulls": true,
+            "axisPlacement": "auto",
+            "axisSoftMin": 0,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "stacking": {
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "dashed"
+            },
+            "axisSoftMax": 0.0025
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 29,
+      "type": "timeseries",
+      "title": "디스크 IO busy",
+      "description": "상위 5. 56% 주의·80% 위험(잠정, §24, 표시 하한 14% = 주의선의 25%).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 51,
+        "w": 6,
+        "h": 6
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(label_replace(label_replace(label_replace(label_replace(label_replace(max by (site) (rate(node_disk_io_time_seconds_total{job=\"node\",site=~\"${site:raw}\",device!~\"loop.*|dm.*|sr.*\"}[$__rate_interval])), \"host\", \"$1\", \"site\", \"(.*)\") or label_replace(max by (node, site) (rate(node_disk_io_time_seconds_total{job=\"node_datavm\",site=~\"${site:raw}\",device!~\"loop.*|dm.*|sr.*\"}[$__rate_interval])), \"host\", \"$1\", \"node\", \"(.*)\"), \"h\", \"A · $1\", \"host\", \"(.*)\"), \"h\", \"B · $1\", \"host\", \"(.*-b[12])\"), \"h\", \"B · $1\", \"host\", \"(jammy-b[12])\"), \"h\", \"${1}·${2}\", \"h\", \"(A|B|관측) · (.*)\")) and topk(5, (label_replace(label_replace(label_replace(label_replace(label_replace(max by (site) (rate(node_disk_io_time_seconds_total{job=\"node\",site=~\"${site:raw}\",device!~\"loop.*|dm.*|sr.*\"}[$__rate_interval])), \"host\", \"$1\", \"site\", \"(.*)\") or label_replace(max by (node, site) (rate(node_disk_io_time_seconds_total{job=\"node_datavm\",site=~\"${site:raw}\",device!~\"loop.*|dm.*|sr.*\"}[$__rate_interval])), \"host\", \"$1\", \"node\", \"(.*)\"), \"h\", \"A · $1\", \"host\", \"(.*)\"), \"h\", \"B · $1\", \"host\", \"(.*-b[12])\"), \"h\", \"B · $1\", \"host\", \"(jammy-b[12])\"), \"h\", \"${1}·${2}\", \"h\", \"(A|B|관측) · (.*)\")) @ end())",
+          "legendFormat": "{{h}}",
+          "refId": "A",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              },
+              {
+                "color": "#E0B400",
+                "value": 0.56
+              },
+              {
+                "color": "#C4162A",
+                "value": 0.8
+              }
+            ]
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "showPoints": "never",
+            "spanNulls": true,
+            "axisPlacement": "auto",
+            "axisSoftMin": 0,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "stacking": {
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "dashed"
+            },
+            "axisSoftMax": 0.14
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 30,
+      "type": "timeseries",
+      "title": "노드 요청 ÷ 할당",
+      "description": "app 노드별 requests ÷ 할당 가능(CPU·메모리 중 큰 값)과 Site A N-1. 80% 주의·95% 위험(잠정, 표시 하한 20% = 주의선의 25%): 100%에 가까우면 옮겨 올 Pod가 Pending으로 쌓인다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 51,
+        "w": 6,
+        "h": 6
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "label_replace(label_replace(max by (node) (label_replace(sum by (node) (kube_pod_container_resource_requests{resource=\"cpu\",node=~\"app-.*\",site=~\"${site:raw}\"} and on (site, pod) (kube_pod_status_phase{phase=\"Running\",site=~\"${site:raw}\"} == 1)) / sum by (node) (kube_node_status_allocatable{resource=\"cpu\",node=~\"app-.*\",site=~\"${site:raw}\"}), \"r\", \"c\", \"\", \"\") or label_replace(sum by (node) (kube_pod_container_resource_requests{resource=\"memory\",node=~\"app-.*\",site=~\"${site:raw}\"} and on (site, pod) (kube_pod_status_phase{phase=\"Running\",site=~\"${site:raw}\"} == 1)) / sum by (node) (kube_node_status_allocatable{resource=\"memory\",node=~\"app-.*\",site=~\"${site:raw}\"}), \"r\", \"m\", \"\", \"\")), \"s\", \"A\", \"node\", \"app-(main|a[12])\"), \"s\", \"B\", \"node\", \"app-b[12]\")",
+          "legendFormat": "{{s}}·{{node}}",
           "refId": "A",
           "range": true,
           "instant": false
@@ -2486,6 +2665,10 @@
               {
                 "color": "#E0B400",
                 "value": 0.8
+              },
+              {
+                "color": "#C4162A",
+                "value": 0.95
               }
             ]
           },
@@ -2505,10 +2688,11 @@
               "mode": "none"
             },
             "thresholdsStyle": {
-              "mode": "dashed"
+              "mode": "dashed+area"
             },
-            "axisSoftMax": 0.8800000000000001
-          }
+            "axisSoftMax": 0.2
+          },
+          "min": 0
         },
         "overrides": []
       },
@@ -2525,19 +2709,19 @@
       }
     },
     {
-      "id": 29,
+      "id": 31,
       "type": "timeseries",
-      "title": "써멀 throttle (15분 횟수)",
+      "title": "써멀 throttle (구간 횟수)",
       "description": "CPU 패키지 열 throttle 횟수. 노트북 호스트(a1·a2)는 평소에도 발생해(7일 15분 창의 69%·20%) 위험선이 없다. 온도 경보는 Infra '온도≥85' 칩.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
-        "x": 0,
-        "y": 64,
-        "w": 6,
-        "h": 6
+        "x": 16,
+        "y": 47,
+        "w": 8,
+        "h": 4
       },
       "targets": [
         {
@@ -2545,7 +2729,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "(sum by (h) (label_replace(increase(node_cpu_package_throttles_total{job=\"node\",site=~\"${site:raw}\"}[15m]), \"h\", \"$1\", \"site\", \"(.*)\"))) and topk(5, (sum by (h) (label_replace(increase(node_cpu_package_throttles_total{job=\"node\",site=~\"${site:raw}\"}[15m]), \"h\", \"$1\", \"site\", \"(.*)\"))) @ end())",
+          "expr": "(label_replace(sum by (h) (label_replace(label_replace(increase(node_cpu_package_throttles_total{job=\"node\",site=~\"${site:raw}\"}[$__rate_interval]), \"h\", \"A·$1\", \"site\", \"(.*)\"), \"h\", \"B·$1\", \"site\", \"(jammy-b[12])\")), \"h\", \"${1}·${2}\", \"h\", \"(A|B|관측) · (.*)\")) and topk(5, (label_replace(sum by (h) (label_replace(label_replace(increase(node_cpu_package_throttles_total{job=\"node\",site=~\"${site:raw}\"}[$__rate_interval]), \"h\", \"A·$1\", \"site\", \"(.*)\"), \"h\", \"B·$1\", \"site\", \"(jammy-b[12])\")), \"h\", \"${1}·${2}\", \"h\", \"(A|B|관측) · (.*)\")) @ end())",
           "legendFormat": "{{h}}",
           "refId": "A",
           "range": true,
@@ -2554,7 +2738,7 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
+          "unit": "none",
           "color": {
             "mode": "palette-classic"
           },
@@ -2585,98 +2769,8 @@
             "thresholdsStyle": {
               "mode": "off"
             }
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      }
-    },
-    {
-      "id": 30,
-      "type": "row",
-      "title": "6. 서비스 자원 사용 ($service)",
-      "collapsed": false,
-      "gridPos": {
-        "x": 0,
-        "y": 70,
-        "w": 24,
-        "h": 1
-      },
-      "panels": []
-    },
-    {
-      "id": 31,
-      "type": "timeseries",
-      "title": "앱 CPU (cores) · 상위 8",
-      "description": "노드·서비스별 CPU 사용 코어 상위 8개(범위 끝 기준). 범례의 a1·a2·main = Site A 노드, b1·b2 = Site B 노드. arch = archiver, proc = processor, pub = portal-publisher, web = portal-web, instr = instruction-api, disp = dispatcher, dash = operator-dashboard. $service에서 서비스를 고르면 그 서비스의 노드별 값.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 71,
-        "w": 8,
-        "h": 8
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
           },
-          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(sum by (site, node, container) (rate(container_cpu_usage_seconds_total{namespace=\"jammy\",container!=\"\",container=~\"$service\",site=~\"${site:raw}\"}[$__rate_interval])) and topk(8, sum by (site, node, container) (rate(container_cpu_usage_seconds_total{namespace=\"jammy\",container!=\"\",container=~\"$service\",site=~\"${site:raw}\"}[$__rate_interval])) @ end()), \"n\", \"$1\", \"node\", \"app-(.*)\"), \"svc\", \"$1\", \"container\", \"(.*)\"), \"svc\", \"ingest\", \"svc\", \"ingest-a[12]\"), \"svc\", \"arch\", \"svc\", \"archiver(-a[12])?\"), \"svc\", \"proc\", \"svc\", \"processor\"), \"svc\", \"disp\", \"svc\", \"dispatcher\"), \"svc\", \"instr\", \"svc\", \"instruction-api\"), \"svc\", \"dash\", \"svc\", \"operator-dashboard\"), \"svc\", \"pub\", \"svc\", \"portal-publisher\"), \"svc\", \"web\", \"svc\", \"portal-web\")",
-          "legendFormat": "{{n}} {{svc}}",
-          "refId": "A",
-          "range": true,
-          "instant": false
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "color": {
-            "mode": "palette-classic"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              }
-            ]
-          },
-          "decimals": 2,
-          "custom": {
-            "drawStyle": "line",
-            "lineWidth": 2,
-            "fillOpacity": 8,
-            "gradientMode": "none",
-            "showPoints": "never",
-            "spanNulls": true,
-            "axisPlacement": "auto",
-            "axisSoftMin": 0,
-            "scaleDistribution": {
-              "type": "linear"
-            },
-            "stacking": {
-              "mode": "none"
-            },
-            "thresholdsStyle": {
-              "mode": "off"
-            }
-          }
+          "min": 0
         },
         "overrides": []
       },
@@ -2694,95 +2788,31 @@
     },
     {
       "id": 32,
-      "type": "timeseries",
-      "title": "앱 메모리 · 상위 8",
-      "description": "노드·서비스별 working set 메모리 상위 8개(범위 끝 기준). 범례의 a1·a2·main = Site A 노드, b1·b2 = Site B 노드. arch = archiver, proc = processor, pub = portal-publisher, web = portal-web, instr = instruction-api, disp = dispatcher, dash = operator-dashboard. $service에서 서비스를 고르면 그 서비스의 노드별 값.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
+      "type": "row",
+      "title": "6. 서비스 자원 효율 ($service)",
+      "collapsed": false,
       "gridPos": {
-        "x": 8,
-        "y": 71,
-        "w": 8,
-        "h": 8
+        "x": 0,
+        "y": 57,
+        "w": 24,
+        "h": 1
       },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(sum by (site, node, container) (container_memory_working_set_bytes{namespace=\"jammy\",container!=\"\",container=~\"$service\",site=~\"${site:raw}\"}) and topk(8, sum by (site, node, container) (container_memory_working_set_bytes{namespace=\"jammy\",container!=\"\",container=~\"$service\",site=~\"${site:raw}\"}) @ end()), \"n\", \"$1\", \"node\", \"app-(.*)\"), \"svc\", \"$1\", \"container\", \"(.*)\"), \"svc\", \"ingest\", \"svc\", \"ingest-a[12]\"), \"svc\", \"arch\", \"svc\", \"archiver(-a[12])?\"), \"svc\", \"proc\", \"svc\", \"processor\"), \"svc\", \"disp\", \"svc\", \"dispatcher\"), \"svc\", \"instr\", \"svc\", \"instruction-api\"), \"svc\", \"dash\", \"svc\", \"operator-dashboard\"), \"svc\", \"pub\", \"svc\", \"portal-publisher\"), \"svc\", \"web\", \"svc\", \"portal-web\")",
-          "legendFormat": "{{n}} {{svc}}",
-          "refId": "A",
-          "range": true,
-          "instant": false
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "bytes",
-          "color": {
-            "mode": "palette-classic"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              }
-            ]
-          },
-          "custom": {
-            "drawStyle": "line",
-            "lineWidth": 2,
-            "fillOpacity": 8,
-            "gradientMode": "none",
-            "showPoints": "never",
-            "spanNulls": true,
-            "axisPlacement": "auto",
-            "axisSoftMin": 0,
-            "scaleDistribution": {
-              "type": "linear"
-            },
-            "stacking": {
-              "mode": "none"
-            },
-            "thresholdsStyle": {
-              "mode": "off"
-            }
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      }
+      "panels": []
     },
     {
       "id": 33,
       "type": "bargauge",
-      "title": "자원 효율 (사용/요청)",
-      "description": "컨테이너 사용량 ÷ request(위 6개, RAM = 메모리)와 사이트별 CPU request ÷ 할당 가능 CPU(아래 2개). 20~90% 초록이 적정, 20% 미만 노랑은 과다 할당, 90~100% 노랑은 여유 부족, 100% 이상 빨강은 부족. thr = CPU limit에 걸려 멈춘 구간 비율(5% 노랑, 20% 빨강).",
+      "title": "서비스별 CPU 사용 ÷ 요청",
+      "description": "서비스별 컨테이너 CPU 사용 ÷ requests. 80% 주의·100% 위험(잠정).",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
-        "x": 16,
-        "y": 71,
-        "w": 8,
-        "h": 8
+        "x": 0,
+        "y": 58,
+        "w": 9,
+        "h": 6
       },
       "targets": [
         {
@@ -2790,42 +2820,9 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (container) (rate(container_cpu_usage_seconds_total{site=\"jammy-a\",namespace=\"jammy\",container=~\"ingest|processor|archiver\",site=~\"${site:raw}\"}[10m])) / sum by (container) (kube_pod_container_resource_requests{site=\"jammy-a\",namespace=\"jammy\",container=~\"ingest|processor|archiver\",resource=\"cpu\",site=~\"${site:raw}\"})",
-          "legendFormat": "{{container}} CPU",
+          "expr": "sort_desc(label_replace(label_replace(label_replace(sum by (container) (rate(container_cpu_usage_seconds_total{namespace=~\"jammy|airflow-test\",container=~\"$service\",container!=\"\",site=~\"${site:raw}\"}[1m])) / sum by (container) (kube_pod_container_resource_requests{namespace=~\"jammy|airflow-test\",resource=\"cpu\",container=~\"$service\",site=~\"${site:raw}\"}), \"s\", \"$1\", \"s\", \"Site (.)\"), \"service\", \"instr-api\", \"service\", \"instruction-api\"), \"service\", \"op-dash\", \"service\", \"operator-dashboard\"))",
+          "legendFormat": "{{container}}",
           "refId": "A",
-          "range": false,
-          "instant": true
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum by (container) (container_memory_working_set_bytes{site=\"jammy-a\",namespace=\"jammy\",container=~\"ingest|processor|archiver\",site=~\"${site:raw}\"}) / sum by (container) (kube_pod_container_resource_requests{site=\"jammy-a\",namespace=\"jammy\",container=~\"ingest|processor|archiver\",resource=\"memory\",site=~\"${site:raw}\"})",
-          "legendFormat": "{{container}} RAM",
-          "refId": "B",
-          "range": false,
-          "instant": true
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "label_replace(label_replace(sum by (site) (kube_pod_container_resource_requests{resource=\"cpu\",site=~\"${site:raw}\"}) / sum by (site) (kube_node_status_allocatable{resource=\"cpu\",site=~\"${site:raw}\"}), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\")",
-          "legendFormat": "{{s}} 할당 CPU",
-          "refId": "C",
-          "range": false,
-          "instant": true
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum by (container) (rate(container_cpu_cfs_throttled_periods_total{namespace=\"jammy\",site=\"jammy-a\",container=~\"ingest|processor|archiver\",site=~\"${site:raw}\"}[10m])) / sum by (container) (rate(container_cpu_cfs_periods_total{namespace=\"jammy\",site=\"jammy-a\",container=~\"ingest|processor|archiver\",site=~\"${site:raw}\"}[10m]))",
-          "legendFormat": "{{container}} thr",
-          "refId": "D",
           "range": false,
           "instant": true
         }
@@ -2840,16 +2837,12 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "#5794F2",
+                "color": "green",
                 "value": null
               },
               {
-                "color": "green",
-                "value": 0.2
-              },
-              {
                 "color": "yellow",
-                "value": 0.9
+                "value": 0.8
               },
               {
                 "color": "red",
@@ -2858,40 +2851,23 @@
             ]
           },
           "decimals": 1,
-          "min": 0,
-          "max": 1,
-          "displayName": "${__field.displayName}"
-        },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byRegexp",
-              "options": "/ thr$/"
-            },
-            "properties": [
-              {
-                "id": "thresholds",
-                "value": {
-                  "mode": "absolute",
-                  "steps": [
-                    {
-                      "color": "green",
-                      "value": null
-                    },
-                    {
-                      "color": "yellow",
-                      "value": 0.05
-                    },
-                    {
-                      "color": "red",
-                      "value": 0.2
-                    }
-                  ]
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "No data",
+                  "color": "#4A4A4A",
+                  "index": 0
                 }
               }
-            ]
-          }
-        ]
+            }
+          ],
+          "min": 0,
+          "max": 1.2
+        },
+        "overrides": []
       },
       "options": {
         "reduceOptions": {
@@ -2906,13 +2882,192 @@
         "valueMode": "color",
         "namePlacement": "left",
         "showUnfilled": true,
-        "sizing": "auto",
-        "minVizHeight": 8,
+        "sizing": "manual",
+        "minVizHeight": 18,
         "minVizWidth": 8,
-        "maxVizHeight": 300,
+        "maxVizHeight": 22,
         "text": {
           "titleSize": 12,
-          "valueSize": 12
+          "valueSize": 13
+        },
+        "legend": {
+          "showLegend": false,
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      }
+    },
+    {
+      "id": 34,
+      "type": "bargauge",
+      "title": "서비스별 메모리 사용 ÷ 요청",
+      "description": "서비스별 컨테이너 working set ÷ requests. 80% 주의·100% 위험(잠정).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 9,
+        "y": 58,
+        "w": 9,
+        "h": 6
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sort_desc(label_replace(label_replace(label_replace(sum by (container) (container_memory_working_set_bytes{namespace=~\"jammy|airflow-test\",container=~\"$service\",container!=\"\",site=~\"${site:raw}\"}) / sum by (container) (kube_pod_container_resource_requests{namespace=~\"jammy|airflow-test\",resource=\"memory\",container=~\"$service\",site=~\"${site:raw}\"}), \"s\", \"$1\", \"s\", \"Site (.)\"), \"service\", \"instr-api\", \"service\", \"instruction-api\"), \"service\", \"op-dash\", \"service\", \"operator-dashboard\"))",
+          "legendFormat": "{{container}}",
+          "refId": "A",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 0.8
+              },
+              {
+                "color": "red",
+                "value": 1.0
+              }
+            ]
+          },
+          "decimals": 1,
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "No data",
+                  "color": "#4A4A4A",
+                  "index": 0
+                }
+              }
+            }
+          ],
+          "min": 0,
+          "max": 1.2
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "valueMode": "color",
+        "namePlacement": "left",
+        "showUnfilled": true,
+        "sizing": "manual",
+        "minVizHeight": 18,
+        "minVizWidth": 8,
+        "maxVizHeight": 22,
+        "text": {
+          "titleSize": 12,
+          "valueSize": 13
+        },
+        "legend": {
+          "showLegend": false,
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      }
+    },
+    {
+      "id": 35,
+      "type": "stat",
+      "title": "사이트별 할당 CPU (requests ÷ allocatable)",
+      "description": "사이트별 app 노드 CPU requests ÷ 할당 가능 CPU. 70% 주의·85% 위험(잠정).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 58,
+        "w": 6,
+        "h": 3
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "label_replace(label_replace(sum by (site) (kube_pod_container_resource_requests{namespace=~\"jammy|airflow-test\",resource=\"cpu\",node=~\"app-.*\",site=~\"${site:raw}\"}) / sum by (site) (kube_node_status_allocatable{resource=\"cpu\",node=~\"app-.*\",site=~\"${site:raw}\"}), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\")",
+          "legendFormat": "{{s}}",
+          "refId": "A",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 0.7
+              },
+              {
+                "color": "red",
+                "value": 0.85
+              }
+            ]
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "orientation": "vertical",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "text": {
+          "valueSize": 22,
+          "titleSize": 12
         }
       }
     }
@@ -2975,9 +3130,9 @@
           "type": "prometheus",
           "uid": "prometheus"
         },
-        "definition": "label_values(kube_pod_container_info{namespace=\"jammy\",site=~\"${site:raw}\",container!=\"migrate\"}, container)",
+        "definition": "label_values(kube_pod_container_info{namespace=~\"jammy|airflow-test\",site=~\"${site:raw}\",container!=\"migrate\"}, container)",
         "query": {
-          "query": "label_values(kube_pod_container_info{namespace=\"jammy\",site=~\"${site:raw}\",container!=\"migrate\"}, container)",
+          "query": "label_values(kube_pod_container_info{namespace=~\"jammy|airflow-test\",site=~\"${site:raw}\",container!=\"migrate\"}, container)",
           "refId": "v"
         },
         "refresh": 2,
@@ -3002,9 +3157,9 @@
           "type": "prometheus",
           "uid": "prometheus"
         },
-        "definition": "label_values(kube_pod_info{namespace=\"jammy\",site=~\"${site:raw}\",node=~\"$node\"}, pod)",
+        "definition": "label_values(kube_pod_info{namespace=~\"jammy|airflow-test\",site=~\"${site:raw}\",node=~\"$node\"}, pod)",
         "query": {
-          "query": "label_values(kube_pod_info{namespace=\"jammy\",site=~\"${site:raw}\",node=~\"$node\"}, pod)",
+          "query": "label_values(kube_pod_info{namespace=~\"jammy|airflow-test\",site=~\"${site:raw}\",node=~\"$node\"}, pod)",
           "refId": "v"
         },
         "refresh": 2,
@@ -3033,7 +3188,7 @@
       "tags": []
     },
     {
-      "title": "Infra Optimal",
+      "title": "Infra Health",
       "type": "link",
       "url": "/d/jammy-infra-optimal/?${__url_time_range}&${site:queryparam}",
       "targetBlank": false,
