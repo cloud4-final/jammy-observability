@@ -154,9 +154,9 @@ def bars(title, desc, pos, targets, unit, thresholds, decimals=None, vmin=0, vma
 
 
 def dist_row(expr, signal, danger, danger_lbl, entity_label="h"):
-    """One normalized row (% of danger line) with label `r` = '<signal> · <entity> · 위험 <danger>'."""
+    """One normalized row (% of danger line) with label `r` = '<signal> · <entity> · <danger>'."""
     top = f'topk(1, {expr}) / {danger} * 100'
-    return f'max by (r) (label_replace({top}, "r", "{signal} · ${{1}} · 위험 {danger_lbl}", "{entity_label}", "(.*)"))'
+    return f'max by (r) (label_replace({top}, "r", "{signal} · ${{1}} · {danger_lbl}", "{entity_label}", "(.*)"))'
 
 
 def distance_bar(pos, rows, extra_desc=""):
@@ -166,7 +166,7 @@ def distance_bar(pos, rows, extra_desc=""):
             "공통 색상 기준: 70% 이상 노랑(일부 신호는 개별 주의선 비율이 20~80%로 다름), 100% 이상 빨강. " + extra_desc)
     p = bars("위험까지 거리", desc, pos, [tgt(" or ".join(rows), "{{r}}")],
              "percent", th("green", (70, "yellow"), (100, "red")), 0, vmax=100)
-    p["options"].update({"minVizHeight": 20, "maxVizHeight": 26, "text": {"titleSize": 10, "valueSize": 10}})
+    p["options"].update({"minVizHeight": 18, "maxVizHeight": 22, "text": {"titleSize": 12, "valueSize": 12}})
     return p
 
 
@@ -638,7 +638,6 @@ def service_health():
          dist_row(f'label_join({short_site(drain_time(win="1m"))}, "h", "·", "s", "consumer_name")', "적체 해소", LAG_CRIT, "60s"),
          dist_row(f'label_join({short_svc_label(short_site(p95_svc))}, "h", "·", "s", "service")', "응답 p95", P95_CRIT, "0.5s")],
         "처리 지연(5분 최대, alert ProcessorLagHigh)·적체 해소(1분 창, §16)·응답 p95(1분 창, alert IngestHighLatency).")
-    sh_dist["options"].update({"minVizHeight": 10, "maxVizHeight": 14, "text": {"titleSize": 10, "valueSize": 10}})
     panels.append(sh_dist)
 
     panels.append(bars(
@@ -982,21 +981,22 @@ def infra_optimal():
                              "text": {"titleSize": 11, "valueSize": 11}})
         keep.append(p)
 
-    # Keep a common scale so all streams, including unbounded ones, are comparable.
     stream_sel = 'job="nats",site=~"jammy-a|jammy-b"'
-    stream_used = f'max by (site, stream_name) ({cur(f"jetstream_stream_total_bytes{{{stream_sel}}}")})'
+    stream_used = f'max by (site, stream_name) (jetstream_stream_total_bytes{{{stream_sel}}})'
     stream_limit = f'(max by (site, stream_name) (jetstream_stream_limit_bytes{{{stream_sel}}}) > 0)'
-    used = f'({stream_used} / {stream_limit}) or on (site, stream_name) ({stream_used} * 0 - 1)'
-    streams = f'label_replace({site(used)}, "stream_name", "q-$1", "stream_name", "quarantine-(.*)")'
+    used = f'({stream_used} / {stream_limit})'
+    top_streams = f'({used}) and on (site, stream_name) topk(8, max_over_time(({used})[$__range:1m] @ end()))'
+    streams = f'label_replace({site(top_streams)}, "stream_name", "q-$1", "stream_name", "quarantine-(.*)")'
     streams = f'label_replace({streams}, "stream_name", "ctl-$1", "stream_name", "control-jammy-(.*)")'
-    js = bars("JetStream 스트림", "사이트·스트림별 replica exporter 최대 크기 ÷ jetstream_stream_limit_bytes 한도. "
-              "70% 주의·85% 위험은 디스크 사용률 관례에서 가져왔다. 한도에 도달한 스트림은 설정 정책(discard/limits)에 따라 "
-              "오래된 메시지를 폐기하거나 신규 게재를 차단한다(NATS policy 메트릭 미수집). 양수 한도가 없는 스트림은 '한도 없음'으로 표시한다. "
-              "q-는 quarantine-, ctl-은 control-jammy-. 아래로 스크롤하면 나머지 행을 볼 수 있다.",
-              (0, 7, 4, 7), [tgt(streams, "{{s}}·{{stream_name}}")], "percentunit",
-              th("green", (0.7, "yellow"), (0.85, "red")), 1, vmax=1)
-    js["fieldConfig"]["defaults"]["mappings"] = [{"type": "value", "options": {"-1": {"text": "한도 없음", "color": GREY, "index": 0}}}]
-    js["options"].update({"minVizHeight": 26, "maxVizHeight": 26, "text": {"titleSize": 11, "valueSize": 10}})
+    js = lines(ts("JetStream 스트림", "사이트·스트림별 replica exporter 최대 크기 ÷ jetstream_stream_limit_bytes 한도(상위 8개). "
+                  "70% 주의·85% 위험은 디스크 사용률 관례에서 가져왔다. 표시 하한 17.5%(주의선 70%의 25%). 한도에 도달한 스트림은 설정 정책(discard/limits)에 따라 "
+                  "오래된 메시지를 폐기하거나 신규 게재를 차단한다(NATS policy 메트릭 미수집). q-는 quarantine-, ctl-은 control-jammy-.",
+                  (0, 7, 4, 7), [tgt(streams, "{{s}}·{{stream_name}}")], "percentunit", decimals=1),
+               0.7, 0.85)
+    js["fieldConfig"]["defaults"]["min"] = 0
+    js["fieldConfig"]["defaults"]["custom"]["thresholdsStyle"] = {"mode": "dashed"}
+    js["options"]["legend"] = {"displayMode": "table", "placement": "right", "showLegend": True,
+                               "calcs": ["lastNotNull", "max"], "sortBy": "Last *", "sortDesc": True}
     js["id"] = 131
     keep.append(js)
 
@@ -1068,7 +1068,8 @@ def infra_optimal():
     nic_errors = ts("NIC 오류·드롭 (/s)", "링크 저하의 선행 신호인 오류·드롭률 합. 정상 0. "
                     "bond0 수신 drop은 대기 링크의 정상 폐기 프레임을 포함해 제외한다. bond0 오류·송신 drop과 "
                     "물리 NIC 수신 drop, 독립 NIC 오류·송신 drop은 중복 없이 집계한다.",
-                    (9, 19, 3, 2), [tgt(errors, "오류·드롭")], "suffix: /s", legend=False)
+                    (0, 0, 8, 6), [tgt(errors, "오류·드롭")], "suffix: /s", legend=False)
+    nic_errors["fieldConfig"]["defaults"]["min"] = 0
     nic_errors["fieldConfig"]["defaults"]["custom"]["axisSoftMax"] = 1
     retrans_expr = '(rate(node_netstat_Tcp_RetransSegs{%s}[15m]) / rate(node_netstat_Tcp_OutSegs{%s}[15m])) and (rate(node_netstat_Tcp_OutSegs{%s}[15m]) >= 20)'
     retrans_all = by_host(retrans_expr % (net_sel, net_sel, net_sel),
@@ -1078,7 +1079,7 @@ def infra_optimal():
     tcp_retrans = ts("TCP 재전송률 (15분, %) · 잠정", "호스트·데이터 VM별 TCP 세그먼트 재전송 비율(15분, 상위 4). "
                      "분모가 작은 유휴 호스트의 1~2패킷 노이즈를 거르기 위해 최근 24시간 실측(유휴 호스트 중앙값 2.7~4.2/s, 데이터 VM 최소 25.2/s)에 따라 "
                      "OutSegs ≥ 20/s일 때만 계산한다. 점선 1% 주의·2% 위험은 잠정(일반 운영 경험치, 이 배치 실측 아님). 표시 하한 0.25%(주의선 1%의 25%).",
-                     (6, 21, 6, 5), [tgt(compact_host(retrans_top), "{{h}}")], "percentunit", decimals=2)
+                     (6, 22, 6, 4), [tgt(compact_host(retrans_top), "{{h}}")], "percentunit", decimals=2)
     lines(tcp_retrans, 0.01, 0.02, softmax=False)
     tcp_retrans["fieldConfig"]["defaults"]["min"] = 0
     tcp_retrans["fieldConfig"]["defaults"]["custom"]["thresholdsStyle"] = {"mode": "dashed"}
@@ -1086,7 +1087,7 @@ def infra_optimal():
     tcp_retrans["options"]["legend"] = {"showLegend": True, "displayMode": "list", "placement": "bottom"}
     wg_sel = f'{net_sel},device="wg2"'
     wg = ts("사이트 간 경로 · wg2", "wg2 인터페이스별 수신·송신 중 큰 값. 터널 자체의 용량 한도는 미측정.",
-            (0, 21, 6, 5), [tgt(compact_host(by_host(directions("bytes", wg_sel), 'vector(0) < 0', "max")), "{{h}}")], "Bps")
+            (0, 22, 6, 4), [tgt(compact_host(by_host(directions("bytes", wg_sel), 'vector(0) < 0', "max")), "{{h}}")], "Bps")
     wg["options"]["legend"] = {"showLegend": True, "displayMode": "list", "placement": "bottom"}
 
     cons_deriv = lambda c: f'sum(max by (stream_name) (deriv(jetstream_consumer_num_pending{{job="nats",site="jammy-a",consumer_name="{c}"}}[{RI}]))) * 60'
@@ -1155,23 +1156,23 @@ def infra_optimal():
     cache_hit["title"] = "PG 캐시 적중"
     cache_hit["description"] = "DB별 버퍼 캐시 적중률. 낮아지면 디스크 읽기가 늘 수 있다. 색상은 기존 Infra 기준(90%·95%)을 따른다."
     cache_hit["fieldConfig"]["defaults"]["thresholds"] = cache_hit["fieldConfig"]["overrides"][0]["properties"][0]["value"]
-    place(cache_hit, 8, 14, 4, 3)
+    place(cache_hit, 8, 14, 4, 4)
     cache_hit["targets"] = cache_hit["targets"][1:]
     cache["title"] = "PG 연결 사용률"
     cache["description"] = "DB별 현재 연결 수 ÷ max_connections. 100%에서 새 연결이 대기하거나 거절될 수 있어 기존 Infra의 70% 주의·90% 위험을 표시한다."
     cache["targets"] = cache["targets"][:1]
     for panel in (cache, cache_hit):
         panel["fieldConfig"]["overrides"] = []
-        panel["options"].update({"minVizHeight": 10, "maxVizHeight": 12, "text": {"titleSize": 10, "valueSize": 10}})
+        panel["options"].update({"minVizHeight": 14, "maxVizHeight": 16, "text": {"titleSize": 11, "valueSize": 11}})
         for target in panel["targets"]:
             target["legendFormat"] = "{{s}}·{{db_node}}"
-    place(cache, 4, 14, 4, 3)
+    place(cache, 4, 14, 4, 4)
     eff_infra = copy.deepcopy(MOVED_DR[0])
     for t, lbl in zip(eff_infra["targets"], ("ev/CPU초", "수신 압축", "PQ 압축")):
         t["expr"] = t["expr"].replace("${site:raw}", SITE_ALL_RE).replace("$site", SITE_ALL_RE).replace("[10m]", "[1m]").replace(f"[{RI}]", "[1m]")
         t["legendFormat"] = lbl
-    eff_infra["id"], eff_infra["gridPos"] = 145, dict(x=9, y=17, w=3, h=2)
-    eff_infra["options"]["text"].update({"titleSize": 10, "valueSize": 13})
+    eff_infra["id"], eff_infra["gridPos"] = 145, dict(x=9, y=18, w=3, h=4)
+    eff_infra["options"]["text"].update({"titleSize": 10, "valueSize": 14})
     temp_raw = 'max by (site) (node_hwmon_temp_celsius{chip="platform_coretemp_0"})'
     temp_expr = ('sort_desc(label_replace(label_replace(label_replace('
                  f'{temp_raw}, "h", "A·$1", "site", "(jammy-(?:main|a[12]))"), '
@@ -1180,11 +1181,11 @@ def infra_optimal():
     cpu_temp = bars("CPU 온도", "호스트별 CPU 패키지 온도(°C, hwmon platform_coretemp_0, 높은 순; VM은 센서 없음). "
                     "하드웨어 한도(hwmon): 주의 80°C(node_hwmon_temp_max_celsius 최솟값: jammy-main 80°C, 나머지 100°C), "
                     "위험 100°C(node_hwmon_temp_crit_celsius). 상위 6개 표시.",
-                    (0, 14, 4, 7), [tgt(temp_expr, "{{h}}")],
+                    (0, 14, 4, 8), [tgt(temp_expr, "{{h}}")],
                     "celsius", th("green", (80, "yellow"), (100, "red")), 0, vmax=100)
-    cpu_temp["options"].update({"minVizHeight": 26, "maxVizHeight": 26, "text": {"titleSize": 10, "valueSize": 10}})
+    cpu_temp["options"].update({"minVizHeight": 26, "maxVizHeight": 28, "text": {"titleSize": 10, "valueSize": 10}})
     cpu_temp["id"] = 146
-    keep += [net, net_tp, back, cache, cache_hit, wg, nic_errors, tcp_retrans, eff_infra, cpu_temp]
+    keep += [net, net_tp, back, cache, cache_hit, wg, tcp_retrans, eff_infra, cpu_temp]
     node, vm = f'job="node",{S}', f'job="node_datavm",{S}'
     both = f'job=~"node|node_datavm",{S}'
     fs_t = 'fstype=~"ext4|xfs|btrfs"'
@@ -1401,13 +1402,12 @@ def infra_optimal():
     psi_raw = f'max by (node) (rate(node_pressure_memory_stalled_seconds_total{{{psi_sel},site=~"jammy-a|jammy-b"}}[1m]))'
     psi_1m = f'({zone(psi_raw)})'
     infra_dist = distance_bar(
-        (4, 17, 5, 4),
+        (4, 18, 5, 4),
         [dist_row(compact_host(f'({io_b_1m}) or on (h) ({io_a_1m})'), "디스크 IO", 0.8, "80%"),
          dist_row(compact_host(by_host(saturation_1m, 'vector(0) < 0', "max")), "대역폭", 0.8, "80%"),
          dist_row(compact_host(psi_1m), "메모리 PSI", 0.05, "5%"),
          dist_row(compact_host(retrans_all), "TCP 재전송", 0.02, "2%")],
         "디스크 IO·대역폭·메모리 PSI(1분 창, §24), TCP 재전송(15분 노이즈 바닥 창, 잠정 경험치).")
-    infra_dist["options"].update({"minVizHeight": 10, "maxVizHeight": 14, "text": {"titleSize": 8, "valueSize": 10}})
     infra_dist["id"] = 147
     panels = keep + [io, await_panel, memory, limit_panel, thr_panel, infra_dist]
     def trend(title, desc, pos, targets, unit, warn=None, table_legend=False):
@@ -1481,8 +1481,9 @@ def infra_optimal():
                   sat("코어당 load", "1분 load ÷ 코어 수, 상위 5. 0.7 주의·1.0 위험(잠정, 코어당 실행 대기 큐 기준, 표시 하한 0.175 = 주의선의 25%).", load, "short", 0.7, 1.0, 0.175),
                   sat("메모리 압박 (PSI)", "메모리를 기다린 시간 비율, 상위 5. 1% 주의·5% 위험(잠정, §24, 표시 하한 0.25% = 주의선의 25%).", psi, "percentunit", 0.01, 0.05, 0.0025),
                   sat("디스크 IO busy", "상위 5. 56% 주의·80% 위험(잠정, §24, 표시 하한 14% = 주의선의 25%).", io, "percentunit", 0.56, 0.8, 0.14),
-                  requests, sat("써멀 throttle (구간 횟수)", "CPU 패키지 열 throttle 횟수. 노트북 호스트(a1·a2)는 평소에도 발생해(7일 15분 창의 69%·20%) 위험선이 없다. 온도 경보는 Infra '온도≥85' 칩.",
-                      f'sum by (h) ({throt_h})', "none")]
+                  requests, sat("써멀 throttle (구간 횟수)", "CPU 패키지 열 throttle 횟수. 노트북 호스트(a1·a2)는 평소에도 발생해(7일 15분 창의 69%·20%) 위험선이 없다. 온도 경보는 Infra 'CPU 온도'.",
+                      f'sum by (h) ({throt_h})', "none"),
+                  nic_errors]
     return panels
 
 
@@ -1641,8 +1642,12 @@ def workload_detail():
     for n, p in enumerate(copy.deepcopy(HISTORY)):
         p["id"] = next(_ids)
         g = p["gridPos"]
-        if n == 9:  # 써멀 throttle sits next to Pending Pod 이력 (y+5, x=16, w=8, h=4)
-            g["x"], g["y"], g["w"], g["h"] = 16, y + 5, 8, 4
+        if n == 4:  # Pending Pod 이력
+            g["x"], g["y"], g["w"], g["h"] = 0, y + 5, 10, 4
+        elif n == 9:  # 써멀 throttle sits next to Pending Pod 이력
+            g["x"], g["y"], g["w"], g["h"] = 10, y + 5, 7, 4
+        elif n == 10:  # NIC 오류·드롭 (/s) moved from Infra Health
+            g["x"], g["y"], g["w"], g["h"] = 17, y + 5, 7, 4
         elif n >= 5:  # 4 saturation trends under Pending Pod 이력
             g["x"], g["y"], g["w"], g["h"] = (n - 5) * 6, y + 9, 6, 6
         else:
@@ -1883,17 +1888,10 @@ def dr_ha():
     replay = f'label_replace({replay}, "s", "$1", "s", "Site (.)")'
     replay_desc = ("standby별 마지막 WAL replay 지연. WAL이 계속 생성되는 동안 지연이 지속되면 미반영 WAL이 "
                    "쌓여 승격 시 손실 가능 구간이 늘어난다. 기존 DR·HA RPO 잠정 위험선 60초, §16 주의선 42초, 표시 하한 10.5초(주의선의 25%).")
-    panels.append(lines(ts("PG 복제 지연 (standby)", replay_desc, (12, 20, 6, 4),
+    panels.append(lines(ts("PG 복제 지연 (standby)", replay_desc, (12, 20, 6, 6),
                            [tgt(replay, "{{s}}·{{db_node}}")], "s"), 42, 60))
     slot_wal = ('max by (slot_name) (pg_replication_slots_pg_wal_lsn_diff{job="postgres",db_node="db-main",'
                 'slot_name=~"db_a1|db_a2|db_b2"})')
-    dr_dist = distance_bar(
-        (12, 24, 6, 2),
-        [dist_row(f'label_join({replay}, "h", "·", "s", "db_node")', "PG 지연", 60, "60s"),
-         dist_row(f'label_replace({slot_wal}, "h", "A·slot $1", "slot_name", "(.*)")', "PG 슬롯 WAL", 32 * 1024**3, "32GiB")],
-        "PG 지연(기존 DR RPO 60s), PG 슬롯 WAL(db-main /var/lib/postgresql 여유 32 GiB).")
-    dr_dist["options"].update({"minVizHeight": 10, "maxVizHeight": 12, "text": {"titleSize": 9, "valueSize": 10}})
-    panels.append(dr_dist)
     slot_panel = ts("PG 복제 슬롯 미전송 WAL",
                     "db-main의 복제 슬롯별 미전송 WAL(bytes). 위험선 32 GiB(db-main /var/lib/postgresql 여유 공간 기준), 표시 하한 1 MiB. "
                     "standby가 끊기면 슬롯이 WAL을 붙잡아 primary 디스크가 찬다.",
