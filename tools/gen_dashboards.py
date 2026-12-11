@@ -458,7 +458,8 @@ def sh_risk(sel, http):
     err = (f'(sum(rate({http}_count{{{sel},http_response_status_code=~"5.."}}[1m])) or sum(rate({http}_count{{{sel}}}[1m])) * 0) '
            f'/ (sum(rate({http}_count{{{sel}}}[1m])) > 0)')
     lag = f'max(max_over_time(jammy_processor_lag_seconds{{{s_}}}[1m]))'
-    dep = (f'sum(label_replace(sum(increase(api_s3_error_counter{{job="garage",{s_}}}[15m])), "k", "a", "", "") '
+    dep = (f'sum(label_replace(sum(increase(api_s3_error_counter{{job="garage",api_endpoint!="HeadObject",{s_}}}[15m]) '
+           f'or increase(api_s3_error_counter{{job="garage",api_endpoint="HeadObject",status_code!="404",{s_}}}[15m])), "k", "a", "", "") '
            f'or label_replace(sum(increase(jammy_processor_batches_total{{result!~"ok|duplicate",{s_}}}[15m])), "k", "b", "", "") '
            f'or label_replace(sum(increase(jammy_archiver_files_total{{result!="ok",{s_}}}[15m])), "k", "c", "", "") '
            f'or label_replace(sum(increase(jammy_ingest_interest_check_errors_total{{{s_}}}[15m])), "k", "d", "", ""))')
@@ -502,7 +503,7 @@ def sh_risk(sel, http):
                 "처리 지연: processor lag 42·60초 — raw 스트림에 쌓이고 portal 분 집계가 늦는다(1분 창, alert ProcessorLagHigh). "
                 "적체: processor·archiver 해소 시간 42·60초 — raw 스트림에 쌓이고 한도에서 오래된 원본이 사라진다(1분 창, §16). "
                 "서버 오류: 5xx 1%·5% — 실패 요청이 발행자 버퍼에 쌓여 재전송된다(잠정). "
-                "의존성 오류: Garage·processor·archiver·interest 오류 1건·10건 초과 — 업로드·커밋이 밀려 쌓인다(잠정). "
+                "의존성 오류: Garage(정상 존재 확인인 HeadObject 404 제외, 5xx·기타 4xx·timeout만 집계)·processor·archiver·interest 오류 1건·10건 초과 — 업로드·커밋이 밀려 쌓인다(잠정). "
                 "유입>처리: 어느 단계든 유입÷처리(5분 rate)가 100%(측정 오차 5% 포함 105%, 최근 24시간 정상 구간의 pub÷ack p99 103.5% 실측 기반)를 넘은 분이 15분 중 3분 이상이면 주의, 10분 이상이면 위험 — 그 단계의 버퍼(JetStream pending, WAL)가 자란다. "
                 "재배치 불가: 놓을 노드가 없는 Pending Pod 1개 이상이면 위험 — 그 서비스의 일이 남은 Pod에 쌓인다. "
                 "Seal 실패: archiver seal conflict·error 15분에 1건 이상 주의. Seal 정지: 원본 행이 저장되는데 1시간 동안 성공 seal이 없으면 위험(ingest Pod가 바뀌면 이전 Pod의 마지막 시간대는 seal되지 않는다) — 봉인 안 된 구간이 쌓여 파일 확정이 밀린다(잠정). "
@@ -701,8 +702,11 @@ def service_health():
     def dep_name(e, n):
         return f'label_replace({e}, "dep", "{n}", "", "")'
 
+    garage_err = ('(sum(increase(api_s3_error_counter{job="garage",api_endpoint!="HeadObject"}[1h]) '
+                  'or increase(api_s3_error_counter{job="garage",api_endpoint="HeadObject",status_code!="404"}[1h])) '
+                  'or sum(increase(api_s3_error_counter[1h])) * 0)')
     p95 = " or ".join(dep_name(f'histogram_quantile(0.95, sum by (le) (rate({b}[1m])))', n) for n, b, _ in deps)
-    errs = " or ".join(dep_name(f'(sum(increase({e}[1h])) or sum(increase({e.split("{")[0]}[1h])) * 0)', n) for n, _, e in deps)
+    errs = " or ".join(dep_name(garage_err if n == "Garage API" else f'(sum(increase({e}[1h])) or sum(increase({e.split("{")[0]}[1h])) * 0)', n) for n, _, e in deps)
     errs += ' or ' + dep_name('max(jetstream_consumer_num_redelivered{job="nats",is_consumer_leader="true",consumer_name!~"b1-.*"})', "JetStream 재전송(현재)")
     errs += ' or ' + dep_name('sum(increase(jammy_ingest_interest_check_errors_total[1h]))', "interest 확인")
     panels.append(stat(
@@ -710,7 +714,7 @@ def service_health():
         (0, 23, 6, 3), [tgt(p95, "{{dep}}", instant=True)], "s", th("green", (0.1, "yellow"), (0.5, "red")), 0,
         color_mode="value", text_mode="value_and_name", value_size=16, title_size=11, orientation="vertical"))
     panels.append(stat(
-        "의존성 오류 (1h)", "최근 1시간 오류가 있는 의존성만 표시(건수). JetStream 재전송은 현재 대기 수. 아무것도 없으면 'OK'.",
+        "의존성 오류 (1h)", "최근 1시간 오류가 있는 의존성만 표시(건수). Garage API의 HeadObject 404는 정상 존재 확인이라 제외하고 5xx·기타 4xx(403 등)·timeout만 집계한다. JetStream 재전송은 현재 대기 수. 아무것도 없으면 'OK'.",
         (6, 23, 3, 3), [tgt(f"({errs}) > 0 or on () label_replace(vector(0), \"dep\", \"오류 없음\", \"\", \"\")", "{{dep}}", instant=True)],
         "none", th(OK_BG, (1, "#A87F00"), (10, "#B3212F")), 0, color_mode="background_solid", text_mode="value_and_name",
         value_size=14, title_size=10, orientation="vertical",
