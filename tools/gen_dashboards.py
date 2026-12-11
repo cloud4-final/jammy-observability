@@ -1014,7 +1014,7 @@ def infra_optimal():
     nic_errors = ts("NIC 오류·드롭 (/s)", "링크 저하의 선행 신호인 5분 오류·드롭률 합. 정상 0. "
                     "bond0 수신 drop은 대기 링크의 정상 폐기 프레임을 포함해 제외한다. bond0 오류·송신 drop과 "
                     "물리 NIC 수신 drop, 독립 NIC 오류·송신 drop은 중복 없이 집계한다.",
-                    (6, 14, 3, 4), [tgt(errors, "오류·드롭")], "suffix: /s", legend=False)
+                    (8, 18, 4, 3), [tgt(errors, "오류·드롭")], "suffix: /s", legend=False)
     nic_errors["fieldConfig"]["defaults"]["custom"]["axisSoftMax"] = 1
     retrans_expr = '(rate(node_netstat_Tcp_RetransSegs{%s}[15m]) / rate(node_netstat_Tcp_OutSegs{%s}[15m])) and (rate(node_netstat_Tcp_OutSegs{%s}[15m]) >= 20)'
     retrans_all = by_host(retrans_expr % (net_sel, net_sel, net_sel),
@@ -1024,7 +1024,7 @@ def infra_optimal():
     tcp_retrans = ts("TCP 재전송률 (15분, %) · 잠정", "호스트·데이터 VM별 TCP 세그먼트 재전송 비율(15분, 상위 4). "
                      "분모가 작은 유휴 호스트의 1~2패킷 노이즈를 거르기 위해 최근 24시간 실측(유휴 호스트 중앙값 2.7~4.2/s, 데이터 VM 최소 25.2/s)에 따라 "
                      "OutSegs ≥ 20/s일 때만 계산한다. 점선 1% 주의·2% 위험은 잠정(일반 운영 경험치, 이 배치 실측 아님).",
-                     (6, 18, 6, 8), [tgt(compact_host(retrans_top), "{{h}}")], "percentunit", decimals=2)
+                     (6, 21, 6, 5), [tgt(compact_host(retrans_top), "{{h}}")], "percentunit", decimals=2)
     lines(tcp_retrans, 0.01, 0.02, softmax=False)
     tcp_retrans["fieldConfig"]["defaults"]["min"] = 0
     tcp_retrans["fieldConfig"]["defaults"]["custom"]["thresholdsStyle"] = {"mode": "dashed"}
@@ -1032,7 +1032,7 @@ def infra_optimal():
     tcp_retrans["options"]["legend"] = {"showLegend": True, "displayMode": "list", "placement": "bottom"}
     wg_sel = f'{net_sel},device="wg2"'
     wg = ts("사이트 간 경로 · wg2", "wg2 인터페이스별 수신·송신 중 큰 값. 터널 자체의 용량 한도는 미측정.",
-            (0, 18, 6, 8), [tgt(compact_host(by_host(directions("bytes", wg_sel), 'vector(0) < 0', "max")), "{{h}}")], "Bps")
+            (0, 21, 6, 5), [tgt(compact_host(by_host(directions("bytes", wg_sel), 'vector(0) < 0', "max")), "{{h}}")], "Bps")
     wg["options"]["legend"] = {"showLegend": True, "displayMode": "list", "placement": "bottom"}
 
     # Backlog per consumer; the lines are 42 s and 60 s of the current inflow (design §16).
@@ -1101,7 +1101,7 @@ def infra_optimal():
     cache_hit["title"] = "PG 캐시 적중"
     cache_hit["description"] = "DB별 버퍼 캐시 적중률. 낮아지면 디스크 읽기가 늘 수 있다. 색상은 기존 Infra 기준(90%·95%)을 따른다."
     cache_hit["fieldConfig"]["defaults"]["thresholds"] = cache_hit["fieldConfig"]["overrides"][0]["properties"][0]["value"]
-    place(cache_hit, 3, 14, 3, 4)
+    place(cache_hit, 8, 14, 4, 4)
     cache_hit["targets"] = cache_hit["targets"][1:]
     cache["title"] = "PG 연결 사용률"
     cache["description"] = "DB별 현재 연결 수 ÷ max_connections. 100%에서 새 연결이 대기하거나 거절될 수 있어 기존 Infra의 70% 주의·90% 위험을 표시한다."
@@ -1110,14 +1110,26 @@ def infra_optimal():
         panel["fieldConfig"]["overrides"] = []
         for target in panel["targets"]:
             target["legendFormat"] = "{{s}}·{{db_node}}"
-    place(cache, 0, 14, 3, 4)
+    place(cache, 4, 14, 4, 4)
     eff_infra = copy.deepcopy(MOVED_DR[0])
     for t, lbl in zip(eff_infra["targets"], ("ev/CPU초", "수신 압축", "PQ 압축")):
         t["expr"] = t["expr"].replace("${site:raw}", SITE_ALL_RE).replace("$site", SITE_ALL_RE).replace("[10m]", "[1m]").replace(f"[{RI}]", "[1m]")
         t["legendFormat"] = lbl
-    eff_infra["id"], eff_infra["gridPos"] = 145, dict(x=9, y=14, w=3, h=4)
+    eff_infra["id"], eff_infra["gridPos"] = 145, dict(x=4, y=18, w=4, h=3)
     eff_infra["options"]["text"].update({"titleSize": 10, "valueSize": 14})
-    keep += [net, net_tp, back, cache, cache_hit, wg, nic_errors, tcp_retrans, eff_infra]
+    temp_raw = 'max by (site) (node_hwmon_temp_celsius{chip="platform_coretemp_0"})'
+    temp_expr = ('sort_desc(label_replace(label_replace(label_replace('
+                 f'{temp_raw}, "h", "A·$1", "site", "(jammy-(?:main|a[12]))"), '
+                 '"h", "B·$1", "site", "(jammy-b[12])"), '
+                 '"h", "관측·obs", "site", "jammy-obs"))')
+    cpu_temp = bars("CPU 온도", "호스트별 CPU 패키지 온도(°C, hwmon platform_coretemp_0, 높은 순; VM은 센서 없음). "
+                    "하드웨어 한도(hwmon): 주의 80°C(node_hwmon_temp_max_celsius 최솟값: jammy-main 80°C, 나머지 100°C), "
+                    "위험 100°C(node_hwmon_temp_crit_celsius). 상위 6개 표시.",
+                    (0, 14, 4, 7), [tgt(temp_expr, "{{h}}")],
+                    "celsius", th("green", (80, "yellow"), (100, "red")), 0, vmax=100)
+    cpu_temp["options"].update({"minVizHeight": 26, "maxVizHeight": 26, "text": {"titleSize": 10, "valueSize": 10}})
+    cpu_temp["id"] = 146
+    keep += [net, net_tp, back, cache, cache_hit, wg, nic_errors, tcp_retrans, eff_infra, cpu_temp]
     node, vm = f'job="node",{S}', f'job="node_datavm",{S}'
     both = f'job=~"node|node_datavm",{S}'
     fs_t = 'fstype=~"ext4|xfs|btrfs"'
@@ -1318,12 +1330,13 @@ def infra_optimal():
                        "percentunit", th("green", (0.8, "yellow"), (0.9, "red")), 1, vmax=1)
     limit_panel["options"].update({"minVizHeight": 26, "maxVizHeight": 26, "text": {"titleSize": 10, "valueSize": 10}})
     limit_panel["id"] = 109
-    thr_sel = f'job="cadvisor",{pod_selector},container!="",container!="POD"'
+    thr_sel = 'job="cadvisor",namespace=~"jammy|airflow-test",site=~"jammy-a|jammy-b",container!="",container!="POD"'
     pod_thr = (f'max by ({pod_key}) ('
                f'rate(container_cpu_cfs_throttled_periods_total{{{thr_sel}}}[1m]) / '
                f'rate(container_cpu_cfs_periods_total{{{thr_sel}}}[1m])) and on ({pod_key}) ({running})')
-    thr_panel = bars("Pod CPU throttling", "모든 namespace의 Running Pod에서 1분 CFS throttled periods ÷ periods 최대. "
-                     "10% 주의(잠정)·25% 위험(잠정, 설계 §16). 이름 형식: <site>·<node>·[ns:]<workload>.",
+    thr_panel = bars("Pod CPU throttling", "서비스 namespace(jammy·airflow-test)의 Running Pod에서 1분 CFS throttled periods ÷ periods 최대. "
+                     "monitoring Pod(postgres-exporter·alloy)는 CPU limit이 아주 작고(0.25·0.1) 스크랩 버스트 때문에 평균 사용률 1~3%에서도 "
+                     "20%+ throttling이 보여 서비스 위험이 아니므로 제외한다. 10% 주의(잠정)·25% 위험(잠정, 설계 §16). 이름 형식: <site>·<node>·[ns:]<workload>.",
                      (8, 7, 4, 7), [tgt(pod_label_expr(pod_thr), "{{h}}")],
                      "percentunit", th("green", (0.1, "yellow"), (0.25, "red")), 1, vmax=1)
     thr_panel["options"].update({"minVizHeight": 26, "maxVizHeight": 26, "text": {"titleSize": 10, "valueSize": 10}})
