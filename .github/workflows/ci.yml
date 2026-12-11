@@ -39,6 +39,10 @@ jobs:
           docker run --rm --entrypoint amtool -v "$PWD:/work" -w /work prom/alertmanager:v0.35.1 config routes test --config.file=hub/alertmanager/alertmanager.yml --verify.receivers=slack-jammy-alerts test=task15 severity=warning area=k8s alertname=TEST_task15_x
           docker run --rm --entrypoint amtool -v "$PWD:/work" -w /work prom/alertmanager:v0.35.1 config routes test --config.file=hub/alertmanager/alertmanager.yml --verify.receivers=slack-jammy-alerts test=task15 severity=warning area=pipeline alertname=TEST_task15_x
           docker run --rm --entrypoint amtool -v "$PWD:/work" -w /work prom/alertmanager:v0.35.1 config routes test --config.file=hub/alertmanager/alertmanager.yml --verify.receivers=slack-jammy-alerts-critical test=task15 severity=critical area=pipeline alertname=TEST_task15_x
+          docker run --rm --entrypoint amtool -v "$PWD:/work" -w /work prom/alertmanager:v0.35.1 config routes test --config.file=hub/alertmanager/alertmanager.yml --verify.receivers=slack-jammy-alerts alertname=Wg2OnTailscale severity=warning
+          docker run --rm --entrypoint amtool -v "$PWD:/work" -w /work prom/alertmanager:v0.35.1 config routes test --config.file=hub/alertmanager/alertmanager.yml --verify.receivers=slack-jammy-alerts alertname=GwOnRouter2 severity=warning
+          docker run --rm --entrypoint amtool -v "$PWD:/work" -w /work prom/alertmanager:v0.35.1 config routes test --config.file=hub/alertmanager/alertmanager.yml --verify.receivers=slack-jammy-alerts alertname=FailoverStale severity=warning
+          docker run --rm --entrypoint amtool -v "$PWD:/work" -w /work prom/alertmanager:v0.35.1 config routes test --config.file=hub/alertmanager/alertmanager.yml --verify.receivers=slack-jammy-alerts alertname=PgBackRestRepoBackupStale severity=warning
 
       - name: Validate Docker Compose specification
         run: docker compose -f hub/compose.yaml config --quiet
