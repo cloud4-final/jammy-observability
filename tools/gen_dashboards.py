@@ -183,7 +183,7 @@ def lines(p, warn, crit, softmax=True):
     d["custom"]["thresholdsStyle"] = {"mode": "dashed+area"}
     d["custom"]["fillOpacity"] = 0
     if softmax:
-        d["custom"]["axisSoftMax"] = warn * 1.2
+        d["custom"]["axisSoftMax"] = warn * 0.25
     return p
 
 
@@ -650,11 +650,11 @@ def service_health():
         return f'label_replace(label_replace({e}, "service", "instr-api", "service", "instruction-api"), "service", "op-dash", "service", "operator-dashboard")'
 
     panels += [
-        lines(ts("Processor 처리 지연 (5분 최대)", "수신 후 DB 반영까지 걸린 시간, 노드별. 점선: 42초 주의, 60초 위험(1분 요약 창, alert ProcessorLagHigh). 계속 넘으면 raw 스트림에 쌓이고 portal 분 집계가 창 단위로 밀린다.", (0, 17, 6, 6),
+        lines(ts("Processor 처리 지연 (5분 최대)", "수신 후 DB 반영까지 걸린 시간, 노드별. 점선: 42초 주의, 60초 위험(1분 요약 창, alert ProcessorLagHigh). 표시 하한 10.5초(주의선 42초의 25%). 계속 넘으면 raw 스트림에 쌓이고 portal 분 집계가 창 단위로 밀린다.", (0, 17, 6, 6),
                  [tgt(by_node(f'max by (site, node) (max_over_time(jammy_processor_lag_seconds{{site=~"$site"}}[5m]))'), "{{s}}·{{node}}")], "s"), LAG_WARN, LAG_CRIT),
-        lines(ts("적체 해소 시간", DRAIN_DESC, (6, 17, 6, 6),
+        lines(ts("적체 해소 시간", DRAIN_DESC + " 표시 하한 10.5초(주의선 42초의 25%).", (6, 17, 6, 6),
                  [tgt(short_site(drain_time()), "{{s}}·{{consumer_name}}")], "s"), LAG_WARN, LAG_CRIT),
-        lines(ts("응답 지연 p95 (성공)", "성공 요청 p95 추이, 사이트·서비스별. 점선: 0.35초 주의, 0.5초 위험(alert IngestHighLatency 값, 용량 knee 미측정). 넘은 채 지속되면 요청이 서비스에 쌓이고 호출자 timeout·재시도로 이어진다.", (12, 17, 6, 6),
+        lines(ts("응답 지연 p95 (성공)", "성공 요청 p95 추이, 사이트·서비스별. 점선: 0.35초 주의, 0.5초 위험(alert IngestHighLatency 값, 용량 knee 미측정). 표시 하한 0.0875초(주의선 0.35초의 25%). 넘은 채 지속되면 요청이 서비스에 쌓이고 호출자 timeout·재시도로 이어진다.", (12, 17, 6, 6),
                  [tgt(short_svc_label(short_site(p95_svc_ts)), "{{s}}·{{service}}")], "s"), P95_WARN, P95_CRIT),
     ]
 

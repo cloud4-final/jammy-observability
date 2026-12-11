@@ -1958,7 +1958,7 @@
       "id": 15,
       "type": "timeseries",
       "title": "Processor 처리 지연 (5분 최대)",
-      "description": "수신 후 DB 반영까지 걸린 시간, 노드별. 점선: 42초 주의, 60초 위험(1분 요약 창, alert ProcessorLagHigh). 계속 넘으면 raw 스트림에 쌓이고 portal 분 집계가 창 단위로 밀린다.",
+      "description": "수신 후 DB 반영까지 걸린 시간, 노드별. 점선: 42초 주의, 60초 위험(1분 요약 창, alert ProcessorLagHigh). 표시 하한 10.5초(주의선 42초의 25%). 계속 넘으면 raw 스트림에 쌓이고 portal 분 집계가 창 단위로 밀린다.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -2023,7 +2023,7 @@
             "thresholdsStyle": {
               "mode": "dashed+area"
             },
-            "axisSoftMax": 50.4
+            "axisSoftMax": 10.5
           },
           "noValue": "데이터 없음 (Site B = DR 대기)"
         },
@@ -2045,7 +2045,7 @@
       "id": 16,
       "type": "timeseries",
       "title": "적체 해소 시간",
-      "description": "해소 시간 = 아직 전달 안 된 메시지(pending) ÷ 최근 5분 ack 속도. 점선: 42초 주의, 60초 위험(1분 요약 창, §16). 쌓이는 곳: JetStream raw 스트림의 processor·archiver consumer. 계속 넘으면 처리가 실시간을 못 따라가고, 스트림 한도(6 GiB·6h, DiscardOld)에 닿으면 오래된 원본이 사라진다. 한도까지 남은 시간은 위험 신호 '한도 도달'.",
+      "description": "해소 시간 = 아직 전달 안 된 메시지(pending) ÷ 최근 5분 ack 속도. 점선: 42초 주의, 60초 위험(1분 요약 창, §16). 쌓이는 곳: JetStream raw 스트림의 processor·archiver consumer. 계속 넘으면 처리가 실시간을 못 따라가고, 스트림 한도(6 GiB·6h, DiscardOld)에 닿으면 오래된 원본이 사라진다. 한도까지 남은 시간은 위험 신호 '한도 도달'. 표시 하한 10.5초(주의선 42초의 25%).",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -2110,7 +2110,7 @@
             "thresholdsStyle": {
               "mode": "dashed+area"
             },
-            "axisSoftMax": 50.4
+            "axisSoftMax": 10.5
           },
           "noValue": "데이터 없음 (Site B = DR 대기)"
         },
@@ -2132,7 +2132,7 @@
       "id": 17,
       "type": "timeseries",
       "title": "응답 지연 p95 (성공)",
-      "description": "성공 요청 p95 추이, 사이트·서비스별. 점선: 0.35초 주의, 0.5초 위험(alert IngestHighLatency 값, 용량 knee 미측정). 넘은 채 지속되면 요청이 서비스에 쌓이고 호출자 timeout·재시도로 이어진다.",
+      "description": "성공 요청 p95 추이, 사이트·서비스별. 점선: 0.35초 주의, 0.5초 위험(alert IngestHighLatency 값, 용량 knee 미측정). 표시 하한 0.0875초(주의선 0.35초의 25%). 넘은 채 지속되면 요청이 서비스에 쌓이고 호출자 timeout·재시도로 이어진다.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -2197,7 +2197,7 @@
             "thresholdsStyle": {
               "mode": "dashed+area"
             },
-            "axisSoftMax": 0.42
+            "axisSoftMax": 0.0875
           },
           "noValue": "데이터 없음 (Site B = DR 대기)"
         },
