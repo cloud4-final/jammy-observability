@@ -545,8 +545,8 @@
     {
       "id": 134,
       "type": "timeseries",
-      "title": "메시지 적체 (건)",
-      "description": "consumer별 미전달 대기(pending)와 A→B 복제 지연. 주의 100건·위험 1000건(§16 잠정, 표시 하한 25건 = 주의선의 25%). 넘게 지속되면 처리가 유입을 못 따라가 stream에 쌓이고, 한도에 닿으면 유실·차단된다(머신 디스크의 '가득 참').",
+      "title": "적체 증가 속도 (건/분)",
+      "description": "consumer별 대기 메시지 증감 속도(건/분, deriv × 60). 양수(+) = 쌓이는 중, 음수(-) = 해소 중, 0선 = 평형. 판단용 해소 시간(초, 42s/60s)은 Service Health의 '적체 해소 시간'과 '위험까지 거리'에 있다.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -563,8 +563,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(max by (stream_name) (jetstream_consumer_num_pending{job=\"nats\",site=\"jammy-a\",consumer_name=\"processor\"}))",
-          "legendFormat": "processor 대기",
+          "expr": "sum(max by (stream_name) (deriv(jetstream_consumer_num_pending{job=\"nats\",site=\"jammy-a\",consumer_name=\"processor\"}[$__rate_interval]))) * 60",
+          "legendFormat": "processor 증감",
           "refId": "A",
           "range": true,
           "instant": false
@@ -574,8 +574,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(max by (stream_name) (jetstream_consumer_num_pending{job=\"nats\",site=\"jammy-a\",consumer_name=\"archiver\"}))",
-          "legendFormat": "archiver 대기",
+          "expr": "sum(max by (stream_name) (deriv(jetstream_consumer_num_pending{job=\"nats\",site=\"jammy-a\",consumer_name=\"archiver\"}[$__rate_interval]))) * 60",
+          "legendFormat": "archiver 증감",
           "refId": "B",
           "range": true,
           "instant": false
@@ -585,8 +585,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max(jetstream_stream_source_lag{job=\"nats\",site=\"jammy-b\"})",
-          "legendFormat": "A→B 지연",
+          "expr": "max(deriv(jetstream_stream_source_lag{job=\"nats\",site=\"jammy-b\"}[$__rate_interval])) * 60",
+          "legendFormat": "A→B 증감",
           "refId": "C",
           "range": true,
           "instant": false
@@ -594,7 +594,7 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "none",
+          "unit": "suffix: 건/분",
           "color": {
             "mode": "palette-classic"
           },
@@ -606,24 +606,20 @@
                 "value": null
               },
               {
-                "color": "#E0B400",
-                "value": 100
-              },
-              {
-                "color": "#C4162A",
-                "value": 1000
+                "color": "#808080",
+                "value": 0
               }
             ]
           },
           "custom": {
             "drawStyle": "line",
             "lineWidth": 2,
-            "fillOpacity": 0,
+            "fillOpacity": 6,
             "gradientMode": "none",
             "showPoints": "never",
             "spanNulls": true,
             "axisPlacement": "auto",
-            "axisSoftMin": 0,
+            "axisSoftMin": -5,
             "scaleDistribution": {
               "type": "linear"
             },
@@ -633,9 +629,9 @@
             "thresholdsStyle": {
               "mode": "dashed"
             },
-            "axisSoftMax": 25
-          },
-          "min": 0
+            "axisCenteredZero": true,
+            "axisSoftMax": 5
+          }
         },
         "overrides": []
       },
@@ -668,7 +664,7 @@
         "x": 4,
         "y": 14,
         "w": 4,
-        "h": 4
+        "h": 3
       },
       "targets": [
         {
@@ -727,11 +723,11 @@
         "namePlacement": "left",
         "showUnfilled": true,
         "sizing": "manual",
-        "minVizHeight": 14,
+        "minVizHeight": 10,
         "minVizWidth": 8,
-        "maxVizHeight": 16,
+        "maxVizHeight": 12,
         "text": {
-          "titleSize": 11,
+          "titleSize": 10,
           "valueSize": 10
         }
       }
@@ -749,7 +745,7 @@
         "x": 8,
         "y": 14,
         "w": 4,
-        "h": 4
+        "h": 3
       },
       "targets": [
         {
@@ -808,11 +804,11 @@
         "namePlacement": "left",
         "showUnfilled": true,
         "sizing": "manual",
-        "minVizHeight": 14,
+        "minVizHeight": 10,
         "minVizWidth": 8,
-        "maxVizHeight": 16,
+        "maxVizHeight": 12,
         "text": {
-          "titleSize": 11,
+          "titleSize": 10,
           "valueSize": 10
         }
       }
@@ -898,16 +894,16 @@
       "id": 103,
       "type": "timeseries",
       "title": "NIC 오류·드롭 (/s)",
-      "description": "링크 저하의 선행 신호인 5분 오류·드롭률 합. 정상 0. bond0 수신 drop은 대기 링크의 정상 폐기 프레임을 포함해 제외한다. bond0 오류·송신 drop과 물리 NIC 수신 drop, 독립 NIC 오류·송신 drop은 중복 없이 집계한다.",
+      "description": "링크 저하의 선행 신호인 오류·드롭률 합. 정상 0. bond0 수신 drop은 대기 링크의 정상 폐기 프레임을 포함해 제외한다. bond0 오류·송신 drop과 물리 NIC 수신 drop, 독립 NIC 오류·송신 drop은 중복 없이 집계한다.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
-        "x": 8,
-        "y": 18,
-        "w": 4,
-        "h": 3
+        "x": 9,
+        "y": 19,
+        "w": 3,
+        "h": 2
       },
       "targets": [
         {
@@ -1070,10 +1066,10 @@
         "uid": "prometheus"
       },
       "gridPos": {
-        "x": 4,
-        "y": 18,
-        "w": 4,
-        "h": 3
+        "x": 9,
+        "y": 17,
+        "w": 3,
+        "h": 2
       },
       "targets": [
         {
@@ -1146,7 +1142,7 @@
         "wideLayout": true,
         "showPercentChange": false,
         "text": {
-          "valueSize": 14,
+          "valueSize": 13,
           "titleSize": 10
         }
       }
@@ -1793,6 +1789,104 @@
         "maxVizHeight": 26,
         "text": {
           "titleSize": 10,
+          "valueSize": 10
+        },
+        "legend": {
+          "showLegend": false,
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      }
+    },
+    {
+      "id": 147,
+      "type": "bargauge",
+      "title": "위험까지 거리",
+      "description": "각 위험 신호의 현재 최악 값 ÷ 위험선(%). 100%면 위험선 도달, 가까운 순 정렬. 모든 행이 같은 단위('위험선 대비 %')와 같은 의미('얼마나 남았나')를 가져 한 패널에 모았다(서로 다른 단위 혼합 아님). 공통 색상 기준: 70% 이상 노랑(일부 신호는 개별 주의선 비율이 20~80%로 다름), 100% 이상 빨강. 디스크 IO·대역폭·메모리 PSI(1분 창, §24), TCP 재전송(15분 노이즈 바닥 창, 잠정 경험치).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 4,
+        "y": 17,
+        "w": 5,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sort_desc(label_replace(label_replace(label_replace(max by (r) (label_replace(topk(1, label_replace((label_replace(max by (node) (rate(node_disk_io_time_seconds_total{job=\"node_datavm\",node=~\"js-.*|db-.*|s3-main\",device!~\"loop.*|dm.*|sr.*\",site=\"jammy-b\"}[1m])), \"h\", \"B · $1\", \"node\", \"(.*)\")) or on (h) ((label_replace(label_replace(max by (node) (rate(node_disk_io_time_seconds_total{job=\"node_datavm\",node=~\"js-.*|db-.*|s3-main\",device!~\"loop.*|dm.*|sr.*\",site=\"jammy-a\"}[1m])), \"h\", \"A · $1\", \"node\", \"(.*)\"), \"h\", \"B · $1\", \"node\", \"(.*-b[12])\"))), \"h\", \"${1}·${2}\", \"h\", \"(A|B|관측) · (.*)\")) / 0.8 * 100, \"r\", \"디스크 IO · ${1} · 위험 80%\", \"h\", \"(.*)\")) or max by (r) (label_replace(topk(1, label_replace(label_replace(label_replace(label_replace(label_replace(max by (site) ((rate(node_network_receive_bytes_total{job=\"node\",site=~\"jammy-(main|[ab][12])\",device=~\"eno1|enp2s0|enx.*|bond0\"}[1m]) or label_replace(rate(node_network_transmit_bytes_total{job=\"node\",site=~\"jammy-(main|[ab][12])\",device=~\"eno1|enp2s0|enx.*|bond0\"}[1m]), \"direction\", \"tx\", \"\", \"\")) / on (site, device) group_left() ((node_network_speed_bytes{job=\"node\",site=~\"jammy-(main|[ab][12])\",device=\"bond0\"} * on (site) group_left() (max by (site) (node_bonding_active{job=\"node\",site=~\"jammy-(main|[ab][12])\",master=\"bond0\"}) > 0)) or (node_network_speed_bytes{job=\"node\",site=~\"jammy-(main|[ab][12])\",device=~\"eno1|enp2s0|enx.*\"} unless on (site) node_network_speed_bytes{job=\"node\",site=~\"jammy-(main|[ab][12])\",device=\"bond0\"}))), \"host\", \"$1\", \"site\", \"(.*)\") or label_replace(max by (node, site) (vector(0) < 0), \"host\", \"$1\", \"node\", \"(.*)\"), \"h\", \"A · $1\", \"host\", \"(.*)\"), \"h\", \"B · $1\", \"host\", \"(.*-b[12])\"), \"h\", \"B · $1\", \"host\", \"(jammy-b[12])\"), \"h\", \"${1}·${2}\", \"h\", \"(A|B|관측) · (.*)\")) / 0.8 * 100, \"r\", \"대역폭 · ${1} · 위험 80%\", \"h\", \"(.*)\")) or max by (r) (label_replace(topk(1, label_replace((label_replace(label_replace(max by (node) (rate(node_pressure_memory_stalled_seconds_total{job=\"node_datavm\",node=~\"js-.*|db-.*|s3-main\",site=~\"jammy-a|jammy-b\"}[1m])), \"h\", \"A · $1\", \"node\", \"(.*)\"), \"h\", \"B · $1\", \"node\", \"(.*-b[12])\")), \"h\", \"${1}·${2}\", \"h\", \"(A|B|관측) · (.*)\")) / 0.05 * 100, \"r\", \"메모리 PSI · ${1} · 위험 5%\", \"h\", \"(.*)\")) or max by (r) (label_replace(topk(1, label_replace(label_replace(label_replace(label_replace(label_replace(max by (site) ((rate(node_netstat_Tcp_RetransSegs{job=\"node\",site=~\"jammy-(main|[ab][12])\"}[15m]) / rate(node_netstat_Tcp_OutSegs{job=\"node\",site=~\"jammy-(main|[ab][12])\"}[15m])) and (rate(node_netstat_Tcp_OutSegs{job=\"node\",site=~\"jammy-(main|[ab][12])\"}[15m]) >= 20)), \"host\", \"$1\", \"site\", \"(.*)\") or label_replace(max by (node, site) ((rate(node_netstat_Tcp_RetransSegs{job=\"node_datavm\",site=~\"jammy-a|jammy-b\"}[15m]) / rate(node_netstat_Tcp_OutSegs{job=\"node_datavm\",site=~\"jammy-a|jammy-b\"}[15m])) and (rate(node_netstat_Tcp_OutSegs{job=\"node_datavm\",site=~\"jammy-a|jammy-b\"}[15m]) >= 20)), \"host\", \"$1\", \"node\", \"(.*)\"), \"h\", \"A · $1\", \"host\", \"(.*)\"), \"h\", \"B · $1\", \"host\", \"(.*-b[12])\"), \"h\", \"B · $1\", \"host\", \"(jammy-b[12])\"), \"h\", \"${1}·${2}\", \"h\", \"(A|B|관측) · (.*)\")) / 0.02 * 100, \"r\", \"TCP 재전송 · ${1} · 위험 2%\", \"h\", \"(.*)\")), \"s\", \"$1\", \"s\", \"Site (.)\"), \"service\", \"instr-api\", \"service\", \"instruction-api\"), \"service\", \"op-dash\", \"service\", \"operator-dashboard\"))",
+          "legendFormat": "{{r}}",
+          "refId": "A",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 70
+              },
+              {
+                "color": "red",
+                "value": 100
+              }
+            ]
+          },
+          "decimals": 0,
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "No data",
+                  "color": "#4A4A4A",
+                  "index": 0
+                }
+              }
+            }
+          ],
+          "min": 0,
+          "max": 100
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "valueMode": "color",
+        "namePlacement": "left",
+        "showUnfilled": true,
+        "sizing": "manual",
+        "minVizHeight": 10,
+        "minVizWidth": 8,
+        "maxVizHeight": 14,
+        "text": {
+          "titleSize": 8,
           "valueSize": 10
         },
         "legend": {
