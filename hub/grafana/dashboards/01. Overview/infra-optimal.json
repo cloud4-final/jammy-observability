@@ -1702,7 +1702,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-a\"}[1d]))",
+          "expr": "(max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-a\"}[1d]))) and on (stream_name) (max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\"}[1d])) > 0)",
           "legendFormat": "",
           "refId": "A",
           "range": false,
@@ -1714,7 +1714,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-b\"}[1d]))",
+          "expr": "(max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-b\"}[1d]))) and on (stream_name) (max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\"}[1d])) > 0)",
           "legendFormat": "",
           "refId": "B",
           "range": false,
@@ -1726,7 +1726,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-a\"}[1d])) / (max by (stream_name) (last_over_time(jetstream_stream_limit_bytes{job=\"nats\",site=\"jammy-a\"}[1d])) > 0)",
+          "expr": "(max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-a\"}[1d])) / (max by (stream_name) (last_over_time(jetstream_stream_limit_bytes{job=\"nats\",site=\"jammy-a\"}[1d])) > 0)) and on (stream_name) (max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\"}[1d])) > 0)",
           "legendFormat": "",
           "refId": "C",
           "range": false,
@@ -1738,7 +1738,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "(((max by (stream_name) (last_over_time(jetstream_stream_limit_bytes{job=\"nats\",site=\"jammy-a\"}[1d])) > 0) - max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-a\"}[1d]))) / (max by (stream_name) (deriv(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-a\"}[6h])) > 0)) or on (stream_name) ((max by (stream_name) (last_over_time(jetstream_stream_limit_bytes{job=\"nats\",site=\"jammy-a\"}[1d])) > 0) * 0 - 1)",
+          "expr": "((((max by (stream_name) (last_over_time(jetstream_stream_limit_bytes{job=\"nats\",site=\"jammy-a\"}[1d])) > 0) - max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-a\"}[1d]))) / (max by (stream_name) (deriv(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-a\"}[6h])) > 0)) or on (stream_name) ((max by (stream_name) (last_over_time(jetstream_stream_limit_bytes{job=\"nats\",site=\"jammy-a\"}[1d])) > 0) * 0 - 1)) and on (stream_name) (max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\"}[1d])) > 0)",
           "legendFormat": "",
           "refId": "D",
           "range": false,
@@ -1803,7 +1803,7 @@
               },
               {
                 "id": "custom.width",
-                "value": 185
+                "value": 260
               }
             ]
           },
@@ -1815,7 +1815,7 @@
             "properties": [
               {
                 "id": "custom.width",
-                "value": 85
+                "value": 155
               }
             ]
           },
@@ -1827,7 +1827,7 @@
             "properties": [
               {
                 "id": "custom.width",
-                "value": 85
+                "value": 155
               }
             ]
           },
@@ -1839,7 +1839,7 @@
             "properties": [
               {
                 "id": "custom.width",
-                "value": 85
+                "value": 155
               }
             ]
           },
@@ -1851,7 +1851,7 @@
             "properties": [
               {
                 "id": "custom.width",
-                "value": 85
+                "value": 155
               }
             ]
           },
@@ -2004,8 +2004,8 @@
         },
         "sortBy": [
           {
-            "displayName": "스트림",
-            "desc": false
+            "displayName": "A 사용률",
+            "desc": true
           }
         ]
       },
