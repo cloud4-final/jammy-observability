@@ -1405,7 +1405,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sort_desc(label_replace(label_replace(label_replace(max by (r) (label_replace(topk(1, label_join(label_replace(label_replace(label_replace(sum by (site, node) (max by (site, node) (max_over_time(jammy_processor_lag_seconds{site=~\"${site:raw}\"}[5m]))), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"), \"s\", \"$1\", \"s\", \"Site (.)\"), \"h\", \"·\", \"s\", \"node\")) / 60 * 100, \"r\", \"처리 지연 · ${1} · 위험 60s\", \"h\", \"(.*)\")) or max by (r) (label_replace(topk(1, label_join(label_replace(label_replace(label_replace(max by (site, consumer_name) (clamp_max(max by (site, stream_name, consumer_name) (last_over_time(jetstream_consumer_num_pending{job=\"nats\",consumer_name=~\"processor|archiver\",site=~\"${site:raw}\"}[2m])) / clamp_min(max by (site, stream_name, consumer_name) (rate(jetstream_consumer_ack_floor_consumer_seq{job=\"nats\",consumer_name=~\"processor|archiver\",site=~\"${site:raw}\"}[1m])), 0.01), 3600)), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"), \"s\", \"$1\", \"s\", \"Site (.)\"), \"h\", \"·\", \"s\", \"consumer_name\")) / 60 * 100, \"r\", \"적체 해소 · ${1} · 위험 60s\", \"h\", \"(.*)\")) or max by (r) (label_replace(topk(1, label_join(label_replace(label_replace(label_replace(label_replace(label_replace(histogram_quantile(0.95, sum by (site, service, le) (rate(http_server_request_duration_seconds_bucket{job=\"jammy\",site=~\"${site:raw}\",http_route!=\"unmatched\",http_response_status_code!~\"5..\"}[1m]))), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"), \"s\", \"$1\", \"s\", \"Site (.)\"), \"service\", \"instr-api\", \"service\", \"instruction-api\"), \"service\", \"op-dash\", \"service\", \"operator-dashboard\"), \"h\", \"·\", \"s\", \"service\")) / 0.5 * 100, \"r\", \"응답 p95 · ${1} · 위험 0.5s\", \"h\", \"(.*)\")), \"s\", \"$1\", \"s\", \"Site (.)\"), \"service\", \"instr-api\", \"service\", \"instruction-api\"), \"service\", \"op-dash\", \"service\", \"operator-dashboard\"))",
+          "expr": "sort_desc(label_replace(label_replace(label_replace(max by (r) (label_replace(topk(1, label_join(label_replace(label_replace(label_replace(sum by (site, node) (max by (site, node) (max_over_time(jammy_processor_lag_seconds{site=~\"${site:raw}\"}[5m]))), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"), \"s\", \"$1\", \"s\", \"Site (.)\"), \"h\", \"·\", \"s\", \"node\")) / 60 * 100, \"r\", \"처리 지연 · ${1} · 60s\", \"h\", \"(.*)\")) or max by (r) (label_replace(topk(1, label_join(label_replace(label_replace(label_replace(max by (site, consumer_name) (clamp_max(max by (site, stream_name, consumer_name) (last_over_time(jetstream_consumer_num_pending{job=\"nats\",consumer_name=~\"processor|archiver\",site=~\"${site:raw}\"}[2m])) / clamp_min(max by (site, stream_name, consumer_name) (rate(jetstream_consumer_ack_floor_consumer_seq{job=\"nats\",consumer_name=~\"processor|archiver\",site=~\"${site:raw}\"}[1m])), 0.01), 3600)), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"), \"s\", \"$1\", \"s\", \"Site (.)\"), \"h\", \"·\", \"s\", \"consumer_name\")) / 60 * 100, \"r\", \"적체 해소 · ${1} · 60s\", \"h\", \"(.*)\")) or max by (r) (label_replace(topk(1, label_join(label_replace(label_replace(label_replace(label_replace(label_replace(histogram_quantile(0.95, sum by (site, service, le) (rate(http_server_request_duration_seconds_bucket{job=\"jammy\",site=~\"${site:raw}\",http_route!=\"unmatched\",http_response_status_code!~\"5..\"}[1m]))), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"), \"s\", \"$1\", \"s\", \"Site (.)\"), \"service\", \"instr-api\", \"service\", \"instruction-api\"), \"service\", \"op-dash\", \"service\", \"operator-dashboard\"), \"h\", \"·\", \"s\", \"service\")) / 0.5 * 100, \"r\", \"응답 p95 · ${1} · 0.5s\", \"h\", \"(.*)\")), \"s\", \"$1\", \"s\", \"Site (.)\"), \"service\", \"instr-api\", \"service\", \"instruction-api\"), \"service\", \"op-dash\", \"service\", \"operator-dashboard\"))",
           "legendFormat": "{{r}}",
           "refId": "A",
           "range": false,
@@ -1468,12 +1468,12 @@
         "namePlacement": "left",
         "showUnfilled": true,
         "sizing": "manual",
-        "minVizHeight": 10,
+        "minVizHeight": 18,
         "minVizWidth": 8,
-        "maxVizHeight": 14,
+        "maxVizHeight": 22,
         "text": {
-          "titleSize": 10,
-          "valueSize": 10
+          "titleSize": 12,
+          "valueSize": 12
         },
         "legend": {
           "showLegend": false,

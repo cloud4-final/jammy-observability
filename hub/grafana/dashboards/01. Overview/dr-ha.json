@@ -3355,7 +3355,7 @@
         "x": 12,
         "y": 20,
         "w": 6,
-        "h": 4
+        "h": 6
       },
       "targets": [
         {
@@ -3430,104 +3430,6 @@
     },
     {
       "id": 19,
-      "type": "bargauge",
-      "title": "위험까지 거리",
-      "description": "각 위험 신호의 현재 최악 값 ÷ 위험선(%). 100%면 위험선 도달, 가까운 순 정렬. 모든 행이 같은 단위('위험선 대비 %')와 같은 의미('얼마나 남았나')를 가져 한 패널에 모았다(서로 다른 단위 혼합 아님). 공통 색상 기준: 70% 이상 노랑(일부 신호는 개별 주의선 비율이 20~80%로 다름), 100% 이상 빨강. PG 지연(기존 DR RPO 60s), PG 슬롯 WAL(db-main /var/lib/postgresql 여유 32 GiB).",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "x": 12,
-        "y": 24,
-        "w": 6,
-        "h": 2
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sort_desc(label_replace(label_replace(label_replace(max by (r) (label_replace(topk(1, label_join(label_replace(label_replace(label_replace(max by (site, db_node) (pg_replication_last_replay_seconds{job=\"postgres\"} and on (site, db_node) pg_replication_is_replica{job=\"postgres\"} == 1), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"), \"s\", \"$1\", \"s\", \"Site (.)\"), \"h\", \"·\", \"s\", \"db_node\")) / 60 * 100, \"r\", \"PG 지연 · ${1} · 위험 60s\", \"h\", \"(.*)\")) or max by (r) (label_replace(topk(1, label_replace(max by (slot_name) (pg_replication_slots_pg_wal_lsn_diff{job=\"postgres\",db_node=\"db-main\",slot_name=~\"db_a1|db_a2|db_b2\"}), \"h\", \"A·slot $1\", \"slot_name\", \"(.*)\")) / 34359738368 * 100, \"r\", \"PG 슬롯 WAL · ${1} · 위험 32GiB\", \"h\", \"(.*)\")), \"s\", \"$1\", \"s\", \"Site (.)\"), \"service\", \"instr-api\", \"service\", \"instruction-api\"), \"service\", \"op-dash\", \"service\", \"operator-dashboard\"))",
-          "legendFormat": "{{r}}",
-          "refId": "A",
-          "range": false,
-          "instant": true
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "percent",
-          "color": {
-            "mode": "thresholds"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "yellow",
-                "value": 70
-              },
-              {
-                "color": "red",
-                "value": 100
-              }
-            ]
-          },
-          "decimals": 0,
-          "mappings": [
-            {
-              "type": "special",
-              "options": {
-                "match": "null",
-                "result": {
-                  "text": "No data",
-                  "color": "#4A4A4A",
-                  "index": 0
-                }
-              }
-            }
-          ],
-          "min": 0,
-          "max": 100
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "orientation": "horizontal",
-        "displayMode": "basic",
-        "valueMode": "color",
-        "namePlacement": "left",
-        "showUnfilled": true,
-        "sizing": "manual",
-        "minVizHeight": 10,
-        "minVizWidth": 8,
-        "maxVizHeight": 12,
-        "text": {
-          "titleSize": 9,
-          "valueSize": 10
-        },
-        "legend": {
-          "showLegend": false,
-          "displayMode": "list",
-          "placement": "bottom"
-        }
-      }
-    },
-    {
-      "id": 20,
       "type": "timeseries",
       "title": "PG 복제 슬롯 미전송 WAL",
       "description": "db-main의 복제 슬롯별 미전송 WAL(bytes). 위험선 32 GiB(db-main /var/lib/postgresql 여유 공간 기준), 표시 하한 1 MiB. standby가 끊기면 슬롯이 WAL을 붙잡아 primary 디스크가 찬다.",
@@ -3610,7 +3512,7 @@
       }
     },
     {
-      "id": 21,
+      "id": 20,
       "type": "stat",
       "title": "위험 신호",
       "description": "standby별 마지막 WAL replay 지연. WAL이 계속 생성되는 동안 지연이 지속되면 미반영 WAL이 쌓여 승격 시 손실 가능 구간이 늘어난다. 기존 DR·HA RPO 잠정 위험선 60초, §16 주의선 42초, 표시 하한 10.5초(주의선의 25%).",
