@@ -236,6 +236,31 @@ groups:
         annotations:
           summary: "Router probe textfile is stale on {{ $labels.site }}"
           description: "{{ $labels.file }} has not been rewritten for over 5 minutes, so jammy_router_probe_success is frozen. Check jammy-router-probe.timer on {{ $labels.site }}."
+  - name: failover
+    rules:
+      - alert: Wg2OnTailscale
+        expr: jammy_wg2_tailscale_active == 1
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "wg2 is on Tailscale on {{ $labels.site }}"
+          description: "{{ $labels.site }} has reported wg2 on the Tailscale path for 1 minute."
+      - alert: GwOnRouter2
+        expr: jammy_gw_router2_active == 1
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Gateway is on router 2 on {{ $labels.site }}"
+          description: "{{ $labels.site }} has reported its gateway on router 2 for 1 minute."
+      - alert: FailoverStale
+        expr: time() - jammy_wg2_heartbeat_seconds > 120 or time() - jammy_gw_heartbeat_seconds > 120
+        labels:
+          severity: warning
+        annotations:
+          summary: "Failover heartbeat is stale on {{ $labels.site }}"
+          description: "The wg2 or gateway failover heartbeat on {{ $labels.site }} is older than 120 seconds."
   - name: postgres_replication
     rules:
       - alert: PostgresExporterDown

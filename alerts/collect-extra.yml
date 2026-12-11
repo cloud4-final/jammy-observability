@@ -39,6 +39,14 @@ groups:
           summary: "pgBackRest backup check or unit failed on {{ $labels.node }}"
           description: "pgBackRest info returned non-ok status or a pgbackrest-backup systemd unit is failed on {{ $labels.node }}."
 
+      - alert: PgBackRestRepoBackupStale
+        expr: time() - max by (stanza, repo) (jammy_pgbackrest_repo_last_success_timestamp_seconds) > 26*3600
+        labels:
+          severity: warning
+        annotations:
+          summary: "pgBackRest repo {{ $labels.repo }} backup stale (stanza: {{ $labels.stanza }})"
+          description: "No successful pgBackRest backup recorded in repo {{ $labels.repo }} in the last 26 hours."
+
   - name: garage_s3_health
     rules:
       - alert: GarageDown

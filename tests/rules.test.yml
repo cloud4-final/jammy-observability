@@ -1845,3 +1845,75 @@ tests:
             exp_annotations:
               summary: "Pod CrashLoopBackOff / jammy-b airflow-test/airflow-b1-scheduler-0"
               description: "Container has remained in CrashLoopBackOff for two minutes."
+
+  # Failover flags: fire after for=1m when 1, stay quiet when 0.
+  - interval: 30s
+    input_series:
+      - series: 'jammy_wg2_tailscale_active{site="jammy-a1",instance="jammy-a1",job="node"}'
+        values: '1+0x10'
+      - series: 'jammy_wg2_tailscale_active{site="jammy-b1",instance="jammy-b1",job="node"}'
+        values: '0+0x10'
+      - series: 'jammy_gw_router2_active{site="jammy-a1",instance="jammy-a1",job="node"}'
+        values: '1+0x10'
+      - series: 'jammy_gw_router2_active{site="jammy-b1",instance="jammy-b1",job="node"}'
+        values: '0+0x10'
+    alert_rule_test:
+      - {eval_time: 30s, alertname: Wg2OnTailscale, exp_alerts: []}
+      - eval_time: 1m
+        alertname: Wg2OnTailscale
+        exp_alerts:
+          - exp_labels: {severity: warning, site: jammy-a1, instance: jammy-a1, job: node}
+            exp_annotations:
+              summary: "wg2 is on Tailscale on jammy-a1"
+              description: "jammy-a1 has reported wg2 on the Tailscale path for 1 minute."
+      - {eval_time: 30s, alertname: GwOnRouter2, exp_alerts: []}
+      - eval_time: 1m
+        alertname: GwOnRouter2
+        exp_alerts:
+          - exp_labels: {severity: warning, site: jammy-a1, instance: jammy-a1, job: node}
+            exp_annotations:
+              summary: "Gateway is on router 2 on jammy-a1"
+              description: "jammy-a1 has reported its gateway on router 2 for 1 minute."
+
+  # Test clock starts at 946684800.
+  # FailoverStale: either heartbeat older than 120s fires; a fresh one stays quiet.
+  - interval: 30s
+    input_series:
+      - series: 'jammy_wg2_heartbeat_seconds{site="jammy-a1",instance="jammy-a1",job="node"}'
+        values: '946684800+0x10'
+      - series: 'jammy_gw_heartbeat_seconds{site="jammy-a1",instance="jammy-a1",job="node"}'
+        values: '946684800+30x10'
+      - series: 'jammy_wg2_heartbeat_seconds{site="jammy-b1",instance="jammy-b1",job="node"}'
+        values: '946684800+30x10'
+      - series: 'jammy_gw_heartbeat_seconds{site="jammy-b1",instance="jammy-b1",job="node"}'
+        values: '946684800+0x10'
+    alert_rule_test:
+      - {eval_time: 2m, alertname: FailoverStale, exp_alerts: []}
+      - eval_time: 2m30s
+        alertname: FailoverStale
+        exp_alerts:
+          - exp_labels: {severity: warning, site: jammy-a1, instance: jammy-a1, job: node}
+            exp_annotations:
+              summary: "Failover heartbeat is stale on jammy-a1"
+              description: "The wg2 or gateway failover heartbeat on jammy-a1 is older than 120 seconds."
+          - exp_labels: {severity: warning, site: jammy-b1, instance: jammy-b1, job: node}
+            exp_annotations:
+              summary: "Failover heartbeat is stale on jammy-b1"
+              description: "The wg2 or gateway failover heartbeat on jammy-b1 is older than 120 seconds."
+
+  # Repo 3 older than 26h fires even while repo 2 is fresh.
+  - interval: 30s
+    input_series:
+      - series: 'jammy_pgbackrest_repo_last_success_timestamp_seconds{site="jammy-a",instance="db-a1",stanza="jammy",repo="2"}'
+        values: '946684800+0x10'
+      - series: 'jammy_pgbackrest_repo_last_success_timestamp_seconds{site="jammy-a",instance="db-a1",stanza="jammy",repo="3"}'
+        values: '946591200+0x10'
+    alert_rule_test:
+      - {eval_time: 0s, alertname: PgBackRestRepoBackupStale, exp_alerts: []}
+      - eval_time: 1m
+        alertname: PgBackRestRepoBackupStale
+        exp_alerts:
+          - exp_labels: {severity: warning, stanza: jammy, repo: "3"}
+            exp_annotations:
+              summary: "pgBackRest repo 3 backup stale (stanza: jammy)"
+              description: "No successful pgBackRest backup recorded in repo 3 in the last 26 hours."
