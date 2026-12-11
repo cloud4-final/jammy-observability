@@ -537,7 +537,7 @@
       "id": 7,
       "type": "stat",
       "title": "위험 신호",
-      "description": "지금 쌓이고 있는 위험. 분 = 최근 15분 중 선을 넘은 시간, 위험은 4분 넘게. 노드 NotReady: 1대 이상 위험(Pod가 옮겨 갈 곳이 줄어든다, alert NodeNotReady). 응답 지연: 성공 p95 0.35·0.5초 — 요청이 ingest에 쌓이고 발행자 대기·재시도가 는다(alert IngestHighLatency 값, knee 미측정). 처리 지연: processor lag 42·60초 — raw 스트림에 쌓이고 portal 분 집계가 늦는다(1분 창, alert ProcessorLagHigh). 적체: processor·archiver 해소 시간 42·60초 — raw 스트림에 쌓이고 한도에서 오래된 원본이 사라진다(1분 창, §16). 서버 오류: 5xx 1%·5% — 실패 요청이 발행자 버퍼에 쌓여 재전송된다(잠정). 의존성 오류: Garage·processor·archiver·interest 오류 1건·10건 초과 — 업로드·커밋이 밀려 쌓인다(잠정). 유입>처리: 어느 단계든 유입÷처리(5분 rate)가 100%(측정 오차 2% 포함, 102%)를 넘은 분이 15분 중 3분 이상이면 주의, 10분 이상이면 위험 — 그 단계의 버퍼(JetStream pending, WAL)가 자란다. 재배치 불가: 놓을 노드가 없는 Pending Pod 1개 이상이면 위험 — 그 서비스의 일이 남은 Pod에 쌓인다. Seal 실패: archiver seal conflict·error 15분에 1건 이상 주의. Seal 정지: 원본 행이 저장되는데 1시간 동안 성공 seal이 없으면 위험(ingest Pod가 바뀌면 이전 Pod의 마지막 시간대는 seal되지 않는다) — 봉인 안 된 구간이 쌓여 파일 확정이 밀린다(잠정). 한도 도달: 지금 추세로 디스크·JetStream 스트림·DB 연결(현재 한도의 절반 넘을 때만)이 72h(주의)·24h(위험) 안에 한도에 닿는 곳 수(백업·운영 대응 시간, 잠정). 색은 정상이 아닐 때만.",
+      "description": "지금 쌓이고 있는 위험. 분 = 최근 15분 중 선을 넘은 시간, 위험은 4분 넘게. 노드 NotReady: 1대 이상 위험(Pod가 옮겨 갈 곳이 줄어든다, alert NodeNotReady). 응답 지연: 성공 p95 0.35·0.5초 — 요청이 ingest에 쌓이고 발행자 대기·재시도가 는다(alert IngestHighLatency 값, knee 미측정). 처리 지연: processor lag 42·60초 — raw 스트림에 쌓이고 portal 분 집계가 늦는다(1분 창, alert ProcessorLagHigh). 적체: processor·archiver 해소 시간 42·60초 — raw 스트림에 쌓이고 한도에서 오래된 원본이 사라진다(1분 창, §16). 서버 오류: 5xx 1%·5% — 실패 요청이 발행자 버퍼에 쌓여 재전송된다(잠정). 의존성 오류: Garage(정상 존재 확인인 HeadObject 404 제외, 5xx·기타 4xx·timeout만 집계)·processor·archiver·interest 오류 1건·10건 초과 — 업로드·커밋이 밀려 쌓인다(잠정). 유입>처리: 어느 단계든 유입÷처리(5분 rate)가 100%(측정 오차 5% 포함 105%, 최근 24시간 정상 구간의 pub÷ack p99 103.5% 실측 기반)를 넘은 분이 15분 중 3분 이상이면 주의, 10분 이상이면 위험 — 그 단계의 버퍼(JetStream pending, WAL)가 자란다. 재배치 불가: 놓을 노드가 없는 Pending Pod 1개 이상이면 위험 — 그 서비스의 일이 남은 Pod에 쌓인다. Seal 실패: archiver seal conflict·error 15분에 1건 이상 주의. Seal 정지: 원본 행이 저장되는데 1시간 동안 성공 seal이 없으면 위험(ingest Pod가 바뀌면 이전 Pod의 마지막 시간대는 seal되지 않는다) — 봉인 안 된 구간이 쌓여 파일 확정이 밀린다(잠정). 한도 도달: 지금 추세로 디스크·JetStream 스트림·DB 연결(현재 한도의 절반 넘을 때만)이 72h(주의)·24h(위험) 안에 한도에 닿는 곳 수(백업·운영 대응 시간, 잠정). 색은 정상이 아닐 때만.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -554,7 +554,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_replace(label_join((((((count(max by (node) (kube_node_status_condition{condition=\"Ready\",status=\"true\",site=~\"${site:raw}\"}) == 0) or max(kube_node_status_condition{condition=\"Ready\",site=~\"${site:raw}\"}) * 0) > bool 0) * 2) > 0)) + on () group_left (d0) (count_values(\"d0\", round((count(max by (node) (kube_node_status_condition{condition=\"Ready\",status=\"true\",site=~\"${site:raw}\"}) == 0) or max(kube_node_status_condition{condition=\"Ready\",site=~\"${site:raw}\"}) * 0))) * 0), \"t\", \"|\", \"d0\"), \"t\", \"노드 NotReady · ${1}대\", \"t\", \"(.*)\") or label_replace((((count(max by (node) (kube_node_status_condition{condition=\"Ready\",status=\"true\",site=~\"${site:raw}\"}) == 0) or max(kube_node_status_condition{condition=\"Ready\",site=~\"${site:raw}\"}) * 0) > bool 0) * 2) == 0, \"t\", \"노드 NotReady\", \"\", \"\") or on () label_replace(vector(-1), \"t\", \"노드 NotReady\", \"\", \"\")",
+          "expr": "(label_replace((((count(max by (node) (kube_node_status_condition{condition=\"Ready\",status=\"true\",site=~\"${site:raw}\"}) == 0) or max(kube_node_status_condition{condition=\"Ready\",site=~\"${site:raw}\"}) * 0) > bool 0) * 2) > 0, \"t\", \"노드 NotReady\", \"\", \"\")) + on () group_left (d0) (count_values(\"d0\", round((count(max by (node) (kube_node_status_condition{condition=\"Ready\",status=\"true\",site=~\"${site:raw}\"}) == 0) or max(kube_node_status_condition{condition=\"Ready\",site=~\"${site:raw}\"}) * 0))) * 0) or label_replace((((count(max by (node) (kube_node_status_condition{condition=\"Ready\",status=\"true\",site=~\"${site:raw}\"}) == 0) or max(kube_node_status_condition{condition=\"Ready\",site=~\"${site:raw}\"}) * 0) > bool 0) * 2) == 0, \"t\", \"노드 NotReady\", \"\", \"\") or on () label_replace(vector(-1), \"t\", \"노드 NotReady\", \"\", \"\")",
           "legendFormat": "{{t}}",
           "refId": "A",
           "range": false,
@@ -565,7 +565,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_replace(label_join(((((sum_over_time((max(histogram_quantile(0.95, sum by (site, service, le) (rate(http_server_request_duration_seconds_bucket{job=\"jammy\",site=~\"${site:raw}\",http_route!=\"unmatched\",http_response_status_code!~\"5..\"}[5m])))) > bool 0.35)[15m:1m]) > bool 0) + (sum_over_time((max(histogram_quantile(0.95, sum by (site, service, le) (rate(http_server_request_duration_seconds_bucket{job=\"jammy\",site=~\"${site:raw}\",http_route!=\"unmatched\",http_response_status_code!~\"5..\"}[5m])))) > bool 0.5)[15m:1m]) > bool 4)) > 0)) + on () group_left (d0) (count_values(\"d0\", round(sum_over_time((max(histogram_quantile(0.95, sum by (site, service, le) (rate(http_server_request_duration_seconds_bucket{job=\"jammy\",site=~\"${site:raw}\",http_route!=\"unmatched\",http_response_status_code!~\"5..\"}[5m])))) > bool 0.35)[15m:1m]))) * 0), \"t\", \"|\", \"d0\"), \"t\", \"응답 지연 · ${1}/15분\", \"t\", \"(.*)\") or label_replace(((sum_over_time((max(histogram_quantile(0.95, sum by (site, service, le) (rate(http_server_request_duration_seconds_bucket{job=\"jammy\",site=~\"${site:raw}\",http_route!=\"unmatched\",http_response_status_code!~\"5..\"}[5m])))) > bool 0.35)[15m:1m]) > bool 0) + (sum_over_time((max(histogram_quantile(0.95, sum by (site, service, le) (rate(http_server_request_duration_seconds_bucket{job=\"jammy\",site=~\"${site:raw}\",http_route!=\"unmatched\",http_response_status_code!~\"5..\"}[5m])))) > bool 0.5)[15m:1m]) > bool 4)) == 0, \"t\", \"응답 지연\", \"\", \"\") or on () label_replace(vector(-1), \"t\", \"응답 지연\", \"\", \"\")",
+          "expr": "(label_replace(((sum_over_time((max(histogram_quantile(0.95, sum by (site, service, le) (rate(http_server_request_duration_seconds_bucket{job=\"jammy\",site=~\"${site:raw}\",http_route!=\"unmatched\",http_response_status_code!~\"5..\"}[1m])))) > bool 0.35)[15m:1m]) > bool 0) + (sum_over_time((max(histogram_quantile(0.95, sum by (site, service, le) (rate(http_server_request_duration_seconds_bucket{job=\"jammy\",site=~\"${site:raw}\",http_route!=\"unmatched\",http_response_status_code!~\"5..\"}[1m])))) > bool 0.5)[15m:1m]) > bool 4)) > 0, \"t\", \"응답 지연\", \"\", \"\")) + on () group_left (d0) (count_values(\"d0\", round(sum_over_time((max(histogram_quantile(0.95, sum by (site, service, le) (rate(http_server_request_duration_seconds_bucket{job=\"jammy\",site=~\"${site:raw}\",http_route!=\"unmatched\",http_response_status_code!~\"5..\"}[1m])))) > bool 0.35)[15m:1m]))) * 0) or label_replace(((sum_over_time((max(histogram_quantile(0.95, sum by (site, service, le) (rate(http_server_request_duration_seconds_bucket{job=\"jammy\",site=~\"${site:raw}\",http_route!=\"unmatched\",http_response_status_code!~\"5..\"}[1m])))) > bool 0.35)[15m:1m]) > bool 0) + (sum_over_time((max(histogram_quantile(0.95, sum by (site, service, le) (rate(http_server_request_duration_seconds_bucket{job=\"jammy\",site=~\"${site:raw}\",http_route!=\"unmatched\",http_response_status_code!~\"5..\"}[1m])))) > bool 0.5)[15m:1m]) > bool 4)) == 0, \"t\", \"응답 지연\", \"\", \"\") or on () label_replace(vector(-1), \"t\", \"응답 지연\", \"\", \"\")",
           "legendFormat": "{{t}}",
           "refId": "B",
           "range": false,
@@ -576,7 +576,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_replace(label_join(((((sum_over_time((max(max_over_time(jammy_processor_lag_seconds{site=~\"${site:raw}\"}[1m])) > bool 42)[15m:1m]) > bool 0) + (sum_over_time((max(max_over_time(jammy_processor_lag_seconds{site=~\"${site:raw}\"}[1m])) > bool 60)[15m:1m]) > bool 4)) > 0)) + on () group_left (d0) (count_values(\"d0\", round(sum_over_time((max(max_over_time(jammy_processor_lag_seconds{site=~\"${site:raw}\"}[1m])) > bool 42)[15m:1m]))) * 0), \"t\", \"|\", \"d0\"), \"t\", \"처리 지연 · ${1}/15분\", \"t\", \"(.*)\") or label_replace(((sum_over_time((max(max_over_time(jammy_processor_lag_seconds{site=~\"${site:raw}\"}[1m])) > bool 42)[15m:1m]) > bool 0) + (sum_over_time((max(max_over_time(jammy_processor_lag_seconds{site=~\"${site:raw}\"}[1m])) > bool 60)[15m:1m]) > bool 4)) == 0, \"t\", \"처리 지연\", \"\", \"\") or on () label_replace(vector(-1), \"t\", \"처리 지연\", \"\", \"\")",
+          "expr": "(label_replace(((sum_over_time((max(max_over_time(jammy_processor_lag_seconds{site=~\"${site:raw}\"}[1m])) > bool 42)[15m:1m]) > bool 0) + (sum_over_time((max(max_over_time(jammy_processor_lag_seconds{site=~\"${site:raw}\"}[1m])) > bool 60)[15m:1m]) > bool 4)) > 0, \"t\", \"처리 지연\", \"\", \"\")) + on () group_left (d0) (count_values(\"d0\", round(sum_over_time((max(max_over_time(jammy_processor_lag_seconds{site=~\"${site:raw}\"}[1m])) > bool 42)[15m:1m]))) * 0) or label_replace(((sum_over_time((max(max_over_time(jammy_processor_lag_seconds{site=~\"${site:raw}\"}[1m])) > bool 42)[15m:1m]) > bool 0) + (sum_over_time((max(max_over_time(jammy_processor_lag_seconds{site=~\"${site:raw}\"}[1m])) > bool 60)[15m:1m]) > bool 4)) == 0, \"t\", \"처리 지연\", \"\", \"\") or on () label_replace(vector(-1), \"t\", \"처리 지연\", \"\", \"\")",
           "legendFormat": "{{t}}",
           "refId": "C",
           "range": false,
@@ -587,7 +587,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_replace(label_join(((((sum_over_time((max(max by (site, consumer_name) (clamp_max(max by (site, stream_name, consumer_name) (last_over_time(jetstream_consumer_num_pending{job=\"nats\",consumer_name=~\"processor|archiver\",site=~\"${site:raw}\"}[2m])) / clamp_min(max by (site, stream_name, consumer_name) (rate(jetstream_consumer_ack_floor_consumer_seq{job=\"nats\",consumer_name=~\"processor|archiver\",site=~\"${site:raw}\"}[5m])), 0.01), 3600))) > bool 42)[15m:1m]) > bool 0) + (sum_over_time((max(max by (site, consumer_name) (clamp_max(max by (site, stream_name, consumer_name) (last_over_time(jetstream_consumer_num_pending{job=\"nats\",consumer_name=~\"processor|archiver\",site=~\"${site:raw}\"}[2m])) / clamp_min(max by (site, stream_name, consumer_name) (rate(jetstream_consumer_ack_floor_consumer_seq{job=\"nats\",consumer_name=~\"processor|archiver\",site=~\"${site:raw}\"}[5m])), 0.01), 3600))) > bool 60)[15m:1m]) > bool 4)) > 0)) + on () group_left (d0) (count_values(\"d0\", round(sum_over_time((max(max by (site, consumer_name) (clamp_max(max by (site, stream_name, consumer_name) (last_over_time(jetstream_consumer_num_pending{job=\"nats\",consumer_name=~\"processor|archiver\",site=~\"${site:raw}\"}[2m])) / clamp_min(max by (site, stream_name, consumer_name) (rate(jetstream_consumer_ack_floor_consumer_seq{job=\"nats\",consumer_name=~\"processor|archiver\",site=~\"${site:raw}\"}[5m])), 0.01), 3600))) > bool 42)[15m:1m]))) * 0), \"t\", \"|\", \"d0\"), \"t\", \"적체 · ${1}/15분\", \"t\", \"(.*)\") or label_replace(((sum_over_time((max(max by (site, consumer_name) (clamp_max(max by (site, stream_name, consumer_name) (last_over_time(jetstream_consumer_num_pending{job=\"nats\",consumer_name=~\"processor|archiver\",site=~\"${site:raw}\"}[2m])) / clamp_min(max by (site, stream_name, consumer_name) (rate(jetstream_consumer_ack_floor_consumer_seq{job=\"nats\",consumer_name=~\"processor|archiver\",site=~\"${site:raw}\"}[5m])), 0.01), 3600))) > bool 42)[15m:1m]) > bool 0) + (sum_over_time((max(max by (site, consumer_name) (clamp_max(max by (site, stream_name, consumer_name) (last_over_time(jetstream_consumer_num_pending{job=\"nats\",consumer_name=~\"processor|archiver\",site=~\"${site:raw}\"}[2m])) / clamp_min(max by (site, stream_name, consumer_name) (rate(jetstream_consumer_ack_floor_consumer_seq{job=\"nats\",consumer_name=~\"processor|archiver\",site=~\"${site:raw}\"}[5m])), 0.01), 3600))) > bool 60)[15m:1m]) > bool 4)) == 0, \"t\", \"적체\", \"\", \"\") or on () label_replace(vector(-1), \"t\", \"적체\", \"\", \"\")",
+          "expr": "(label_replace(((sum_over_time((max(max by (site, consumer_name) (clamp_max(max by (site, stream_name, consumer_name) (last_over_time(jetstream_consumer_num_pending{job=\"nats\",consumer_name=~\"processor|archiver\",site=~\"${site:raw}\"}[2m])) / clamp_min(max by (site, stream_name, consumer_name) (rate(jetstream_consumer_ack_floor_consumer_seq{job=\"nats\",consumer_name=~\"processor|archiver\",site=~\"${site:raw}\"}[1m])), 0.01), 3600))) > bool 42)[15m:1m]) > bool 0) + (sum_over_time((max(max by (site, consumer_name) (clamp_max(max by (site, stream_name, consumer_name) (last_over_time(jetstream_consumer_num_pending{job=\"nats\",consumer_name=~\"processor|archiver\",site=~\"${site:raw}\"}[2m])) / clamp_min(max by (site, stream_name, consumer_name) (rate(jetstream_consumer_ack_floor_consumer_seq{job=\"nats\",consumer_name=~\"processor|archiver\",site=~\"${site:raw}\"}[1m])), 0.01), 3600))) > bool 60)[15m:1m]) > bool 4)) > 0, \"t\", \"적체\", \"\", \"\")) + on () group_left (d0) (count_values(\"d0\", round(sum_over_time((max(max by (site, consumer_name) (clamp_max(max by (site, stream_name, consumer_name) (last_over_time(jetstream_consumer_num_pending{job=\"nats\",consumer_name=~\"processor|archiver\",site=~\"${site:raw}\"}[2m])) / clamp_min(max by (site, stream_name, consumer_name) (rate(jetstream_consumer_ack_floor_consumer_seq{job=\"nats\",consumer_name=~\"processor|archiver\",site=~\"${site:raw}\"}[1m])), 0.01), 3600))) > bool 42)[15m:1m]))) * 0) or label_replace(((sum_over_time((max(max by (site, consumer_name) (clamp_max(max by (site, stream_name, consumer_name) (last_over_time(jetstream_consumer_num_pending{job=\"nats\",consumer_name=~\"processor|archiver\",site=~\"${site:raw}\"}[2m])) / clamp_min(max by (site, stream_name, consumer_name) (rate(jetstream_consumer_ack_floor_consumer_seq{job=\"nats\",consumer_name=~\"processor|archiver\",site=~\"${site:raw}\"}[1m])), 0.01), 3600))) > bool 42)[15m:1m]) > bool 0) + (sum_over_time((max(max by (site, consumer_name) (clamp_max(max by (site, stream_name, consumer_name) (last_over_time(jetstream_consumer_num_pending{job=\"nats\",consumer_name=~\"processor|archiver\",site=~\"${site:raw}\"}[2m])) / clamp_min(max by (site, stream_name, consumer_name) (rate(jetstream_consumer_ack_floor_consumer_seq{job=\"nats\",consumer_name=~\"processor|archiver\",site=~\"${site:raw}\"}[1m])), 0.01), 3600))) > bool 60)[15m:1m]) > bool 4)) == 0, \"t\", \"적체\", \"\", \"\") or on () label_replace(vector(-1), \"t\", \"적체\", \"\", \"\")",
           "legendFormat": "{{t}}",
           "refId": "D",
           "range": false,
@@ -598,7 +598,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_replace(label_join(((((sum_over_time(((sum(rate(http_server_request_duration_seconds_count{job=\"jammy\",site=~\"${site:raw}\",http_response_status_code=~\"5..\"}[5m])) or sum(rate(http_server_request_duration_seconds_count{job=\"jammy\",site=~\"${site:raw}\"}[5m])) * 0) / (sum(rate(http_server_request_duration_seconds_count{job=\"jammy\",site=~\"${site:raw}\"}[5m])) > 0) > bool 0.01)[15m:1m]) > bool 0) + (sum_over_time(((sum(rate(http_server_request_duration_seconds_count{job=\"jammy\",site=~\"${site:raw}\",http_response_status_code=~\"5..\"}[5m])) or sum(rate(http_server_request_duration_seconds_count{job=\"jammy\",site=~\"${site:raw}\"}[5m])) * 0) / (sum(rate(http_server_request_duration_seconds_count{job=\"jammy\",site=~\"${site:raw}\"}[5m])) > 0) > bool 0.05)[15m:1m]) > bool 4)) > 0)) + on () group_left (d0) (count_values(\"d0\", round(sum_over_time(((sum(rate(http_server_request_duration_seconds_count{job=\"jammy\",site=~\"${site:raw}\",http_response_status_code=~\"5..\"}[5m])) or sum(rate(http_server_request_duration_seconds_count{job=\"jammy\",site=~\"${site:raw}\"}[5m])) * 0) / (sum(rate(http_server_request_duration_seconds_count{job=\"jammy\",site=~\"${site:raw}\"}[5m])) > 0) > bool 0.01)[15m:1m]))) * 0), \"t\", \"|\", \"d0\"), \"t\", \"서버 오류 · ${1}/15분\", \"t\", \"(.*)\") or label_replace(((sum_over_time(((sum(rate(http_server_request_duration_seconds_count{job=\"jammy\",site=~\"${site:raw}\",http_response_status_code=~\"5..\"}[5m])) or sum(rate(http_server_request_duration_seconds_count{job=\"jammy\",site=~\"${site:raw}\"}[5m])) * 0) / (sum(rate(http_server_request_duration_seconds_count{job=\"jammy\",site=~\"${site:raw}\"}[5m])) > 0) > bool 0.01)[15m:1m]) > bool 0) + (sum_over_time(((sum(rate(http_server_request_duration_seconds_count{job=\"jammy\",site=~\"${site:raw}\",http_response_status_code=~\"5..\"}[5m])) or sum(rate(http_server_request_duration_seconds_count{job=\"jammy\",site=~\"${site:raw}\"}[5m])) * 0) / (sum(rate(http_server_request_duration_seconds_count{job=\"jammy\",site=~\"${site:raw}\"}[5m])) > 0) > bool 0.05)[15m:1m]) > bool 4)) == 0, \"t\", \"서버 오류\", \"\", \"\") or on () label_replace(vector(-1), \"t\", \"서버 오류\", \"\", \"\")",
+          "expr": "(label_replace(((sum_over_time(((sum(rate(http_server_request_duration_seconds_count{job=\"jammy\",site=~\"${site:raw}\",http_response_status_code=~\"5..\"}[1m])) or sum(rate(http_server_request_duration_seconds_count{job=\"jammy\",site=~\"${site:raw}\"}[1m])) * 0) / (sum(rate(http_server_request_duration_seconds_count{job=\"jammy\",site=~\"${site:raw}\"}[1m])) > 0) > bool 0.01)[15m:1m]) > bool 0) + (sum_over_time(((sum(rate(http_server_request_duration_seconds_count{job=\"jammy\",site=~\"${site:raw}\",http_response_status_code=~\"5..\"}[1m])) or sum(rate(http_server_request_duration_seconds_count{job=\"jammy\",site=~\"${site:raw}\"}[1m])) * 0) / (sum(rate(http_server_request_duration_seconds_count{job=\"jammy\",site=~\"${site:raw}\"}[1m])) > 0) > bool 0.05)[15m:1m]) > bool 4)) > 0, \"t\", \"서버 오류\", \"\", \"\")) + on () group_left (d0) (count_values(\"d0\", round(sum_over_time(((sum(rate(http_server_request_duration_seconds_count{job=\"jammy\",site=~\"${site:raw}\",http_response_status_code=~\"5..\"}[1m])) or sum(rate(http_server_request_duration_seconds_count{job=\"jammy\",site=~\"${site:raw}\"}[1m])) * 0) / (sum(rate(http_server_request_duration_seconds_count{job=\"jammy\",site=~\"${site:raw}\"}[1m])) > 0) > bool 0.01)[15m:1m]))) * 0) or label_replace(((sum_over_time(((sum(rate(http_server_request_duration_seconds_count{job=\"jammy\",site=~\"${site:raw}\",http_response_status_code=~\"5..\"}[1m])) or sum(rate(http_server_request_duration_seconds_count{job=\"jammy\",site=~\"${site:raw}\"}[1m])) * 0) / (sum(rate(http_server_request_duration_seconds_count{job=\"jammy\",site=~\"${site:raw}\"}[1m])) > 0) > bool 0.01)[15m:1m]) > bool 0) + (sum_over_time(((sum(rate(http_server_request_duration_seconds_count{job=\"jammy\",site=~\"${site:raw}\",http_response_status_code=~\"5..\"}[1m])) or sum(rate(http_server_request_duration_seconds_count{job=\"jammy\",site=~\"${site:raw}\"}[1m])) * 0) / (sum(rate(http_server_request_duration_seconds_count{job=\"jammy\",site=~\"${site:raw}\"}[1m])) > 0) > bool 0.05)[15m:1m]) > bool 4)) == 0, \"t\", \"서버 오류\", \"\", \"\") or on () label_replace(vector(-1), \"t\", \"서버 오류\", \"\", \"\")",
           "legendFormat": "{{t}}",
           "refId": "E",
           "range": false,
@@ -609,7 +609,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_replace(label_join(((((sum(label_replace(sum(increase(api_s3_error_counter{job=\"garage\",site=~\"${site:raw}\"}[15m])), \"k\", \"a\", \"\", \"\") or label_replace(sum(increase(jammy_processor_batches_total{result!~\"ok|duplicate\",site=~\"${site:raw}\"}[15m])), \"k\", \"b\", \"\", \"\") or label_replace(sum(increase(jammy_archiver_files_total{result!=\"ok\",site=~\"${site:raw}\"}[15m])), \"k\", \"c\", \"\", \"\") or label_replace(sum(increase(jammy_ingest_interest_check_errors_total{site=~\"${site:raw}\"}[15m])), \"k\", \"d\", \"\", \"\")) > bool 0) + (sum(label_replace(sum(increase(api_s3_error_counter{job=\"garage\",site=~\"${site:raw}\"}[15m])), \"k\", \"a\", \"\", \"\") or label_replace(sum(increase(jammy_processor_batches_total{result!~\"ok|duplicate\",site=~\"${site:raw}\"}[15m])), \"k\", \"b\", \"\", \"\") or label_replace(sum(increase(jammy_archiver_files_total{result!=\"ok\",site=~\"${site:raw}\"}[15m])), \"k\", \"c\", \"\", \"\") or label_replace(sum(increase(jammy_ingest_interest_check_errors_total{site=~\"${site:raw}\"}[15m])), \"k\", \"d\", \"\", \"\")) > bool 10)) > 0)) + on () group_left (d0) (count_values(\"d0\", round(sum(label_replace(sum(increase(api_s3_error_counter{job=\"garage\",site=~\"${site:raw}\"}[15m])), \"k\", \"a\", \"\", \"\") or label_replace(sum(increase(jammy_processor_batches_total{result!~\"ok|duplicate\",site=~\"${site:raw}\"}[15m])), \"k\", \"b\", \"\", \"\") or label_replace(sum(increase(jammy_archiver_files_total{result!=\"ok\",site=~\"${site:raw}\"}[15m])), \"k\", \"c\", \"\", \"\") or label_replace(sum(increase(jammy_ingest_interest_check_errors_total{site=~\"${site:raw}\"}[15m])), \"k\", \"d\", \"\", \"\")))) * 0), \"t\", \"|\", \"d0\"), \"t\", \"의존성 오류 · ${1}건/15분\", \"t\", \"(.*)\") or label_replace(((sum(label_replace(sum(increase(api_s3_error_counter{job=\"garage\",site=~\"${site:raw}\"}[15m])), \"k\", \"a\", \"\", \"\") or label_replace(sum(increase(jammy_processor_batches_total{result!~\"ok|duplicate\",site=~\"${site:raw}\"}[15m])), \"k\", \"b\", \"\", \"\") or label_replace(sum(increase(jammy_archiver_files_total{result!=\"ok\",site=~\"${site:raw}\"}[15m])), \"k\", \"c\", \"\", \"\") or label_replace(sum(increase(jammy_ingest_interest_check_errors_total{site=~\"${site:raw}\"}[15m])), \"k\", \"d\", \"\", \"\")) > bool 0) + (sum(label_replace(sum(increase(api_s3_error_counter{job=\"garage\",site=~\"${site:raw}\"}[15m])), \"k\", \"a\", \"\", \"\") or label_replace(sum(increase(jammy_processor_batches_total{result!~\"ok|duplicate\",site=~\"${site:raw}\"}[15m])), \"k\", \"b\", \"\", \"\") or label_replace(sum(increase(jammy_archiver_files_total{result!=\"ok\",site=~\"${site:raw}\"}[15m])), \"k\", \"c\", \"\", \"\") or label_replace(sum(increase(jammy_ingest_interest_check_errors_total{site=~\"${site:raw}\"}[15m])), \"k\", \"d\", \"\", \"\")) > bool 10)) == 0, \"t\", \"의존성 오류\", \"\", \"\") or on () label_replace(vector(-1), \"t\", \"의존성 오류\", \"\", \"\")",
+          "expr": "(label_replace(((sum(label_replace(sum(increase(api_s3_error_counter{job=\"garage\",api_endpoint!=\"HeadObject\",site=~\"${site:raw}\"}[15m]) or increase(api_s3_error_counter{job=\"garage\",api_endpoint=\"HeadObject\",status_code!=\"404\",site=~\"${site:raw}\"}[15m])), \"k\", \"a\", \"\", \"\") or label_replace(sum(increase(jammy_processor_batches_total{result!~\"ok|duplicate\",site=~\"${site:raw}\"}[15m])), \"k\", \"b\", \"\", \"\") or label_replace(sum(increase(jammy_archiver_files_total{result!=\"ok\",site=~\"${site:raw}\"}[15m])), \"k\", \"c\", \"\", \"\") or label_replace(sum(increase(jammy_ingest_interest_check_errors_total{site=~\"${site:raw}\"}[15m])), \"k\", \"d\", \"\", \"\")) > bool 0) + (sum(label_replace(sum(increase(api_s3_error_counter{job=\"garage\",api_endpoint!=\"HeadObject\",site=~\"${site:raw}\"}[15m]) or increase(api_s3_error_counter{job=\"garage\",api_endpoint=\"HeadObject\",status_code!=\"404\",site=~\"${site:raw}\"}[15m])), \"k\", \"a\", \"\", \"\") or label_replace(sum(increase(jammy_processor_batches_total{result!~\"ok|duplicate\",site=~\"${site:raw}\"}[15m])), \"k\", \"b\", \"\", \"\") or label_replace(sum(increase(jammy_archiver_files_total{result!=\"ok\",site=~\"${site:raw}\"}[15m])), \"k\", \"c\", \"\", \"\") or label_replace(sum(increase(jammy_ingest_interest_check_errors_total{site=~\"${site:raw}\"}[15m])), \"k\", \"d\", \"\", \"\")) > bool 10)) > 0, \"t\", \"의존성 오류\", \"\", \"\")) + on () group_left (d0) (count_values(\"d0\", round(sum(label_replace(sum(increase(api_s3_error_counter{job=\"garage\",api_endpoint!=\"HeadObject\",site=~\"${site:raw}\"}[15m]) or increase(api_s3_error_counter{job=\"garage\",api_endpoint=\"HeadObject\",status_code!=\"404\",site=~\"${site:raw}\"}[15m])), \"k\", \"a\", \"\", \"\") or label_replace(sum(increase(jammy_processor_batches_total{result!~\"ok|duplicate\",site=~\"${site:raw}\"}[15m])), \"k\", \"b\", \"\", \"\") or label_replace(sum(increase(jammy_archiver_files_total{result!=\"ok\",site=~\"${site:raw}\"}[15m])), \"k\", \"c\", \"\", \"\") or label_replace(sum(increase(jammy_ingest_interest_check_errors_total{site=~\"${site:raw}\"}[15m])), \"k\", \"d\", \"\", \"\")))) * 0) or label_replace(((sum(label_replace(sum(increase(api_s3_error_counter{job=\"garage\",api_endpoint!=\"HeadObject\",site=~\"${site:raw}\"}[15m]) or increase(api_s3_error_counter{job=\"garage\",api_endpoint=\"HeadObject\",status_code!=\"404\",site=~\"${site:raw}\"}[15m])), \"k\", \"a\", \"\", \"\") or label_replace(sum(increase(jammy_processor_batches_total{result!~\"ok|duplicate\",site=~\"${site:raw}\"}[15m])), \"k\", \"b\", \"\", \"\") or label_replace(sum(increase(jammy_archiver_files_total{result!=\"ok\",site=~\"${site:raw}\"}[15m])), \"k\", \"c\", \"\", \"\") or label_replace(sum(increase(jammy_ingest_interest_check_errors_total{site=~\"${site:raw}\"}[15m])), \"k\", \"d\", \"\", \"\")) > bool 0) + (sum(label_replace(sum(increase(api_s3_error_counter{job=\"garage\",api_endpoint!=\"HeadObject\",site=~\"${site:raw}\"}[15m]) or increase(api_s3_error_counter{job=\"garage\",api_endpoint=\"HeadObject\",status_code!=\"404\",site=~\"${site:raw}\"}[15m])), \"k\", \"a\", \"\", \"\") or label_replace(sum(increase(jammy_processor_batches_total{result!~\"ok|duplicate\",site=~\"${site:raw}\"}[15m])), \"k\", \"b\", \"\", \"\") or label_replace(sum(increase(jammy_archiver_files_total{result!=\"ok\",site=~\"${site:raw}\"}[15m])), \"k\", \"c\", \"\", \"\") or label_replace(sum(increase(jammy_ingest_interest_check_errors_total{site=~\"${site:raw}\"}[15m])), \"k\", \"d\", \"\", \"\")) > bool 10)) == 0, \"t\", \"의존성 오류\", \"\", \"\") or on () label_replace(vector(-1), \"t\", \"의존성 오류\", \"\", \"\")",
           "legendFormat": "{{t}}",
           "refId": "F",
           "range": false,
@@ -620,7 +620,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_replace(label_join((((((sum(increase(jammy_archiver_seals_total{result!=\"ok\",site=~\"${site:raw}\"}[15m])) or vector(0)) > bool 0)) > 0)) + on () group_left (d0) (count_values(\"d0\", round((sum(increase(jammy_archiver_seals_total{result!=\"ok\",site=~\"${site:raw}\"}[15m])) or vector(0)))) * 0), \"t\", \"|\", \"d0\"), \"t\", \"Seal 실패 · ${1}건\", \"t\", \"(.*)\") or label_replace((((sum(increase(jammy_archiver_seals_total{result!=\"ok\",site=~\"${site:raw}\"}[15m])) or vector(0)) > bool 0)) == 0, \"t\", \"Seal 실패\", \"\", \"\") or on () label_replace(vector(-1), \"t\", \"Seal 실패\", \"\", \"\")",
+          "expr": "(label_replace((((sum(increase(jammy_archiver_seals_total{result!=\"ok\",site=~\"${site:raw}\"}[15m])) or vector(0)) > bool 0)) > 0, \"t\", \"Seal 실패\", \"\", \"\")) + on () group_left (d0) (count_values(\"d0\", round((sum(increase(jammy_archiver_seals_total{result!=\"ok\",site=~\"${site:raw}\"}[15m])) or vector(0)))) * 0) or label_replace((((sum(increase(jammy_archiver_seals_total{result!=\"ok\",site=~\"${site:raw}\"}[15m])) or vector(0)) > bool 0)) == 0, \"t\", \"Seal 실패\", \"\", \"\") or on () label_replace(vector(-1), \"t\", \"Seal 실패\", \"\", \"\")",
           "legendFormat": "{{t}}",
           "refId": "G",
           "range": false,
@@ -631,7 +631,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_replace(label_join((((2 * (((sum(increase(jammy_archiver_seals_total{result=\"ok\",site=~\"${site:raw}\"}[1h])) or vector(0)) == bool 0) * (sum(rate(jammy_archiver_rows_total{site=~\"${site:raw}\"}[1h])) > bool 0))) > 0)) + on () group_left (d0) (count_values(\"d0\", round((sum(increase(jammy_archiver_seals_total{result=\"ok\",site=~\"${site:raw}\"}[1h])) or vector(0)))) * 0), \"t\", \"|\", \"d0\"), \"t\", \"Seal 정지 · ${1}건/1h\", \"t\", \"(.*)\") or label_replace((2 * (((sum(increase(jammy_archiver_seals_total{result=\"ok\",site=~\"${site:raw}\"}[1h])) or vector(0)) == bool 0) * (sum(rate(jammy_archiver_rows_total{site=~\"${site:raw}\"}[1h])) > bool 0))) == 0, \"t\", \"Seal 정지\", \"\", \"\") or on () label_replace(vector(-1), \"t\", \"Seal 정지\", \"\", \"\")",
+          "expr": "(label_replace((2 * (((sum(increase(jammy_archiver_seals_total{result=\"ok\",site=~\"${site:raw}\"}[1h])) or vector(0)) == bool 0) * (sum(rate(jammy_archiver_rows_total{site=~\"${site:raw}\"}[1h])) > bool 0))) > 0, \"t\", \"Seal 정지\", \"\", \"\")) + on () group_left (d0) (count_values(\"d0\", round((sum(increase(jammy_archiver_seals_total{result=\"ok\",site=~\"${site:raw}\"}[1h])) or vector(0)))) * 0) or label_replace((2 * (((sum(increase(jammy_archiver_seals_total{result=\"ok\",site=~\"${site:raw}\"}[1h])) or vector(0)) == bool 0) * (sum(rate(jammy_archiver_rows_total{site=~\"${site:raw}\"}[1h])) > bool 0))) == 0, \"t\", \"Seal 정지\", \"\", \"\") or on () label_replace(vector(-1), \"t\", \"Seal 정지\", \"\", \"\")",
           "legendFormat": "{{t}}",
           "refId": "H",
           "range": false,
@@ -642,7 +642,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_replace(label_join((((((sum_over_time((max(label_replace((sum by (site) (increase(http_server_request_duration_seconds_count{service=\"ingest\",http_route=\"/v1/batches\",http_request_method=\"POST\",site=~\"${site:raw}\"}[5m])) / 300) / clamp_min(sum by (site) (max by (site, stream_name) (rate(jetstream_stream_last_seq{stream_name=~\"raw-.*\",site=~\"${site:raw}\"}[5m]))), 1e-9) and (sum by (site) (increase(http_server_request_duration_seconds_count{service=\"ingest\",http_route=\"/v1/batches\",http_request_method=\"POST\",site=~\"${site:raw}\"}[5m])) / 300) >= 0.01667, \"k\", \"0\", \"\", \"\") or label_replace((sum by (site) (max by (site, stream_name) (rate(jetstream_stream_last_seq{stream_name=~\"raw-.*\",site=~\"${site:raw}\"}[5m])))) / clamp_min(min by (site) (sum by (site, consumer_name) (max by (site, stream_name, consumer_name) (rate(jetstream_consumer_ack_floor_stream_seq{stream_name=~\"raw-.*\",consumer_name=~\"processor|archiver\",site=~\"${site:raw}\"}[5m])))), 1e-9) and (sum by (site) (max by (site, stream_name) (rate(jetstream_stream_last_seq{stream_name=~\"raw-.*\",site=~\"${site:raw}\"}[5m])))) >= 0.01667, \"k\", \"1\", \"\", \"\") or label_replace((sum by (site) (increase(jammy_portal_publish_total{result=\"ok\",site=~\"${site:raw}\"}[5m])) / 300 * 0 + 1 / 60) / clamp_min(sum by (site) (increase(jammy_portal_publish_total{result=\"ok\",site=~\"${site:raw}\"}[5m])) / 300, 1e-9) and (sum by (site) (increase(jammy_portal_publish_total{result=\"ok\",site=~\"${site:raw}\"}[5m])) / 300 * 0 + 1 / 60) >= 0.01667, \"k\", \"2\", \"\", \"\") or label_replace((sum(max by (stream_name) (rate(jetstream_stream_last_seq{site=\"jammy-a\",stream_name=~\"control-jammy-a|evt-.*\"}[5m])))) / clamp_min(sum(max by (stream_name) (rate(jetstream_stream_last_seq{site=\"jammy-b\",stream_name=~\"control-jammy-a|evt-.*\"}[5m]))), 1e-9) and (sum(max by (stream_name) (rate(jetstream_stream_last_seq{site=\"jammy-a\",stream_name=~\"control-jammy-a|evt-.*\"}[5m])))) >= 0.01667, \"k\", \"3\", \"\", \"\") or label_replace((max(rate(pg_stat_replication_pg_current_wal_lsn_bytes{db_node=\"db-main\"}[5m]))) / clamp_min(clamp_min(max(rate(pg_stat_replication_pg_current_wal_lsn_bytes{db_node=\"db-main\"}[5m])) - max(deriv(pg_stat_replication_pg_wal_lsn_diff{db_node=\"db-main\"}[5m])), 0), 1e-9) and (max(rate(pg_stat_replication_pg_current_wal_lsn_bytes{db_node=\"db-main\"}[5m]))) >= 1000, \"k\", \"4\", \"\", \"\") or label_replace((max(rate(pg_stat_replication_pg_current_wal_lsn_bytes{db_node=\"db-main\"}[5m]))) / clamp_min(max(rate(pg_stat_archiver_archived_count{db_node=\"db-main\"}[5m])) * 16777216, 1e-9) and (max(rate(pg_stat_replication_pg_current_wal_lsn_bytes{db_node=\"db-main\"}[5m]))) >= 1000, \"k\", \"5\", \"\", \"\")) > bool 1.02)[15m:1m]) or vector(0)) >= bool 3) + ((sum_over_time((max(label_replace((sum by (site) (increase(http_server_request_duration_seconds_count{service=\"ingest\",http_route=\"/v1/batches\",http_request_method=\"POST\",site=~\"${site:raw}\"}[5m])) / 300) / clamp_min(sum by (site) (max by (site, stream_name) (rate(jetstream_stream_last_seq{stream_name=~\"raw-.*\",site=~\"${site:raw}\"}[5m]))), 1e-9) and (sum by (site) (increase(http_server_request_duration_seconds_count{service=\"ingest\",http_route=\"/v1/batches\",http_request_method=\"POST\",site=~\"${site:raw}\"}[5m])) / 300) >= 0.01667, \"k\", \"0\", \"\", \"\") or label_replace((sum by (site) (max by (site, stream_name) (rate(jetstream_stream_last_seq{stream_name=~\"raw-.*\",site=~\"${site:raw}\"}[5m])))) / clamp_min(min by (site) (sum by (site, consumer_name) (max by (site, stream_name, consumer_name) (rate(jetstream_consumer_ack_floor_stream_seq{stream_name=~\"raw-.*\",consumer_name=~\"processor|archiver\",site=~\"${site:raw}\"}[5m])))), 1e-9) and (sum by (site) (max by (site, stream_name) (rate(jetstream_stream_last_seq{stream_name=~\"raw-.*\",site=~\"${site:raw}\"}[5m])))) >= 0.01667, \"k\", \"1\", \"\", \"\") or label_replace((sum by (site) (increase(jammy_portal_publish_total{result=\"ok\",site=~\"${site:raw}\"}[5m])) / 300 * 0 + 1 / 60) / clamp_min(sum by (site) (increase(jammy_portal_publish_total{result=\"ok\",site=~\"${site:raw}\"}[5m])) / 300, 1e-9) and (sum by (site) (increase(jammy_portal_publish_total{result=\"ok\",site=~\"${site:raw}\"}[5m])) / 300 * 0 + 1 / 60) >= 0.01667, \"k\", \"2\", \"\", \"\") or label_replace((sum(max by (stream_name) (rate(jetstream_stream_last_seq{site=\"jammy-a\",stream_name=~\"control-jammy-a|evt-.*\"}[5m])))) / clamp_min(sum(max by (stream_name) (rate(jetstream_stream_last_seq{site=\"jammy-b\",stream_name=~\"control-jammy-a|evt-.*\"}[5m]))), 1e-9) and (sum(max by (stream_name) (rate(jetstream_stream_last_seq{site=\"jammy-a\",stream_name=~\"control-jammy-a|evt-.*\"}[5m])))) >= 0.01667, \"k\", \"3\", \"\", \"\") or label_replace((max(rate(pg_stat_replication_pg_current_wal_lsn_bytes{db_node=\"db-main\"}[5m]))) / clamp_min(clamp_min(max(rate(pg_stat_replication_pg_current_wal_lsn_bytes{db_node=\"db-main\"}[5m])) - max(deriv(pg_stat_replication_pg_wal_lsn_diff{db_node=\"db-main\"}[5m])), 0), 1e-9) and (max(rate(pg_stat_replication_pg_current_wal_lsn_bytes{db_node=\"db-main\"}[5m]))) >= 1000, \"k\", \"4\", \"\", \"\") or label_replace((max(rate(pg_stat_replication_pg_current_wal_lsn_bytes{db_node=\"db-main\"}[5m]))) / clamp_min(max(rate(pg_stat_archiver_archived_count{db_node=\"db-main\"}[5m])) * 16777216, 1e-9) and (max(rate(pg_stat_replication_pg_current_wal_lsn_bytes{db_node=\"db-main\"}[5m]))) >= 1000, \"k\", \"5\", \"\", \"\")) > bool 1.02)[15m:1m]) or vector(0)) >= bool 10)) > 0)) + on () group_left (d0) (count_values(\"d0\", round((sum_over_time((max(label_replace((sum by (site) (increase(http_server_request_duration_seconds_count{service=\"ingest\",http_route=\"/v1/batches\",http_request_method=\"POST\",site=~\"${site:raw}\"}[5m])) / 300) / clamp_min(sum by (site) (max by (site, stream_name) (rate(jetstream_stream_last_seq{stream_name=~\"raw-.*\",site=~\"${site:raw}\"}[5m]))), 1e-9) and (sum by (site) (increase(http_server_request_duration_seconds_count{service=\"ingest\",http_route=\"/v1/batches\",http_request_method=\"POST\",site=~\"${site:raw}\"}[5m])) / 300) >= 0.01667, \"k\", \"0\", \"\", \"\") or label_replace((sum by (site) (max by (site, stream_name) (rate(jetstream_stream_last_seq{stream_name=~\"raw-.*\",site=~\"${site:raw}\"}[5m])))) / clamp_min(min by (site) (sum by (site, consumer_name) (max by (site, stream_name, consumer_name) (rate(jetstream_consumer_ack_floor_stream_seq{stream_name=~\"raw-.*\",consumer_name=~\"processor|archiver\",site=~\"${site:raw}\"}[5m])))), 1e-9) and (sum by (site) (max by (site, stream_name) (rate(jetstream_stream_last_seq{stream_name=~\"raw-.*\",site=~\"${site:raw}\"}[5m])))) >= 0.01667, \"k\", \"1\", \"\", \"\") or label_replace((sum by (site) (increase(jammy_portal_publish_total{result=\"ok\",site=~\"${site:raw}\"}[5m])) / 300 * 0 + 1 / 60) / clamp_min(sum by (site) (increase(jammy_portal_publish_total{result=\"ok\",site=~\"${site:raw}\"}[5m])) / 300, 1e-9) and (sum by (site) (increase(jammy_portal_publish_total{result=\"ok\",site=~\"${site:raw}\"}[5m])) / 300 * 0 + 1 / 60) >= 0.01667, \"k\", \"2\", \"\", \"\") or label_replace((sum(max by (stream_name) (rate(jetstream_stream_last_seq{site=\"jammy-a\",stream_name=~\"control-jammy-a|evt-.*\"}[5m])))) / clamp_min(sum(max by (stream_name) (rate(jetstream_stream_last_seq{site=\"jammy-b\",stream_name=~\"control-jammy-a|evt-.*\"}[5m]))), 1e-9) and (sum(max by (stream_name) (rate(jetstream_stream_last_seq{site=\"jammy-a\",stream_name=~\"control-jammy-a|evt-.*\"}[5m])))) >= 0.01667, \"k\", \"3\", \"\", \"\") or label_replace((max(rate(pg_stat_replication_pg_current_wal_lsn_bytes{db_node=\"db-main\"}[5m]))) / clamp_min(clamp_min(max(rate(pg_stat_replication_pg_current_wal_lsn_bytes{db_node=\"db-main\"}[5m])) - max(deriv(pg_stat_replication_pg_wal_lsn_diff{db_node=\"db-main\"}[5m])), 0), 1e-9) and (max(rate(pg_stat_replication_pg_current_wal_lsn_bytes{db_node=\"db-main\"}[5m]))) >= 1000, \"k\", \"4\", \"\", \"\") or label_replace((max(rate(pg_stat_replication_pg_current_wal_lsn_bytes{db_node=\"db-main\"}[5m]))) / clamp_min(max(rate(pg_stat_archiver_archived_count{db_node=\"db-main\"}[5m])) * 16777216, 1e-9) and (max(rate(pg_stat_replication_pg_current_wal_lsn_bytes{db_node=\"db-main\"}[5m]))) >= 1000, \"k\", \"5\", \"\", \"\")) > bool 1.02)[15m:1m]) or vector(0)))) * 0), \"t\", \"|\", \"d0\"), \"t\", \"유입>처리 · ${1}/15분\", \"t\", \"(.*)\") or label_replace((((sum_over_time((max(label_replace((sum by (site) (increase(http_server_request_duration_seconds_count{service=\"ingest\",http_route=\"/v1/batches\",http_request_method=\"POST\",site=~\"${site:raw}\"}[5m])) / 300) / clamp_min(sum by (site) (max by (site, stream_name) (rate(jetstream_stream_last_seq{stream_name=~\"raw-.*\",site=~\"${site:raw}\"}[5m]))), 1e-9) and (sum by (site) (increase(http_server_request_duration_seconds_count{service=\"ingest\",http_route=\"/v1/batches\",http_request_method=\"POST\",site=~\"${site:raw}\"}[5m])) / 300) >= 0.01667, \"k\", \"0\", \"\", \"\") or label_replace((sum by (site) (max by (site, stream_name) (rate(jetstream_stream_last_seq{stream_name=~\"raw-.*\",site=~\"${site:raw}\"}[5m])))) / clamp_min(min by (site) (sum by (site, consumer_name) (max by (site, stream_name, consumer_name) (rate(jetstream_consumer_ack_floor_stream_seq{stream_name=~\"raw-.*\",consumer_name=~\"processor|archiver\",site=~\"${site:raw}\"}[5m])))), 1e-9) and (sum by (site) (max by (site, stream_name) (rate(jetstream_stream_last_seq{stream_name=~\"raw-.*\",site=~\"${site:raw}\"}[5m])))) >= 0.01667, \"k\", \"1\", \"\", \"\") or label_replace((sum by (site) (increase(jammy_portal_publish_total{result=\"ok\",site=~\"${site:raw}\"}[5m])) / 300 * 0 + 1 / 60) / clamp_min(sum by (site) (increase(jammy_portal_publish_total{result=\"ok\",site=~\"${site:raw}\"}[5m])) / 300, 1e-9) and (sum by (site) (increase(jammy_portal_publish_total{result=\"ok\",site=~\"${site:raw}\"}[5m])) / 300 * 0 + 1 / 60) >= 0.01667, \"k\", \"2\", \"\", \"\") or label_replace((sum(max by (stream_name) (rate(jetstream_stream_last_seq{site=\"jammy-a\",stream_name=~\"control-jammy-a|evt-.*\"}[5m])))) / clamp_min(sum(max by (stream_name) (rate(jetstream_stream_last_seq{site=\"jammy-b\",stream_name=~\"control-jammy-a|evt-.*\"}[5m]))), 1e-9) and (sum(max by (stream_name) (rate(jetstream_stream_last_seq{site=\"jammy-a\",stream_name=~\"control-jammy-a|evt-.*\"}[5m])))) >= 0.01667, \"k\", \"3\", \"\", \"\") or label_replace((max(rate(pg_stat_replication_pg_current_wal_lsn_bytes{db_node=\"db-main\"}[5m]))) / clamp_min(clamp_min(max(rate(pg_stat_replication_pg_current_wal_lsn_bytes{db_node=\"db-main\"}[5m])) - max(deriv(pg_stat_replication_pg_wal_lsn_diff{db_node=\"db-main\"}[5m])), 0), 1e-9) and (max(rate(pg_stat_replication_pg_current_wal_lsn_bytes{db_node=\"db-main\"}[5m]))) >= 1000, \"k\", \"4\", \"\", \"\") or label_replace((max(rate(pg_stat_replication_pg_current_wal_lsn_bytes{db_node=\"db-main\"}[5m]))) / clamp_min(max(rate(pg_stat_archiver_archived_count{db_node=\"db-main\"}[5m])) * 16777216, 1e-9) and (max(rate(pg_stat_replication_pg_current_wal_lsn_bytes{db_node=\"db-main\"}[5m]))) >= 1000, \"k\", \"5\", \"\", \"\")) > bool 1.02)[15m:1m]) or vector(0)) >= bool 3) + ((sum_over_time((max(label_replace((sum by (site) (increase(http_server_request_duration_seconds_count{service=\"ingest\",http_route=\"/v1/batches\",http_request_method=\"POST\",site=~\"${site:raw}\"}[5m])) / 300) / clamp_min(sum by (site) (max by (site, stream_name) (rate(jetstream_stream_last_seq{stream_name=~\"raw-.*\",site=~\"${site:raw}\"}[5m]))), 1e-9) and (sum by (site) (increase(http_server_request_duration_seconds_count{service=\"ingest\",http_route=\"/v1/batches\",http_request_method=\"POST\",site=~\"${site:raw}\"}[5m])) / 300) >= 0.01667, \"k\", \"0\", \"\", \"\") or label_replace((sum by (site) (max by (site, stream_name) (rate(jetstream_stream_last_seq{stream_name=~\"raw-.*\",site=~\"${site:raw}\"}[5m])))) / clamp_min(min by (site) (sum by (site, consumer_name) (max by (site, stream_name, consumer_name) (rate(jetstream_consumer_ack_floor_stream_seq{stream_name=~\"raw-.*\",consumer_name=~\"processor|archiver\",site=~\"${site:raw}\"}[5m])))), 1e-9) and (sum by (site) (max by (site, stream_name) (rate(jetstream_stream_last_seq{stream_name=~\"raw-.*\",site=~\"${site:raw}\"}[5m])))) >= 0.01667, \"k\", \"1\", \"\", \"\") or label_replace((sum by (site) (increase(jammy_portal_publish_total{result=\"ok\",site=~\"${site:raw}\"}[5m])) / 300 * 0 + 1 / 60) / clamp_min(sum by (site) (increase(jammy_portal_publish_total{result=\"ok\",site=~\"${site:raw}\"}[5m])) / 300, 1e-9) and (sum by (site) (increase(jammy_portal_publish_total{result=\"ok\",site=~\"${site:raw}\"}[5m])) / 300 * 0 + 1 / 60) >= 0.01667, \"k\", \"2\", \"\", \"\") or label_replace((sum(max by (stream_name) (rate(jetstream_stream_last_seq{site=\"jammy-a\",stream_name=~\"control-jammy-a|evt-.*\"}[5m])))) / clamp_min(sum(max by (stream_name) (rate(jetstream_stream_last_seq{site=\"jammy-b\",stream_name=~\"control-jammy-a|evt-.*\"}[5m]))), 1e-9) and (sum(max by (stream_name) (rate(jetstream_stream_last_seq{site=\"jammy-a\",stream_name=~\"control-jammy-a|evt-.*\"}[5m])))) >= 0.01667, \"k\", \"3\", \"\", \"\") or label_replace((max(rate(pg_stat_replication_pg_current_wal_lsn_bytes{db_node=\"db-main\"}[5m]))) / clamp_min(clamp_min(max(rate(pg_stat_replication_pg_current_wal_lsn_bytes{db_node=\"db-main\"}[5m])) - max(deriv(pg_stat_replication_pg_wal_lsn_diff{db_node=\"db-main\"}[5m])), 0), 1e-9) and (max(rate(pg_stat_replication_pg_current_wal_lsn_bytes{db_node=\"db-main\"}[5m]))) >= 1000, \"k\", \"4\", \"\", \"\") or label_replace((max(rate(pg_stat_replication_pg_current_wal_lsn_bytes{db_node=\"db-main\"}[5m]))) / clamp_min(max(rate(pg_stat_archiver_archived_count{db_node=\"db-main\"}[5m])) * 16777216, 1e-9) and (max(rate(pg_stat_replication_pg_current_wal_lsn_bytes{db_node=\"db-main\"}[5m]))) >= 1000, \"k\", \"5\", \"\", \"\")) > bool 1.02)[15m:1m]) or vector(0)) >= bool 10)) == 0, \"t\", \"유입>처리\", \"\", \"\") or on () label_replace(vector(-1), \"t\", \"유입>처리\", \"\", \"\")",
+          "expr": "(label_replace((((sum_over_time((max(label_replace((sum by (site) (increase(http_server_request_duration_seconds_count{service=\"ingest\",http_route=\"/v1/batches\",http_request_method=\"POST\",site=~\"${site:raw}\"}[5m])) / 300) / clamp_min(sum by (site) (max by (site, stream_name) (rate(jetstream_stream_last_seq{stream_name=~\"raw-.*\",site=~\"${site:raw}\"}[5m]))), 1e-9) and (sum by (site) (increase(http_server_request_duration_seconds_count{service=\"ingest\",http_route=\"/v1/batches\",http_request_method=\"POST\",site=~\"${site:raw}\"}[5m])) / 300) >= 0.01667, \"k\", \"0\", \"\", \"\") or label_replace((sum by (site) (max by (site, stream_name) (rate(jetstream_stream_last_seq{stream_name=~\"raw-.*\",site=~\"${site:raw}\"}[5m])))) / clamp_min(min by (site) (sum by (site, consumer_name) (max by (site, stream_name, consumer_name) (rate(jetstream_consumer_ack_floor_stream_seq{stream_name=~\"raw-.*\",consumer_name=~\"processor|archiver\",site=~\"${site:raw}\"}[5m])))), 1e-9) and (sum by (site) (max by (site, stream_name) (rate(jetstream_stream_last_seq{stream_name=~\"raw-.*\",site=~\"${site:raw}\"}[5m])))) >= 0.01667, \"k\", \"1\", \"\", \"\") or label_replace((sum by (site) (increase(jammy_portal_publish_total{result=\"ok\",site=~\"${site:raw}\"}[5m])) / 300 * 0 + 1 / 60) / clamp_min(sum by (site) (increase(jammy_portal_publish_total{result=\"ok\",site=~\"${site:raw}\"}[5m])) / 300, 1e-9) and (sum by (site) (increase(jammy_portal_publish_total{result=\"ok\",site=~\"${site:raw}\"}[5m])) / 300 * 0 + 1 / 60) >= 0.01667, \"k\", \"2\", \"\", \"\") or label_replace((sum(max by (stream_name) (rate(jetstream_stream_last_seq{site=\"jammy-a\",stream_name=~\"control-jammy-a|evt-.*\"}[5m])))) / clamp_min(sum(max by (stream_name) (rate(jetstream_stream_last_seq{site=\"jammy-b\",stream_name=~\"control-jammy-a|evt-.*\"}[5m]))), 1e-9) and (sum(max by (stream_name) (rate(jetstream_stream_last_seq{site=\"jammy-a\",stream_name=~\"control-jammy-a|evt-.*\"}[5m])))) >= 0.01667, \"k\", \"3\", \"\", \"\") or label_replace((max(rate(pg_stat_replication_pg_current_wal_lsn_bytes{db_node=\"db-main\"}[5m]))) / clamp_min(clamp_min(max(rate(pg_stat_replication_pg_current_wal_lsn_bytes{db_node=\"db-main\"}[5m])) - max(deriv(pg_stat_replication_pg_wal_lsn_diff{db_node=\"db-main\"}[5m])), 0), 1e-9) and (max(rate(pg_stat_replication_pg_current_wal_lsn_bytes{db_node=\"db-main\"}[5m]))) >= 1000, \"k\", \"4\", \"\", \"\") or label_replace((max(rate(pg_stat_replication_pg_current_wal_lsn_bytes{db_node=\"db-main\"}[5m]))) / clamp_min(max(rate(pg_stat_archiver_archived_count{db_node=\"db-main\"}[5m])) * 16777216, 1e-9) and (max(rate(pg_stat_replication_pg_current_wal_lsn_bytes{db_node=\"db-main\"}[5m]))) >= 1000, \"k\", \"5\", \"\", \"\")) > bool 1.05)[15m:1m]) or vector(0)) >= bool 3) + ((sum_over_time((max(label_replace((sum by (site) (increase(http_server_request_duration_seconds_count{service=\"ingest\",http_route=\"/v1/batches\",http_request_method=\"POST\",site=~\"${site:raw}\"}[5m])) / 300) / clamp_min(sum by (site) (max by (site, stream_name) (rate(jetstream_stream_last_seq{stream_name=~\"raw-.*\",site=~\"${site:raw}\"}[5m]))), 1e-9) and (sum by (site) (increase(http_server_request_duration_seconds_count{service=\"ingest\",http_route=\"/v1/batches\",http_request_method=\"POST\",site=~\"${site:raw}\"}[5m])) / 300) >= 0.01667, \"k\", \"0\", \"\", \"\") or label_replace((sum by (site) (max by (site, stream_name) (rate(jetstream_stream_last_seq{stream_name=~\"raw-.*\",site=~\"${site:raw}\"}[5m])))) / clamp_min(min by (site) (sum by (site, consumer_name) (max by (site, stream_name, consumer_name) (rate(jetstream_consumer_ack_floor_stream_seq{stream_name=~\"raw-.*\",consumer_name=~\"processor|archiver\",site=~\"${site:raw}\"}[5m])))), 1e-9) and (sum by (site) (max by (site, stream_name) (rate(jetstream_stream_last_seq{stream_name=~\"raw-.*\",site=~\"${site:raw}\"}[5m])))) >= 0.01667, \"k\", \"1\", \"\", \"\") or label_replace((sum by (site) (increase(jammy_portal_publish_total{result=\"ok\",site=~\"${site:raw}\"}[5m])) / 300 * 0 + 1 / 60) / clamp_min(sum by (site) (increase(jammy_portal_publish_total{result=\"ok\",site=~\"${site:raw}\"}[5m])) / 300, 1e-9) and (sum by (site) (increase(jammy_portal_publish_total{result=\"ok\",site=~\"${site:raw}\"}[5m])) / 300 * 0 + 1 / 60) >= 0.01667, \"k\", \"2\", \"\", \"\") or label_replace((sum(max by (stream_name) (rate(jetstream_stream_last_seq{site=\"jammy-a\",stream_name=~\"control-jammy-a|evt-.*\"}[5m])))) / clamp_min(sum(max by (stream_name) (rate(jetstream_stream_last_seq{site=\"jammy-b\",stream_name=~\"control-jammy-a|evt-.*\"}[5m]))), 1e-9) and (sum(max by (stream_name) (rate(jetstream_stream_last_seq{site=\"jammy-a\",stream_name=~\"control-jammy-a|evt-.*\"}[5m])))) >= 0.01667, \"k\", \"3\", \"\", \"\") or label_replace((max(rate(pg_stat_replication_pg_current_wal_lsn_bytes{db_node=\"db-main\"}[5m]))) / clamp_min(clamp_min(max(rate(pg_stat_replication_pg_current_wal_lsn_bytes{db_node=\"db-main\"}[5m])) - max(deriv(pg_stat_replication_pg_wal_lsn_diff{db_node=\"db-main\"}[5m])), 0), 1e-9) and (max(rate(pg_stat_replication_pg_current_wal_lsn_bytes{db_node=\"db-main\"}[5m]))) >= 1000, \"k\", \"4\", \"\", \"\") or label_replace((max(rate(pg_stat_replication_pg_current_wal_lsn_bytes{db_node=\"db-main\"}[5m]))) / clamp_min(max(rate(pg_stat_archiver_archived_count{db_node=\"db-main\"}[5m])) * 16777216, 1e-9) and (max(rate(pg_stat_replication_pg_current_wal_lsn_bytes{db_node=\"db-main\"}[5m]))) >= 1000, \"k\", \"5\", \"\", \"\")) > bool 1.05)[15m:1m]) or vector(0)) >= bool 10)) > 0, \"t\", \"유입>처리\", \"\", \"\")) + on () group_left (d0) (count_values(\"d0\", round((sum_over_time((max(label_replace((sum by (site) (increase(http_server_request_duration_seconds_count{service=\"ingest\",http_route=\"/v1/batches\",http_request_method=\"POST\",site=~\"${site:raw}\"}[5m])) / 300) / clamp_min(sum by (site) (max by (site, stream_name) (rate(jetstream_stream_last_seq{stream_name=~\"raw-.*\",site=~\"${site:raw}\"}[5m]))), 1e-9) and (sum by (site) (increase(http_server_request_duration_seconds_count{service=\"ingest\",http_route=\"/v1/batches\",http_request_method=\"POST\",site=~\"${site:raw}\"}[5m])) / 300) >= 0.01667, \"k\", \"0\", \"\", \"\") or label_replace((sum by (site) (max by (site, stream_name) (rate(jetstream_stream_last_seq{stream_name=~\"raw-.*\",site=~\"${site:raw}\"}[5m])))) / clamp_min(min by (site) (sum by (site, consumer_name) (max by (site, stream_name, consumer_name) (rate(jetstream_consumer_ack_floor_stream_seq{stream_name=~\"raw-.*\",consumer_name=~\"processor|archiver\",site=~\"${site:raw}\"}[5m])))), 1e-9) and (sum by (site) (max by (site, stream_name) (rate(jetstream_stream_last_seq{stream_name=~\"raw-.*\",site=~\"${site:raw}\"}[5m])))) >= 0.01667, \"k\", \"1\", \"\", \"\") or label_replace((sum by (site) (increase(jammy_portal_publish_total{result=\"ok\",site=~\"${site:raw}\"}[5m])) / 300 * 0 + 1 / 60) / clamp_min(sum by (site) (increase(jammy_portal_publish_total{result=\"ok\",site=~\"${site:raw}\"}[5m])) / 300, 1e-9) and (sum by (site) (increase(jammy_portal_publish_total{result=\"ok\",site=~\"${site:raw}\"}[5m])) / 300 * 0 + 1 / 60) >= 0.01667, \"k\", \"2\", \"\", \"\") or label_replace((sum(max by (stream_name) (rate(jetstream_stream_last_seq{site=\"jammy-a\",stream_name=~\"control-jammy-a|evt-.*\"}[5m])))) / clamp_min(sum(max by (stream_name) (rate(jetstream_stream_last_seq{site=\"jammy-b\",stream_name=~\"control-jammy-a|evt-.*\"}[5m]))), 1e-9) and (sum(max by (stream_name) (rate(jetstream_stream_last_seq{site=\"jammy-a\",stream_name=~\"control-jammy-a|evt-.*\"}[5m])))) >= 0.01667, \"k\", \"3\", \"\", \"\") or label_replace((max(rate(pg_stat_replication_pg_current_wal_lsn_bytes{db_node=\"db-main\"}[5m]))) / clamp_min(clamp_min(max(rate(pg_stat_replication_pg_current_wal_lsn_bytes{db_node=\"db-main\"}[5m])) - max(deriv(pg_stat_replication_pg_wal_lsn_diff{db_node=\"db-main\"}[5m])), 0), 1e-9) and (max(rate(pg_stat_replication_pg_current_wal_lsn_bytes{db_node=\"db-main\"}[5m]))) >= 1000, \"k\", \"4\", \"\", \"\") or label_replace((max(rate(pg_stat_replication_pg_current_wal_lsn_bytes{db_node=\"db-main\"}[5m]))) / clamp_min(max(rate(pg_stat_archiver_archived_count{db_node=\"db-main\"}[5m])) * 16777216, 1e-9) and (max(rate(pg_stat_replication_pg_current_wal_lsn_bytes{db_node=\"db-main\"}[5m]))) >= 1000, \"k\", \"5\", \"\", \"\")) > bool 1.05)[15m:1m]) or vector(0)))) * 0) or label_replace((((sum_over_time((max(label_replace((sum by (site) (increase(http_server_request_duration_seconds_count{service=\"ingest\",http_route=\"/v1/batches\",http_request_method=\"POST\",site=~\"${site:raw}\"}[5m])) / 300) / clamp_min(sum by (site) (max by (site, stream_name) (rate(jetstream_stream_last_seq{stream_name=~\"raw-.*\",site=~\"${site:raw}\"}[5m]))), 1e-9) and (sum by (site) (increase(http_server_request_duration_seconds_count{service=\"ingest\",http_route=\"/v1/batches\",http_request_method=\"POST\",site=~\"${site:raw}\"}[5m])) / 300) >= 0.01667, \"k\", \"0\", \"\", \"\") or label_replace((sum by (site) (max by (site, stream_name) (rate(jetstream_stream_last_seq{stream_name=~\"raw-.*\",site=~\"${site:raw}\"}[5m])))) / clamp_min(min by (site) (sum by (site, consumer_name) (max by (site, stream_name, consumer_name) (rate(jetstream_consumer_ack_floor_stream_seq{stream_name=~\"raw-.*\",consumer_name=~\"processor|archiver\",site=~\"${site:raw}\"}[5m])))), 1e-9) and (sum by (site) (max by (site, stream_name) (rate(jetstream_stream_last_seq{stream_name=~\"raw-.*\",site=~\"${site:raw}\"}[5m])))) >= 0.01667, \"k\", \"1\", \"\", \"\") or label_replace((sum by (site) (increase(jammy_portal_publish_total{result=\"ok\",site=~\"${site:raw}\"}[5m])) / 300 * 0 + 1 / 60) / clamp_min(sum by (site) (increase(jammy_portal_publish_total{result=\"ok\",site=~\"${site:raw}\"}[5m])) / 300, 1e-9) and (sum by (site) (increase(jammy_portal_publish_total{result=\"ok\",site=~\"${site:raw}\"}[5m])) / 300 * 0 + 1 / 60) >= 0.01667, \"k\", \"2\", \"\", \"\") or label_replace((sum(max by (stream_name) (rate(jetstream_stream_last_seq{site=\"jammy-a\",stream_name=~\"control-jammy-a|evt-.*\"}[5m])))) / clamp_min(sum(max by (stream_name) (rate(jetstream_stream_last_seq{site=\"jammy-b\",stream_name=~\"control-jammy-a|evt-.*\"}[5m]))), 1e-9) and (sum(max by (stream_name) (rate(jetstream_stream_last_seq{site=\"jammy-a\",stream_name=~\"control-jammy-a|evt-.*\"}[5m])))) >= 0.01667, \"k\", \"3\", \"\", \"\") or label_replace((max(rate(pg_stat_replication_pg_current_wal_lsn_bytes{db_node=\"db-main\"}[5m]))) / clamp_min(clamp_min(max(rate(pg_stat_replication_pg_current_wal_lsn_bytes{db_node=\"db-main\"}[5m])) - max(deriv(pg_stat_replication_pg_wal_lsn_diff{db_node=\"db-main\"}[5m])), 0), 1e-9) and (max(rate(pg_stat_replication_pg_current_wal_lsn_bytes{db_node=\"db-main\"}[5m]))) >= 1000, \"k\", \"4\", \"\", \"\") or label_replace((max(rate(pg_stat_replication_pg_current_wal_lsn_bytes{db_node=\"db-main\"}[5m]))) / clamp_min(max(rate(pg_stat_archiver_archived_count{db_node=\"db-main\"}[5m])) * 16777216, 1e-9) and (max(rate(pg_stat_replication_pg_current_wal_lsn_bytes{db_node=\"db-main\"}[5m]))) >= 1000, \"k\", \"5\", \"\", \"\")) > bool 1.05)[15m:1m]) or vector(0)) >= bool 3) + ((sum_over_time((max(label_replace((sum by (site) (increase(http_server_request_duration_seconds_count{service=\"ingest\",http_route=\"/v1/batches\",http_request_method=\"POST\",site=~\"${site:raw}\"}[5m])) / 300) / clamp_min(sum by (site) (max by (site, stream_name) (rate(jetstream_stream_last_seq{stream_name=~\"raw-.*\",site=~\"${site:raw}\"}[5m]))), 1e-9) and (sum by (site) (increase(http_server_request_duration_seconds_count{service=\"ingest\",http_route=\"/v1/batches\",http_request_method=\"POST\",site=~\"${site:raw}\"}[5m])) / 300) >= 0.01667, \"k\", \"0\", \"\", \"\") or label_replace((sum by (site) (max by (site, stream_name) (rate(jetstream_stream_last_seq{stream_name=~\"raw-.*\",site=~\"${site:raw}\"}[5m])))) / clamp_min(min by (site) (sum by (site, consumer_name) (max by (site, stream_name, consumer_name) (rate(jetstream_consumer_ack_floor_stream_seq{stream_name=~\"raw-.*\",consumer_name=~\"processor|archiver\",site=~\"${site:raw}\"}[5m])))), 1e-9) and (sum by (site) (max by (site, stream_name) (rate(jetstream_stream_last_seq{stream_name=~\"raw-.*\",site=~\"${site:raw}\"}[5m])))) >= 0.01667, \"k\", \"1\", \"\", \"\") or label_replace((sum by (site) (increase(jammy_portal_publish_total{result=\"ok\",site=~\"${site:raw}\"}[5m])) / 300 * 0 + 1 / 60) / clamp_min(sum by (site) (increase(jammy_portal_publish_total{result=\"ok\",site=~\"${site:raw}\"}[5m])) / 300, 1e-9) and (sum by (site) (increase(jammy_portal_publish_total{result=\"ok\",site=~\"${site:raw}\"}[5m])) / 300 * 0 + 1 / 60) >= 0.01667, \"k\", \"2\", \"\", \"\") or label_replace((sum(max by (stream_name) (rate(jetstream_stream_last_seq{site=\"jammy-a\",stream_name=~\"control-jammy-a|evt-.*\"}[5m])))) / clamp_min(sum(max by (stream_name) (rate(jetstream_stream_last_seq{site=\"jammy-b\",stream_name=~\"control-jammy-a|evt-.*\"}[5m]))), 1e-9) and (sum(max by (stream_name) (rate(jetstream_stream_last_seq{site=\"jammy-a\",stream_name=~\"control-jammy-a|evt-.*\"}[5m])))) >= 0.01667, \"k\", \"3\", \"\", \"\") or label_replace((max(rate(pg_stat_replication_pg_current_wal_lsn_bytes{db_node=\"db-main\"}[5m]))) / clamp_min(clamp_min(max(rate(pg_stat_replication_pg_current_wal_lsn_bytes{db_node=\"db-main\"}[5m])) - max(deriv(pg_stat_replication_pg_wal_lsn_diff{db_node=\"db-main\"}[5m])), 0), 1e-9) and (max(rate(pg_stat_replication_pg_current_wal_lsn_bytes{db_node=\"db-main\"}[5m]))) >= 1000, \"k\", \"4\", \"\", \"\") or label_replace((max(rate(pg_stat_replication_pg_current_wal_lsn_bytes{db_node=\"db-main\"}[5m]))) / clamp_min(max(rate(pg_stat_archiver_archived_count{db_node=\"db-main\"}[5m])) * 16777216, 1e-9) and (max(rate(pg_stat_replication_pg_current_wal_lsn_bytes{db_node=\"db-main\"}[5m]))) >= 1000, \"k\", \"5\", \"\", \"\")) > bool 1.05)[15m:1m]) or vector(0)) >= bool 10)) == 0, \"t\", \"유입>처리\", \"\", \"\") or on () label_replace(vector(-1), \"t\", \"유입>처리\", \"\", \"\")",
           "legendFormat": "{{t}}",
           "refId": "I",
           "range": false,
@@ -653,7 +653,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_replace(label_join((((((count(kube_pod_status_scheduled{namespace=\"jammy\",condition=\"false\",site=~\"${site:raw}\"} == 1) or vector(0)) > bool 0) * 2) > 0)) + on () group_left (d0) (count_values(\"d0\", round((count(kube_pod_status_scheduled{namespace=\"jammy\",condition=\"false\",site=~\"${site:raw}\"} == 1) or vector(0)))) * 0), \"t\", \"|\", \"d0\"), \"t\", \"재배치 불가 · ${1}개\", \"t\", \"(.*)\") or label_replace((((count(kube_pod_status_scheduled{namespace=\"jammy\",condition=\"false\",site=~\"${site:raw}\"} == 1) or vector(0)) > bool 0) * 2) == 0, \"t\", \"재배치 불가\", \"\", \"\") or on () label_replace(vector(-1), \"t\", \"재배치 불가\", \"\", \"\")",
+          "expr": "(label_replace((((count(kube_pod_status_scheduled{namespace=\"jammy\",condition=\"false\",site=~\"${site:raw}\"} == 1) or vector(0)) > bool 0) * 2) > 0, \"t\", \"재배치 불가\", \"\", \"\")) + on () group_left (d0) (count_values(\"d0\", round((count(kube_pod_status_scheduled{namespace=\"jammy\",condition=\"false\",site=~\"${site:raw}\"} == 1) or vector(0)))) * 0) or label_replace((((count(kube_pod_status_scheduled{namespace=\"jammy\",condition=\"false\",site=~\"${site:raw}\"} == 1) or vector(0)) > bool 0) * 2) == 0, \"t\", \"재배치 불가\", \"\", \"\") or on () label_replace(vector(-1), \"t\", \"재배치 불가\", \"\", \"\")",
           "legendFormat": "{{t}}",
           "refId": "J",
           "range": false,
@@ -664,9 +664,20 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_replace(label_join(((((((count(predict_linear(node_filesystem_avail_bytes{job=~\"node|node_datavm\",fstype=~\"ext4|xfs|btrfs\",site=~\"${site:raw}\"}[6h], 259200) < 0) or vector(0)) + (count((max by (site, stream_name) (jetstream_stream_total_bytes{job=\"nats\",site=~\"${site:raw}\"}) + clamp_min(deriv(max by (site, stream_name) (jetstream_stream_total_bytes{job=\"nats\",site=~\"${site:raw}\"})[1h:1m]), 0) * 259200) > max by (site, stream_name) (jetstream_stream_limit_bytes{job=\"nats\",site=~\"${site:raw}\"} > 0)) or vector(0)) + (count((predict_linear(sum by (db_node) (pg_stat_activity_count{site=~\"${site:raw}\"})[6h:5m], 259200) > max by (db_node) (pg_settings_max_connections)) and on (db_node) (sum by (db_node) (pg_stat_activity_count{site=~\"${site:raw}\"}) > max by (db_node) (pg_settings_max_connections) / 2)) or vector(0))) > bool 0) + (((count(predict_linear(node_filesystem_avail_bytes{job=~\"node|node_datavm\",fstype=~\"ext4|xfs|btrfs\",site=~\"${site:raw}\"}[6h], 86400) < 0) or vector(0)) + (count((max by (site, stream_name) (jetstream_stream_total_bytes{job=\"nats\",site=~\"${site:raw}\"}) + clamp_min(deriv(max by (site, stream_name) (jetstream_stream_total_bytes{job=\"nats\",site=~\"${site:raw}\"})[1h:1m]), 0) * 86400) > max by (site, stream_name) (jetstream_stream_limit_bytes{job=\"nats\",site=~\"${site:raw}\"} > 0)) or vector(0)) + (count((predict_linear(sum by (db_node) (pg_stat_activity_count{site=~\"${site:raw}\"})[6h:5m], 86400) > max by (db_node) (pg_settings_max_connections)) and on (db_node) (sum by (db_node) (pg_stat_activity_count{site=~\"${site:raw}\"}) > max by (db_node) (pg_settings_max_connections) / 2)) or vector(0))) > bool 0)) > 0)) + on () group_left (d0) (count_values(\"d0\", round((count(predict_linear(node_filesystem_avail_bytes{job=~\"node|node_datavm\",fstype=~\"ext4|xfs|btrfs\",site=~\"${site:raw}\"}[6h], 259200) < 0) or vector(0)) + (count((max by (site, stream_name) (jetstream_stream_total_bytes{job=\"nats\",site=~\"${site:raw}\"}) + clamp_min(deriv(max by (site, stream_name) (jetstream_stream_total_bytes{job=\"nats\",site=~\"${site:raw}\"})[1h:1m]), 0) * 259200) > max by (site, stream_name) (jetstream_stream_limit_bytes{job=\"nats\",site=~\"${site:raw}\"} > 0)) or vector(0)) + (count((predict_linear(sum by (db_node) (pg_stat_activity_count{site=~\"${site:raw}\"})[6h:5m], 259200) > max by (db_node) (pg_settings_max_connections)) and on (db_node) (sum by (db_node) (pg_stat_activity_count{site=~\"${site:raw}\"}) > max by (db_node) (pg_settings_max_connections) / 2)) or vector(0)))) * 0), \"t\", \"|\", \"d0\"), \"t\", \"한도 도달 · ${1}곳/72h\", \"t\", \"(.*)\") or label_replace(((((count(predict_linear(node_filesystem_avail_bytes{job=~\"node|node_datavm\",fstype=~\"ext4|xfs|btrfs\",site=~\"${site:raw}\"}[6h], 259200) < 0) or vector(0)) + (count((max by (site, stream_name) (jetstream_stream_total_bytes{job=\"nats\",site=~\"${site:raw}\"}) + clamp_min(deriv(max by (site, stream_name) (jetstream_stream_total_bytes{job=\"nats\",site=~\"${site:raw}\"})[1h:1m]), 0) * 259200) > max by (site, stream_name) (jetstream_stream_limit_bytes{job=\"nats\",site=~\"${site:raw}\"} > 0)) or vector(0)) + (count((predict_linear(sum by (db_node) (pg_stat_activity_count{site=~\"${site:raw}\"})[6h:5m], 259200) > max by (db_node) (pg_settings_max_connections)) and on (db_node) (sum by (db_node) (pg_stat_activity_count{site=~\"${site:raw}\"}) > max by (db_node) (pg_settings_max_connections) / 2)) or vector(0))) > bool 0) + (((count(predict_linear(node_filesystem_avail_bytes{job=~\"node|node_datavm\",fstype=~\"ext4|xfs|btrfs\",site=~\"${site:raw}\"}[6h], 86400) < 0) or vector(0)) + (count((max by (site, stream_name) (jetstream_stream_total_bytes{job=\"nats\",site=~\"${site:raw}\"}) + clamp_min(deriv(max by (site, stream_name) (jetstream_stream_total_bytes{job=\"nats\",site=~\"${site:raw}\"})[1h:1m]), 0) * 86400) > max by (site, stream_name) (jetstream_stream_limit_bytes{job=\"nats\",site=~\"${site:raw}\"} > 0)) or vector(0)) + (count((predict_linear(sum by (db_node) (pg_stat_activity_count{site=~\"${site:raw}\"})[6h:5m], 86400) > max by (db_node) (pg_settings_max_connections)) and on (db_node) (sum by (db_node) (pg_stat_activity_count{site=~\"${site:raw}\"}) > max by (db_node) (pg_settings_max_connections) / 2)) or vector(0))) > bool 0)) == 0, \"t\", \"한도 도달\", \"\", \"\") or on () label_replace(vector(-1), \"t\", \"한도 도달\", \"\", \"\")",
+          "expr": "(label_replace(((((count(predict_linear(node_filesystem_avail_bytes{job=~\"node|node_datavm\",fstype=~\"ext4|xfs|btrfs\",site=~\"${site:raw}\"}[6h], 259200) < 0) or vector(0)) + (count((max by (site, stream_name) (jetstream_stream_total_bytes{job=\"nats\",site=~\"${site:raw}\"}) + clamp_min(deriv(max by (site, stream_name) (jetstream_stream_total_bytes{job=\"nats\",site=~\"${site:raw}\"})[1h:1m]), 0) * 259200) > max by (site, stream_name) (jetstream_stream_limit_bytes{job=\"nats\",site=~\"${site:raw}\"} > 0)) or vector(0)) + (count((predict_linear(sum by (db_node) (pg_stat_activity_count{site=~\"${site:raw}\"})[6h:5m], 259200) > max by (db_node) (pg_settings_max_connections)) and on (db_node) (sum by (db_node) (pg_stat_activity_count{site=~\"${site:raw}\"}) > max by (db_node) (pg_settings_max_connections) / 2)) or vector(0))) > bool 0) + (((count(predict_linear(node_filesystem_avail_bytes{job=~\"node|node_datavm\",fstype=~\"ext4|xfs|btrfs\",site=~\"${site:raw}\"}[6h], 86400) < 0) or vector(0)) + (count((max by (site, stream_name) (jetstream_stream_total_bytes{job=\"nats\",site=~\"${site:raw}\"}) + clamp_min(deriv(max by (site, stream_name) (jetstream_stream_total_bytes{job=\"nats\",site=~\"${site:raw}\"})[1h:1m]), 0) * 86400) > max by (site, stream_name) (jetstream_stream_limit_bytes{job=\"nats\",site=~\"${site:raw}\"} > 0)) or vector(0)) + (count((predict_linear(sum by (db_node) (pg_stat_activity_count{site=~\"${site:raw}\"})[6h:5m], 86400) > max by (db_node) (pg_settings_max_connections)) and on (db_node) (sum by (db_node) (pg_stat_activity_count{site=~\"${site:raw}\"}) > max by (db_node) (pg_settings_max_connections) / 2)) or vector(0))) > bool 0)) > 0, \"t\", \"한도 도달\", \"\", \"\")) + on () group_left (d0) (count_values(\"d0\", round((count(predict_linear(node_filesystem_avail_bytes{job=~\"node|node_datavm\",fstype=~\"ext4|xfs|btrfs\",site=~\"${site:raw}\"}[6h], 259200) < 0) or vector(0)) + (count((max by (site, stream_name) (jetstream_stream_total_bytes{job=\"nats\",site=~\"${site:raw}\"}) + clamp_min(deriv(max by (site, stream_name) (jetstream_stream_total_bytes{job=\"nats\",site=~\"${site:raw}\"})[1h:1m]), 0) * 259200) > max by (site, stream_name) (jetstream_stream_limit_bytes{job=\"nats\",site=~\"${site:raw}\"} > 0)) or vector(0)) + (count((predict_linear(sum by (db_node) (pg_stat_activity_count{site=~\"${site:raw}\"})[6h:5m], 259200) > max by (db_node) (pg_settings_max_connections)) and on (db_node) (sum by (db_node) (pg_stat_activity_count{site=~\"${site:raw}\"}) > max by (db_node) (pg_settings_max_connections) / 2)) or vector(0)))) * 0) or label_replace(((((count(predict_linear(node_filesystem_avail_bytes{job=~\"node|node_datavm\",fstype=~\"ext4|xfs|btrfs\",site=~\"${site:raw}\"}[6h], 259200) < 0) or vector(0)) + (count((max by (site, stream_name) (jetstream_stream_total_bytes{job=\"nats\",site=~\"${site:raw}\"}) + clamp_min(deriv(max by (site, stream_name) (jetstream_stream_total_bytes{job=\"nats\",site=~\"${site:raw}\"})[1h:1m]), 0) * 259200) > max by (site, stream_name) (jetstream_stream_limit_bytes{job=\"nats\",site=~\"${site:raw}\"} > 0)) or vector(0)) + (count((predict_linear(sum by (db_node) (pg_stat_activity_count{site=~\"${site:raw}\"})[6h:5m], 259200) > max by (db_node) (pg_settings_max_connections)) and on (db_node) (sum by (db_node) (pg_stat_activity_count{site=~\"${site:raw}\"}) > max by (db_node) (pg_settings_max_connections) / 2)) or vector(0))) > bool 0) + (((count(predict_linear(node_filesystem_avail_bytes{job=~\"node|node_datavm\",fstype=~\"ext4|xfs|btrfs\",site=~\"${site:raw}\"}[6h], 86400) < 0) or vector(0)) + (count((max by (site, stream_name) (jetstream_stream_total_bytes{job=\"nats\",site=~\"${site:raw}\"}) + clamp_min(deriv(max by (site, stream_name) (jetstream_stream_total_bytes{job=\"nats\",site=~\"${site:raw}\"})[1h:1m]), 0) * 86400) > max by (site, stream_name) (jetstream_stream_limit_bytes{job=\"nats\",site=~\"${site:raw}\"} > 0)) or vector(0)) + (count((predict_linear(sum by (db_node) (pg_stat_activity_count{site=~\"${site:raw}\"})[6h:5m], 86400) > max by (db_node) (pg_settings_max_connections)) and on (db_node) (sum by (db_node) (pg_stat_activity_count{site=~\"${site:raw}\"}) > max by (db_node) (pg_settings_max_connections) / 2)) or vector(0))) > bool 0)) == 0, \"t\", \"한도 도달\", \"\", \"\") or on () label_replace(vector(-1), \"t\", \"한도 도달\", \"\", \"\")",
           "legendFormat": "{{t}}",
           "refId": "K",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(label_replace((((((sum(increase(airflow_dagrun_failed_count{job=\"airflow\"}[15m])) > bool 0) or (max(airflow_dag_processing_import_errors{job=\"airflow\"}) > bool 0) or ((((time() - max(timestamp(airflow_scheduler_heartbeat{job=\"airflow\"}))) > bool 120)) and on () (count(airflow_scheduler_heartbeat{job=\"airflow\"}) > 0)) or vector(0))) > bool 0) * 2) > 0, \"t\", \"Airflow\", \"\", \"\")) + on () group_left (d0) (count_values(\"d0\", round(((sum(increase(airflow_dagrun_failed_count{job=\"airflow\"}[15m])) > bool 0) or (max(airflow_dag_processing_import_errors{job=\"airflow\"}) > bool 0) or ((((time() - max(timestamp(airflow_scheduler_heartbeat{job=\"airflow\"}))) > bool 120)) and on () (count(airflow_scheduler_heartbeat{job=\"airflow\"}) > 0)) or vector(0)))) * 0) or label_replace((((((sum(increase(airflow_dagrun_failed_count{job=\"airflow\"}[15m])) > bool 0) or (max(airflow_dag_processing_import_errors{job=\"airflow\"}) > bool 0) or ((((time() - max(timestamp(airflow_scheduler_heartbeat{job=\"airflow\"}))) > bool 120)) and on () (count(airflow_scheduler_heartbeat{job=\"airflow\"}) > 0)) or vector(0))) > bool 0) * 2) == 0, \"t\", \"Airflow\", \"\", \"\") or on () label_replace(vector(-1), \"t\", \"Airflow\", \"\", \"\")",
+          "legendFormat": "{{t}}",
+          "refId": "L",
           "range": false,
           "instant": true
         }
@@ -697,17 +708,17 @@
                   "index": 0
                 },
                 "0": {
-                  "text": "✓",
+                  "text": "OK",
                   "color": "#24452F",
                   "index": 1
                 },
                 "1": {
-                  "text": "!",
+                  "text": "주의",
                   "color": "#A87F00",
                   "index": 2
                 },
                 "2": {
-                  "text": "✗",
+                  "text": "위험",
                   "color": "#B3212F",
                   "index": 3
                 }
@@ -733,7 +744,7 @@
         "wideLayout": true,
         "showPercentChange": false,
         "text": {
-          "valueSize": 16,
+          "valueSize": 13,
           "titleSize": 11
         }
       }
@@ -849,6 +860,18 @@
           "range": false,
           "instant": true,
           "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(min by (node) (kube_pod_status_ready{namespace=\"airflow-test\",condition=\"true\",site=~\"${site:raw}\"} * on (site, pod) group_left (node) kube_pod_info{namespace=\"airflow-test\",site=~\"${site:raw}\"})) or (count by (node) (last_over_time(kube_node_info{node=~\"app-.*\",site=~\"${site:raw}\"}[1d])) * 0 - 2)",
+          "legendFormat": "",
+          "refId": "I",
+          "range": false,
+          "instant": true,
+          "format": "table"
         }
       ],
       "fieldConfig": {
@@ -954,7 +977,7 @@
               },
               {
                 "id": "custom.width",
-                "value": 80
+                "value": 76
               }
             ]
           },
@@ -966,7 +989,7 @@
             "properties": [
               {
                 "id": "custom.width",
-                "value": 64
+                "value": 56
               }
             ]
           },
@@ -978,7 +1001,7 @@
             "properties": [
               {
                 "id": "custom.width",
-                "value": 64
+                "value": 56
               }
             ]
           },
@@ -990,7 +1013,7 @@
             "properties": [
               {
                 "id": "custom.width",
-                "value": 64
+                "value": 56
               }
             ]
           },
@@ -1002,7 +1025,7 @@
             "properties": [
               {
                 "id": "custom.width",
-                "value": 64
+                "value": 56
               }
             ]
           },
@@ -1014,7 +1037,7 @@
             "properties": [
               {
                 "id": "custom.width",
-                "value": 64
+                "value": 56
               }
             ]
           },
@@ -1026,7 +1049,7 @@
             "properties": [
               {
                 "id": "custom.width",
-                "value": 64
+                "value": 56
               }
             ]
           },
@@ -1038,7 +1061,7 @@
             "properties": [
               {
                 "id": "custom.width",
-                "value": 64
+                "value": 56
               }
             ]
           },
@@ -1050,7 +1073,19 @@
             "properties": [
               {
                 "id": "custom.width",
-                "value": 64
+                "value": 56
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #I"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 56
               }
             ]
           },
@@ -1265,6 +1300,31 @@
                 ]
               }
             ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "airflow"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "gradient"
+                }
+              },
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "${__data.fields.node} · api-server|dag-processor|scheduler|postgresql · ready ${__value.raw} (0=중단, -1=DR 대기, -3=미수집, 빈 값=배치 없음)",
+                    "targetBlank": false,
+                    "url": "/d/jammy-workload-detail/?${__url_time_range}&${site:queryparam}&var-node=${__data.fields.node}&var-service=api-server|dag-processor|scheduler|postgresql"
+                  }
+                ]
+              }
+            ]
           }
         ]
       },
@@ -1308,7 +1368,8 @@
               "Value #E": "web",
               "Value #F": "instr",
               "Value #G": "disp",
-              "Value #H": "dash"
+              "Value #H": "dash",
+              "Value #I": "airflow"
             },
             "indexByName": {},
             "excludeByName": {}
@@ -1344,8 +1405,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sort_desc(label_replace(label_replace(label_replace(sort_desc(label_replace(label_replace(histogram_quantile(0.95, sum by (site, service, le) (rate(http_server_request_duration_seconds_bucket{job=\"jammy\",site=~\"${site:raw}\",http_route!=\"unmatched\",http_response_status_code!~\"5..\"}[$__rate_interval]))), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\")), \"s\", \"$1\", \"s\", \"Site (.)\"), \"service\", \"instr-api\", \"service\", \"instruction-api\"), \"service\", \"op-dash\", \"service\", \"operator-dashboard\"))",
-          "legendFormat": "{{s}} · {{service}}",
+          "expr": "sort_desc(label_replace(label_replace(label_replace(sort_desc(label_replace(label_replace(histogram_quantile(0.95, sum by (site, service, le) (rate(http_server_request_duration_seconds_bucket{job=\"jammy\",site=~\"${site:raw}\",http_route!=\"unmatched\",http_response_status_code!~\"5..\"}[1m]))), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\")), \"s\", \"$1\", \"s\", \"Site (.)\"), \"service\", \"instr-api\", \"service\", \"instruction-api\"), \"service\", \"op-dash\", \"service\", \"operator-dashboard\"))",
+          "legendFormat": "{{s}}·{{service}}",
           "refId": "A",
           "range": false,
           "instant": true
@@ -1389,7 +1450,7 @@
             }
           ],
           "min": 0,
-          "max": null,
+          "max": 0.5,
           "noValue": "데이터 없음 (Site B = DR 대기)"
         },
         "overrides": []
@@ -1408,12 +1469,12 @@
         "namePlacement": "left",
         "showUnfilled": true,
         "sizing": "manual",
-        "minVizHeight": 18,
+        "minVizHeight": 28,
         "minVizWidth": 8,
-        "maxVizHeight": 22,
+        "maxVizHeight": 32,
         "text": {
-          "titleSize": 12,
-          "valueSize": 13
+          "titleSize": 11,
+          "valueSize": 11
         },
         "legend": {
           "showLegend": false,
@@ -1444,7 +1505,7 @@
             "uid": "prometheus"
           },
           "expr": "sort_desc(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace((clamp_max(avg_over_time((sum by (site) (increase(http_server_request_duration_seconds_count{service=\"ingest\",http_route=\"/v1/batches\",http_request_method=\"POST\",site=~\"${site:raw}\"}[5m])) / 300)[15m:1m]) / clamp_min(avg_over_time((sum by (site) (max by (site, stream_name) (rate(jetstream_stream_last_seq{stream_name=~\"raw-.*\",site=~\"${site:raw}\"}[5m]))))[15m:1m]) or avg_over_time((sum by (site) (increase(http_server_request_duration_seconds_count{service=\"ingest\",http_route=\"/v1/batches\",http_request_method=\"POST\",site=~\"${site:raw}\"}[5m])) / 300)[15m:1m]) * 0, 1e-9), 9.99) and (avg_over_time((sum by (site) (increase(http_server_request_duration_seconds_count{service=\"ingest\",http_route=\"/v1/batches\",http_request_method=\"POST\",site=~\"${site:raw}\"}[5m])) / 300)[15m:1m]) >= 0.016666666666666666)) or (avg_over_time((sum by (site) (increase(http_server_request_duration_seconds_count{service=\"ingest\",http_route=\"/v1/batches\",http_request_method=\"POST\",site=~\"${site:raw}\"}[5m])) / 300)[15m:1m]) * 0 - 1), \"stage\", \"① ingest 게시\", \"\", \"\"), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"), \"s\", \"$1\", \"s\", \"Site (.)\"), \"service\", \"instr-api\", \"service\", \"instruction-api\"), \"service\", \"op-dash\", \"service\", \"operator-dashboard\"))",
-          "legendFormat": "{{s}} · {{stage}}",
+          "legendFormat": "{{s}}·{{stage}}",
           "refId": "A",
           "range": false,
           "instant": true
@@ -1455,7 +1516,7 @@
             "uid": "prometheus"
           },
           "expr": "sort_desc(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace((clamp_max(avg_over_time((sum by (site) (max by (site, stream_name) (rate(jetstream_stream_last_seq{stream_name=~\"raw-.*\",site=~\"${site:raw}\"}[5m]))))[15m:1m]) / clamp_min(avg_over_time((sum by (site) (max by (site, stream_name, consumer_name) (rate(jetstream_consumer_ack_floor_stream_seq{stream_name=~\"raw-.*\",consumer_name=\"processor\",site=~\"${site:raw}\"}[5m]))))[15m:1m]) or avg_over_time((sum by (site) (max by (site, stream_name) (rate(jetstream_stream_last_seq{stream_name=~\"raw-.*\",site=~\"${site:raw}\"}[5m]))))[15m:1m]) * 0, 1e-9), 9.99) and (avg_over_time((sum by (site) (max by (site, stream_name) (rate(jetstream_stream_last_seq{stream_name=~\"raw-.*\",site=~\"${site:raw}\"}[5m]))))[15m:1m]) >= 0.016666666666666666)) or (avg_over_time((sum by (site) (max by (site, stream_name) (rate(jetstream_stream_last_seq{stream_name=~\"raw-.*\",site=~\"${site:raw}\"}[5m]))))[15m:1m]) * 0 - 1), \"stage\", \"② processor\", \"\", \"\"), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"), \"s\", \"$1\", \"s\", \"Site (.)\"), \"service\", \"instr-api\", \"service\", \"instruction-api\"), \"service\", \"op-dash\", \"service\", \"operator-dashboard\"))",
-          "legendFormat": "{{s}} · {{stage}}",
+          "legendFormat": "{{s}}·{{stage}}",
           "refId": "B",
           "range": false,
           "instant": true
@@ -1466,7 +1527,7 @@
             "uid": "prometheus"
           },
           "expr": "sort_desc(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace((clamp_max(avg_over_time((sum by (site) (max by (site, stream_name) (rate(jetstream_stream_last_seq{stream_name=~\"raw-.*\",site=~\"${site:raw}\"}[5m]))))[15m:1m]) / clamp_min(avg_over_time((sum by (site) (max by (site, stream_name, consumer_name) (rate(jetstream_consumer_ack_floor_stream_seq{stream_name=~\"raw-.*\",consumer_name=\"archiver\",site=~\"${site:raw}\"}[5m]))))[15m:1m]) or avg_over_time((sum by (site) (max by (site, stream_name) (rate(jetstream_stream_last_seq{stream_name=~\"raw-.*\",site=~\"${site:raw}\"}[5m]))))[15m:1m]) * 0, 1e-9), 9.99) and (avg_over_time((sum by (site) (max by (site, stream_name) (rate(jetstream_stream_last_seq{stream_name=~\"raw-.*\",site=~\"${site:raw}\"}[5m]))))[15m:1m]) >= 0.016666666666666666)) or (avg_over_time((sum by (site) (max by (site, stream_name) (rate(jetstream_stream_last_seq{stream_name=~\"raw-.*\",site=~\"${site:raw}\"}[5m]))))[15m:1m]) * 0 - 1), \"stage\", \"③ archiver\", \"\", \"\"), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"), \"s\", \"$1\", \"s\", \"Site (.)\"), \"service\", \"instr-api\", \"service\", \"instruction-api\"), \"service\", \"op-dash\", \"service\", \"operator-dashboard\"))",
-          "legendFormat": "{{s}} · {{stage}}",
+          "legendFormat": "{{s}}·{{stage}}",
           "refId": "C",
           "range": false,
           "instant": true
@@ -1477,7 +1538,7 @@
             "uid": "prometheus"
           },
           "expr": "sort_desc(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace((clamp_max(avg_over_time((sum by (site) (increase(jammy_portal_publish_total{result=\"ok\",site=~\"${site:raw}\"}[5m])) / 300 * 0 + 1 / 60)[15m:1m]) / clamp_min(avg_over_time((sum by (site) (increase(jammy_portal_publish_total{result=\"ok\",site=~\"${site:raw}\"}[5m])) / 300)[15m:1m]) or avg_over_time((sum by (site) (increase(jammy_portal_publish_total{result=\"ok\",site=~\"${site:raw}\"}[5m])) / 300 * 0 + 1 / 60)[15m:1m]) * 0, 1e-9), 9.99) and (avg_over_time((sum by (site) (increase(jammy_portal_publish_total{result=\"ok\",site=~\"${site:raw}\"}[5m])) / 300 * 0 + 1 / 60)[15m:1m]) >= 0.016666666666666666)) or (avg_over_time((sum by (site) (increase(jammy_portal_publish_total{result=\"ok\",site=~\"${site:raw}\"}[5m])) / 300 * 0 + 1 / 60)[15m:1m]) * 0 - 1), \"stage\", \"④ portal\", \"\", \"\"), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"), \"s\", \"$1\", \"s\", \"Site (.)\"), \"service\", \"instr-api\", \"service\", \"instruction-api\"), \"service\", \"op-dash\", \"service\", \"operator-dashboard\"))",
-          "legendFormat": "{{s}} · {{stage}}",
+          "legendFormat": "{{s}}·{{stage}}",
           "refId": "D",
           "range": false,
           "instant": true
@@ -1547,12 +1608,12 @@
         "namePlacement": "left",
         "showUnfilled": true,
         "sizing": "manual",
-        "minVizHeight": 18,
+        "minVizHeight": 16,
         "minVizWidth": 8,
-        "maxVizHeight": 22,
+        "maxVizHeight": 18,
         "text": {
-          "titleSize": 12,
-          "valueSize": 13
+          "titleSize": 11,
+          "valueSize": 11
         },
         "legend": {
           "showLegend": false,
@@ -1582,8 +1643,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_replace(label_replace(sum by (site, node) (rate(jammy_ingest_events_total{result=\"accepted\",site=~\"${site:raw}\"}[$__rate_interval]) * 60), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\")",
-          "legendFormat": "{{node}}",
+          "expr": "label_replace(label_replace(label_replace(sum by (site, node) (rate(jammy_ingest_events_total{result=\"accepted\",site=~\"${site:raw}\"}[$__rate_interval]) * 60), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"), \"s\", \"$1\", \"s\", \"Site (.)\")",
+          "legendFormat": "{{s}}·{{node}}",
           "refId": "A",
           "range": true,
           "instant": false
@@ -1671,8 +1732,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_replace(label_replace(sum by (site, node) (rate(jammy_processor_batches_total{result=~\"ok|duplicate\",site=~\"${site:raw}\"}[$__rate_interval]) * 60), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\")",
-          "legendFormat": "{{node}}",
+          "expr": "label_replace(label_replace(label_replace(sum by (site, node) (rate(jammy_processor_batches_total{result=~\"ok|duplicate\",site=~\"${site:raw}\"}[$__rate_interval]) * 60), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"), \"s\", \"$1\", \"s\", \"Site (.)\")",
+          "legendFormat": "{{s}}·{{node}}",
           "refId": "A",
           "range": true,
           "instant": false
@@ -1752,8 +1813,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_replace(label_replace(sum by (site, node) (rate(jammy_archiver_files_total{result=\"ok\",site=~\"${site:raw}\"}[$__rate_interval]) * 60), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\")",
-          "legendFormat": "{{node}}",
+          "expr": "label_replace(label_replace(label_replace(sum by (site, node) (rate(jammy_archiver_files_total{result=\"ok\",site=~\"${site:raw}\"}[$__rate_interval]) * 60), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"), \"s\", \"$1\", \"s\", \"Site (.)\")",
+          "legendFormat": "{{s}}·{{node}}",
           "refId": "A",
           "range": true,
           "instant": false
@@ -1833,8 +1894,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_replace(label_replace(sum by (site, node) (rate(jammy_portal_publish_total{result=\"ok\",site=~\"${site:raw}\"}[$__rate_interval]) * 60), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\")",
-          "legendFormat": "{{node}}",
+          "expr": "label_replace(label_replace(label_replace(sum by (site, node) (rate(jammy_portal_publish_total{result=\"ok\",site=~\"${site:raw}\"}[$__rate_interval]) * 60), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"), \"s\", \"$1\", \"s\", \"Site (.)\")",
+          "legendFormat": "{{s}}·{{node}}",
           "refId": "A",
           "range": true,
           "instant": false
@@ -1897,7 +1958,7 @@
       "id": 15,
       "type": "timeseries",
       "title": "Processor 처리 지연 (5분 최대)",
-      "description": "수신 후 DB 반영까지 걸린 시간, 노드별. 점선: 42초 주의, 60초 위험(1분 요약 창, alert ProcessorLagHigh). 계속 넘으면 raw 스트림에 쌓이고 portal 분 집계가 창 단위로 밀린다.",
+      "description": "수신 후 DB 반영까지 걸린 시간, 노드별. 점선: 42초 주의, 60초 위험(1분 요약 창, alert ProcessorLagHigh). 표시 하한 10.5초(주의선 42초의 25%). 계속 넘으면 raw 스트림에 쌓이고 portal 분 집계가 창 단위로 밀린다.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -1906,7 +1967,7 @@
         "x": 0,
         "y": 17,
         "w": 6,
-        "h": 5
+        "h": 6
       },
       "targets": [
         {
@@ -1914,8 +1975,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_replace(label_replace(max by (site, node) (max_over_time(jammy_processor_lag_seconds{site=~\"${site:raw}\"}[5m])), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\")",
-          "legendFormat": "{{node}}",
+          "expr": "label_replace(label_replace(label_replace(sum by (site, node) (max by (site, node) (max_over_time(jammy_processor_lag_seconds{site=~\"${site:raw}\"}[5m]))), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"), \"s\", \"$1\", \"s\", \"Site (.)\")",
+          "legendFormat": "{{s}}·{{node}}",
           "refId": "A",
           "range": true,
           "instant": false
@@ -1962,7 +2023,7 @@
             "thresholdsStyle": {
               "mode": "dashed+area"
             },
-            "axisSoftMax": 50.4
+            "axisSoftMax": 10.5
           },
           "noValue": "데이터 없음 (Site B = DR 대기)"
         },
@@ -1984,7 +2045,7 @@
       "id": 16,
       "type": "timeseries",
       "title": "적체 해소 시간",
-      "description": "해소 시간 = 아직 전달 안 된 메시지(pending) ÷ 최근 5분 ack 속도. 점선: 42초 주의, 60초 위험(1분 요약 창, §16). 쌓이는 곳: JetStream raw 스트림의 processor·archiver consumer. 계속 넘으면 처리가 실시간을 못 따라가고, 스트림 한도(6 GiB·6h, DiscardOld)에 닿으면 오래된 원본이 사라진다. 한도까지 남은 시간은 위험 신호 '한도 도달'.",
+      "description": "해소 시간 = 아직 전달 안 된 메시지(pending) ÷ 최근 5분 ack 속도. 점선: 42초 주의, 60초 위험(1분 요약 창, §16). 쌓이는 곳: JetStream raw 스트림의 processor·archiver consumer. 계속 넘으면 처리가 실시간을 못 따라가고, 스트림 한도(6 GiB·6h, DiscardOld)에 닿으면 오래된 원본이 사라진다. 한도까지 남은 시간은 위험 신호 '한도 도달'. 표시 하한 10.5초(주의선 42초의 25%).",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -1993,7 +2054,7 @@
         "x": 6,
         "y": 17,
         "w": 6,
-        "h": 5
+        "h": 6
       },
       "targets": [
         {
@@ -2001,8 +2062,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_replace(label_replace(max by (site, consumer_name) (clamp_max(max by (site, stream_name, consumer_name) (last_over_time(jetstream_consumer_num_pending{job=\"nats\",consumer_name=~\"processor|archiver\",site=~\"${site:raw}\"}[2m])) / clamp_min(max by (site, stream_name, consumer_name) (rate(jetstream_consumer_ack_floor_consumer_seq{job=\"nats\",consumer_name=~\"processor|archiver\",site=~\"${site:raw}\"}[5m])), 0.01), 3600)), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\")",
-          "legendFormat": "{{s}} · {{consumer_name}}",
+          "expr": "label_replace(label_replace(label_replace(max by (site, consumer_name) (clamp_max(max by (site, stream_name, consumer_name) (last_over_time(jetstream_consumer_num_pending{job=\"nats\",consumer_name=~\"processor|archiver\",site=~\"${site:raw}\"}[2m])) / clamp_min(max by (site, stream_name, consumer_name) (rate(jetstream_consumer_ack_floor_consumer_seq{job=\"nats\",consumer_name=~\"processor|archiver\",site=~\"${site:raw}\"}[$__rate_interval])), 0.01), 3600)), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"), \"s\", \"$1\", \"s\", \"Site (.)\")",
+          "legendFormat": "{{s}}·{{consumer_name}}",
           "refId": "A",
           "range": true,
           "instant": false
@@ -2049,7 +2110,7 @@
             "thresholdsStyle": {
               "mode": "dashed+area"
             },
-            "axisSoftMax": 50.4
+            "axisSoftMax": 10.5
           },
           "noValue": "데이터 없음 (Site B = DR 대기)"
         },
@@ -2071,7 +2132,7 @@
       "id": 17,
       "type": "timeseries",
       "title": "응답 지연 p95 (성공)",
-      "description": "성공 요청 p95 추이, 사이트·서비스별. 점선: 0.35초 주의, 0.5초 위험(alert IngestHighLatency 값, 용량 knee 미측정). 넘은 채 지속되면 요청이 서비스에 쌓이고 호출자 timeout·재시도로 이어진다.",
+      "description": "성공 요청 p95 추이, 사이트·서비스별. 점선: 0.35초 주의, 0.5초 위험(alert IngestHighLatency 값, 용량 knee 미측정). 표시 하한 0.0875초(주의선 0.35초의 25%). 넘은 채 지속되면 요청이 서비스에 쌓이고 호출자 timeout·재시도로 이어진다.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -2080,7 +2141,7 @@
         "x": 12,
         "y": 17,
         "w": 6,
-        "h": 5
+        "h": 6
       },
       "targets": [
         {
@@ -2088,8 +2149,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_replace(label_replace(histogram_quantile(0.95, sum by (site, service, le) (rate(http_server_request_duration_seconds_bucket{job=\"jammy\",site=~\"${site:raw}\",http_route!=\"unmatched\",http_response_status_code!~\"5..\"}[$__rate_interval]))), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\")",
-          "legendFormat": "{{s}} · {{service}}",
+          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(histogram_quantile(0.95, sum by (site, service, le) (rate(http_server_request_duration_seconds_bucket{job=\"jammy\",site=~\"${site:raw}\",http_route!=\"unmatched\",http_response_status_code!~\"5..\"}[$__rate_interval]))), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"), \"s\", \"$1\", \"s\", \"Site (.)\"), \"service\", \"instr-api\", \"service\", \"instruction-api\"), \"service\", \"op-dash\", \"service\", \"operator-dashboard\")",
+          "legendFormat": "{{s}}·{{service}}",
           "refId": "A",
           "range": true,
           "instant": false
@@ -2136,7 +2197,7 @@
             "thresholdsStyle": {
               "mode": "dashed+area"
             },
-            "axisSoftMax": 0.42
+            "axisSoftMax": 0.0875
           },
           "noValue": "데이터 없음 (Site B = DR 대기)"
         },
@@ -2167,7 +2228,7 @@
         "x": 18,
         "y": 17,
         "w": 6,
-        "h": 5
+        "h": 6
       },
       "targets": [
         {
@@ -2175,8 +2236,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_replace(label_replace(sum by (site) ((rate(http_server_request_duration_seconds_count{job=\"jammy\",site=~\"${site:raw}\",http_response_status_code=~\"5..\"}[$__rate_interval])) or (rate(jammy_instruction_requests_total{result=\"error\",site=~\"${site:raw}\"}[$__rate_interval])) or (rate(jammy_processor_batches_total{result!~\"ok|duplicate\",site=~\"${site:raw}\"}[$__rate_interval])) or (rate(jammy_archiver_files_total{result!=\"ok\",site=~\"${site:raw}\"}[$__rate_interval])) or (rate(http_server_request_duration_seconds_count{job=\"jammy\",site=~\"${site:raw}\"}[$__rate_interval]) * 0)) * 60, \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\")",
-          "legendFormat": "{{s}} · 서버",
+          "expr": "label_replace(label_replace(label_replace(sum by (site) ((rate(http_server_request_duration_seconds_count{job=\"jammy\",site=~\"${site:raw}\",http_response_status_code=~\"5..\"}[$__rate_interval])) or (rate(jammy_instruction_requests_total{result=\"error\",site=~\"${site:raw}\"}[$__rate_interval])) or (rate(jammy_processor_batches_total{result!~\"ok|duplicate\",site=~\"${site:raw}\"}[$__rate_interval])) or (rate(jammy_archiver_files_total{result!=\"ok\",site=~\"${site:raw}\"}[$__rate_interval])) or (rate(http_server_request_duration_seconds_count{job=\"jammy\",site=~\"${site:raw}\"}[$__rate_interval]) * 0)) * 60, \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"), \"s\", \"$1\", \"s\", \"Site (.)\")",
+          "legendFormat": "{{s}}·서버",
           "refId": "A",
           "range": true,
           "instant": false
@@ -2186,8 +2247,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_replace(label_replace(sum by (site, service) ((rate(http_server_request_duration_seconds_count{job=\"jammy\",site=~\"${site:raw}\",http_response_status_code=~\"5..\"}[$__rate_interval])) or label_replace(rate(jammy_instruction_requests_total{result=\"error\",site=~\"${site:raw}\"}[$__rate_interval]), \"service\", \"instruction\", \"\", \"\") or label_replace(rate(jammy_processor_batches_total{result!~\"ok|duplicate\",site=~\"${site:raw}\"}[$__rate_interval]), \"service\", \"processor\", \"\", \"\") or label_replace(rate(jammy_archiver_files_total{result!=\"ok\",site=~\"${site:raw}\"}[$__rate_interval]), \"service\", \"archiver\", \"\", \"\")) * 60 > 0, \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\")",
-          "legendFormat": "{{s}} · 서버 {{service}}",
+          "expr": "label_replace(label_replace(label_replace(sum by (site, service) ((rate(http_server_request_duration_seconds_count{job=\"jammy\",site=~\"${site:raw}\",http_response_status_code=~\"5..\"}[$__rate_interval])) or label_replace(rate(jammy_instruction_requests_total{result=\"error\",site=~\"${site:raw}\"}[$__rate_interval]), \"service\", \"instruction\", \"\", \"\") or label_replace(rate(jammy_processor_batches_total{result!~\"ok|duplicate\",site=~\"${site:raw}\"}[$__rate_interval]), \"service\", \"processor\", \"\", \"\") or label_replace(rate(jammy_archiver_files_total{result!=\"ok\",site=~\"${site:raw}\"}[$__rate_interval]), \"service\", \"archiver\", \"\", \"\")) * 60 > 0, \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"), \"s\", \"$1\", \"s\", \"Site (.)\")",
+          "legendFormat": "{{s}}·서버 {{service}}",
           "refId": "B",
           "range": true,
           "instant": false
@@ -2465,7 +2526,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 22,
+        "y": 23,
         "w": 6,
         "h": 3
       },
@@ -2475,7 +2536,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_replace(histogram_quantile(0.95, sum by (le) (rate(jammy_ingest_store_duration_seconds_bucket[$__rate_interval]))), \"dep\", \"NATS 게시\", \"\", \"\") or label_replace(histogram_quantile(0.95, sum by (le) (rate(jammy_processor_commit_duration_seconds_bucket[$__rate_interval]))), \"dep\", \"PG 커밋\", \"\", \"\") or label_replace(histogram_quantile(0.95, sum by (le) (rate(jammy_archiver_upload_duration_seconds_bucket[$__rate_interval]))), \"dep\", \"S3 업로드\", \"\", \"\") or label_replace(histogram_quantile(0.95, sum by (le) (rate(jammy_dispatcher_dispatch_duration_seconds_bucket[$__rate_interval]))), \"dep\", \"명령 전송\", \"\", \"\") or label_replace(histogram_quantile(0.95, sum by (le) (rate(api_s3_request_duration_bucket{job=\"garage\"}[$__rate_interval]))), \"dep\", \"Garage API\", \"\", \"\")",
+          "expr": "label_replace(histogram_quantile(0.95, sum by (le) (rate(jammy_ingest_store_duration_seconds_bucket[1m]))), \"dep\", \"NATS 게시\", \"\", \"\") or label_replace(histogram_quantile(0.95, sum by (le) (rate(jammy_processor_commit_duration_seconds_bucket[1m]))), \"dep\", \"PG 커밋\", \"\", \"\") or label_replace(histogram_quantile(0.95, sum by (le) (rate(jammy_archiver_upload_duration_seconds_bucket[1m]))), \"dep\", \"S3 업로드\", \"\", \"\") or label_replace(histogram_quantile(0.95, sum by (le) (rate(jammy_dispatcher_dispatch_duration_seconds_bucket[1m]))), \"dep\", \"명령 전송\", \"\", \"\") or label_replace(histogram_quantile(0.95, sum by (le) (rate(api_s3_request_duration_bucket{job=\"garage\"}[1m]))), \"dep\", \"Garage API\", \"\", \"\")",
           "legendFormat": "{{dep}}",
           "refId": "A",
           "range": false,
@@ -2534,14 +2595,14 @@
       "id": 21,
       "type": "stat",
       "title": "의존성 오류 (1h)",
-      "description": "최근 1시간 오류가 있는 의존성만 표시(건수). JetStream 재전송은 현재 대기 수. 아무것도 없으면 '✓ 오류 없음'.",
+      "description": "최근 1시간 오류가 있는 의존성만 표시(건수). Garage API의 HeadObject 404는 정상 존재 확인이라 제외하고 5xx·기타 4xx(403 등)·timeout만 집계한다. JetStream 재전송은 현재 대기 수. 아무것도 없으면 'OK'.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
         "x": 6,
-        "y": 22,
+        "y": 23,
         "w": 3,
         "h": 3
       },
@@ -2551,7 +2612,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "(label_replace((sum(increase(jammy_dispatcher_control_events_total{result=\"error\"}[1h])) or sum(increase(jammy_dispatcher_control_events_total[1h])) * 0), \"dep\", \"NATS 게시\", \"\", \"\") or label_replace((sum(increase(jammy_processor_batches_total{result!~\"ok|duplicate\"}[1h])) or sum(increase(jammy_processor_batches_total[1h])) * 0), \"dep\", \"PG 커밋\", \"\", \"\") or label_replace((sum(increase(jammy_archiver_files_total{result!=\"ok\"}[1h])) or sum(increase(jammy_archiver_files_total[1h])) * 0), \"dep\", \"S3 업로드\", \"\", \"\") or label_replace((sum(increase(jammy_dispatcher_sqs_total{result=\"error\"}[1h])) or sum(increase(jammy_dispatcher_sqs_total[1h])) * 0), \"dep\", \"명령 전송\", \"\", \"\") or label_replace((sum(increase(api_s3_error_counter{job=\"garage\"}[1h])) or sum(increase(api_s3_error_counter[1h])) * 0), \"dep\", \"Garage API\", \"\", \"\") or label_replace(max(jetstream_consumer_num_redelivered{job=\"nats\",is_consumer_leader=\"true\",consumer_name!~\"b1-.*\"}), \"dep\", \"JetStream 재전송(현재)\", \"\", \"\") or label_replace(sum(increase(jammy_ingest_interest_check_errors_total[1h])), \"dep\", \"interest 확인\", \"\", \"\")) > 0 or on () label_replace(vector(0), \"dep\", \"오류 없음\", \"\", \"\")",
+          "expr": "(label_replace((sum(increase(jammy_dispatcher_control_events_total{result=\"error\"}[1h])) or sum(increase(jammy_dispatcher_control_events_total[1h])) * 0), \"dep\", \"NATS 게시\", \"\", \"\") or label_replace((sum(increase(jammy_processor_batches_total{result!~\"ok|duplicate\"}[1h])) or sum(increase(jammy_processor_batches_total[1h])) * 0), \"dep\", \"PG 커밋\", \"\", \"\") or label_replace((sum(increase(jammy_archiver_files_total{result!=\"ok\"}[1h])) or sum(increase(jammy_archiver_files_total[1h])) * 0), \"dep\", \"S3 업로드\", \"\", \"\") or label_replace((sum(increase(jammy_dispatcher_sqs_total{result=\"error\"}[1h])) or sum(increase(jammy_dispatcher_sqs_total[1h])) * 0), \"dep\", \"명령 전송\", \"\", \"\") or label_replace((sum(increase(api_s3_error_counter{job=\"garage\",api_endpoint!=\"HeadObject\"}[1h]) or increase(api_s3_error_counter{job=\"garage\",api_endpoint=\"HeadObject\",status_code!=\"404\"}[1h])) or sum(increase(api_s3_error_counter[1h])) * 0), \"dep\", \"Garage API\", \"\", \"\") or label_replace(max(jetstream_consumer_num_redelivered{job=\"nats\",is_consumer_leader=\"true\",consumer_name!~\"b1-.*\"}), \"dep\", \"JetStream 재전송(현재)\", \"\", \"\") or label_replace(sum(increase(jammy_ingest_interest_check_errors_total[1h])), \"dep\", \"interest 확인\", \"\", \"\")) > 0 or on () label_replace(vector(0), \"dep\", \"오류 없음\", \"\", \"\")",
           "legendFormat": "{{dep}}",
           "refId": "A",
           "range": false,
@@ -2587,7 +2648,7 @@
               "type": "value",
               "options": {
                 "0": {
-                  "text": "✓",
+                  "text": "OK",
                   "color": "#24452F",
                   "index": 0
                 }
@@ -2622,14 +2683,14 @@
       "id": 22,
       "type": "stat",
       "title": "Pod 이상",
-      "description": "이상 Pod만 타일로 표시: ✗ = not ready, 숫자 = 최근 1시간 재시작 수(1 노랑, 3 빨강). 없으면 '✓ 이상 없음'. 타일을 누르면 해당 노드·서비스 상세로 이동.",
+      "description": "이상 Pod만 타일로 표시: 장애 = not ready, 숫자 = 최근 1시간 재시작 수(1 노랑, 3 빨강). 없으면 '이상 없음 OK'. 타일을 누르면 해당 노드·서비스 상세로 이동.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
         "x": 9,
-        "y": 22,
+        "y": 23,
         "w": 3,
         "h": 3
       },
@@ -2639,7 +2700,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_replace(((sum by (site, pod) (increase(kube_pod_container_status_restarts_total{namespace=\"jammy\",site=~\"${site:raw}\"}[1h])) > 0) or ((min by (site, pod) (kube_pod_container_status_ready{namespace=\"jammy\",site=~\"${site:raw}\"} or label_replace(kube_pod_status_ready{namespace=\"jammy\",condition=\"true\",site=~\"${site:raw}\"}, \"container\", \"pod-ready\", \"\", \"\")) == 0 unless on (site, pod) (kube_pod_status_phase{namespace=\"jammy\",phase=\"Succeeded\"} == 1)) * 0 - 1)) * on (site, pod) group_left (node) kube_pod_info{namespace=\"jammy\"}, \"service\", \"$1\", \"pod\", \"jammy-platform-(.+)-[a-z0-9]+-[a-z0-9]+\") or label_replace(vector(0), \"service\", \"이상 없음\", \"\", \"\") unless on () count(((sum by (site, pod) (increase(kube_pod_container_status_restarts_total{namespace=\"jammy\",site=~\"${site:raw}\"}[1h])) > 0) or ((min by (site, pod) (kube_pod_container_status_ready{namespace=\"jammy\",site=~\"${site:raw}\"} or label_replace(kube_pod_status_ready{namespace=\"jammy\",condition=\"true\",site=~\"${site:raw}\"}, \"container\", \"pod-ready\", \"\", \"\")) == 0 unless on (site, pod) (kube_pod_status_phase{namespace=\"jammy\",phase=\"Succeeded\"} == 1)) * 0 - 1))) > 0",
+          "expr": "label_replace(((sum by (site, pod) (increase(kube_pod_container_status_restarts_total{namespace=~\"jammy|airflow-test\",site=~\"${site:raw}\"}[1h])) > 0) or ((min by (site, pod) (kube_pod_container_status_ready{namespace=~\"jammy|airflow-test\",site=~\"${site:raw}\"} or label_replace(kube_pod_status_ready{namespace=~\"jammy|airflow-test\",condition=\"true\",site=~\"${site:raw}\"}, \"container\", \"pod-ready\", \"\", \"\")) == 0 unless on (site, pod) (kube_pod_status_phase{namespace=~\"jammy|airflow-test\",phase=\"Succeeded\"} == 1)) * 0 - 1)) * on (site, pod) group_left (node) kube_pod_info{namespace=~\"jammy|airflow-test\"}, \"service\", \"$1\", \"pod\", \"jammy-platform-(.+)-[a-z0-9]+-[a-z0-9]+\") or label_replace(vector(0), \"service\", \"이상 없음\", \"\", \"\") unless on () count(((sum by (site, pod) (increase(kube_pod_container_status_restarts_total{namespace=~\"jammy|airflow-test\",site=~\"${site:raw}\"}[1h])) > 0) or ((min by (site, pod) (kube_pod_container_status_ready{namespace=~\"jammy|airflow-test\",site=~\"${site:raw}\"} or label_replace(kube_pod_status_ready{namespace=~\"jammy|airflow-test\",condition=\"true\",site=~\"${site:raw}\"}, \"container\", \"pod-ready\", \"\", \"\")) == 0 unless on (site, pod) (kube_pod_status_phase{namespace=~\"jammy|airflow-test\",phase=\"Succeeded\"} == 1)) * 0 - 1))) > 0",
           "legendFormat": "{{service}} {{node}}",
           "refId": "A",
           "range": false,
@@ -2675,12 +2736,12 @@
               "type": "value",
               "options": {
                 "-1": {
-                  "text": "✗",
+                  "text": "장애",
                   "color": "#B3212F",
                   "index": 0
                 },
                 "0": {
-                  "text": "✓",
+                  "text": "OK",
                   "color": "#24452F",
                   "index": 1
                 }
@@ -2722,14 +2783,14 @@
       "id": 23,
       "type": "stat",
       "title": "의존성 상태",
-      "description": "✓ 정상, ✗ 장애, '-' 지표 없음(회색). AWS SQS는 lease를 가진 사이트 dispatcher의 최근 10분 SQS 오류 여부(사이트별 매칭)(직접 도달성 probe는 미수집). 경로 = 관측 서버에서 사이트 호스트까지 ICMP. 부하기 = 부하 발생기(solarsim).",
+      "description": "OK 정상, 장애, '-' 지표 없음(회색). AWS SQS는 lease를 가진 사이트 dispatcher의 최근 10분 SQS 오류 여부(사이트별 매칭)(직접 도달성 probe는 미수집). 경로 = 관측 서버에서 사이트 호스트까지 ICMP. 부하기 = 부하 발생기(solarsim).",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
         "x": 12,
-        "y": 22,
+        "y": 23,
         "w": 12,
         "h": 3
       },
@@ -2740,7 +2801,7 @@
             "uid": "prometheus"
           },
           "expr": "(min(gnatsd_healthz_status{job=\"nats\",site=\"jammy-a\"} == bool 0)) or vector(-1)",
-          "legendFormat": "NATSa",
+          "legendFormat": "NATS A",
           "refId": "A",
           "range": false,
           "instant": true
@@ -2751,7 +2812,7 @@
             "uid": "prometheus"
           },
           "expr": "(min(gnatsd_healthz_status{job=\"nats\",site=\"jammy-b\"} == bool 0)) or vector(-1)",
-          "legendFormat": "NATSb",
+          "legendFormat": "NATS B",
           "refId": "B",
           "range": false,
           "instant": true
@@ -2805,7 +2866,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "(max(max by (site) (jammy_dispatcher_lease_active == 1) * on (site) (1 - ((sum by (site) (rate(jammy_dispatcher_sqs_total{result=\"error\"}[10m])) > bool 0) or on (site) (max by (site) (jammy_dispatcher_lease_active == 1) * 0))))) or vector(-1)",
+          "expr": "(max(max by (site) (jammy_dispatcher_lease_active == 1) * on (site) (1 - ((sum by (site) (rate(jammy_dispatcher_sqs_total{result=\"error\"}[1m])) > bool 0) or on (site) (max by (site) (jammy_dispatcher_lease_active == 1) * 0))))) or vector(-1)",
           "legendFormat": "SQS",
           "refId": "G",
           "range": false,
@@ -2854,42 +2915,15 @@
               "type": "value",
               "options": {
                 "1": {
-                  "text": "✓",
+                  "text": "OK",
                   "color": "#24452F",
                   "index": 0
                 },
                 "0": {
-                  "text": "✗ 장애",
+                  "text": "장애",
                   "color": "#C4162A",
                   "index": 1
                 },
-                "-1": {
-                  "text": "◇ DR 대기",
-                  "color": "#3D5A80",
-                  "index": 2
-                },
-                "-2": {
-                  "text": "- 없음",
-                  "color": "#4A4A4A",
-                  "index": 3
-                }
-              }
-            },
-            {
-              "type": "range",
-              "options": {
-                "from": 0.01,
-                "to": 0.99,
-                "result": {
-                  "text": "! 일부",
-                  "color": "#E0B400",
-                  "index": 4
-                }
-              }
-            },
-            {
-              "type": "value",
-              "options": {
                 "-1": {
                   "text": "-",
                   "color": "#808080",
