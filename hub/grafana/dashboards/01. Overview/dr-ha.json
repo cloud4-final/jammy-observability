@@ -3346,7 +3346,7 @@
       "id": 18,
       "type": "timeseries",
       "title": "PG 복제 지연 (standby)",
-      "description": "standby별 마지막 WAL replay 지연. WAL이 계속 생성되는 동안 지연이 지속되면 미반영 WAL이 쌓여 승격 시 손실 가능 구간이 늘어난다. 기존 DR·HA RPO 잠정 위험선 60초, §16 주의선 42초.",
+      "description": "standby별 마지막 WAL replay 지연. WAL이 계속 생성되는 동안 지연이 지속되면 미반영 WAL이 쌓여 승격 시 손실 가능 구간이 늘어난다. 기존 DR·HA RPO 잠정 위험선 60초, §16 주의선 42초, 표시 하한 10.5초(주의선의 25%).",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -3411,7 +3411,7 @@
             "thresholdsStyle": {
               "mode": "dashed+area"
             },
-            "axisSoftMax": 66
+            "axisSoftMax": 10.5
           }
         },
         "overrides": []
@@ -3432,7 +3432,7 @@
       "id": 19,
       "type": "timeseries",
       "title": "PG 복제 슬롯 미전송 WAL",
-      "description": "db-main의 복제 슬롯별 미전송 WAL(bytes). 점선 = db-main /var/lib/postgresql 여유 공간(primary WAL 디스크 여유). standby가 끊기면 슬롯이 WAL을 붙잡아 primary 디스크가 찬다.",
+      "description": "db-main의 복제 슬롯별 미전송 WAL(bytes). 위험선 32 GiB(db-main /var/lib/postgresql 여유 공간 기준), 표시 하한 1 MiB. standby가 끊기면 슬롯이 WAL을 붙잡아 primary 디스크가 찬다.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -3454,17 +3454,6 @@
           "refId": "A",
           "range": true,
           "instant": false
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "max(node_filesystem_avail_bytes{job=\"node_datavm\",node=\"db-main\",mountpoint=\"/var/lib/postgresql\"})",
-          "legendFormat": "한도 (db-main WAL 여유)",
-          "refId": "B",
-          "range": true,
-          "instant": false
         }
       ],
       "fieldConfig": {
@@ -3477,8 +3466,12 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
+                "color": "transparent",
                 "value": null
+              },
+              {
+                "color": "#C4162A",
+                "value": 34359738368
               }
             ]
           },
@@ -3498,38 +3491,13 @@
               "mode": "none"
             },
             "thresholdsStyle": {
-              "mode": "off"
-            }
+              "mode": "dashed"
+            },
+            "axisSoftMax": 1048576
           },
           "min": 0
         },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "한도 (db-main WAL 여유)"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#C4162A"
-                }
-              },
-              {
-                "id": "custom.lineStyle",
-                "value": {
-                  "fill": "dash",
-                  "dash": [
-                    8,
-                    6
-                  ]
-                }
-              }
-            ]
-          }
-        ]
+        "overrides": []
       },
       "options": {
         "legend": {
@@ -3547,7 +3515,7 @@
       "id": 20,
       "type": "stat",
       "title": "위험 신호",
-      "description": "standby별 마지막 WAL replay 지연. WAL이 계속 생성되는 동안 지연이 지속되면 미반영 WAL이 쌓여 승격 시 손실 가능 구간이 늘어난다. 기존 DR·HA RPO 잠정 위험선 60초, §16 주의선 42초.",
+      "description": "standby별 마지막 WAL replay 지연. WAL이 계속 생성되는 동안 지연이 지속되면 미반영 WAL이 쌓여 승격 시 손실 가능 구간이 늘어난다. 기존 DR·HA RPO 잠정 위험선 60초, §16 주의선 42초, 표시 하한 10.5초(주의선의 25%).",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"

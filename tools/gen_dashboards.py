@@ -183,7 +183,7 @@ def lines(p, warn, crit, softmax=True):
     d["custom"]["thresholdsStyle"] = {"mode": "dashed+area"}
     d["custom"]["fillOpacity"] = 0
     if softmax:
-        d["custom"]["axisSoftMax"] = warn * 1.2
+        d["custom"]["axisSoftMax"] = warn * 0.25
     return p
 
 
@@ -950,7 +950,7 @@ def infra_optimal():
     def risk(i, title, desc, pos, targets, unit, warn, crit, symlog=True):
         p = ts(title, desc, pos, targets, unit)
         lines(p, warn, crit)
-        p["fieldConfig"]["defaults"]["custom"]["axisSoftMax"] = crit * 1.1
+        p["fieldConfig"]["defaults"]["custom"]["axisSoftMax"] = warn * 0.25
         p["fieldConfig"]["defaults"]["custom"]["thresholdsStyle"] = {"mode": "dashed"}
         if symlog:  # small values stay readable and the danger line stays on screen
             c = p["fieldConfig"]["defaults"]["custom"]
@@ -990,7 +990,7 @@ def infra_optimal():
     ) + ")"
     net = risk(133, "대역폭 포화", "호스트별 가장 바쁜 NIC 방향 ÷ 링크 속도. bond0는 활성 링크 수를 곱해 한 링크가 내려가면 "
                "한도가 절반으로 줄어든다. VLAN·슬레이브 중복 제외. VM 링크 속도 미수집. 점선 56%·80%는 §24 "
-               "잠정 운영선(주의는 위험의 70%). 지속하면 NIC 큐에 쌓여 ingest·복제가 지연된다.",
+               "잠정 운영선(주의는 위험의 70%). 표시 하한 14%(주의선 56%의 25%). 지속하면 NIC 큐에 쌓여 ingest·복제가 지연된다.",
                (12, 13, 12, 4), [tgt(compact_host(by_host(saturation, 'vector(0) < 0', "max")), "{{h}}")],
                "percentunit", .56, .8, symlog=False)
     rx_28 = 'sum by (s) (label_replace(label_replace(rate(node_network_receive_bytes_total{job="node",site!="jammy-obs",device=~"en.*|wl.*"}[$__rate_interval]), "s", "Site A", "site", "jammy-(main|a1|a2)"), "s", "Site B", "site", "jammy-b[12]"))'
@@ -1023,12 +1023,12 @@ def infra_optimal():
     retrans_top = f'({retrans_all}) and on (h) topk(4, max_over_time(({retrans_all})[$__range:1m] @ end()))'
     tcp_retrans = ts("TCP 재전송률 (15분, %) · 잠정", "호스트·데이터 VM별 TCP 세그먼트 재전송 비율(15분, 상위 4). "
                      "분모가 작은 유휴 호스트의 1~2패킷 노이즈를 거르기 위해 최근 24시간 실측(유휴 호스트 중앙값 2.7~4.2/s, 데이터 VM 최소 25.2/s)에 따라 "
-                     "OutSegs ≥ 20/s일 때만 계산한다. 점선 1% 주의·2% 위험은 잠정(일반 운영 경험치, 이 배치 실측 아님).",
+                     "OutSegs ≥ 20/s일 때만 계산한다. 점선 1% 주의·2% 위험은 잠정(일반 운영 경험치, 이 배치 실측 아님). 표시 하한 0.25%(주의선 1%의 25%).",
                      (6, 21, 6, 5), [tgt(compact_host(retrans_top), "{{h}}")], "percentunit", decimals=2)
     lines(tcp_retrans, 0.01, 0.02, softmax=False)
     tcp_retrans["fieldConfig"]["defaults"]["min"] = 0
     tcp_retrans["fieldConfig"]["defaults"]["custom"]["thresholdsStyle"] = {"mode": "dashed"}
-    tcp_retrans["fieldConfig"]["defaults"]["custom"]["axisSoftMax"] = 0.03
+    tcp_retrans["fieldConfig"]["defaults"]["custom"]["axisSoftMax"] = 0.0025
     tcp_retrans["options"]["legend"] = {"showLegend": True, "displayMode": "list", "placement": "bottom"}
     wg_sel = f'{net_sel},device="wg2"'
     wg = ts("사이트 간 경로 · wg2", "wg2 인터페이스별 수신·송신 중 큰 값. 터널 자체의 용량 한도는 미측정.",
@@ -1037,21 +1037,15 @@ def infra_optimal():
 
     # Backlog per consumer; the lines are 42 s and 60 s of the current inflow (design §16).
     cons = lambda m, c: (f'sum(max by (stream_name) (jetstream_consumer_{m}{{job="nats",site="jammy-a",consumer_name="{c}"}}))')
-    inflow = f'sum(max by (stream_name) (rate(jetstream_stream_last_seq{{job="nats",site="jammy-a",stream_name=~"raw-.*"}}[{RI}])))'
-    back = risk(134, "메시지 적체 (건)", "consumer별 미전달 대기(pending)와 A→B 복제 지연. 점선 = 지금 유입량의 42초분(주의)·60초분(위험): 넘게 지속되면 처리가 유입을 못 따라가 stream에 쌓이고, 한도에 닿으면 유실·차단된다(머신 디스크의 '가득 참').",
+    back = risk(134, "메시지 적체 (건)", "consumer별 미전달 대기(pending)와 A→B 복제 지연. 주의 100건·위험 1000건(§16 잠정, 표시 하한 25건 = 주의선의 25%). "
+                "넘게 지속되면 처리가 유입을 못 따라가 stream에 쌓이고, 한도에 닿으면 유실·차단된다(머신 디스크의 '가득 참').",
                 (12, 22, 12, 4),
                 [tgt(cons("num_pending", "processor"), "processor 대기"),
                  tgt(cons("num_pending", "archiver"), "archiver 대기"),
-                 tgt('max(jetstream_stream_source_lag{job="nats",site="jammy-b"})', "A→B 지연"),
-                 tgt(f'42 * {inflow}', "주의 (42초분)"), tgt(f'60 * {inflow}', "위험 (60초분)")], "none", 100, 1000, symlog=False)
+                 tgt('max(jetstream_stream_source_lag{job="nats",site="jammy-b"})', "A→B 지연")], "none", 100, 1000, symlog=False)
     d = back["fieldConfig"]["defaults"]
     d["min"] = 0
-    d["custom"]["axisSoftMax"] = 28
-    d["custom"]["thresholdsStyle"] = {"mode": "off"}  # the two inflow-based series are the lines
-    back["fieldConfig"]["overrides"] = [ov(n, [{"id": "color", "value": {"mode": "fixed", "fixedColor": c}},
-                                               {"id": "custom.lineStyle", "value": {"fill": "dash", "dash": [8, 6]}},
-                                               {"id": "custom.hideFrom", "value": {"legend": True, "tooltip": False, "viz": False}}], "byName")
-                                        for n, c in (("주의 (42초분)", WARN), ("위험 (60초분)", CRIT))]
+    d["custom"]["axisSoftMax"] = 25
 
     # DB·WAL·backup sizes: the trend, and a table with growth per day and backup age.
     wal_max = 'max(pg_settings_max_wal_size_bytes{job="postgres"} and on (site, db_node) pg_replication_is_replica{job="postgres"} == 0)'
@@ -1259,11 +1253,11 @@ def infra_optimal():
         per_device = f'max by (node, device) ({query})'
         await_device.append(zone(f'({per_device}) and topk(1, max_over_time(({per_device})[$__range:1m] @ end()))'))
     io = risk(138, "디스크 IO busy", "장치별 5분 busy 비율 중 노드 최대(A 상위 2대, B의 DB·JetStream). "
-              "56%·80% 점선은 §24 잠정 운영선. 포화가 지속하면 JetStream fsync, PG WAL, Garage 쓰기가 밀린다.",
+              "56%·80% 점선은 §24 잠정 운영선. 표시 하한 14%(주의선 56%의 25%). 포화가 지속하면 JetStream fsync, PG WAL, Garage 쓰기가 밀린다.",
               (12, 0, 12, 4), [tgt(compact_host(f'({io_b}) or on (h) ({io_a})'), "{{h}}")],
               "percentunit", .56, .8, symlog=False)
-    io["fieldConfig"]["defaults"].update({"min": 0, "max": 1})
-    io["fieldConfig"]["defaults"]["custom"]["axisSoftMax"] = 1
+    io["fieldConfig"]["defaults"]["min"] = 0
+    io["fieldConfig"]["defaults"]["custom"]["axisSoftMax"] = 0.14
     await_panel = ts("디스크 IO 지연 (await)", "장치별 5분 읽기·쓰기 소요 시간 변화율 ÷ 완료 건수 변화율. "
                      "사이트·워크로드별 표시 구간 최대 await 장치를 한 개 표시한다. 완료율 0이면 값이 없다. "
                      "이 배치에서의 await 한계는 미측정이다.",
@@ -1281,14 +1275,13 @@ def infra_optimal():
     chosen = f'topk(2, max_over_time(({psi_a})[$__range:1m] @ end()))'
     psi = f'(({psi_a}) and on (h) {chosen}) or {pressure("stalled", "jammy-b")}'
     memory = ts("메모리 압박 (PSI full)", "메모리 때문에 작업 전체가 동시에 멈춘 시간 비율(5분). "
-                "A 상위 2대와 B DB·JetStream. §24에 따라 full > 0이 지속되면 메모리 회수가 작업을 지연시키는 신호다(1% 주의·5% 위험).",
+                "A 상위 2대와 B DB·JetStream. §24에 따라 full > 0이 지속되면 메모리 회수가 작업을 지연시키는 신호다(1% 주의·5% 위험, 표시 하한 0.25% = 주의선의 25%).",
                 (12, 9, 12, 4), [tgt(compact_host(psi), "{{h}}")], "percentunit", decimals=3)
     memory["options"]["legend"] = {"displayMode": "table", "placement": "right", "showLegend": True,
                                    "calcs": ["lastNotNull", "max"]}
     lines(memory, 0.01, 0.05)
     memory["fieldConfig"]["defaults"]["min"] = 0
     memory["fieldConfig"]["defaults"]["custom"]["thresholdsStyle"] = {"mode": "dashed"}
-    memory["fieldConfig"]["defaults"]["custom"]["axisSoftMax"] = 0.06
     # A pod ranks by its closest container limit. Exclude partial limits:
     # a pod with an unlimited container has no complete limit-based reading.
     container_key = "site, namespace, pod, container"
@@ -1351,18 +1344,18 @@ def infra_optimal():
             d = p["fieldConfig"]["defaults"]
             d["thresholds"] = th("transparent", (warn, "#E0B400"))
             d["custom"]["thresholdsStyle"] = {"mode": "dashed"}
-            d["custom"]["axisSoftMax"] = warn * 1.1
+            d["custom"]["axisSoftMax"] = warn * 0.25
         return p
 
     req = lambda r, by_: (f'sum by ({by_}) (kube_pod_container_resource_requests{{resource="{r}",node=~"app-.*",{S}}} and on (site, pod) '
                           f'(kube_pod_status_phase{{phase="Running",{S}}} == 1)) / sum by ({by_}) (kube_node_status_allocatable{{resource="{r}",node=~"app-.*",{S}}})')
     per_node = f'max by (node) (label_replace({req("cpu", "node")}, "r", "c", "", "") or label_replace({req("memory", "node")}, "r", "m", "", ""))'
     n1_req = " or ".join(f'label_replace({n_minus_1(r, "요청")}, "k", "{r}", "", "")' for r in ("cpu", "memory"))
-    requests = trend("노드 요청 ÷ 할당", "app 노드별 requests ÷ 할당 가능(CPU·메모리 중 큰 값)과 Site A N-1. 80% 주의·95% 위험(잠정): 100%에 가까우면 옮겨 올 Pod가 Pending으로 쌓인다.",
+    requests = trend("노드 요청 ÷ 할당", "app 노드별 requests ÷ 할당 가능(CPU·메모리 중 큰 값)과 Site A N-1. 80% 주의·95% 위험(잠정, 표시 하한 20% = 주의선의 25%): 100%에 가까우면 옮겨 올 Pod가 Pending으로 쌓인다.",
                      (0, 0, 8, 6), [tgt(nsite(per_node), "{{s}}·{{node}}"), tgt(f'max({n1_req}) and on () count(up{{{S},site="jammy-a"}}) > 0', "N-1 (A)")], "percentunit", 0.8)
     lines(requests, 0.8, 0.95, softmax=False)
     requests["fieldConfig"]["defaults"].update({"min": 0})
-    requests["fieldConfig"]["defaults"]["custom"]["axisSoftMax"] = 1.0
+    requests["fieldConfig"]["defaults"]["custom"]["axisSoftMax"] = 0.2
 
     load = by_host(*(f'node_load1{{{j}}} / on (instance) group_left () count by (instance) (node_cpu_seconds_total{{{j},mode="idle"}})'
                      for j in (node, vm)), "max")
@@ -1410,9 +1403,9 @@ def infra_optimal():
         return p
     throt_h = f'label_replace(label_replace(increase(node_cpu_package_throttles_total{{{node}}}[{RI}]), "h", "A·$1", "site", "(.*)"), "h", "B·$1", "site", "(jammy-b[12])")'
     HISTORY[:] = [*states, waiting,
-                  sat("코어당 load", "1분 load ÷ 코어 수, 상위 5. 0.7 주의·1.0 위험(잠정, 코어당 실행 대기 큐 기준).", load, "short", 0.7, 1.0, 1.1),
-                  sat("메모리 압박 (PSI)", "메모리를 기다린 시간 비율, 상위 5. 1% 주의·5% 위험(잠정, §24).", psi, "percentunit", 0.01, 0.05, 0.06),
-                  sat("디스크 IO busy", "상위 5. 56% 주의·80% 위험(잠정, §24).", io, "percentunit", 0.56, 0.8, 1.0),
+                  sat("코어당 load", "1분 load ÷ 코어 수, 상위 5. 0.7 주의·1.0 위험(잠정, 코어당 실행 대기 큐 기준, 표시 하한 0.175 = 주의선의 25%).", load, "short", 0.7, 1.0, 0.175),
+                  sat("메모리 압박 (PSI)", "메모리를 기다린 시간 비율, 상위 5. 1% 주의·5% 위험(잠정, §24, 표시 하한 0.25% = 주의선의 25%).", psi, "percentunit", 0.01, 0.05, 0.0025),
+                  sat("디스크 IO busy", "상위 5. 56% 주의·80% 위험(잠정, §24, 표시 하한 14% = 주의선의 25%).", io, "percentunit", 0.56, 0.8, 0.14),
                   requests, sat("써멀 throttle (구간 횟수)", "CPU 패키지 열 throttle 횟수. 노트북 호스트(a1·a2)는 평소에도 발생해(7일 15분 창의 69%·20%) 위험선이 없다. 온도 경보는 Infra '온도≥85' 칩.",
                       f'sum by (h) ({throt_h})', "none")]
     return panels
@@ -1458,9 +1451,9 @@ def workload_detail():
                [tgt(nsite(host.format(e=nic_rx_sat) + ' and on (node) kube_node_info{node=~"$node"}'), "{{s}}·{{node}}")],
                "percentunit", NODE_OV)
     lines(p_nic, 0.56, 0.8, softmax=False)
-    for p in (p_cpu, p_mem, p_dsk, p_nic):
+    for p, smax in ((p_cpu, 0.175), (p_mem, 0.1875), (p_dsk, 0.175), (p_nic, 0.14)):
         p["fieldConfig"]["defaults"]["min"] = 0
-        p["fieldConfig"]["defaults"]["custom"]["axisSoftMax"] = 1.0
+        p["fieldConfig"]["defaults"]["custom"]["axisSoftMax"] = smax
     panels += [p_cpu, p_mem, p_dsk, p_nic]
     y += 6
 
@@ -1522,17 +1515,14 @@ def workload_detail():
     thr_use = f'(sum by (site, pod, namespace) (rate(container_cpu_cfs_throttled_periods_total{{{rp}}}[{RI}])) / sum by (site, pod, namespace) (rate(container_cpu_cfs_periods_total{{{rp}}}[{RI}])))'
     p_r3_cpu = ts("$service · CPU ÷ limit", "Pod별 CPU 사용 ÷ limit, 상위 8개. 70% 주의·90% 위험(잠정).", (0, y, 8, 7),
                   [tgt(f'max by (s, node, workload) ({pod_workload(nsite(f"({cpu_use} / {cpu_lim}) {pod_jn}"))} and on (pod) topk(8, sum by (pod) (rate(container_cpu_usage_seconds_total{{{rp}}}[{RI}] @ end()))))', "{{s}}·{{node}}·{{workload}}")], "percentunit", NODE_OV)
-    lines(p_r3_cpu, 0.7, 0.9, softmax=False)
-    p_r3_cpu["fieldConfig"]["defaults"]["custom"]["axisSoftMax"] = 1.0
-    p_r3_mem = ts("$service · 메모리 ÷ limit", "Pod별 working set ÷ memory limit, 상위 8개. 80% 주의·90% 위험(커널·k8s OOM 한도).", (8, y, 8, 7),
+    lines(p_r3_cpu, 0.7, 0.9)
+    p_r3_mem = ts("$service · 메모리 ÷ limit", "Pod별 working set ÷ memory limit, 상위 8개. 80% 주의·90% 위험(커널·k8s OOM 한도, 표시 하한 20% = 주의선의 25%).", (8, y, 8, 7),
                   [tgt(f'max by (s, node, workload) ({pod_workload(nsite(f"({mem_use} / {mem_lim}) {pod_jn}"))} and on (pod) topk(8, sum by (pod) (container_memory_working_set_bytes{{{rp}}} @ end())))', "{{s}}·{{node}}·{{workload}}")], "percentunit", NODE_OV)
-    lines(p_r3_mem, 0.8, 0.9, softmax=False)
-    p_r3_mem["fieldConfig"]["defaults"]["custom"]["axisSoftMax"] = 1.0
-    p_r3_thr = ts("$service · CPU throttling", "Pod별 CFS throttle 비율, 상위 8개. 점선: 10% 주의·25% 위험(잠정, 설계 §16). 넘으면 요청이 CPU를 기다리며 쌓인다.", (16, y, 8, 7),
+    lines(p_r3_mem, 0.8, 0.9)
+    p_r3_thr = ts("$service · CPU throttling", "Pod별 CFS throttle 비율, 상위 8개. 점선: 10% 주의·25% 위험(잠정, 설계 §16, 표시 하한 2.5% = 주의선의 25%). 넘으면 요청이 CPU를 기다리며 쌓인다.", (16, y, 8, 7),
                   [tgt(f'max by (s, node, workload) ({pod_workload(nsite(f"{thr_use} {pod_jn}"))} and on (pod) topk(8, sum by (pod) (rate(container_cpu_cfs_throttled_periods_total{{{rp}}}[{RI}] @ end()))))', "{{s}}·{{node}}·{{workload}}")],
                   "percentunit", NODE_OV)
-    lines(p_r3_thr, 0.1, 0.25, softmax=False)
-    p_r3_thr["fieldConfig"]["defaults"]["custom"]["axisSoftMax"] = 0.3
+    lines(p_r3_thr, 0.1, 0.25)
     rep = [p_r3_cpu, p_r3_mem, p_r3_thr]
     for p in rep:
         p["fieldConfig"]["defaults"]["min"] = 0
@@ -1817,22 +1807,20 @@ def dr_ha():
     replay = site(replay)
     replay = f'label_replace({replay}, "s", "$1", "s", "Site (.)")'
     replay_desc = ("standby별 마지막 WAL replay 지연. WAL이 계속 생성되는 동안 지연이 지속되면 미반영 WAL이 "
-                   "쌓여 승격 시 손실 가능 구간이 늘어난다. 기존 DR·HA RPO 잠정 위험선 60초, §16 주의선 42초.")
+                   "쌓여 승격 시 손실 가능 구간이 늘어난다. 기존 DR·HA RPO 잠정 위험선 60초, §16 주의선 42초, 표시 하한 10.5초(주의선의 25%).")
     panels.append(lines(ts("PG 복제 지연 (standby)", replay_desc, (12, 20, 6, 6),
-                           [tgt(replay, "{{s}}·{{db_node}}")], "s"), 42, 60, softmax=False))
-    panels[-1]["fieldConfig"]["defaults"]["custom"]["axisSoftMax"] = 66
+                           [tgt(replay, "{{s}}·{{db_node}}")], "s"), 42, 60))
     slot_wal = ('max by (slot_name) (pg_replication_slots_pg_wal_lsn_diff{job="postgres",db_node="db-main",'
                 'slot_name=~"db_a1|db_a2|db_b2"})')
-    wal_headroom = 'max(node_filesystem_avail_bytes{job="node_datavm",node="db-main",mountpoint="/var/lib/postgresql"})'
     slot_panel = ts("PG 복제 슬롯 미전송 WAL",
-                    "db-main의 복제 슬롯별 미전송 WAL(bytes). 점선 = db-main /var/lib/postgresql 여유 공간(primary WAL 디스크 여유). "
+                    "db-main의 복제 슬롯별 미전송 WAL(bytes). 위험선 32 GiB(db-main /var/lib/postgresql 여유 공간 기준), 표시 하한 1 MiB. "
                     "standby가 끊기면 슬롯이 WAL을 붙잡아 primary 디스크가 찬다.",
                     (18, 20, 6, 4),
-                    [tgt(slot_wal, "A·slot {{slot_name}}"), tgt(wal_headroom, "한도 (db-main WAL 여유)")], "bytes")
+                    [tgt(slot_wal, "A·slot {{slot_name}}")], "bytes")
     slot_panel["fieldConfig"]["defaults"]["min"] = 0
-    slot_panel["fieldConfig"]["overrides"] = [
-        ov("한도 (db-main WAL 여유)", [{"id": "color", "value": {"mode": "fixed", "fixedColor": CRIT}},
-                                         {"id": "custom.lineStyle", "value": {"fill": "dash", "dash": [8, 6]}}], "byName")]
+    slot_panel["fieldConfig"]["defaults"]["thresholds"] = th("transparent", (32 * 1024**3, "#C4162A"))
+    slot_panel["fieldConfig"]["defaults"]["custom"]["thresholdsStyle"] = {"mode": "dashed"}
+    slot_panel["fieldConfig"]["defaults"]["custom"]["axisSoftMax"] = 1048576
     panels.append(slot_panel)
     worst_replay = f'max({replay})'
     panels.append(risk((18, 24, 6, 2),

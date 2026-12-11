@@ -105,7 +105,7 @@
             "thresholdsStyle": {
               "mode": "dashed+area"
             },
-            "axisSoftMax": 1.0
+            "axisSoftMax": 0.175
           },
           "min": 0
         },
@@ -192,7 +192,7 @@
             "thresholdsStyle": {
               "mode": "dashed+area"
             },
-            "axisSoftMax": 1.0
+            "axisSoftMax": 0.1875
           },
           "min": 0
         },
@@ -279,7 +279,7 @@
             "thresholdsStyle": {
               "mode": "dashed+area"
             },
-            "axisSoftMax": 1.0
+            "axisSoftMax": 0.175
           },
           "min": 0
         },
@@ -366,7 +366,7 @@
             "thresholdsStyle": {
               "mode": "dashed+area"
             },
-            "axisSoftMax": 1.0
+            "axisSoftMax": 0.14
           },
           "min": 0
         },
@@ -909,7 +909,7 @@
             "thresholdsStyle": {
               "mode": "dashed+area"
             },
-            "axisSoftMax": 1.0
+            "axisSoftMax": 0.175
           },
           "min": 0
         },
@@ -934,7 +934,7 @@
       "id": 10,
       "type": "timeseries",
       "title": "$service · 메모리 ÷ limit",
-      "description": "Pod별 working set ÷ memory limit, 상위 8개. 80% 주의·90% 위험(커널·k8s OOM 한도).",
+      "description": "Pod별 working set ÷ memory limit, 상위 8개. 80% 주의·90% 위험(커널·k8s OOM 한도, 표시 하한 20% = 주의선의 25%).",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -999,7 +999,7 @@
             "thresholdsStyle": {
               "mode": "dashed+area"
             },
-            "axisSoftMax": 1.0
+            "axisSoftMax": 0.2
           },
           "min": 0
         },
@@ -1024,7 +1024,7 @@
       "id": 11,
       "type": "timeseries",
       "title": "$service · CPU throttling",
-      "description": "Pod별 CFS throttle 비율, 상위 8개. 점선: 10% 주의·25% 위험(잠정, 설계 §16). 넘으면 요청이 CPU를 기다리며 쌓인다.",
+      "description": "Pod별 CFS throttle 비율, 상위 8개. 점선: 10% 주의·25% 위험(잠정, 설계 §16, 표시 하한 2.5% = 주의선의 25%). 넘으면 요청이 CPU를 기다리며 쌓인다.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -1089,7 +1089,7 @@
             "thresholdsStyle": {
               "mode": "dashed+area"
             },
-            "axisSoftMax": 0.3
+            "axisSoftMax": 0.025
           },
           "min": 0
         },
@@ -1269,7 +1269,7 @@
             "thresholdsStyle": {
               "mode": "dashed+area"
             },
-            "axisSoftMax": 0.42
+            "axisSoftMax": 0.0875
           }
         },
         "overrides": []
@@ -1355,7 +1355,7 @@
             "thresholdsStyle": {
               "mode": "dashed+area"
             },
-            "axisSoftMax": 50.4
+            "axisSoftMax": 10.5
           }
         },
         "overrides": []
@@ -2353,7 +2353,7 @@
       "id": 27,
       "type": "timeseries",
       "title": "코어당 load",
-      "description": "1분 load ÷ 코어 수, 상위 5. 0.7 주의·1.0 위험(잠정, 코어당 실행 대기 큐 기준).",
+      "description": "1분 load ÷ 코어 수, 상위 5. 0.7 주의·1.0 위험(잠정, 코어당 실행 대기 큐 기준, 표시 하한 0.175 = 주의선의 25%).",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -2418,7 +2418,7 @@
             "thresholdsStyle": {
               "mode": "dashed"
             },
-            "axisSoftMax": 1.1
+            "axisSoftMax": 0.175
           },
           "min": 0
         },
@@ -2440,7 +2440,7 @@
       "id": 28,
       "type": "timeseries",
       "title": "메모리 압박 (PSI)",
-      "description": "메모리를 기다린 시간 비율, 상위 5. 1% 주의·5% 위험(잠정, §24).",
+      "description": "메모리를 기다린 시간 비율, 상위 5. 1% 주의·5% 위험(잠정, §24, 표시 하한 0.25% = 주의선의 25%).",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -2505,7 +2505,7 @@
             "thresholdsStyle": {
               "mode": "dashed"
             },
-            "axisSoftMax": 0.06
+            "axisSoftMax": 0.0025
           },
           "min": 0
         },
@@ -2527,7 +2527,7 @@
       "id": 29,
       "type": "timeseries",
       "title": "디스크 IO busy",
-      "description": "상위 5. 56% 주의·80% 위험(잠정, §24).",
+      "description": "상위 5. 56% 주의·80% 위험(잠정, §24, 표시 하한 14% = 주의선의 25%).",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -2592,7 +2592,7 @@
             "thresholdsStyle": {
               "mode": "dashed"
             },
-            "axisSoftMax": 1.0
+            "axisSoftMax": 0.14
           },
           "min": 0
         },
@@ -2614,7 +2614,7 @@
       "id": 30,
       "type": "timeseries",
       "title": "노드 요청 ÷ 할당",
-      "description": "app 노드별 requests ÷ 할당 가능(CPU·메모리 중 큰 값)과 Site A N-1. 80% 주의·95% 위험(잠정): 100%에 가까우면 옮겨 올 Pod가 Pending으로 쌓인다.",
+      "description": "app 노드별 requests ÷ 할당 가능(CPU·메모리 중 큰 값)과 Site A N-1. 80% 주의·95% 위험(잠정, 표시 하한 20% = 주의선의 25%): 100%에 가까우면 옮겨 올 Pod가 Pending으로 쌓인다.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -2690,7 +2690,7 @@
             "thresholdsStyle": {
               "mode": "dashed+area"
             },
-            "axisSoftMax": 1.0
+            "axisSoftMax": 0.2
           },
           "min": 0
         },
