@@ -153,6 +153,24 @@ def bars(title, desc, pos, targets, unit, thresholds, decimals=None, vmin=0, vma
     return p
 
 
+def dist_row(expr, signal, danger, danger_lbl, entity_label="h"):
+    """One normalized row (% of danger line) with label `r` = '<signal> · <entity> · <danger>'."""
+    top = f'topk(1, {expr}) / {danger} * 100'
+    short_e = f'label_replace({top}, "{entity_label}", "${{1}}·${{2}}", "{entity_label}", "([AB])·jammy-(.*)")'
+    return f'max by (r) (label_replace({short_e}, "r", "{signal} · ${{1}} · {danger_lbl}", "{entity_label}", "(.*)"))'
+
+
+def distance_bar(pos, rows, extra_desc=""):
+    """House bargauge showing '% of danger line' across sourced risk signals (one common unit & meaning)."""
+    desc = ("각 위험 신호의 현재 최악 값 ÷ 위험선(%). 100%면 위험선 도달, 가까운 순 정렬. "
+            "모든 행이 같은 단위('위험선 대비 %')와 같은 의미('얼마나 남았나')를 가져 한 패널에 모았다(서로 다른 단위 혼합 아님). "
+            "공통 색상 기준: 70% 이상 노랑(일부 신호는 개별 주의선 비율이 20~80%로 다름), 100% 이상 빨강. " + extra_desc)
+    p = bars("위험까지 거리", desc, pos, [tgt(" or ".join(rows), "{{r}}")],
+             "percent", th("green", (70, "yellow"), (100, "red")), 0, vmax=100)
+    p["options"].update({"minVizHeight": 20, "maxVizHeight": 24, "text": {"titleSize": 12, "valueSize": 12}})
+    return p
+
+
 # Calmer fills than the Grafana defaults for the PR #28 KPI look (design §15.1).
 CALM = {"green": "#37743B", "yellow": "#A87F00", "red": "#B3212F", GREY: GREY, "text": "#2F5D9E", INFO_BLUE: "#2F5D9E"}
 
@@ -176,13 +194,19 @@ def kpi(title, desc, x, targets, unit, thresholds, decimals=None, no_value=None,
                 text_mode=text_mode, value_size=value_size, title_size=12, no_value=no_value, mappings=mappings)
 
 
-def lines(p, warn, crit, softmax=True):
-    """Dashed warn/critical lines with a faint area above them (R-1). The warn line stays on screen."""
+def lines(p, warn, crit, softmax=True, log_floor=None):
+    """Dashed warn/critical lines with a faint area above them (R-1). With log_floor, uses log10 axis so small data and lines stay visible."""
     d = p["fieldConfig"]["defaults"]
     d["thresholds"] = th("transparent", (warn, "#E0B400"), (crit, "#C4162A"))
     d["custom"]["thresholdsStyle"] = {"mode": "dashed+area"}
     d["custom"]["fillOpacity"] = 0
-    if softmax:
+    if log_floor is not None:
+        d["min"] = log_floor
+        d["custom"]["scaleDistribution"] = {"type": "log", "log": 10}
+        d["custom"]["axisSoftMax"] = crit * 1.3
+        for t in p["targets"]:
+            t["expr"] = f'clamp_min(({t["expr"]}), {log_floor})'
+    elif softmax:
         d["custom"]["axisSoftMax"] = warn * 0.25
     return p
 
@@ -202,6 +226,8 @@ def risk(pos, items, desc):
         bad = f'label_replace(({state}) > 0, "t", "{title}", "", "")'
         for i, d in enumerate(details):
             bad = f'({bad}) + on () group_left (d{i}) (count_values("d{i}", round({d})) * 0)'
+        if details and "{0}" in fmt:
+            bad = f'label_replace({bad}, "t", "{title} · {fmt.replace("{0}", "${1}")}", "d0", "(.*)")'
         ok = f'label_replace(({state}) == 0, "t", "{title}", "", "")'
         none = f'label_replace(vector(-1), "t", "{title}", "", "")'
         targets.append(tgt(f'{bad} or {ok} or on () {none}', "{{t}}", instant=True))
@@ -605,13 +631,32 @@ def service_health():
     p95_svc_ts = (f'histogram_quantile(0.95, sum by (site, service, le) (rate({http}_bucket{{{sel},http_route!="unmatched",'
                   f'http_response_status_code!~"5.."}}[{RI}])))')
 
+    def by_node(e):
+        return f'label_replace({site(f"sum by (site, node) ({e})")}, "s", "$1", "s", "Site (.)")'
+
+    def short_site(e):
+        return f'label_replace({site(e)}, "s", "$1", "s", "Site (.)")'
+
+    def short_svc_label(e):
+        return f'label_replace(label_replace({e}, "service", "instr-api", "service", "instruction-api"), "service", "op-dash", "service", "operator-dashboard")'
+
+    sh_lag_now = by_node(f'max by (site, node) (max_over_time(jammy_processor_lag_seconds{{site=~"$site"}}[5m]))')
+    sh_dist = distance_bar(
+        (8, 5, 6, 3),
+        [dist_row(f'label_join({sh_lag_now}, "h", "·", "s", "node")', "처리 지연", LAG_CRIT, "60s"),
+         dist_row(f'label_join({short_site(drain_time(win="1m"))}, "h", "·", "s", "consumer_name")', "적체 해소", LAG_CRIT, "60s"),
+         dist_row(f'label_join({short_svc_label(short_site(p95_svc))}, "h", "·", "s", "service")', "응답 p95", P95_CRIT, "0.5s")],
+        "처리 지연(5분 최대, alert ProcessorLagHigh)·적체 해소(1분 창, §16)·응답 p95(1분 창, alert IngestHighLatency).")
+    sh_dist["options"].update({"minVizHeight": 13, "maxVizHeight": 14, "text": {"titleSize": 10, "valueSize": 11}})
+    panels.append(sh_dist)
+
     panels.append(bars(
         "응답 p95 (성공, 사이트·서비스별)",
         "성공 요청(5xx 제외)의 p95 응답 시간, 사이트·서비스별, 느린 순. 0.35초 이상 노랑, 0.5초 이상 빨강(alert IngestHighLatency 값, 용량 knee 미측정). 넘은 채 지속되면 요청이 서비스에 쌓이고 호출자 timeout·재시도로 이어진다. 실패 요청은 빠르게 끝나 지연을 왜곡하므로 뺐다. 노드별 추이는 Workload Detail.",
-        (8, 5, 5, 7),
+        (8, 8, 6, 4),
         [tgt(f'sort_desc({site(p95_svc)})', "{{s}}·{{service}}")],
         "s", th("green", (P95_WARN, "yellow"), (P95_CRIT, "red")), 0, vmax=P95_CRIT))
-    panels[-1]["options"].update({"minVizHeight": 28, "maxVizHeight": 32, "text": {"titleSize": 11, "valueSize": 11}})
+    panels[-1]["options"].update({"minVizHeight": 16, "maxVizHeight": 20, "text": {"titleSize": 10, "valueSize": 10}})
 
     pipe = [tgt(site(f'label_replace({ratio15(i, o, f)}, "stage", "{n}", "", "")'), "{{s}}·{{stage}}", instant=True)
             for n, (i, o, f, g) in stages(',site=~"$site"').items() if g == "pipe"]
@@ -621,15 +666,9 @@ def service_health():
         "① HTTP /v1/batches 요청 ÷ raw 스트림 게시(ingest 안에 대기·거부). ② raw 게시 ÷ processor ack(pending·처리 지연). "
         "③ raw 게시 ÷ archiver ack(pending). ④ 분당 1건 ÷ portal 발행 성공(밀린 분 → 데이터 신선도). "
         "processor→PG, archiver→S3, 명령 처리, outbox 발행은 지표가 없어 그리지 않는다.",
-        (13, 5, 5, 7), pipe, "percentunit", th("green", (RATIO_CRIT, "red")), 1, vmax=1.5))
+        (14, 5, 5, 7), pipe, "percentunit", th("green", (RATIO_CRIT, "red")), 1, vmax=1.5))
     panels[-1]["options"].update({"minVizHeight": 16, "maxVizHeight": 18, "text": {"titleSize": 11, "valueSize": 11}})
     panels[-1]["fieldConfig"]["defaults"]["mappings"] = RATIO_MAPPINGS
-
-    def by_node(e):
-        return f'label_replace({site(f"sum by (site, node) ({e})")}, "s", "$1", "s", "Site (.)")'
-
-    def short_site(e):
-        return f'label_replace({site(e)}, "s", "$1", "s", "Site (.)")'
 
     panels += [
         ts("① Ingest 수락 (/min)", "노드별 분당 수락 이벤트. 거부는 '오류' 패널. 점선(용량 사용률): 노드당 검증 부하 424,560/min(10 MB/s, 사이트 20 MB/s ≈ 14,152 events/s)의 70%·100%(2026-12-06 Task 09, 15분 통과, raw 리더 분산). 100% 위는 검증 범위 초과이며 되는지 측정하지 않았다. 넘은 채 지속되면 ingest 대기·raw 스트림에 쌓인다(40 MB/s 제공 시험에서 NATS OOM·stall). 평소에는 선이 축 밖이다. processor·archiver는 최대 처리량 미확정이라 선을 두지 않는다.", (0, 12, 6, 5),
@@ -648,16 +687,14 @@ def service_health():
     lines(panels[-4], INGEST_NODE_MIN * 0.7, INGEST_NODE_MIN, softmax=False)
     for p in panels[-4:]:
         p["options"]["legend"]["calcs"] = ["lastNotNull"]
-    def short_svc_label(e):
-        return f'label_replace(label_replace({e}, "service", "instr-api", "service", "instruction-api"), "service", "op-dash", "service", "operator-dashboard")'
 
     panels += [
-        lines(ts("Processor 처리 지연 (5분 최대)", "수신 후 DB 반영까지 걸린 시간, 노드별. 점선: 42초 주의, 60초 위험(1분 요약 창, alert ProcessorLagHigh). 표시 하한 10.5초(주의선 42초의 25%). 계속 넘으면 raw 스트림에 쌓이고 portal 분 집계가 창 단위로 밀린다.", (0, 17, 6, 6),
-                 [tgt(by_node(f'max by (site, node) (max_over_time(jammy_processor_lag_seconds{{site=~"$site"}}[5m]))'), "{{s}}·{{node}}")], "s"), LAG_WARN, LAG_CRIT),
-        lines(ts("적체 해소 시간", DRAIN_DESC + " 표시 하한 10.5초(주의선 42초의 25%).", (6, 17, 6, 6),
-                 [tgt(short_site(drain_time()), "{{s}}·{{consumer_name}}")], "s"), LAG_WARN, LAG_CRIT),
-        lines(ts("응답 지연 p95 (성공)", "성공 요청 p95 추이, 사이트·서비스별. 점선: 0.35초 주의, 0.5초 위험(alert IngestHighLatency 값, 용량 knee 미측정). 표시 하한 0.0875초(주의선 0.35초의 25%). 넘은 채 지속되면 요청이 서비스에 쌓이고 호출자 timeout·재시도로 이어진다.", (12, 17, 6, 6),
-                 [tgt(short_svc_label(short_site(p95_svc_ts)), "{{s}}·{{service}}")], "s"), P95_WARN, P95_CRIT),
+        lines(ts("Processor 처리 지연 (5분 최대)", "수신 후 DB 반영까지 걸린 시간, 노드별. 점선: 42초 주의, 60초 위험(1분 요약 창, alert ProcessorLagHigh). 로그 축(하한 0.01s, 0값 보정)으로 평상시 값과 기준선을 함께 본다. 계속 넘으면 raw 스트림에 쌓이고 portal 분 집계가 창 단위로 밀린다.", (0, 17, 6, 6),
+                 [tgt(by_node(f'max by (site, node) (max_over_time(jammy_processor_lag_seconds{{site=~"$site"}}[5m]))'), "{{s}}·{{node}}")], "s"), LAG_WARN, LAG_CRIT, log_floor=0.01),
+        lines(ts("적체 해소 시간", DRAIN_DESC + " 로그 축(하한 0.01s, 0값 보정)으로 평상시 값과 기준선을 함께 본다.", (6, 17, 6, 6),
+                 [tgt(short_site(drain_time()), "{{s}}·{{consumer_name}}")], "s"), LAG_WARN, LAG_CRIT, log_floor=0.01),
+        lines(ts("응답 지연 p95 (성공)", "성공 요청 p95 추이, 사이트·서비스별. 점선: 0.35초 주의, 0.5초 위험(alert IngestHighLatency 값, 용량 knee 미측정). 로그 축(하한 0.001s, 0값 보정)으로 평상시 값과 기준선을 함께 본다. 넘은 채 지속되면 요청이 서비스에 쌓이고 호출자 timeout·재시도로 이어진다.", (12, 17, 6, 6),
+                 [tgt(short_svc_label(short_site(p95_svc_ts)), "{{s}}·{{service}}")], "s"), P95_WARN, P95_CRIT, log_floor=0.001),
     ]
 
     server = (f'sum by (site) ((rate({http}_count{{{sel},http_response_status_code=~"5.."}}[{RI}])) '
@@ -684,7 +721,7 @@ def service_health():
 
     panels.append(bars(
         "제어 흐름·산출 (최근 1h)", "최근 1시간 완료 건수: 지시 수락 → SQS 삽입 → 명령 ACK → plant ACK, 그리고 Seal·Portal 발행(약 60이 정상). 지시·명령은 운영자가 보낼 때만 생긴다. 카운터가 없으면 No data.",
-        (18, 5, 6, 7),
+        (19, 5, 5, 7),
         [inc1h('jammy_instruction_requests_total{result="accepted"}', "지시 수락"),
          inc1h('jammy_dispatcher_sqs_total{result="inserted"}', "SQS 삽입"),
          inc1h('jammy_dispatcher_commands_total{result="acked"}', "명령 ACK"),
@@ -711,7 +748,7 @@ def service_health():
     errs += ' or ' + dep_name('max(jetstream_consumer_num_redelivered{job="nats",is_consumer_leader="true",consumer_name!~"b1-.*"})', "JetStream 재전송(현재)")
     errs += ' or ' + dep_name('sum(increase(jammy_ingest_interest_check_errors_total[1h]))', "interest 확인")
     panels.append(stat(
-        "의존성 지연 p95", "외부 의존성 호출 p95. 초록 0.1초 미만, 노랑 0.1초 이상, 빨강 0.5초 이상.",
+        "의존성 지연 p95", "외부 의존성 호출 p95. 초록 0.1초 미만, 노랑 0.1초 이상, 빨강 0.5초 이상(잠정, 외부 호출 지연 일반 기준).",
         (0, 23, 6, 3), [tgt(p95, "{{dep}}", instant=True)], "s", th("green", (0.1, "yellow"), (0.5, "red")), 0,
         color_mode="value", text_mode="value_and_name", value_size=16, title_size=11, orientation="vertical"))
     panels.append(stat(
@@ -780,6 +817,7 @@ def by_host(e_node, e_vm, agg):
 
 
 PR28_INFRA = Path(__file__).resolve().parent / "base" / "infra-optimal-pr28.json"
+DEPLOYED_INFRA = Path(__file__).resolve().parent / "base" / "infra-optimal-deployed.json"
 
 
 def moved_nats():
@@ -808,7 +846,7 @@ def pending_count(S):
 
 
 HISTORY = []  # node history and saturation trends, shown on Workload Detail
-MOVED_DETAIL, MOVED_DR = [], []  # #28 Infra panels that now live on Workload Detail and DR·HA
+MOVED_DETAIL, MOVED_DR, MOVED_INFRA = [], [], []  # #28/deployed Infra panels that now live on Workload Detail and DR·HA
 
 
 def infra_optimal():
@@ -954,30 +992,32 @@ def infra_optimal():
                              "text": {"titleSize": 11, "valueSize": 11}})
         keep.append(p)
 
-    # Keep a common scale so all streams, including unbounded ones, are comparable.
     stream_sel = 'job="nats",site=~"jammy-a|jammy-b"'
-    stream_used = f'max by (site, stream_name) ({cur(f"jetstream_stream_total_bytes{{{stream_sel}}}")})'
+    stream_used = f'max by (site, stream_name) (jetstream_stream_total_bytes{{{stream_sel}}})'
     stream_limit = f'(max by (site, stream_name) (jetstream_stream_limit_bytes{{{stream_sel}}}) > 0)'
-    used = f'({stream_used} / {stream_limit}) or on (site, stream_name) ({stream_used} * 0 - 1)'
-    streams = f'label_replace({site(used)}, "stream_name", "q-$1", "stream_name", "quarantine-(.*)")'
+    used = f'({stream_used} / {stream_limit})'
+    top_streams = f'({used}) and on (site, stream_name) topk(8, max_over_time(({used})[$__range:1m] @ end()))'
+    streams = f'label_replace({site(top_streams)}, "s", "$1", "s", "Site (.)")'
+    streams = f'label_replace({streams}, "stream_name", "q-$1", "stream_name", "quarantine-(.*)")'
     streams = f'label_replace({streams}, "stream_name", "ctl-$1", "stream_name", "control-jammy-(.*)")'
-    js = bars("JetStream 스트림", "사이트·스트림별 replica exporter 최대 크기 ÷ jetstream_stream_limit_bytes 한도. "
-              "70% 주의·85% 위험은 디스크 사용률 관례에서 가져왔다. 한도에 도달한 스트림은 설정 정책(discard/limits)에 따라 "
-              "오래된 메시지를 폐기하거나 신규 게재를 차단한다(NATS policy 메트릭 미수집). 양수 한도가 없는 스트림은 '한도 없음'으로 표시한다. "
-              "q-는 quarantine-, ctl-은 control-jammy-. 아래로 스크롤하면 나머지 행을 볼 수 있다.",
-              (0, 7, 4, 7), [tgt(streams, "{{s}}·{{stream_name}}")], "percentunit",
-              th("green", (0.7, "yellow"), (0.85, "red")), 1, vmax=1)
-    js["fieldConfig"]["defaults"]["mappings"] = [{"type": "value", "options": {"-1": {"text": "한도 없음", "color": GREY, "index": 0}}}]
-    js["options"].update({"minVizHeight": 26, "maxVizHeight": 26, "text": {"titleSize": 11, "valueSize": 10}})
-    js["id"] = 131
+    js = lines(ts("JetStream 스트림", "사이트·스트림별 replica exporter 최대 크기 ÷ jetstream_stream_limit_bytes 한도(상위 8개). "
+                  "70% 주의·85% 위험은 디스크 사용률 관례. 로그 축(하한 0.1%, 0값 보정). "
+                  "가득 참 ETA는 (한도 - 현재 크기) ÷ 6시간 증가율로 추정할 수 있으며(예: raw-a1/a2 6 GiB, control 1 GiB), "
+                  "한도에 도달한 스트림은 설정 정책(discard/limits)에 따라 오래된 메시지를 폐기하거나 신규 게재를 차단한다. q-는 quarantine-, ctl-은 control-jammy-.",
+                  (0, 7, 4, 7), [tgt(streams, "{{s}}·{{stream_name}}")], "percentunit", decimals=1),
+               0.7, 0.85, log_floor=0.001)
+    js["fieldConfig"]["defaults"]["custom"]["thresholdsStyle"] = {"mode": "dashed"}
+    js["options"]["legend"] = {"displayMode": "list", "placement": "bottom", "showLegend": True}
+    js["id"] = next(_ids)
     keep.append(js)
 
-    def risk(i, title, desc, pos, targets, unit, warn, crit, symlog=True):
+    def risk(i, title, desc, pos, targets, unit, warn, crit, symlog=True, log_floor=None):
         p = ts(title, desc, pos, targets, unit)
-        lines(p, warn, crit)
-        p["fieldConfig"]["defaults"]["custom"]["axisSoftMax"] = warn * 0.25
+        lines(p, warn, crit, log_floor=log_floor)
+        if log_floor is None:
+            p["fieldConfig"]["defaults"]["custom"]["axisSoftMax"] = warn * 0.25
         p["fieldConfig"]["defaults"]["custom"]["thresholdsStyle"] = {"mode": "dashed"}
-        if symlog:  # small values stay readable and the danger line stays on screen
+        if symlog and log_floor is None:  # small values stay readable and the danger line stays on screen
             c = p["fieldConfig"]["defaults"]["custom"]
             c["scaleDistribution"] = {"type": "symlog", "log": 10, "linearThreshold": 1}
         p["fieldConfig"]["defaults"]["color"] = {"mode": "palette-classic"}
@@ -988,8 +1028,8 @@ def infra_optimal():
     def net_rate(direction, kind, selector, win=RI):
         return f'rate(node_network_{direction}_{kind}_total{{{selector}}}[{win}])'
 
-    def directions(kind, selector):
-        rx, tx = [net_rate(d, kind, selector) for d in ("receive", "transmit")]
+    def directions(kind, selector, win=RI):
+        rx, tx = [net_rate(d, kind, selector, win) for d in ("receive", "transmit")]
         return f'({rx} or label_replace({tx}, "direction", "tx", "", ""))'
 
     # bond0 already includes its members and VLAN traffic. Grafana uses one series
@@ -1002,6 +1042,7 @@ def infra_optimal():
     solo_speed = f'(node_network_speed_bytes{{{physical}}} unless on (site) node_network_speed_bytes{{{bond}}})'
     links = net_sel + ',device=~"eno1|enp2s0|enx.*|bond0"'
     saturation = f'{directions("bytes", links)} / on (site, device) group_left() ({bond_speed} or {solo_speed})'
+    saturation_1m = f'{directions("bytes", links, "1m")} / on (site, device) group_left() ({bond_speed} or {solo_speed})'
     # Keep the device counters once per standalone NIC or bond master. Only
     # bond0's RX drops are excluded: they include frames discarded on the standby path.
     standalone = physical + ',site!~"jammy-(main|a[12])"'
@@ -1015,31 +1056,41 @@ def infra_optimal():
     ) + ")"
     net = risk(133, "대역폭 포화", "호스트별 가장 바쁜 NIC 방향 ÷ 링크 속도. bond0는 활성 링크 수를 곱해 한 링크가 내려가면 "
                "한도가 절반으로 줄어든다. VLAN·슬레이브 중복 제외. VM 링크 속도 미수집. 점선 56%·80%는 §24 "
-               "잠정 운영선(주의는 위험의 70%). 표시 하한 14%(주의선 56%의 25%). 지속하면 NIC 큐에 쌓여 ingest·복제가 지연된다.",
-               (12, 13, 12, 4), [tgt(compact_host(by_host(saturation, 'vector(0) < 0', "max")), "{{h}}")],
-               "percentunit", .56, .8, symlog=False)
-    rx_28 = 'sum by (s) (label_replace(label_replace(rate(node_network_receive_bytes_total{job="node",site!="jammy-obs",device=~"en.*|wl.*"}[$__rate_interval]), "s", "Site A", "site", "jammy-(main|a1|a2)"), "s", "Site B", "site", "jammy-b[12]"))'
-    tx_28 = 'sum by (s) (label_replace(label_replace(rate(node_network_transmit_bytes_total{job="node",site!="jammy-obs",device=~"en.*|wl.*"}[$__rate_interval]), "s", "Site A", "site", "jammy-(main|a1|a2)"), "s", "Site B", "site", "jammy-b[12]"))'
-    net_tp = ts("네트워크 처리량", "물리 NIC 기준 사이트별 수신(위)·송신(아래, 점선) 처리량. 평소 수준이면 정상. "
-                "호스트별 링크 한도 대비 포화율은 위 '대역폭 포화' 패널에 있다.",
-                (12, 17, 12, 5),
-                [tgt(rx_28, "{{s}} · 수신"), tgt(tx_28, "{{s}} · 송신")], "Bps")
+               "잠정 운영선(주의는 위험의 70%). 로그 축(하한 0.01%, 0값 보정)으로 평상시 값과 기준선을 함께 본다. 지속하면 NIC 큐에 쌓여 ingest·복제가 지연된다.",
+               (12, 12, 12, 4), [tgt(compact_host(by_host(saturation, 'vector(0) < 0', "max")), "{{h}}")],
+               "percentunit", .56, .8, symlog=False, log_floor=0.0001)
+    rx_site = f'clamp_min(sum by (s) (label_replace(label_replace(rate(node_network_receive_bytes_total{{{links}}}[$__rate_interval]), "s", "A", "site", "jammy-(main|a1|a2)"), "s", "B", "site", "jammy-b[12]")), 10000)'
+    tx_site = f'clamp_min(sum by (s) (label_replace(label_replace(rate(node_network_transmit_bytes_total{{{links}}}[$__rate_interval]), "s", "A", "site", "jammy-(main|a1|a2)"), "s", "B", "site", "jammy-b[12]")), 10000)'
+    net_tp = ts("네트워크 처리량", "물리 NIC·bond 기준 사이트별 수신(실선)·송신(점선) 처리량(로그 축, 하한 10 KB/s). "
+                "점선 = 1GbE 링크 125 MB/s(위험)와 70% 87.5 MB/s(주의). 호스트별 링크 한도 대비 포화율은 위 '대역폭 포화' 패널에 있다.",
+                (12, 16, 12, 5),
+                [tgt(rx_site, "{{s}}·rx"), tgt(tx_site, "{{s}}·tx")], "Bps")
     net_tp["id"] = 144
-    net_tp["fieldConfig"]["defaults"]["custom"]["fillOpacity"] = 8
-    net_tp["fieldConfig"]["defaults"]["custom"]["lineWidth"] = 2
-    net_tp["fieldConfig"]["defaults"]["custom"]["axisCenteredZero"] = True
+    net_tp["fieldConfig"]["defaults"].update({
+        "min": 10000,
+        "thresholds": th("transparent", (87500000, "#E0B400"), (125000000, "#C4162A")),
+    })
+    net_tp["fieldConfig"]["defaults"]["custom"].update({
+        "fillOpacity": 0,
+        "lineWidth": 2,
+        "scaleDistribution": {"type": "log", "log": 10},
+        "axisSoftMax": 150000000,
+        "thresholdsStyle": {"mode": "dashed+area"},
+    })
     net_tp["fieldConfig"]["overrides"] = [
-        ov("/^Site A/", [{"id": "color", "value": {"mode": "fixed", "fixedColor": "#3274D9"}}]),
-        ov("/^Site B/", [{"id": "color", "value": {"mode": "fixed", "fixedColor": "#A352CC"}}]),
-        ov("/송신/", [{"id": "custom.transform", "value": "negative-Y"},
-                     {"id": "custom.lineStyle", "value": {"fill": "dash", "dash": [10, 10]}}]),
+        ov("/^A/", [{"id": "color", "value": {"mode": "fixed", "fixedColor": "#3274D9"}}]),
+        ov("/^B/", [{"id": "color", "value": {"mode": "fixed", "fixedColor": "#A352CC"}}]),
+        ov("/tx$/", [{"id": "custom.lineStyle", "value": {"fill": "dash", "dash": [8, 6]}}]),
     ]
+    net_tp["options"]["legend"] = {"displayMode": "table", "placement": "right", "showLegend": True,
+                                   "calcs": ["lastNotNull", "max"]}
     net_tp["options"]["legend"] = {"displayMode": "list", "placement": "bottom", "showLegend": True,
                                    "calcs": ["lastNotNull", "max"]}
-    nic_errors = ts("NIC 오류·드롭 (/s)", "링크 저하의 선행 신호인 5분 오류·드롭률 합. 정상 0. "
+    nic_errors = ts("NIC 오류·드롭 (/s)", "링크 저하의 선행 신호인 오류·드롭률 합. 정상 0. "
                     "bond0 수신 drop은 대기 링크의 정상 폐기 프레임을 포함해 제외한다. bond0 오류·송신 drop과 "
                     "물리 NIC 수신 drop, 독립 NIC 오류·송신 drop은 중복 없이 집계한다.",
-                    (8, 18, 4, 3), [tgt(errors, "오류·드롭")], "suffix: /s", legend=False)
+                    (0, 0, 8, 6), [tgt(errors, "오류·드롭")], "suffix: /s", legend=False)
+    nic_errors["fieldConfig"]["defaults"]["min"] = 0
     nic_errors["fieldConfig"]["defaults"]["custom"]["axisSoftMax"] = 1
     retrans_expr = '(rate(node_netstat_Tcp_RetransSegs{%s}[15m]) / rate(node_netstat_Tcp_OutSegs{%s}[15m])) and (rate(node_netstat_Tcp_OutSegs{%s}[15m]) >= 20)'
     retrans_all = by_host(retrans_expr % (net_sel, net_sel, net_sel),
@@ -1048,29 +1099,42 @@ def infra_optimal():
     retrans_top = f'({retrans_all}) and on (h) topk(4, max_over_time(({retrans_all})[$__range:1m] @ end()))'
     tcp_retrans = ts("TCP 재전송률 (15분, %) · 잠정", "호스트·데이터 VM별 TCP 세그먼트 재전송 비율(15분, 상위 4). "
                      "분모가 작은 유휴 호스트의 1~2패킷 노이즈를 거르기 위해 최근 24시간 실측(유휴 호스트 중앙값 2.7~4.2/s, 데이터 VM 최소 25.2/s)에 따라 "
-                     "OutSegs ≥ 20/s일 때만 계산한다. 점선 1% 주의·2% 위험은 잠정(일반 운영 경험치, 이 배치 실측 아님). 표시 하한 0.25%(주의선 1%의 25%).",
-                     (6, 21, 6, 5), [tgt(compact_host(retrans_top), "{{h}}")], "percentunit", decimals=2)
-    lines(tcp_retrans, 0.01, 0.02, softmax=False)
-    tcp_retrans["fieldConfig"]["defaults"]["min"] = 0
+                     "OutSegs ≥ 20/s일 때만 계산한다. 점선 1% 주의·2% 위험은 잠정(일반 운영 경험치, 이 배치 실측 아님). 로그 축(하한 0.01%, 0값 보정)으로 평상시 값과 기준선을 함께 본다.",
+                     (6, 22, 6, 4), [tgt(compact_host(retrans_top), "{{h}}")], "percentunit", decimals=2)
+    lines(tcp_retrans, 0.01, 0.02, softmax=False, log_floor=0.0001)
     tcp_retrans["fieldConfig"]["defaults"]["custom"]["thresholdsStyle"] = {"mode": "dashed"}
-    tcp_retrans["fieldConfig"]["defaults"]["custom"]["axisSoftMax"] = 0.0025
     tcp_retrans["options"]["legend"] = {"showLegend": True, "displayMode": "list", "placement": "bottom"}
     wg_sel = f'{net_sel},device="wg2"'
     wg = ts("사이트 간 경로 · wg2", "wg2 인터페이스별 수신·송신 중 큰 값. 터널 자체의 용량 한도는 미측정.",
-            (0, 21, 6, 5), [tgt(compact_host(by_host(directions("bytes", wg_sel), 'vector(0) < 0', "max")), "{{h}}")], "Bps")
+            (0, 22, 6, 4), [tgt(compact_host(by_host(directions("bytes", wg_sel), 'vector(0) < 0', "max")), "{{h}}")], "Bps")
     wg["options"]["legend"] = {"showLegend": True, "displayMode": "list", "placement": "bottom"}
 
-    # Backlog per consumer; the lines are 42 s and 60 s of the current inflow (design §16).
-    cons = lambda m, c: (f'sum(max by (stream_name) (jetstream_consumer_{m}{{job="nats",site="jammy-a",consumer_name="{c}"}}))')
-    back = risk(134, "메시지 적체 (건)", "consumer별 미전달 대기(pending)와 A→B 복제 지연. 주의 100건·위험 1000건(§16 잠정, 표시 하한 25건 = 주의선의 25%). "
-                "넘게 지속되면 처리가 유입을 못 따라가 stream에 쌓이고, 한도에 닿으면 유실·차단된다(머신 디스크의 '가득 참').",
-                (12, 22, 12, 4),
-                [tgt(cons("num_pending", "processor"), "processor 대기"),
-                 tgt(cons("num_pending", "archiver"), "archiver 대기"),
-                 tgt('max(jetstream_stream_source_lag{job="nats",site="jammy-b"})', "A→B 지연")], "none", 100, 1000, symlog=False)
-    d = back["fieldConfig"]["defaults"]
-    d["min"] = 0
-    d["custom"]["axisSoftMax"] = 25
+    inflow_rate = f'sum(max by (stream_name) (rate(jetstream_stream_last_seq{{job="nats",site="jammy-a",stream_name=~"raw-.*"}}[{RI}])))'
+    back = ts("메시지 적체 (건)",
+              "consumer별 대기·처리 중 메시지와 A→B source lag(건, symlog 축). "
+              "점선: 현재 유입 속도 기준 42초분(주의)·60초분(위험, 설계 §16·alert ProcessorLagHigh). "
+              "평상시 0~수십 건이 정상이며, 점선에 가까워지면 해소가 밀리고 있다는 뜻이다.",
+              (12, 21, 12, 5),
+              [tgt('sum(max by (stream_name, consumer_name) (jetstream_consumer_num_pending{job="nats",stream_name=~"raw-.*"}))', "processor 대기"),
+               tgt('sum(max by (stream_name, consumer_name) (jetstream_consumer_num_ack_pending{job="nats",stream_name=~"raw-.*"}))', "processor 처리 중"),
+               tgt('sum(max by (stream_name, consumer_name) (jetstream_consumer_num_pending{job="nats",stream_name="control"}))', "archiver 대기"),
+               tgt('sum(max by (stream_name, consumer_name) (jetstream_consumer_num_ack_pending{job="nats",stream_name="control"}))', "archiver 처리 중"),
+               tgt('sum(max by (stream_name) (jetstream_stream_source_lag{job="nats"}))', "A→B 지연"),
+               tgt(f'42 * {inflow_rate}', "주의 (42초분)"),
+               tgt(f'60 * {inflow_rate}', "위험 (60초분)")], "short")
+    back["id"] = 134
+    back["fieldConfig"]["defaults"]["custom"].update({
+        "scaleDistribution": {"type": "symlog", "log": 10, "linearThreshold": 1},
+        "axisSoftMin": 0,
+        "thresholdsStyle": {"mode": "off"},
+    })
+    back["fieldConfig"]["overrides"] = [
+        ov("주의 (42초분)", [{"id": "color", "value": {"mode": "fixed", "fixedColor": "#E0B400"}},
+                             {"id": "custom.lineStyle", "value": {"fill": "dash", "dash": [8, 6]}}], "byName"),
+        ov("위험 (60초분)", [{"id": "color", "value": {"mode": "fixed", "fixedColor": "#C4162A"}},
+                             {"id": "custom.lineStyle", "value": {"fill": "dash", "dash": [8, 6]}}], "byName"),
+    ]
+    back["options"]["legend"] = {"displayMode": "table", "placement": "right", "showLegend": True, "calcs": ["lastNotNull", "max"]}
 
     # DB·WAL·backup sizes: the trend, and a table with growth per day and backup age.
     wal_max = 'max(pg_settings_max_wal_size_bytes{job="postgres"} and on (site, db_node) pg_replication_is_replica{job="postgres"} == 0)'
@@ -1103,7 +1167,7 @@ def infra_optimal():
                    overrides=[ov("item", [{"id": "displayName", "value": "항목"}], "byName")]
                    + [ov(n, [cell("auto")], "byName") for n in ("A 크기", "A 증가/일", "B 크기", "B 증가/일")]
                    + [ov("백업 경과", [{"id": "unit", "value": "s"}, {"id": "thresholds", "value": TH_CELL_LOW(26 * 3600, 8 * 86400)}], "byName")],
-                   sort=("항목", False), key_width=95, widths={n: 87 for n in ("A 크기", "A 증가/일", "B 크기", "B 증가/일", "백업 경과")})
+                   sort=("항목", False), key_width=72, widths={n: 72 for n in ("A 크기", "A 증가/일", "B 크기", "B 증가/일", "백업 경과")})
     tab_db["id"] = 136
 
     MOVED_DR.extend((trend_db, tab_db))
@@ -1127,6 +1191,7 @@ def infra_optimal():
     cache["targets"] = cache["targets"][:1]
     for panel in (cache, cache_hit):
         panel["fieldConfig"]["overrides"] = []
+        panel["options"].update({"minVizHeight": 14, "maxVizHeight": 16, "text": {"titleSize": 11, "valueSize": 11}})
         for target in panel["targets"]:
             target["legendFormat"] = "{{s}}·{{db_node}}"
     place(cache, 4, 14, 4, 4)
@@ -1134,7 +1199,7 @@ def infra_optimal():
     for t, lbl in zip(eff_infra["targets"], ("ev/CPU초", "수신 압축", "PQ 압축")):
         t["expr"] = t["expr"].replace("${site:raw}", SITE_ALL_RE).replace("$site", SITE_ALL_RE).replace("[10m]", "[1m]").replace(f"[{RI}]", "[1m]")
         t["legendFormat"] = lbl
-    eff_infra["id"], eff_infra["gridPos"] = 145, dict(x=4, y=18, w=4, h=3)
+    eff_infra["id"], eff_infra["gridPos"] = 145, dict(x=9, y=18, w=3, h=4)
     eff_infra["options"]["text"].update({"titleSize": 10, "valueSize": 14})
     temp_raw = 'max by (site) (node_hwmon_temp_celsius{chip="platform_coretemp_0"})'
     temp_expr = ('sort_desc(label_replace(label_replace(label_replace('
@@ -1144,11 +1209,11 @@ def infra_optimal():
     cpu_temp = bars("CPU 온도", "호스트별 CPU 패키지 온도(°C, hwmon platform_coretemp_0, 높은 순; VM은 센서 없음). "
                     "하드웨어 한도(hwmon): 주의 80°C(node_hwmon_temp_max_celsius 최솟값: jammy-main 80°C, 나머지 100°C), "
                     "위험 100°C(node_hwmon_temp_crit_celsius). 상위 6개 표시.",
-                    (0, 14, 4, 7), [tgt(temp_expr, "{{h}}")],
+                    (0, 14, 4, 8), [tgt(temp_expr, "{{h}}")],
                     "celsius", th("green", (80, "yellow"), (100, "red")), 0, vmax=100)
-    cpu_temp["options"].update({"minVizHeight": 26, "maxVizHeight": 26, "text": {"titleSize": 10, "valueSize": 10}})
+    cpu_temp["options"].update({"minVizHeight": 26, "maxVizHeight": 28, "text": {"titleSize": 10, "valueSize": 10}})
     cpu_temp["id"] = 146
-    keep += [net, net_tp, back, cache, cache_hit, wg, nic_errors, tcp_retrans, eff_infra, cpu_temp]
+    keep += [net, net_tp, back, cache, cache_hit, wg, tcp_retrans, eff_infra, cpu_temp]
     node, vm = f'job="node",{S}', f'job="node_datavm",{S}'
     both = f'job=~"node|node_datavm",{S}'
     fs_t = 'fstype=~"ext4|xfs|btrfs"'
@@ -1278,15 +1343,13 @@ def infra_optimal():
         per_device = f'max by (node, device) ({query})'
         await_device.append(zone(f'({per_device}) and topk(1, max_over_time(({per_device})[$__range:1m] @ end()))'))
     io = risk(138, "디스크 IO busy", "장치별 5분 busy 비율 중 노드 최대(A 상위 2대, B의 DB·JetStream). "
-              "56%·80% 점선은 §24 잠정 운영선. 표시 하한 14%(주의선 56%의 25%). 포화가 지속하면 JetStream fsync, PG WAL, Garage 쓰기가 밀린다.",
+              "56%·80% 점선은 §24 잠정 운영선. 로그 축(하한 0.1%, 0값 보정)으로 평상시 값과 기준선을 함께 본다. 포화가 지속하면 JetStream fsync, PG WAL, Garage 쓰기가 밀린다.",
               (12, 0, 12, 4), [tgt(compact_host(f'({io_b}) or on (h) ({io_a})'), "{{h}}")],
-              "percentunit", .56, .8, symlog=False)
-    io["fieldConfig"]["defaults"]["min"] = 0
-    io["fieldConfig"]["defaults"]["custom"]["axisSoftMax"] = 0.14
+              "percentunit", .56, .8, symlog=False, log_floor=0.001)
     await_panel = ts("디스크 IO 지연 (await)", "장치별 5분 읽기·쓰기 소요 시간 변화율 ÷ 완료 건수 변화율. "
                      "사이트·워크로드별 표시 구간 최대 await 장치를 한 개 표시한다. 완료율 0이면 값이 없다. "
                      "이 배치에서의 await 한계는 미측정이다.",
-                     (12, 4, 12, 5),
+                     (12, 4, 12, 4),
                      [tgt(compact_host(" or ".join(f"({e})" for e in await_device)), "{{h}}·{{device}}")], "ms")
     await_panel["id"] = 142
     await_panel["fieldConfig"]["defaults"]["min"] = 0
@@ -1300,12 +1363,11 @@ def infra_optimal():
     chosen = f'topk(2, max_over_time(({psi_a})[$__range:1m] @ end()))'
     psi = f'(({psi_a}) and on (h) {chosen}) or {pressure("stalled", "jammy-b")}'
     memory = ts("메모리 압박 (PSI full)", "메모리 때문에 작업 전체가 동시에 멈춘 시간 비율(5분). "
-                "A 상위 2대와 B DB·JetStream. §24에 따라 full > 0이 지속되면 메모리 회수가 작업을 지연시키는 신호다(1% 주의·5% 위험, 표시 하한 0.25% = 주의선의 25%).",
-                (12, 9, 12, 4), [tgt(compact_host(psi), "{{h}}")], "percentunit", decimals=3)
+                "A 상위 2대와 B DB·JetStream. §24에 따라 full > 0이 지속되면 메모리 회수가 작업을 지연시키는 신호다(1% 주의·5% 위험, 로그 축 하한 0.01%·0값 보정).",
+                (12, 8, 12, 4), [tgt(compact_host(psi), "{{h}}")], "percentunit", decimals=3)
     memory["options"]["legend"] = {"displayMode": "table", "placement": "right", "showLegend": True,
                                    "calcs": ["lastNotNull", "max"]}
-    lines(memory, 0.01, 0.05)
-    memory["fieldConfig"]["defaults"]["min"] = 0
+    lines(memory, 0.01, 0.05, log_floor=0.0001)
     memory["fieldConfig"]["defaults"]["custom"]["thresholdsStyle"] = {"mode": "dashed"}
     # A pod ranks by its closest container limit. Exclude partial limits:
     # a pod with an unlimited container has no complete limit-based reading.
@@ -1359,7 +1421,89 @@ def infra_optimal():
                      "percentunit", th("green", (0.1, "yellow"), (0.25, "red")), 1, vmax=1)
     thr_panel["options"].update({"minVizHeight": 26, "maxVizHeight": 26, "text": {"titleSize": 10, "valueSize": 10}})
     thr_panel["id"] = 143
-    panels = keep + [io, await_panel, memory, limit_panel, thr_panel]
+    io_a_raw = f'max by (node) (rate(node_disk_io_time_seconds_total{{{io_sel},site="jammy-a"}}[1m]))'
+    io_a_1m = f'({zone(io_a_raw)})'
+    io_b_1m = f'label_replace(max by (node) (rate(node_disk_io_time_seconds_total{{{io_sel},site="jammy-b"}}[1m])), "h", "B · $1", "node", "(.*)")'
+    psi_raw = f'max by (node) (rate(node_pressure_memory_stalled_seconds_total{{{psi_sel},site=~"jammy-a|jammy-b"}}[1m]))'
+    psi_1m = f'({zone(psi_raw)})'
+    infra_dist = distance_bar(
+        (0, 14, 6, 6),
+        [dist_row(compact_host(f'({io_b_1m}) or on (h) ({io_a_1m})'), "IO busy", 0.8, "80%"),
+         dist_row(compact_host(by_host(saturation_1m, 'vector(0) < 0', "max")), "대역폭", 0.8, "80%"),
+         dist_row(compact_host(psi_1m), "메모리 PSI", 0.05, "5%"),
+         dist_row(compact_host(retrans_all), "TCP 재전송", 0.02, "2%")],
+        "디스크 IO·대역폭·메모리 PSI(1분 창, §24), TCP 재전송(15분 노이즈 바닥 창, 잠정 경험치).")
+    infra_dist["options"].update({"minVizHeight": 20, "maxVizHeight": 24})
+    infra_dist["id"] = 147
+
+    # Start from the deployed 10-panel Infra layout (blind-review winner) and add JetStream lines, CPU 온도, 위험까지 거리.
+    dep_by = {p["title"]: p for p in json.loads(DEPLOYED_INFRA.read_text(encoding="utf-8"))["panels"]}
+    js_table = copy.deepcopy(dep_by["JetStream 스트림"])
+    js_table["id"] = next(_ids)
+    non_empty_js = ' and on (stream_name) (max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job="nats"}[1d])) > 0)'
+    for t in js_table["targets"]:
+        t["expr"] = f'({t["expr"]}){non_empty_js}'
+    js_table["options"]["sortBy"] = [{"displayName": "A 사용률", "desc": True}]
+    for ov_item in js_table.get("fieldConfig", {}).get("overrides", []):
+        col_name = ov_item.get("matcher", {}).get("options")
+        for prop in ov_item.get("properties", []):
+            if prop.get("id") == "custom.width":
+                prop["value"] = 260 if col_name == "stream_name" else 155
+    place(js_table, 0, 20, 12, 6)
+    storage_table = copy.deepcopy(dep_by["저장소 용량"])
+    storage_table["id"] = next(_ids)
+    for ov_item in storage_table.get("fieldConfig", {}).get("overrides", []):
+        if ov_item.get("matcher", {}).get("options") == "item":
+            for prop in ov_item.get("properties", []):
+                if prop.get("id") == "custom.width":
+                    prop["value"] = 105
+        elif ov_item.get("matcher", {}).get("options") == "사용률":
+            for prop in ov_item.get("properties", []):
+                if prop.get("id") == "custom.width":
+                    prop["value"] = 70
+        elif ov_item.get("matcher", {}).get("options") == "가득 참":
+            for prop in ov_item.get("properties", []):
+                if prop.get("id") == "custom.width":
+                    prop["value"] = 90
+    place(storage_table, 8, 7, 4, 7)
+    pg_cc = copy.deepcopy(dep_by["PG 연결·캐시"])
+    pg_cc["id"] = next(_ids)
+    for t, suffix in zip(pg_cc["targets"], ("연결", "캐시")):
+        e = t["expr"].replace("${site:raw}", SITE_ALL_RE).replace("by (db_node)", "by (site, db_node)")
+        t["expr"] = f'label_replace({site(e)}, "s", "$1", "s", "Site (.)")'
+        t["legendFormat"] = f"{{{{s}}}}·{{{{db_node}}}} {suffix}"
+    pg_cc["options"].update({"minVizHeight": 15, "maxVizHeight": 16, "text": {"titleSize": 10, "valueSize": 10}})
+    place(pg_cc, 4, 7, 4, 7)
+    place(cpu_temp, 0, 7, 4, 7)
+    place(net_tp, 12, 0, 12, 8)
+    place(back, 12, 8, 12, 6)
+    js["title"] = "JetStream 스트림 (%)"
+    js["options"]["legend"] = {"displayMode": "table", "placement": "right", "showLegend": True,
+                               "calcs": ["lastNotNull", "max"], "sortBy": "Last *", "sortDesc": True}
+    place(js, 12, 14, 12, 6)
+    db_trend_infra = copy.deepcopy(trend_db)
+    db_trend_infra["id"] = next(_ids)
+    place(db_trend_infra, 12, 20, 6, 6)
+    db_tab_infra = copy.deepcopy(tab_db)
+    db_tab_infra["id"] = next(_ids)
+    place(db_tab_infra, 6, 14, 6, 6)
+    replay_infra_expr = ('max by (site, db_node) (pg_replication_last_replay_seconds{job="postgres"} '
+                         'and on (site, db_node) pg_replication_is_replica{job="postgres"} == 1)')
+    replay_infra_expr = f'label_replace({site(replay_infra_expr)}, "s", "$1", "s", "Site (.)")'
+    replay_infra = lines(ts("PG 복제 지연 (standby)",
+                            "standby별 마지막 WAL replay 지연. 기존 DR·HA RPO 잠정 위험선 60초, §16 주의선 42초, 로그 축(하한 0.001s, 0값 보정).",
+                            (18, 20, 6, 6), [tgt(replay_infra_expr, "{{s}}·{{db_node}}")], "s"), 42, 60, log_floor=0.001)
+    replay_infra["id"] = next(_ids)
+
+    # Moved panels go to Workload Detail '7. 인프라 상세' (never squashed on Infra Health).
+    MOVED_INFRA[:] = [copy.deepcopy(p) for p in (limit_panel, thr_panel, eff_infra, io, await_panel, memory, net, tcp_retrans, wg)]
+    panels = [by["머신 CPU"], by["머신 메모리"], disk, net_tp, cpu_temp, pg_cc, storage_table, back, infra_dist, db_tab_infra, js, js_table, db_trend_infra, replay_infra]
+    seen, next_pid = set(), 1000
+    for p in panels:
+        while p["id"] in seen:
+            p["id"] = next_pid
+            next_pid += 1
+        seen.add(p["id"])
     def trend(title, desc, pos, targets, unit, warn=None, table_legend=False):
         p = ts(title, desc, pos, targets, unit)
         p["fieldConfig"]["defaults"]["custom"].update({"lineWidth": 2, "fillOpacity": 0})
@@ -1431,8 +1575,9 @@ def infra_optimal():
                   sat("코어당 load", "1분 load ÷ 코어 수, 상위 5. 0.7 주의·1.0 위험(잠정, 코어당 실행 대기 큐 기준, 표시 하한 0.175 = 주의선의 25%).", load, "short", 0.7, 1.0, 0.175),
                   sat("메모리 압박 (PSI)", "메모리를 기다린 시간 비율, 상위 5. 1% 주의·5% 위험(잠정, §24, 표시 하한 0.25% = 주의선의 25%).", psi, "percentunit", 0.01, 0.05, 0.0025),
                   sat("디스크 IO busy", "상위 5. 56% 주의·80% 위험(잠정, §24, 표시 하한 14% = 주의선의 25%).", io, "percentunit", 0.56, 0.8, 0.14),
-                  requests, sat("써멀 throttle (구간 횟수)", "CPU 패키지 열 throttle 횟수. 노트북 호스트(a1·a2)는 평소에도 발생해(7일 15분 창의 69%·20%) 위험선이 없다. 온도 경보는 Infra '온도≥85' 칩.",
-                      f'sum by (h) ({throt_h})', "none")]
+                  requests, sat("써멀 throttle (구간 횟수)", "CPU 패키지 열 throttle 횟수. 노트북 호스트(a1·a2)는 평소에도 발생해(7일 15분 창의 69%·20%) 위험선이 없다. 온도 경보는 Infra 'CPU 온도'.",
+                      f'sum by (h) ({throt_h})', "none"),
+                  nic_errors]
     return panels
 
 
@@ -1591,8 +1736,12 @@ def workload_detail():
     for n, p in enumerate(copy.deepcopy(HISTORY)):
         p["id"] = next(_ids)
         g = p["gridPos"]
-        if n == 9:  # 써멀 throttle sits next to Pending Pod 이력 (y+5, x=16, w=8, h=4)
-            g["x"], g["y"], g["w"], g["h"] = 16, y + 5, 8, 4
+        if n == 4:  # Pending Pod 이력
+            g["x"], g["y"], g["w"], g["h"] = 0, y + 5, 10, 4
+        elif n == 9:  # 써멀 throttle sits next to Pending Pod 이력
+            g["x"], g["y"], g["w"], g["h"] = 10, y + 5, 7, 4
+        elif n == 10:  # NIC 오류·드롭 (/s) moved from Infra Health
+            g["x"], g["y"], g["w"], g["h"] = 17, y + 5, 7, 4
         elif n >= 5:  # 4 saturation trends under Pending Pod 이력
             g["x"], g["y"], g["w"], g["h"] = (n - 5) * 6, y + 9, 6, 6
         else:
@@ -1612,7 +1761,22 @@ def workload_detail():
              [tgt(site(site_alloc), "{{s}}", instant=True)], "percentunit", th("green", (0.7, "yellow"), (0.85, "red")), 1,
              color_mode="value", text_mode="value_and_name", value_size=22, title_size=12, orientation="vertical"),
     ]
+    y += 6
+    row("7. 인프라 상세")
+    infra_layout = [
+        (0, y, 8, 7), (8, y, 8, 7), (16, y, 8, 7),
+        (0, y + 7, 12, 6), (12, y + 7, 12, 6),
+        (0, y + 13, 12, 6), (12, y + 13, 12, 6),
+        (0, y + 19, 12, 6), (12, y + 19, 12, 6),
+        (0, y + 25, 24, 6),
+    ]
+    for p, (px, py, pw, ph) in zip(copy.deepcopy(MOVED_INFRA), infra_layout):
+        p["id"] = next(_ids)
+        p["gridPos"] = dict(x=px, y=py, w=pw, h=ph)
+        panels.append(p)
     for panel in panels + rep:
+        if panel["type"] != "timeseries":
+            continue
         t = panel.get("title", "")
         if t.startswith("HTTP p95"):
             lines(panel, P95_WARN, P95_CRIT)
@@ -1657,12 +1821,12 @@ def dr_ha():
                                               "0": {"text": "미준비", "color": "red", "index": 1}}}], no_value="No data"),
         kpi("RPO · PG (A→B)", "Site B replica(db-b2)가 마지막 WAL을 반영한 뒤 경과(초). 사이트 간 비동기 복제라 이 값이 현재 PG 데이터 손실 상한에 가깝다. 42초 미만 정상, 60초 이상 위험(기존 DR 잠정값).", 8,
             'max(pg_replication_last_replay_seconds{job="postgres",site="jammy-b"})', "s", TH_LOW(42, 60), 1, no_value="No data"),
-        kpi("RPO · JetStream (A→B)", "Site B js-b1 source 스트림 4개의 A 대비 밀린 메시지 수 최대값(건, 시간 단위 아님). 0 정상, 100 이상 노랑, 1000 이상 빨강.", 12,
+        kpi("RPO · JetStream (A→B)", "Site B js-b1 source 스트림 4개의 A 대비 밀린 메시지 수 최대값(건, 시간 단위 아님). 0 정상, 100 이상 노랑, 1000 이상 빨강(잠정, alert JetStreamConsumerLagRising 기준).", 12,
             'max(jetstream_stream_source_lag{job="nats",site="jammy-b"})', "none", TH_LOW(100, 1000), 0, no_value="No data"),
-        kpi("백업 경과 (A)", "pgBackRest 마지막 성공 백업(diff/full) 이후 경과, Site A. 26시간 미만 정상, 50시간 이상 위험. 수집이 10분 넘게 멈추면 '수집 중단'(회색). Site B 백업 지표 없음.", 16,
+        kpi("백업 경과 (A)", "pgBackRest 마지막 성공 백업(diff/full) 이후 경과, Site A. 26시간 미만 정상, 50시간 이상 위험(잠정, 일일 diff·주간 full 주기 기준). 수집이 10분 넘게 멈추면 '수집 중단'(회색). Site B 백업 지표 없음.", 16,
             'time() - max(jammy_pgbackrest_last_success_timestamp_seconds{job="node_datavm",type="all"}) and on () (time() - max(timestamp(jammy_pgbackrest_last_success_timestamp_seconds{job="node_datavm",type="all"})) < 600)',
             "s", TH_LOW(26 * 3600, 50 * 3600), 1, no_value="수집 중단"),
-        kpi("WAL 아카이브 경과 (A)", "primary(db-main)가 마지막 WAL을 아카이브한 뒤 경과. 10분 미만 정상, 1시간 이상 위험. Site B는 지표 없음.", 20,
+        kpi("WAL 아카이브 경과 (A)", "primary(db-main)가 마지막 WAL을 아카이브한 뒤 경과. 10분 미만 정상, 1시간 이상 위험(잠정, archive_timeout 기준). Site B는 지표 없음.", 20,
             f'max(pg_stat_archiver_last_archive_age{{job="postgres"}} and on (db_node) pg_replication_is_replica{{job="postgres"}} == 0) {WAL_GUARD}',
             "s", TH_LOW(600, 3600), 0, no_value="수집 중단"),
     ]
@@ -1761,7 +1925,7 @@ def dr_ha():
 
     js = table(
         "JetStream 미러 (A → B)", "Site B가 source로 복제하는 스트림 4개: A·B 메시지 수, A→B 지연(건, 0 정상), Site B consumer 대기. evt-* 스트림은 현재 비어 있다.",
-        (0, 17, 7, 8),
+        (0, 17, 7, 9),
         [tgt('max by (stream_name) (jetstream_stream_total_messages{job="nats",site="jammy-a",is_stream_leader="true"}) and on (stream_name) jetstream_stream_source_lag{site="jammy-b"}'),
          tgt('max by (stream_name) (jetstream_stream_total_messages{job="nats",site="jammy-b"}) and on (stream_name) jetstream_stream_source_lag{site="jammy-b"}'),
          tgt('max by (stream_name) (jetstream_stream_source_lag{job="nats",site="jammy-b"})'),
@@ -1775,7 +1939,7 @@ def dr_ha():
 
     panels.append(stat(
         "객체 저장 (S3 / Garage)", "Garage(s3-main, Site A) 상태와 /data 사용률, 사이트별 archiver 업로드 파일/min. Site B archiver는 평상시 꺼져 있어 'DR 대기'(failover 때 기동). 최신 객체 경과(S3 RPO)는 미수집.",
-        (7, 13, 5, 3),
+        (7, 17, 4, 4),
         [tgt('min(up{job="garage"})', "Garage A", instant=True),
          tgt('max(1 - node_filesystem_avail_bytes{job="node_datavm",node="s3-main",mountpoint="/data"} / node_filesystem_size_bytes{job="node_datavm",node="s3-main",mountpoint="/data"})', "/data 사용률", instant=True),
          tgt('sum(rate(jammy_archiver_files_total{result="ok",site="jammy-a"}[1m])) * 60', "A 업로드", instant=True),
@@ -1788,67 +1952,52 @@ def dr_ha():
                    ov("B 업로드", [{"id": "unit", "value": "suffix:/min"}, {"id": "mappings", "value": [{"type": "value", "options": {"-1": {"text": "DR 대기", "color": STANDBY, "index": 0}}}]}], "byName")]))
 
     panels.append(ts("WAN 경로 RTT", "관측 서버(jammy-obs)에서 각 사이트 호스트까지 ICMP RTT(ms). A↔B 직접 경로와 AWS SQS 도달성은 미수집.",
-                     (12, 13, 6, 7),
+                     (11, 17, 6, 4),
                      [tgt('max by (hostname, zone) (probe_icmp_duration_seconds{job="blackbox_path",phase="rtt"}) * 1000', "{{zone}}·{{hostname}}")],
                      "ms"))
 
-    path_hosts = [("A·jammy-a1", "jammy-a1"), ("A·jammy-a2", "jammy-a2"), ("B·jammy-b1", "jammy-b1"),
-                  ("B·jammy-b2", "jammy-b2"), ("A·jammy-main", "jammy-main")]
-    panels.append(stat(
-        "경로 상태", "관측 서버(jammy-obs)에서 각 사이트 호스트까지 ICMP 도달성. OK 정상, DOWN 끊김.",
-        (7, 16, 5, 4),
-        [tgt(f'min(probe_success{{job="blackbox_path",hostname="{h}"}}) or vector(-1)', lbl, instant=True) for lbl, h in path_hosts],
-        "none", th("text"), color_mode="background_solid", text_mode="value_and_name", value_size=13, title_size=10,
-        orientation="vertical",
-        mappings=[{"type": "value", "options": {"1": {"text": "OK", "color": OK_BG, "index": 0},
-                                                "0": {"text": "DOWN", "color": CRIT, "index": 1},
-                                                "-1": {"text": "-", "color": GREY, "index": 2}}}],
-        no_value="-", overrides=[]))
+    path_tl = base("state-timeline", "경로 상태", "관측 서버(jammy-obs)에서 각 사이트 호스트까지 ICMP 도달 이력. 초록(정상), 빨강(장애).", (7, 21, 6, 5),
+                   [tgt('label_replace(label_replace(max by (path) (probe_success{job="blackbox_path",path=~"obs->(.*)"}), "dst", "A·$1", "path", "obs->jammy-(.*)"), "dst", "B·$1", "path", "obs->jammy-(b[12])")', "{{dst}}")],
+                   "short", thresholds=th("red", (0.5, "yellow"), (1, "green")),
+                   mappings=[{"type": "value", "options": {"1": {"text": "정상", "color": "green", "index": 0}, "0": {"text": "DOWN", "color": "red", "index": 1}}},
+                             {"type": "range", "options": {"from": 0.01, "to": 0.99, "result": {"text": "일부", "color": "yellow", "index": 2}}}])
+    path_tl["fieldConfig"]["defaults"]["custom"] = {"lineWidth": 0, "fillOpacity": 85}
+    path_tl["options"] = {"mergeValues": True, "showValue": "never", "alignValue": "left", "rowHeight": 0.8,
+                          "legend": {"showLegend": False, "displayMode": "list", "placement": "bottom"},
+                          "tooltip": {"mode": "single", "sort": "none"}}
+    panels.append(path_tl)
 
     panels.append(bars(
         "복제·백업 유입/처리 비율 (15분)",
         "15분 유입 ÷ 처리. 100% 부근이 정상, 102% 넘게 지속되면 뒤처진다. 유휴 = 유입이 거의 없음, ∞ = 들어오는데 처리 0. "
         "A→B 스트림: A control·evt 게시 ÷ B 게시(source lag이 쌓인다). WAL 재생: db-main WAL 생성 bytes ÷ standby별 재생(lsn_diff가 쌓인다, "
         "failover 때 손실·지연). WAL 아카이브: WAL 생성 ÷ 아카이브 세그먼트×16 MiB(primary pg_wal이 쌓이고 복구 가능 시점이 늦어진다).",
-        (18, 13, 6, 7),
+        (17, 17, 7, 9),
         [tgt(f'label_replace({ratio15(i, o, f)}, "stage", "{n}", "", "")', "{{stage}}", instant=True)
          for n, (i, o, f, g) in stages("").items() if g == "dr"],
         "percentunit", th("green", (RATIO_CRIT, "red")), 1, vmax=1.5))
     panels[-1]["fieldConfig"]["defaults"]["mappings"] = RATIO_MAPPINGS
-    # Make room for the bottom DB panels within 26 grid units (fills 1920x1080 without scroll).
-    compressed_y = {0: 0, 3: 3, 8: 7, 17: 13}
-    for panel in panels:
-        g = panel["gridPos"]
-        if g["y"] in compressed_y and g["y"] + g["h"] in compressed_y or g["y"] < 13:
-            g["y"], g["h"] = compressed_y[g["y"]], compressed_y[g["y"] + g["h"]] - compressed_y[g["y"]]
-    js["gridPos"] = dict(x=0, y=13, w=7, h=7)
-    for panel, x in zip(copy.deepcopy(MOVED_DR[2:]), (0, 6)):
-        panel["id"] = next(_ids)
-        panel["gridPos"] = dict(x=x, y=20, w=6, h=6)
-        panels.append(panel)
 
     replay = ('max by (site, db_node) (pg_replication_last_replay_seconds{job="postgres"} '
               'and on (site, db_node) pg_replication_is_replica{job="postgres"} == 1)')
     replay = site(replay)
     replay = f'label_replace({replay}, "s", "$1", "s", "Site (.)")'
     replay_desc = ("standby별 마지막 WAL replay 지연. WAL이 계속 생성되는 동안 지연이 지속되면 미반영 WAL이 "
-                   "쌓여 승격 시 손실 가능 구간이 늘어난다. 기존 DR·HA RPO 잠정 위험선 60초, §16 주의선 42초, 표시 하한 10.5초(주의선의 25%).")
-    panels.append(lines(ts("PG 복제 지연 (standby)", replay_desc, (12, 20, 6, 6),
-                           [tgt(replay, "{{s}}·{{db_node}}")], "s"), 42, 60))
+                   "쌓여 승격 시 손실 가능 구간이 늘어난다. 기존 DR·HA RPO 잠정 위험선 60초, §16 주의선 42초.")
     slot_wal = ('max by (slot_name) (pg_replication_slots_pg_wal_lsn_diff{job="postgres",db_node="db-main",'
                 'slot_name=~"db_a1|db_a2|db_b2"})')
     slot_panel = ts("PG 복제 슬롯 미전송 WAL",
                     "db-main의 복제 슬롯별 미전송 WAL(bytes). 위험선 32 GiB(db-main /var/lib/postgresql 여유 공간 기준), 표시 하한 1 MiB. "
                     "standby가 끊기면 슬롯이 WAL을 붙잡아 primary 디스크가 찬다.",
-                    (18, 20, 6, 4),
+                    (0, 0, 24, 6),
                     [tgt(slot_wal, "A·slot {{slot_name}}")], "bytes")
     slot_panel["fieldConfig"]["defaults"]["min"] = 0
     slot_panel["fieldConfig"]["defaults"]["thresholds"] = th("transparent", (32 * 1024**3, "#C4162A"))
     slot_panel["fieldConfig"]["defaults"]["custom"]["thresholdsStyle"] = {"mode": "dashed"}
     slot_panel["fieldConfig"]["defaults"]["custom"]["axisSoftMax"] = 1048576
-    panels.append(slot_panel)
+    MOVED_INFRA.append(slot_panel)
     worst_replay = f'max({replay})'
-    panels.append(risk((18, 24, 6, 2),
+    panels.append(risk((13, 21, 4, 5),
                        [("PG replay", f'({worst_replay} >= bool 42) + ({worst_replay} >= bool 60)',
                          [worst_replay], "{0}초")], replay_desc))
     return panels
@@ -1903,6 +2052,12 @@ if __name__ == "__main__":
         for target in panel["targets"]:
             target["expr"] = target["expr"].replace("$site", SITE_ALL_RE)
     write("01. Overview/infra-optimal.json", infra, meta={"title": "01-2. Infra Health (인프라 상태)"}, links=nav)
+    dr = dr_ha()
+    write("01. Overview/dr-ha.json", dr,
+          meta=new_meta("jammy-dr-ha", "01-3. DR·HA 상태",
+                        "어느 사이트가 활성인지, Standby(Site B)가 인계 준비됐는지, 지금 잃을 수 있는 데이터(RPO)는 얼마인지 한 화면에서 본다.",
+                        ["jammy", "overview", "dr", "ha"]),
+          variables=[dict(site_var(), hide=2)], links=nav)
     write("03. By Server & Service/workload-detail.json", workload_detail(),
           meta=new_meta(DETAIL_UID, "03-4. Workload Detail (워크로드 상세)",
                         "노드·서비스·Pod 단위 상세: 노드 요약, Pod 표, Pod별 CPU·메모리·throttling, 앱 지표. 오버뷰 칸을 누르면 여기로 온다.",
@@ -1911,8 +2066,3 @@ if __name__ == "__main__":
                      query_var("service", "서비스", f'label_values(kube_pod_container_info{{{WD_NS},site=~"$site",container!="migrate"}}, container)'),
                      query_var("pod", "Pod", f'label_values(kube_pod_info{{{WD_NS},site=~"$site",node=~"$node"}}, pod)', hide=2)],
           links=nav)
-    write("01. Overview/dr-ha.json", dr_ha(),
-          meta=new_meta("jammy-dr-ha", "01-3. DR·HA 상태",
-                        "어느 사이트가 활성인지, Standby(Site B)가 인계 준비됐는지, 지금 잃을 수 있는 데이터(RPO)는 얼마인지 한 화면에서 본다.",
-                        ["jammy", "overview", "dr", "ha"]),
-          variables=[dict(site_var(), hide=2)], links=nav)

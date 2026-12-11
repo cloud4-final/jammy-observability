@@ -210,1046 +210,6 @@
       }
     },
     {
-      "id": 131,
-      "type": "bargauge",
-      "title": "JetStream 스트림",
-      "description": "사이트·스트림별 replica exporter 최대 크기 ÷ jetstream_stream_limit_bytes 한도. 70% 주의·85% 위험은 디스크 사용률 관례에서 가져왔다. 한도에 도달한 스트림은 설정 정책(discard/limits)에 따라 오래된 메시지를 폐기하거나 신규 게재를 차단한다(NATS policy 메트릭 미수집). 양수 한도가 없는 스트림은 '한도 없음'으로 표시한다. q-는 quarantine-, ctl-은 control-jammy-. 아래로 스크롤하면 나머지 행을 볼 수 있다.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 7,
-        "w": 4,
-        "h": 7
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sort_desc(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace((max by (site, stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\",site=~\"jammy-a|jammy-b\"}[1d])) / (max by (site, stream_name) (jetstream_stream_limit_bytes{job=\"nats\",site=~\"jammy-a|jammy-b\"}) > 0)) or on (site, stream_name) (max by (site, stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\",site=~\"jammy-a|jammy-b\"}[1d])) * 0 - 1), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"), \"stream_name\", \"q-$1\", \"stream_name\", \"quarantine-(.*)\"), \"stream_name\", \"ctl-$1\", \"stream_name\", \"control-jammy-(.*)\"), \"s\", \"$1\", \"s\", \"Site (.)\"), \"service\", \"instr-api\", \"service\", \"instruction-api\"), \"service\", \"op-dash\", \"service\", \"operator-dashboard\"))",
-          "legendFormat": "{{s}}·{{stream_name}}",
-          "refId": "A",
-          "range": false,
-          "instant": true
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "percentunit",
-          "color": {
-            "mode": "thresholds"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "yellow",
-                "value": 0.7
-              },
-              {
-                "color": "red",
-                "value": 0.85
-              }
-            ]
-          },
-          "decimals": 1,
-          "mappings": [
-            {
-              "type": "value",
-              "options": {
-                "-1": {
-                  "text": "한도 없음",
-                  "color": "#4A4A4A",
-                  "index": 0
-                }
-              }
-            }
-          ],
-          "min": 0,
-          "max": 1
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "orientation": "horizontal",
-        "displayMode": "basic",
-        "valueMode": "color",
-        "namePlacement": "left",
-        "showUnfilled": true,
-        "sizing": "manual",
-        "minVizHeight": 26,
-        "minVizWidth": 8,
-        "maxVizHeight": 26,
-        "text": {
-          "titleSize": 11,
-          "valueSize": 10
-        },
-        "legend": {
-          "showLegend": false,
-          "displayMode": "list",
-          "placement": "bottom"
-        }
-      }
-    },
-    {
-      "id": 133,
-      "type": "timeseries",
-      "title": "대역폭 포화",
-      "description": "호스트별 가장 바쁜 NIC 방향 ÷ 링크 속도. bond0는 활성 링크 수를 곱해 한 링크가 내려가면 한도가 절반으로 줄어든다. VLAN·슬레이브 중복 제외. VM 링크 속도 미수집. 점선 56%·80%는 §24 잠정 운영선(주의는 위험의 70%). 표시 하한 14%(주의선 56%의 25%). 지속하면 NIC 큐에 쌓여 ingest·복제가 지연된다.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "x": 12,
-        "y": 13,
-        "w": 12,
-        "h": 4
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(max by (site) ((rate(node_network_receive_bytes_total{job=\"node\",site=~\"jammy-(main|[ab][12])\",device=~\"eno1|enp2s0|enx.*|bond0\"}[$__rate_interval]) or label_replace(rate(node_network_transmit_bytes_total{job=\"node\",site=~\"jammy-(main|[ab][12])\",device=~\"eno1|enp2s0|enx.*|bond0\"}[$__rate_interval]), \"direction\", \"tx\", \"\", \"\")) / on (site, device) group_left() ((node_network_speed_bytes{job=\"node\",site=~\"jammy-(main|[ab][12])\",device=\"bond0\"} * on (site) group_left() (max by (site) (node_bonding_active{job=\"node\",site=~\"jammy-(main|[ab][12])\",master=\"bond0\"}) > 0)) or (node_network_speed_bytes{job=\"node\",site=~\"jammy-(main|[ab][12])\",device=~\"eno1|enp2s0|enx.*\"} unless on (site) node_network_speed_bytes{job=\"node\",site=~\"jammy-(main|[ab][12])\",device=\"bond0\"}))), \"host\", \"$1\", \"site\", \"(.*)\") or label_replace(max by (node, site) (vector(0) < 0), \"host\", \"$1\", \"node\", \"(.*)\"), \"h\", \"A · $1\", \"host\", \"(.*)\"), \"h\", \"B · $1\", \"host\", \"(.*-b[12])\"), \"h\", \"B · $1\", \"host\", \"(jammy-b[12])\"), \"h\", \"${1}·${2}\", \"h\", \"(A|B|관측) · (.*)\")",
-          "legendFormat": "{{h}}",
-          "refId": "A",
-          "range": true,
-          "instant": false
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "percentunit",
-          "color": {
-            "mode": "palette-classic"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "transparent",
-                "value": null
-              },
-              {
-                "color": "#E0B400",
-                "value": 0.56
-              },
-              {
-                "color": "#C4162A",
-                "value": 0.8
-              }
-            ]
-          },
-          "custom": {
-            "drawStyle": "line",
-            "lineWidth": 2,
-            "fillOpacity": 0,
-            "gradientMode": "none",
-            "showPoints": "never",
-            "spanNulls": true,
-            "axisPlacement": "auto",
-            "axisSoftMin": 0,
-            "scaleDistribution": {
-              "type": "linear"
-            },
-            "stacking": {
-              "mode": "none"
-            },
-            "thresholdsStyle": {
-              "mode": "dashed"
-            },
-            "axisSoftMax": 0.14
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "table",
-          "placement": "right",
-          "showLegend": true,
-          "calcs": [
-            "lastNotNull",
-            "max"
-          ]
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      }
-    },
-    {
-      "id": 144,
-      "type": "timeseries",
-      "title": "네트워크 처리량",
-      "description": "물리 NIC 기준 사이트별 수신(위)·송신(아래, 점선) 처리량. 평소 수준이면 정상. 호스트별 링크 한도 대비 포화율은 위 '대역폭 포화' 패널에 있다.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "x": 12,
-        "y": 17,
-        "w": 12,
-        "h": 5
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum by (s) (label_replace(label_replace(rate(node_network_receive_bytes_total{job=\"node\",site!=\"jammy-obs\",device=~\"en.*|wl.*\"}[$__rate_interval]), \"s\", \"Site A\", \"site\", \"jammy-(main|a1|a2)\"), \"s\", \"Site B\", \"site\", \"jammy-b[12]\"))",
-          "legendFormat": "{{s}} · 수신",
-          "refId": "A",
-          "range": true,
-          "instant": false
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum by (s) (label_replace(label_replace(rate(node_network_transmit_bytes_total{job=\"node\",site!=\"jammy-obs\",device=~\"en.*|wl.*\"}[$__rate_interval]), \"s\", \"Site A\", \"site\", \"jammy-(main|a1|a2)\"), \"s\", \"Site B\", \"site\", \"jammy-b[12]\"))",
-          "legendFormat": "{{s}} · 송신",
-          "refId": "B",
-          "range": true,
-          "instant": false
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "Bps",
-          "color": {
-            "mode": "palette-classic"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              }
-            ]
-          },
-          "custom": {
-            "drawStyle": "line",
-            "lineWidth": 2,
-            "fillOpacity": 8,
-            "gradientMode": "none",
-            "showPoints": "never",
-            "spanNulls": true,
-            "axisPlacement": "auto",
-            "axisSoftMin": 0,
-            "scaleDistribution": {
-              "type": "linear"
-            },
-            "stacking": {
-              "mode": "none"
-            },
-            "thresholdsStyle": {
-              "mode": "off"
-            },
-            "axisCenteredZero": true
-          }
-        },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byRegexp",
-              "options": "/^Site A/"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#3274D9"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byRegexp",
-              "options": "/^Site B/"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#A352CC"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byRegexp",
-              "options": "/송신/"
-            },
-            "properties": [
-              {
-                "id": "custom.transform",
-                "value": "negative-Y"
-              },
-              {
-                "id": "custom.lineStyle",
-                "value": {
-                  "fill": "dash",
-                  "dash": [
-                    10,
-                    10
-                  ]
-                }
-              }
-            ]
-          }
-        ]
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true,
-          "calcs": [
-            "lastNotNull",
-            "max"
-          ]
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      }
-    },
-    {
-      "id": 134,
-      "type": "timeseries",
-      "title": "메시지 적체 (건)",
-      "description": "consumer별 미전달 대기(pending)와 A→B 복제 지연. 주의 100건·위험 1000건(§16 잠정, 표시 하한 25건 = 주의선의 25%). 넘게 지속되면 처리가 유입을 못 따라가 stream에 쌓이고, 한도에 닿으면 유실·차단된다(머신 디스크의 '가득 참').",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "x": 12,
-        "y": 22,
-        "w": 12,
-        "h": 4
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum(max by (stream_name) (jetstream_consumer_num_pending{job=\"nats\",site=\"jammy-a\",consumer_name=\"processor\"}))",
-          "legendFormat": "processor 대기",
-          "refId": "A",
-          "range": true,
-          "instant": false
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum(max by (stream_name) (jetstream_consumer_num_pending{job=\"nats\",site=\"jammy-a\",consumer_name=\"archiver\"}))",
-          "legendFormat": "archiver 대기",
-          "refId": "B",
-          "range": true,
-          "instant": false
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "max(jetstream_stream_source_lag{job=\"nats\",site=\"jammy-b\"})",
-          "legendFormat": "A→B 지연",
-          "refId": "C",
-          "range": true,
-          "instant": false
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "none",
-          "color": {
-            "mode": "palette-classic"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "transparent",
-                "value": null
-              },
-              {
-                "color": "#E0B400",
-                "value": 100
-              },
-              {
-                "color": "#C4162A",
-                "value": 1000
-              }
-            ]
-          },
-          "custom": {
-            "drawStyle": "line",
-            "lineWidth": 2,
-            "fillOpacity": 0,
-            "gradientMode": "none",
-            "showPoints": "never",
-            "spanNulls": true,
-            "axisPlacement": "auto",
-            "axisSoftMin": 0,
-            "scaleDistribution": {
-              "type": "linear"
-            },
-            "stacking": {
-              "mode": "none"
-            },
-            "thresholdsStyle": {
-              "mode": "dashed"
-            },
-            "axisSoftMax": 25
-          },
-          "min": 0
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "table",
-          "placement": "right",
-          "showLegend": true,
-          "calcs": [
-            "lastNotNull",
-            "max"
-          ]
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      }
-    },
-    {
-      "id": 15,
-      "type": "bargauge",
-      "title": "PG 연결 사용률",
-      "description": "DB별 현재 연결 수 ÷ max_connections. 100%에서 새 연결이 대기하거나 거절될 수 있어 기존 Infra의 70% 주의·90% 위험을 표시한다.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "x": 4,
-        "y": 14,
-        "w": 4,
-        "h": 4
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "label_replace(label_replace(label_replace(sum by (site, db_node) (pg_stat_activity_count{job=\"postgres\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"}) / max by (site, db_node) (pg_settings_max_connections{job=\"postgres\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"}), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"), \"s\", \"$1\", \"s\", \"Site (.)\")",
-          "legendFormat": "{{s}}·{{db_node}}",
-          "refId": "A",
-          "range": false,
-          "instant": true
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "percentunit",
-          "color": {
-            "mode": "thresholds"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "yellow",
-                "value": 0.7
-              },
-              {
-                "color": "red",
-                "value": 0.9
-              }
-            ]
-          },
-          "decimals": 1,
-          "min": 0,
-          "max": 1,
-          "displayName": "${__field.displayName}"
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "orientation": "horizontal",
-        "displayMode": "basic",
-        "valueMode": "color",
-        "namePlacement": "left",
-        "showUnfilled": true,
-        "sizing": "manual",
-        "minVizHeight": 14,
-        "minVizWidth": 8,
-        "maxVizHeight": 16,
-        "text": {
-          "titleSize": 11,
-          "valueSize": 10
-        }
-      }
-    },
-    {
-      "id": 141,
-      "type": "bargauge",
-      "title": "PG 캐시 적중",
-      "description": "DB별 버퍼 캐시 적중률. 낮아지면 디스크 읽기가 늘 수 있다. 색상은 기존 Infra 기준(90%·95%)을 따른다.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "x": 8,
-        "y": 14,
-        "w": 4,
-        "h": 4
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "label_replace(label_replace(label_replace(sum by (site, db_node) (pg_stat_database_blks_hit{job=\"postgres\",datname=\"jammy\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"}) / (sum by (site, db_node) (pg_stat_database_blks_hit{job=\"postgres\",datname=\"jammy\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"}) + sum by (site, db_node) (pg_stat_database_blks_read{job=\"postgres\",datname=\"jammy\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"})), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"), \"s\", \"$1\", \"s\", \"Site (.)\")",
-          "legendFormat": "{{s}}·{{db_node}}",
-          "refId": "B",
-          "range": false,
-          "instant": true
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "percentunit",
-          "color": {
-            "mode": "thresholds"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "red",
-                "value": null
-              },
-              {
-                "color": "yellow",
-                "value": 0.9
-              },
-              {
-                "color": "green",
-                "value": 0.95
-              }
-            ]
-          },
-          "decimals": 1,
-          "min": 0,
-          "max": 1,
-          "displayName": "${__field.displayName}"
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "orientation": "horizontal",
-        "displayMode": "basic",
-        "valueMode": "color",
-        "namePlacement": "left",
-        "showUnfilled": true,
-        "sizing": "manual",
-        "minVizHeight": 14,
-        "minVizWidth": 8,
-        "maxVizHeight": 16,
-        "text": {
-          "titleSize": 11,
-          "valueSize": 10
-        }
-      }
-    },
-    {
-      "id": 105,
-      "type": "timeseries",
-      "title": "사이트 간 경로 · wg2",
-      "description": "wg2 인터페이스별 수신·송신 중 큰 값. 터널 자체의 용량 한도는 미측정.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 21,
-        "w": 6,
-        "h": 5
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(max by (site) ((rate(node_network_receive_bytes_total{job=\"node\",site=~\"jammy-(main|[ab][12])\",device=\"wg2\"}[$__rate_interval]) or label_replace(rate(node_network_transmit_bytes_total{job=\"node\",site=~\"jammy-(main|[ab][12])\",device=\"wg2\"}[$__rate_interval]), \"direction\", \"tx\", \"\", \"\"))), \"host\", \"$1\", \"site\", \"(.*)\") or label_replace(max by (node, site) (vector(0) < 0), \"host\", \"$1\", \"node\", \"(.*)\"), \"h\", \"A · $1\", \"host\", \"(.*)\"), \"h\", \"B · $1\", \"host\", \"(.*-b[12])\"), \"h\", \"B · $1\", \"host\", \"(jammy-b[12])\"), \"h\", \"${1}·${2}\", \"h\", \"(A|B|관측) · (.*)\")",
-          "legendFormat": "{{h}}",
-          "refId": "A",
-          "range": true,
-          "instant": false
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "Bps",
-          "color": {
-            "mode": "palette-classic"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              }
-            ]
-          },
-          "custom": {
-            "drawStyle": "line",
-            "lineWidth": 2,
-            "fillOpacity": 6,
-            "gradientMode": "none",
-            "showPoints": "never",
-            "spanNulls": true,
-            "axisPlacement": "auto",
-            "axisSoftMin": 0,
-            "scaleDistribution": {
-              "type": "linear"
-            },
-            "stacking": {
-              "mode": "none"
-            },
-            "thresholdsStyle": {
-              "mode": "off"
-            }
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "showLegend": true,
-          "displayMode": "list",
-          "placement": "bottom"
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      }
-    },
-    {
-      "id": 103,
-      "type": "timeseries",
-      "title": "NIC 오류·드롭 (/s)",
-      "description": "링크 저하의 선행 신호인 5분 오류·드롭률 합. 정상 0. bond0 수신 drop은 대기 링크의 정상 폐기 프레임을 포함해 제외한다. bond0 오류·송신 drop과 물리 NIC 수신 drop, 독립 NIC 오류·송신 drop은 중복 없이 집계한다.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "x": 8,
-        "y": 18,
-        "w": 4,
-        "h": 3
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum(label_replace(rate(node_network_receive_drop_total{job=\"node\",site=~\"jammy-(main|[ab][12])\",device=~\"eno1|enp2s0|enx.*\"}[$__rate_interval]), \"counter\", \"0\", \"\", \"\") or label_replace(rate(node_network_receive_errs_total{job=\"node\",site=~\"jammy-(main|[ab][12])\",device=~\"eno1|enp2s0|enx.*\",site!~\"jammy-(main|a[12])\"}[$__rate_interval]), \"counter\", \"1\", \"\", \"\") or label_replace(rate(node_network_transmit_errs_total{job=\"node\",site=~\"jammy-(main|[ab][12])\",device=~\"eno1|enp2s0|enx.*\",site!~\"jammy-(main|a[12])\"}[$__rate_interval]), \"counter\", \"2\", \"\", \"\") or label_replace(rate(node_network_transmit_drop_total{job=\"node\",site=~\"jammy-(main|[ab][12])\",device=~\"eno1|enp2s0|enx.*\",site!~\"jammy-(main|a[12])\"}[$__rate_interval]), \"counter\", \"3\", \"\", \"\") or label_replace(rate(node_network_receive_errs_total{job=\"node\",site=~\"jammy-(main|[ab][12])\",device=\"bond0\"}[$__rate_interval]), \"counter\", \"4\", \"\", \"\") or label_replace(rate(node_network_transmit_errs_total{job=\"node\",site=~\"jammy-(main|[ab][12])\",device=\"bond0\"}[$__rate_interval]), \"counter\", \"5\", \"\", \"\") or label_replace(rate(node_network_transmit_drop_total{job=\"node\",site=~\"jammy-(main|[ab][12])\",device=\"bond0\"}[$__rate_interval]), \"counter\", \"6\", \"\", \"\"))",
-          "legendFormat": "오류·드롭",
-          "refId": "A",
-          "range": true,
-          "instant": false
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "suffix: /s",
-          "color": {
-            "mode": "palette-classic"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              }
-            ]
-          },
-          "custom": {
-            "drawStyle": "line",
-            "lineWidth": 2,
-            "fillOpacity": 6,
-            "gradientMode": "none",
-            "showPoints": "never",
-            "spanNulls": true,
-            "axisPlacement": "auto",
-            "axisSoftMin": 0,
-            "scaleDistribution": {
-              "type": "linear"
-            },
-            "stacking": {
-              "mode": "none"
-            },
-            "thresholdsStyle": {
-              "mode": "off"
-            },
-            "axisSoftMax": 1
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": false
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      }
-    },
-    {
-      "id": 104,
-      "type": "timeseries",
-      "title": "TCP 재전송률 (15분, %) · 잠정",
-      "description": "호스트·데이터 VM별 TCP 세그먼트 재전송 비율(15분, 상위 4). 분모가 작은 유휴 호스트의 1~2패킷 노이즈를 거르기 위해 최근 24시간 실측(유휴 호스트 중앙값 2.7~4.2/s, 데이터 VM 최소 25.2/s)에 따라 OutSegs ≥ 20/s일 때만 계산한다. 점선 1% 주의·2% 위험은 잠정(일반 운영 경험치, 이 배치 실측 아님). 표시 하한 0.25%(주의선 1%의 25%).",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "x": 6,
-        "y": 21,
-        "w": 6,
-        "h": 5
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "label_replace((label_replace(label_replace(label_replace(label_replace(max by (site) ((rate(node_netstat_Tcp_RetransSegs{job=\"node\",site=~\"jammy-(main|[ab][12])\"}[15m]) / rate(node_netstat_Tcp_OutSegs{job=\"node\",site=~\"jammy-(main|[ab][12])\"}[15m])) and (rate(node_netstat_Tcp_OutSegs{job=\"node\",site=~\"jammy-(main|[ab][12])\"}[15m]) >= 20)), \"host\", \"$1\", \"site\", \"(.*)\") or label_replace(max by (node, site) ((rate(node_netstat_Tcp_RetransSegs{job=\"node_datavm\",site=~\"jammy-a|jammy-b\"}[15m]) / rate(node_netstat_Tcp_OutSegs{job=\"node_datavm\",site=~\"jammy-a|jammy-b\"}[15m])) and (rate(node_netstat_Tcp_OutSegs{job=\"node_datavm\",site=~\"jammy-a|jammy-b\"}[15m]) >= 20)), \"host\", \"$1\", \"node\", \"(.*)\"), \"h\", \"A · $1\", \"host\", \"(.*)\"), \"h\", \"B · $1\", \"host\", \"(.*-b[12])\"), \"h\", \"B · $1\", \"host\", \"(jammy-b[12])\")) and on (h) topk(4, max_over_time((label_replace(label_replace(label_replace(label_replace(max by (site) ((rate(node_netstat_Tcp_RetransSegs{job=\"node\",site=~\"jammy-(main|[ab][12])\"}[15m]) / rate(node_netstat_Tcp_OutSegs{job=\"node\",site=~\"jammy-(main|[ab][12])\"}[15m])) and (rate(node_netstat_Tcp_OutSegs{job=\"node\",site=~\"jammy-(main|[ab][12])\"}[15m]) >= 20)), \"host\", \"$1\", \"site\", \"(.*)\") or label_replace(max by (node, site) ((rate(node_netstat_Tcp_RetransSegs{job=\"node_datavm\",site=~\"jammy-a|jammy-b\"}[15m]) / rate(node_netstat_Tcp_OutSegs{job=\"node_datavm\",site=~\"jammy-a|jammy-b\"}[15m])) and (rate(node_netstat_Tcp_OutSegs{job=\"node_datavm\",site=~\"jammy-a|jammy-b\"}[15m]) >= 20)), \"host\", \"$1\", \"node\", \"(.*)\"), \"h\", \"A · $1\", \"host\", \"(.*)\"), \"h\", \"B · $1\", \"host\", \"(.*-b[12])\"), \"h\", \"B · $1\", \"host\", \"(jammy-b[12])\"))[$__range:1m] @ end())), \"h\", \"${1}·${2}\", \"h\", \"(A|B|관측) · (.*)\")",
-          "legendFormat": "{{h}}",
-          "refId": "A",
-          "range": true,
-          "instant": false
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "percentunit",
-          "color": {
-            "mode": "palette-classic"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "transparent",
-                "value": null
-              },
-              {
-                "color": "#E0B400",
-                "value": 0.01
-              },
-              {
-                "color": "#C4162A",
-                "value": 0.02
-              }
-            ]
-          },
-          "decimals": 2,
-          "custom": {
-            "drawStyle": "line",
-            "lineWidth": 2,
-            "fillOpacity": 0,
-            "gradientMode": "none",
-            "showPoints": "never",
-            "spanNulls": true,
-            "axisPlacement": "auto",
-            "axisSoftMin": 0,
-            "scaleDistribution": {
-              "type": "linear"
-            },
-            "stacking": {
-              "mode": "none"
-            },
-            "thresholdsStyle": {
-              "mode": "dashed"
-            },
-            "axisSoftMax": 0.0025
-          },
-          "min": 0
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "showLegend": true,
-          "displayMode": "list",
-          "placement": "bottom"
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      }
-    },
-    {
-      "id": 145,
-      "type": "stat",
-      "title": "효율 지표",
-      "description": "CPU 1초당 처리 이벤트 수(높을수록 좋음), 수신 압축비(압축 해제 ÷ 전송), Parquet 압축비(원본 ÷ 업로드. 1 미만이면 업로드가 원본보다 큼(작은 파일의 Parquet 오버헤드). 현재 ~1 KB 파일이라 0.47 수준). Site A 기준, 최근 10분. 색으로 좋고 나쁨을 표시하지 않음.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "x": 4,
-        "y": 18,
-        "w": 4,
-        "h": 3
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum(rate(jammy_ingest_events_total{site=\"jammy-a\",result=\"accepted\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"}[1m])) / (sum(rate(container_cpu_usage_seconds_total{site=\"jammy-a\",namespace=\"jammy\",container=~\"ingest|processor|archiver\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"}[1m])) > 0)",
-          "legendFormat": "ev/CPU초",
-          "refId": "A",
-          "range": true,
-          "instant": false
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum(rate(jammy_ingest_bytes_total{kind=\"decompressed\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"}[1m])) / sum(rate(jammy_ingest_bytes_total{kind=\"wire\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"}[1m]))",
-          "legendFormat": "수신 압축",
-          "refId": "B",
-          "range": true,
-          "instant": false
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum(rate(jammy_archiver_raw_bytes_total{site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"}[1m])) / sum(rate(jammy_archiver_upload_bytes_total{site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"}[1m]))",
-          "legendFormat": "PQ 압축",
-          "refId": "C",
-          "range": true,
-          "instant": false
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "none",
-          "color": {
-            "mode": "thresholds"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "blue",
-                "value": null
-              }
-            ]
-          },
-          "decimals": 2,
-          "noValue": "데이터 없음 (Site B = DR 대기)"
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "colorMode": "none",
-        "graphMode": "none",
-        "textMode": "value_and_name",
-        "justifyMode": "center",
-        "orientation": "auto",
-        "wideLayout": true,
-        "showPercentChange": false,
-        "text": {
-          "valueSize": 14,
-          "titleSize": 10
-        }
-      }
-    },
-    {
-      "id": 146,
-      "type": "bargauge",
-      "title": "CPU 온도",
-      "description": "호스트별 CPU 패키지 온도(°C, hwmon platform_coretemp_0, 높은 순; VM은 센서 없음). 하드웨어 한도(hwmon): 주의 80°C(node_hwmon_temp_max_celsius 최솟값: jammy-main 80°C, 나머지 100°C), 위험 100°C(node_hwmon_temp_crit_celsius). 상위 6개 표시.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 14,
-        "w": 4,
-        "h": 7
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sort_desc(label_replace(label_replace(label_replace(sort_desc(label_replace(label_replace(label_replace(max by (site) (node_hwmon_temp_celsius{chip=\"platform_coretemp_0\"}), \"h\", \"A·$1\", \"site\", \"(jammy-(?:main|a[12]))\"), \"h\", \"B·$1\", \"site\", \"(jammy-b[12])\"), \"h\", \"관측·obs\", \"site\", \"jammy-obs\")), \"s\", \"$1\", \"s\", \"Site (.)\"), \"service\", \"instr-api\", \"service\", \"instruction-api\"), \"service\", \"op-dash\", \"service\", \"operator-dashboard\"))",
-          "legendFormat": "{{h}}",
-          "refId": "A",
-          "range": false,
-          "instant": true
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "celsius",
-          "color": {
-            "mode": "thresholds"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "yellow",
-                "value": 80
-              },
-              {
-                "color": "red",
-                "value": 100
-              }
-            ]
-          },
-          "decimals": 0,
-          "mappings": [
-            {
-              "type": "special",
-              "options": {
-                "match": "null",
-                "result": {
-                  "text": "No data",
-                  "color": "#4A4A4A",
-                  "index": 0
-                }
-              }
-            }
-          ],
-          "min": 0,
-          "max": 100
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "orientation": "horizontal",
-        "displayMode": "basic",
-        "valueMode": "color",
-        "namePlacement": "left",
-        "showUnfilled": true,
-        "sizing": "manual",
-        "minVizHeight": 26,
-        "minVizWidth": 8,
-        "maxVizHeight": 26,
-        "text": {
-          "titleSize": 10,
-          "valueSize": 10
-        },
-        "legend": {
-          "showLegend": false,
-          "displayMode": "list",
-          "placement": "bottom"
-        }
-      }
-    },
-    {
       "id": 9,
       "type": "bargauge",
       "title": "머신 디스크",
@@ -1345,10 +305,10 @@
       }
     },
     {
-      "id": 138,
+      "id": 144,
       "type": "timeseries",
-      "title": "디스크 IO busy",
-      "description": "장치별 5분 busy 비율 중 노드 최대(A 상위 2대, B의 DB·JetStream). 56%·80% 점선은 §24 잠정 운영선. 표시 하한 14%(주의선 56%의 25%). 포화가 지속하면 JetStream fsync, PG WAL, Garage 쓰기가 밀린다.",
+      "title": "네트워크 처리량",
+      "description": "물리 NIC·bond 기준 사이트별 수신(실선)·송신(점선) 처리량(로그 축, 하한 10 KB/s). 점선 = 1GbE 링크 125 MB/s(위험)와 70% 87.5 MB/s(주의). 호스트별 링크 한도 대비 포화율은 위 '대역폭 포화' 패널에 있다.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -1357,7 +317,7 @@
         "x": 12,
         "y": 0,
         "w": 12,
-        "h": 4
+        "h": 8
       },
       "targets": [
         {
@@ -1365,8 +325,1290 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_replace((label_replace(max by (node) (rate(node_disk_io_time_seconds_total{job=\"node_datavm\",node=~\"js-.*|db-.*|s3-main\",device!~\"loop.*|dm.*|sr.*\",site=\"jammy-b\"}[$__rate_interval])), \"h\", \"B · $1\", \"node\", \"(.*)\")) or on (h) ((label_replace(label_replace(max by (node) (rate(node_disk_io_time_seconds_total{job=\"node_datavm\",node=~\"js-.*|db-.*|s3-main\",device!~\"loop.*|dm.*|sr.*\",site=\"jammy-a\"}[$__rate_interval])), \"h\", \"A · $1\", \"node\", \"(.*)\"), \"h\", \"B · $1\", \"node\", \"(.*-b[12])\")) and on (h) topk(2, max_over_time((label_replace(label_replace(max by (node) (rate(node_disk_io_time_seconds_total{job=\"node_datavm\",node=~\"js-.*|db-.*|s3-main\",device!~\"loop.*|dm.*|sr.*\",site=\"jammy-a\"}[$__rate_interval])), \"h\", \"A · $1\", \"node\", \"(.*)\"), \"h\", \"B · $1\", \"node\", \"(.*-b[12])\"))[$__range:1m] @ end()))), \"h\", \"${1}·${2}\", \"h\", \"(A|B|관측) · (.*)\")",
+          "expr": "clamp_min(sum by (s) (label_replace(label_replace(rate(node_network_receive_bytes_total{job=\"node\",site=~\"jammy-(main|[ab][12])\",device=~\"eno1|enp2s0|enx.*|bond0\"}[$__rate_interval]), \"s\", \"A\", \"site\", \"jammy-(main|a1|a2)\"), \"s\", \"B\", \"site\", \"jammy-b[12]\")), 10000)",
+          "legendFormat": "{{s}}·rx",
+          "refId": "A",
+          "range": true,
+          "instant": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "clamp_min(sum by (s) (label_replace(label_replace(rate(node_network_transmit_bytes_total{job=\"node\",site=~\"jammy-(main|[ab][12])\",device=~\"eno1|enp2s0|enx.*|bond0\"}[$__rate_interval]), \"s\", \"A\", \"site\", \"jammy-(main|a1|a2)\"), \"s\", \"B\", \"site\", \"jammy-b[12]\")), 10000)",
+          "legendFormat": "{{s}}·tx",
+          "refId": "B",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              },
+              {
+                "color": "#E0B400",
+                "value": 87500000
+              },
+              {
+                "color": "#C4162A",
+                "value": 125000000
+              }
+            ]
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "showPoints": "never",
+            "spanNulls": true,
+            "axisPlacement": "auto",
+            "axisSoftMin": 0,
+            "scaleDistribution": {
+              "type": "log",
+              "log": 10
+            },
+            "stacking": {
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "dashed+area"
+            },
+            "axisSoftMax": 150000000
+          },
+          "min": 10000
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^A/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#3274D9"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^B/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#A352CC"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/tx$/"
+            },
+            "properties": [
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    8,
+                    6
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 146,
+      "type": "bargauge",
+      "title": "CPU 온도",
+      "description": "호스트별 CPU 패키지 온도(°C, hwmon platform_coretemp_0, 높은 순; VM은 센서 없음). 하드웨어 한도(hwmon): 주의 80°C(node_hwmon_temp_max_celsius 최솟값: jammy-main 80°C, 나머지 100°C), 위험 100°C(node_hwmon_temp_crit_celsius). 상위 6개 표시.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 7,
+        "w": 4,
+        "h": 7
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sort_desc(label_replace(label_replace(label_replace(sort_desc(label_replace(label_replace(label_replace(max by (site) (node_hwmon_temp_celsius{chip=\"platform_coretemp_0\"}), \"h\", \"A·$1\", \"site\", \"(jammy-(?:main|a[12]))\"), \"h\", \"B·$1\", \"site\", \"(jammy-b[12])\"), \"h\", \"관측·obs\", \"site\", \"jammy-obs\")), \"s\", \"$1\", \"s\", \"Site (.)\"), \"service\", \"instr-api\", \"service\", \"instruction-api\"), \"service\", \"op-dash\", \"service\", \"operator-dashboard\"))",
           "legendFormat": "{{h}}",
+          "refId": "A",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 80
+              },
+              {
+                "color": "red",
+                "value": 100
+              }
+            ]
+          },
+          "decimals": 0,
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "No data",
+                  "color": "#4A4A4A",
+                  "index": 0
+                }
+              }
+            }
+          ],
+          "min": 0,
+          "max": 100
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "valueMode": "color",
+        "namePlacement": "left",
+        "showUnfilled": true,
+        "sizing": "manual",
+        "minVizHeight": 26,
+        "minVizWidth": 8,
+        "maxVizHeight": 28,
+        "text": {
+          "titleSize": 10,
+          "valueSize": 10
+        },
+        "legend": {
+          "showLegend": false,
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      }
+    },
+    {
+      "id": 120,
+      "type": "bargauge",
+      "title": "PG 연결·캐시",
+      "description": "연결 사용률: 70% 미만 초록, 90% 이상 빨강(높을수록 나쁨). 캐시 적중률: 95% 이상 초록, 90% 미만 빨강(높을수록 좋음).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 4,
+        "y": 7,
+        "w": 4,
+        "h": 7
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "label_replace(label_replace(label_replace(sum by (site, db_node) (pg_stat_activity_count{job=\"postgres\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"}) / max by (site, db_node) (pg_settings_max_connections{job=\"postgres\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"}), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"), \"s\", \"$1\", \"s\", \"Site (.)\")",
+          "legendFormat": "{{s}}·{{db_node}} 연결",
+          "refId": "A",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "label_replace(label_replace(label_replace(sum by (site, db_node) (pg_stat_database_blks_hit{job=\"postgres\",datname=\"jammy\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"}) / (sum by (site, db_node) (pg_stat_database_blks_hit{job=\"postgres\",datname=\"jammy\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"}) + sum by (site, db_node) (pg_stat_database_blks_read{job=\"postgres\",datname=\"jammy\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"})), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"), \"s\", \"$1\", \"s\", \"Site (.)\")",
+          "legendFormat": "{{s}}·{{db_node}} 캐시",
+          "refId": "B",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 0.7
+              },
+              {
+                "color": "red",
+                "value": 0.9
+              }
+            ]
+          },
+          "decimals": 1,
+          "min": 0,
+          "max": 1,
+          "displayName": "${__field.displayName}"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/캐시/"
+            },
+            "properties": [
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "red",
+                      "value": null
+                    },
+                    {
+                      "color": "yellow",
+                      "value": 0.9
+                    },
+                    {
+                      "color": "green",
+                      "value": 0.95
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "valueMode": "color",
+        "namePlacement": "left",
+        "showUnfilled": true,
+        "sizing": "manual",
+        "minVizHeight": 15,
+        "minVizWidth": 8,
+        "maxVizHeight": 16,
+        "text": {
+          "titleSize": 10,
+          "valueSize": 10
+        }
+      }
+    },
+    {
+      "id": 119,
+      "type": "table",
+      "title": "저장소 용량",
+      "description": "고정 5행. 사용률(70% 노랑, 85% 빨강)과 지금 증가 속도라면 가득 차는 시간(72시간 노랑, 24시간 빨강, 잠정).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 7,
+        "w": 4,
+        "h": 7
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "label_replace((max(last_over_time(node_filesystem_size_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"}[1d])) - max(last_over_time(node_filesystem_avail_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"}[1d]))) / (max(last_over_time(node_filesystem_size_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"}[1d]))), \"item\", \"A · Garage\", \"\", \"\") or label_replace((max(last_over_time(kubelet_volume_stats_used_bytes{namespace!~\"airflow.*\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"}[1d]))) / (max(last_over_time(kubelet_volume_stats_capacity_bytes{namespace!~\"airflow.*\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"}[1d]))), \"item\", \"A · vm-data\", \"\", \"\") or label_replace((max(last_over_time(kubelet_volume_stats_used_bytes{namespace!~\"airflow.*\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"}[1d]))) / (max(last_over_time(kubelet_volume_stats_capacity_bytes{namespace!~\"airflow.*\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"}[1d]))), \"item\", \"B · vm-data\", \"\", \"\") or label_replace((max(last_over_time(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-a\"}[1d]))) / (max(last_over_time(jetstream_server_max_storage{job=\"nats\",site=\"jammy-a\"}[1d]))), \"item\", \"A · JetStream\", \"\", \"\") or label_replace((max(last_over_time(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-b\"}[1d]))) / (max(last_over_time(jetstream_server_max_storage{job=\"nats\",site=\"jammy-b\"}[1d]))), \"item\", \"B · JetStream\", \"\", \"\")",
+          "legendFormat": "",
+          "refId": "A",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "label_replace(((max(last_over_time(node_filesystem_size_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"}[1d]))) - (max(last_over_time(node_filesystem_size_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"}[1d])) - max(last_over_time(node_filesystem_avail_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"}[1d])))) / ((-max(deriv(node_filesystem_avail_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"}[6h]))) > 0) or ((max(last_over_time(node_filesystem_size_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"}[1d])) - max(last_over_time(node_filesystem_avail_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"}[1d]))) * 0 - 1), \"item\", \"A · Garage\", \"\", \"\") or label_replace(((max(last_over_time(kubelet_volume_stats_capacity_bytes{namespace!~\"airflow.*\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"}[1d]))) - (max(last_over_time(kubelet_volume_stats_used_bytes{namespace!~\"airflow.*\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"}[1d])))) / ((max(deriv(kubelet_volume_stats_used_bytes{namespace!~\"airflow.*\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"}[6h]))) > 0) or ((max(last_over_time(kubelet_volume_stats_used_bytes{namespace!~\"airflow.*\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"}[1d]))) * 0 - 1), \"item\", \"A · vm-data\", \"\", \"\") or label_replace(((max(last_over_time(kubelet_volume_stats_capacity_bytes{namespace!~\"airflow.*\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"}[1d]))) - (max(last_over_time(kubelet_volume_stats_used_bytes{namespace!~\"airflow.*\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"}[1d])))) / ((max(deriv(kubelet_volume_stats_used_bytes{namespace!~\"airflow.*\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"}[6h]))) > 0) or ((max(last_over_time(kubelet_volume_stats_used_bytes{namespace!~\"airflow.*\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"}[1d]))) * 0 - 1), \"item\", \"B · vm-data\", \"\", \"\") or label_replace(((max(last_over_time(jetstream_server_max_storage{job=\"nats\",site=\"jammy-a\"}[1d]))) - (max(last_over_time(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-a\"}[1d])))) / ((max(deriv(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-a\"}[6h]))) > 0) or ((max(last_over_time(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-a\"}[1d]))) * 0 - 1), \"item\", \"A · JetStream\", \"\", \"\") or label_replace(((max(last_over_time(jetstream_server_max_storage{job=\"nats\",site=\"jammy-b\"}[1d]))) - (max(last_over_time(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-b\"}[1d])))) / ((max(deriv(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-b\"}[6h]))) > 0) or ((max(last_over_time(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-b\"}[1d]))) * 0 - 1), \"item\", \"B · JetStream\", \"\", \"\")",
+          "legendFormat": "",
+          "refId": "B",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#24452F",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "-",
+                  "color": "transparent",
+                  "index": 99
+                }
+              }
+            }
+          ],
+          "custom": {
+            "align": "center",
+            "cellOptions": {
+              "type": "color-background",
+              "mode": "basic"
+            },
+            "inspect": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "item"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "auto"
+                }
+              },
+              {
+                "id": "custom.align",
+                "value": "left"
+              },
+              {
+                "id": "custom.width",
+                "value": 105
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "사용률"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 70
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "item"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "저장소"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "사용률"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#24452F",
+                      "value": null
+                    },
+                    {
+                      "color": "#E0B400",
+                      "value": 0.7
+                    },
+                    {
+                      "color": "#C4162A",
+                      "value": 0.85
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "가득 참"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#C4162A",
+                      "value": null
+                    },
+                    {
+                      "color": "#E0B400",
+                      "value": 86400
+                    },
+                    {
+                      "color": "#24452F",
+                      "value": 259200
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "-1": {
+                        "text": "증가 없음",
+                        "color": "#24452F",
+                        "index": 1
+                      }
+                    }
+                  },
+                  {
+                    "type": "range",
+                    "options": {
+                      "from": 31536000,
+                      "to": 1e+18,
+                      "result": {
+                        "text": "1년+",
+                        "color": "#24452F",
+                        "index": 0
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        },
+        "sortBy": [
+          {
+            "displayName": "저장소",
+            "desc": false
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "joinByField",
+          "options": {
+            "byField": "item",
+            "mode": "outer"
+          }
+        },
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "exclude": {
+              "pattern": "^Time.*"
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "renameByName": {
+              "Value #A": "사용률",
+              "Value #B": "가득 참"
+            },
+            "indexByName": {},
+            "excludeByName": {}
+          }
+        }
+      ]
+    },
+    {
+      "id": 134,
+      "type": "timeseries",
+      "title": "메시지 적체 (건)",
+      "description": "consumer별 대기·처리 중 메시지와 A→B source lag(건, symlog 축). 점선: 현재 유입 속도 기준 42초분(주의)·60초분(위험, 설계 §16·alert ProcessorLagHigh). 평상시 0~수십 건이 정상이며, 점선에 가까워지면 해소가 밀리고 있다는 뜻이다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 6
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(max by (stream_name, consumer_name) (jetstream_consumer_num_pending{job=\"nats\",stream_name=~\"raw-.*\"}))",
+          "legendFormat": "processor 대기",
+          "refId": "A",
+          "range": true,
+          "instant": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(max by (stream_name, consumer_name) (jetstream_consumer_num_ack_pending{job=\"nats\",stream_name=~\"raw-.*\"}))",
+          "legendFormat": "processor 처리 중",
+          "refId": "B",
+          "range": true,
+          "instant": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(max by (stream_name, consumer_name) (jetstream_consumer_num_pending{job=\"nats\",stream_name=\"control\"}))",
+          "legendFormat": "archiver 대기",
+          "refId": "C",
+          "range": true,
+          "instant": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(max by (stream_name, consumer_name) (jetstream_consumer_num_ack_pending{job=\"nats\",stream_name=\"control\"}))",
+          "legendFormat": "archiver 처리 중",
+          "refId": "D",
+          "range": true,
+          "instant": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(max by (stream_name) (jetstream_stream_source_lag{job=\"nats\"}))",
+          "legendFormat": "A→B 지연",
+          "refId": "E",
+          "range": true,
+          "instant": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "42 * sum(max by (stream_name) (rate(jetstream_stream_last_seq{job=\"nats\",site=\"jammy-a\",stream_name=~\"raw-.*\"}[$__rate_interval])))",
+          "legendFormat": "주의 (42초분)",
+          "refId": "F",
+          "range": true,
+          "instant": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "60 * sum(max by (stream_name) (rate(jetstream_stream_last_seq{job=\"nats\",site=\"jammy-a\",stream_name=~\"raw-.*\"}[$__rate_interval])))",
+          "legendFormat": "위험 (60초분)",
+          "refId": "G",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 6,
+            "gradientMode": "none",
+            "showPoints": "never",
+            "spanNulls": true,
+            "axisPlacement": "auto",
+            "axisSoftMin": 0,
+            "scaleDistribution": {
+              "type": "symlog",
+              "log": 10,
+              "linearThreshold": 1
+            },
+            "stacking": {
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "주의 (42초분)"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#E0B400"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    8,
+                    6
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "위험 (60초분)"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#C4162A"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    8,
+                    6
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 147,
+      "type": "bargauge",
+      "title": "위험까지 거리",
+      "description": "각 위험 신호의 현재 최악 값 ÷ 위험선(%). 100%면 위험선 도달, 가까운 순 정렬. 모든 행이 같은 단위('위험선 대비 %')와 같은 의미('얼마나 남았나')를 가져 한 패널에 모았다(서로 다른 단위 혼합 아님). 공통 색상 기준: 70% 이상 노랑(일부 신호는 개별 주의선 비율이 20~80%로 다름), 100% 이상 빨강. 디스크 IO·대역폭·메모리 PSI(1분 창, §24), TCP 재전송(15분 노이즈 바닥 창, 잠정 경험치).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 6,
+        "h": 6
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sort_desc(label_replace(label_replace(label_replace(max by (r) (label_replace(label_replace(topk(1, label_replace((label_replace(max by (node) (rate(node_disk_io_time_seconds_total{job=\"node_datavm\",node=~\"js-.*|db-.*|s3-main\",device!~\"loop.*|dm.*|sr.*\",site=\"jammy-b\"}[1m])), \"h\", \"B · $1\", \"node\", \"(.*)\")) or on (h) ((label_replace(label_replace(max by (node) (rate(node_disk_io_time_seconds_total{job=\"node_datavm\",node=~\"js-.*|db-.*|s3-main\",device!~\"loop.*|dm.*|sr.*\",site=\"jammy-a\"}[1m])), \"h\", \"A · $1\", \"node\", \"(.*)\"), \"h\", \"B · $1\", \"node\", \"(.*-b[12])\"))), \"h\", \"${1}·${2}\", \"h\", \"(A|B|관측) · (.*)\")) / 0.8 * 100, \"h\", \"${1}·${2}\", \"h\", \"([AB])·jammy-(.*)\"), \"r\", \"IO busy · ${1} · 80%\", \"h\", \"(.*)\")) or max by (r) (label_replace(label_replace(topk(1, label_replace(label_replace(label_replace(label_replace(label_replace(max by (site) ((rate(node_network_receive_bytes_total{job=\"node\",site=~\"jammy-(main|[ab][12])\",device=~\"eno1|enp2s0|enx.*|bond0\"}[1m]) or label_replace(rate(node_network_transmit_bytes_total{job=\"node\",site=~\"jammy-(main|[ab][12])\",device=~\"eno1|enp2s0|enx.*|bond0\"}[1m]), \"direction\", \"tx\", \"\", \"\")) / on (site, device) group_left() ((node_network_speed_bytes{job=\"node\",site=~\"jammy-(main|[ab][12])\",device=\"bond0\"} * on (site) group_left() (max by (site) (node_bonding_active{job=\"node\",site=~\"jammy-(main|[ab][12])\",master=\"bond0\"}) > 0)) or (node_network_speed_bytes{job=\"node\",site=~\"jammy-(main|[ab][12])\",device=~\"eno1|enp2s0|enx.*\"} unless on (site) node_network_speed_bytes{job=\"node\",site=~\"jammy-(main|[ab][12])\",device=\"bond0\"}))), \"host\", \"$1\", \"site\", \"(.*)\") or label_replace(max by (node, site) (vector(0) < 0), \"host\", \"$1\", \"node\", \"(.*)\"), \"h\", \"A · $1\", \"host\", \"(.*)\"), \"h\", \"B · $1\", \"host\", \"(.*-b[12])\"), \"h\", \"B · $1\", \"host\", \"(jammy-b[12])\"), \"h\", \"${1}·${2}\", \"h\", \"(A|B|관측) · (.*)\")) / 0.8 * 100, \"h\", \"${1}·${2}\", \"h\", \"([AB])·jammy-(.*)\"), \"r\", \"대역폭 · ${1} · 80%\", \"h\", \"(.*)\")) or max by (r) (label_replace(label_replace(topk(1, label_replace((label_replace(label_replace(max by (node) (rate(node_pressure_memory_stalled_seconds_total{job=\"node_datavm\",node=~\"js-.*|db-.*|s3-main\",site=~\"jammy-a|jammy-b\"}[1m])), \"h\", \"A · $1\", \"node\", \"(.*)\"), \"h\", \"B · $1\", \"node\", \"(.*-b[12])\")), \"h\", \"${1}·${2}\", \"h\", \"(A|B|관측) · (.*)\")) / 0.05 * 100, \"h\", \"${1}·${2}\", \"h\", \"([AB])·jammy-(.*)\"), \"r\", \"메모리 PSI · ${1} · 5%\", \"h\", \"(.*)\")) or max by (r) (label_replace(label_replace(topk(1, label_replace(label_replace(label_replace(label_replace(label_replace(max by (site) ((rate(node_netstat_Tcp_RetransSegs{job=\"node\",site=~\"jammy-(main|[ab][12])\"}[15m]) / rate(node_netstat_Tcp_OutSegs{job=\"node\",site=~\"jammy-(main|[ab][12])\"}[15m])) and (rate(node_netstat_Tcp_OutSegs{job=\"node\",site=~\"jammy-(main|[ab][12])\"}[15m]) >= 20)), \"host\", \"$1\", \"site\", \"(.*)\") or label_replace(max by (node, site) ((rate(node_netstat_Tcp_RetransSegs{job=\"node_datavm\",site=~\"jammy-a|jammy-b\"}[15m]) / rate(node_netstat_Tcp_OutSegs{job=\"node_datavm\",site=~\"jammy-a|jammy-b\"}[15m])) and (rate(node_netstat_Tcp_OutSegs{job=\"node_datavm\",site=~\"jammy-a|jammy-b\"}[15m]) >= 20)), \"host\", \"$1\", \"node\", \"(.*)\"), \"h\", \"A · $1\", \"host\", \"(.*)\"), \"h\", \"B · $1\", \"host\", \"(.*-b[12])\"), \"h\", \"B · $1\", \"host\", \"(jammy-b[12])\"), \"h\", \"${1}·${2}\", \"h\", \"(A|B|관측) · (.*)\")) / 0.02 * 100, \"h\", \"${1}·${2}\", \"h\", \"([AB])·jammy-(.*)\"), \"r\", \"TCP 재전송 · ${1} · 2%\", \"h\", \"(.*)\")), \"s\", \"$1\", \"s\", \"Site (.)\"), \"service\", \"instr-api\", \"service\", \"instruction-api\"), \"service\", \"op-dash\", \"service\", \"operator-dashboard\"))",
+          "legendFormat": "{{r}}",
+          "refId": "A",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 70
+              },
+              {
+                "color": "red",
+                "value": 100
+              }
+            ]
+          },
+          "decimals": 0,
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "No data",
+                  "color": "#4A4A4A",
+                  "index": 0
+                }
+              }
+            }
+          ],
+          "min": 0,
+          "max": 100
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "valueMode": "color",
+        "namePlacement": "left",
+        "showUnfilled": true,
+        "sizing": "manual",
+        "minVizHeight": 20,
+        "minVizWidth": 8,
+        "maxVizHeight": 24,
+        "text": {
+          "titleSize": 12,
+          "valueSize": 12
+        },
+        "legend": {
+          "showLegend": false,
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      }
+    },
+    {
+      "id": 122,
+      "type": "table",
+      "title": "DB·WAL·백업 증가",
+      "description": "현재 크기, 최근 1일 기울기로 본 하루 증가량, 마지막 성공 백업 이후 시간(full 8일·diff 26시간 노랑). 백업 지표는 Site A에만 있다. '-' = 해당 없음 또는 수집 없음.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 14,
+        "w": 6,
+        "h": 6
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "label_replace(max(pg_database_size_bytes{job=\"postgres\",datname=\"jammy\",site=\"jammy-a\"}), \"item\", \"DB\", \"\", \"\") or label_replace(max(pg_wal_size_bytes{job=\"postgres\",site=\"jammy-a\"}), \"item\", \"WAL\", \"\", \"\") or label_replace(max(jammy_pgbackrest_last_backup_repo_size_bytes{job=\"node_datavm\",type=\"full\"}), \"item\", \"백업 full\", \"\", \"\") or label_replace(max(jammy_pgbackrest_last_backup_repo_size_bytes{job=\"node_datavm\",type=\"diff\"}), \"item\", \"백업 diff\", \"\", \"\")",
+          "legendFormat": "",
+          "refId": "A",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "label_replace(max(deriv(pg_database_size_bytes{job=\"postgres\",datname=\"jammy\",site=\"jammy-a\"}[1d])) * 86400, \"item\", \"DB\", \"\", \"\") or label_replace(max(deriv(pg_wal_size_bytes{job=\"postgres\",site=\"jammy-a\"}[1d])) * 86400, \"item\", \"WAL\", \"\", \"\") or label_replace(max(deriv(jammy_pgbackrest_last_backup_repo_size_bytes{job=\"node_datavm\",type=\"full\"}[1d])) * 86400, \"item\", \"백업 full\", \"\", \"\") or label_replace(max(deriv(jammy_pgbackrest_last_backup_repo_size_bytes{job=\"node_datavm\",type=\"diff\"}[1d])) * 86400, \"item\", \"백업 diff\", \"\", \"\")",
+          "legendFormat": "",
+          "refId": "B",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "label_replace(max(pg_database_size_bytes{job=\"postgres\",datname=\"jammy\",site=\"jammy-b\"}), \"item\", \"DB\", \"\", \"\") or label_replace(max(pg_wal_size_bytes{job=\"postgres\",site=\"jammy-b\"}), \"item\", \"WAL\", \"\", \"\")",
+          "legendFormat": "",
+          "refId": "C",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "label_replace(max(deriv(pg_database_size_bytes{job=\"postgres\",datname=\"jammy\",site=\"jammy-b\"}[1d])) * 86400, \"item\", \"DB\", \"\", \"\") or label_replace(max(deriv(pg_wal_size_bytes{job=\"postgres\",site=\"jammy-b\"}[1d])) * 86400, \"item\", \"WAL\", \"\", \"\")",
+          "legendFormat": "",
+          "refId": "D",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "label_replace(time() - max(jammy_pgbackrest_last_success_timestamp_seconds{job=\"node_datavm\",type=\"full\"}), \"item\", \"백업 full\", \"\", \"\") or label_replace(time() - max(jammy_pgbackrest_last_success_timestamp_seconds{job=\"node_datavm\",type=\"diff\"}), \"item\", \"백업 diff\", \"\", \"\")",
+          "legendFormat": "",
+          "refId": "E",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#24452F",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 0,
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "-",
+                  "color": "transparent",
+                  "index": 99
+                }
+              }
+            }
+          ],
+          "custom": {
+            "align": "center",
+            "cellOptions": {
+              "type": "color-background",
+              "mode": "basic"
+            },
+            "inspect": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "item"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "auto"
+                }
+              },
+              {
+                "id": "custom.align",
+                "value": "left"
+              },
+              {
+                "id": "custom.width",
+                "value": 72
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "A 크기"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 72
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "A 증가/일"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 72
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "B 크기"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 72
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "B 증가/일"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 72
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "백업 경과"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 72
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "item"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "항목"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "A 크기"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "auto"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "A 증가/일"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "auto"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "B 크기"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "auto"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "B 증가/일"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "auto"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "백업 경과"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#24452F",
+                      "value": null
+                    },
+                    {
+                      "color": "#E0B400",
+                      "value": 93600
+                    },
+                    {
+                      "color": "#C4162A",
+                      "value": 691200
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        },
+        "sortBy": [
+          {
+            "displayName": "항목",
+            "desc": false
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "joinByField",
+          "options": {
+            "byField": "item",
+            "mode": "outer"
+          }
+        },
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "exclude": {
+              "pattern": "^Time.*"
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "renameByName": {
+              "Value #A": "A 크기",
+              "Value #B": "A 증가/일",
+              "Value #C": "B 크기",
+              "Value #D": "B 증가/일",
+              "Value #E": "백업 경과"
+            },
+            "indexByName": {},
+            "excludeByName": {}
+          }
+        }
+      ]
+    },
+    {
+      "id": 101,
+      "type": "timeseries",
+      "title": "JetStream 스트림 (%)",
+      "description": "사이트·스트림별 replica exporter 최대 크기 ÷ jetstream_stream_limit_bytes 한도(상위 8개). 70% 주의·85% 위험은 디스크 사용률 관례. 로그 축(하한 0.1%, 0값 보정). 가득 참 ETA는 (한도 - 현재 크기) ÷ 6시간 증가율로 추정할 수 있으며(예: raw-a1/a2 6 GiB, control 1 GiB), 한도에 도달한 스트림은 설정 정책(discard/limits)에 따라 오래된 메시지를 폐기하거나 신규 게재를 차단한다. q-는 quarantine-, ctl-은 control-jammy-.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 14,
+        "w": 12,
+        "h": 6
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "clamp_min((label_replace(label_replace(label_replace(label_replace(label_replace(((max by (site, stream_name) (jetstream_stream_total_bytes{job=\"nats\",site=~\"jammy-a|jammy-b\"}) / (max by (site, stream_name) (jetstream_stream_limit_bytes{job=\"nats\",site=~\"jammy-a|jammy-b\"}) > 0))) and on (site, stream_name) topk(8, max_over_time(((max by (site, stream_name) (jetstream_stream_total_bytes{job=\"nats\",site=~\"jammy-a|jammy-b\"}) / (max by (site, stream_name) (jetstream_stream_limit_bytes{job=\"nats\",site=~\"jammy-a|jammy-b\"}) > 0)))[$__range:1m] @ end())), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"), \"s\", \"$1\", \"s\", \"Site (.)\"), \"stream_name\", \"q-$1\", \"stream_name\", \"quarantine-(.*)\"), \"stream_name\", \"ctl-$1\", \"stream_name\", \"control-jammy-(.*)\")), 0.001)",
+          "legendFormat": "{{s}}·{{stream_name}}",
           "refId": "A",
           "range": true,
           "instant": false
@@ -1387,14 +1629,15 @@
               },
               {
                 "color": "#E0B400",
-                "value": 0.56
+                "value": 0.7
               },
               {
                 "color": "#C4162A",
-                "value": 0.8
+                "value": 0.85
               }
             ]
           },
+          "decimals": 1,
           "custom": {
             "drawStyle": "line",
             "lineWidth": 2,
@@ -1405,7 +1648,8 @@
             "axisPlacement": "auto",
             "axisSoftMin": 0,
             "scaleDistribution": {
-              "type": "linear"
+              "type": "log",
+              "log": 10
             },
             "stacking": {
               "mode": "none"
@@ -1413,9 +1657,9 @@
             "thresholdsStyle": {
               "mode": "dashed"
             },
-            "axisSoftMax": 0.14
+            "axisSoftMax": 1.105
           },
-          "min": 0
+          "min": 0.001
         },
         "overrides": []
       },
@@ -1427,7 +1671,9 @@
           "calcs": [
             "lastNotNull",
             "max"
-          ]
+          ],
+          "sortBy": "Last *",
+          "sortDesc": true
         },
         "tooltip": {
           "mode": "multi",
@@ -1436,19 +1682,19 @@
       }
     },
     {
-      "id": 142,
-      "type": "timeseries",
-      "title": "디스크 IO 지연 (await)",
-      "description": "장치별 5분 읽기·쓰기 소요 시간 변화율 ÷ 완료 건수 변화율. 사이트·워크로드별 표시 구간 최대 await 장치를 한 개 표시한다. 완료율 0이면 값이 없다. 이 배치에서의 await 한계는 미측정이다.",
+      "id": 118,
+      "type": "table",
+      "title": "JetStream 스트림",
+      "description": "모든 스트림(빈 것 포함), A·B 크기, 한도가 있는 스트림의 사용률(70% 노랑, 85% 빨강)과 지금 증가 속도라면 한도에 닿는 시간(72시간 노랑, 24시간 빨강, 잠정). '-' = 한도 없음 또는 그 사이트에 없음.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
-        "x": 12,
-        "y": 4,
+        "x": 0,
+        "y": 20,
         "w": 12,
-        "h": 5
+        "h": 6
       },
       "targets": [
         {
@@ -1456,16 +1702,452 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_replace((label_replace(label_replace((max by (node, device) (1000 * (rate(node_disk_read_time_seconds_total{job=\"node_datavm\",site=\"jammy-a\",node=~\"js-.*\",device!~\"loop.*|dm.*|sr.*\"}[$__rate_interval]) + rate(node_disk_write_time_seconds_total{job=\"node_datavm\",site=\"jammy-a\",node=~\"js-.*\",device!~\"loop.*|dm.*|sr.*\"}[$__rate_interval])) / ((rate(node_disk_reads_completed_total{job=\"node_datavm\",site=\"jammy-a\",node=~\"js-.*\",device!~\"loop.*|dm.*|sr.*\"}[$__rate_interval]) + rate(node_disk_writes_completed_total{job=\"node_datavm\",site=\"jammy-a\",node=~\"js-.*\",device!~\"loop.*|dm.*|sr.*\"}[$__rate_interval])) > 0))) and topk(1, max_over_time((max by (node, device) (1000 * (rate(node_disk_read_time_seconds_total{job=\"node_datavm\",site=\"jammy-a\",node=~\"js-.*\",device!~\"loop.*|dm.*|sr.*\"}[$__rate_interval]) + rate(node_disk_write_time_seconds_total{job=\"node_datavm\",site=\"jammy-a\",node=~\"js-.*\",device!~\"loop.*|dm.*|sr.*\"}[$__rate_interval])) / ((rate(node_disk_reads_completed_total{job=\"node_datavm\",site=\"jammy-a\",node=~\"js-.*\",device!~\"loop.*|dm.*|sr.*\"}[$__rate_interval]) + rate(node_disk_writes_completed_total{job=\"node_datavm\",site=\"jammy-a\",node=~\"js-.*\",device!~\"loop.*|dm.*|sr.*\"}[$__rate_interval])) > 0)))[$__range:1m] @ end())), \"h\", \"A · $1\", \"node\", \"(.*)\"), \"h\", \"B · $1\", \"node\", \"(.*-b[12])\")) or (label_replace(label_replace((max by (node, device) (1000 * (rate(node_disk_read_time_seconds_total{job=\"node_datavm\",site=\"jammy-b\",node=~\"js-.*\",device!~\"loop.*|dm.*|sr.*\"}[$__rate_interval]) + rate(node_disk_write_time_seconds_total{job=\"node_datavm\",site=\"jammy-b\",node=~\"js-.*\",device!~\"loop.*|dm.*|sr.*\"}[$__rate_interval])) / ((rate(node_disk_reads_completed_total{job=\"node_datavm\",site=\"jammy-b\",node=~\"js-.*\",device!~\"loop.*|dm.*|sr.*\"}[$__rate_interval]) + rate(node_disk_writes_completed_total{job=\"node_datavm\",site=\"jammy-b\",node=~\"js-.*\",device!~\"loop.*|dm.*|sr.*\"}[$__rate_interval])) > 0))) and topk(1, max_over_time((max by (node, device) (1000 * (rate(node_disk_read_time_seconds_total{job=\"node_datavm\",site=\"jammy-b\",node=~\"js-.*\",device!~\"loop.*|dm.*|sr.*\"}[$__rate_interval]) + rate(node_disk_write_time_seconds_total{job=\"node_datavm\",site=\"jammy-b\",node=~\"js-.*\",device!~\"loop.*|dm.*|sr.*\"}[$__rate_interval])) / ((rate(node_disk_reads_completed_total{job=\"node_datavm\",site=\"jammy-b\",node=~\"js-.*\",device!~\"loop.*|dm.*|sr.*\"}[$__rate_interval]) + rate(node_disk_writes_completed_total{job=\"node_datavm\",site=\"jammy-b\",node=~\"js-.*\",device!~\"loop.*|dm.*|sr.*\"}[$__rate_interval])) > 0)))[$__range:1m] @ end())), \"h\", \"A · $1\", \"node\", \"(.*)\"), \"h\", \"B · $1\", \"node\", \"(.*-b[12])\")) or (label_replace(label_replace((max by (node, device) (1000 * (rate(node_disk_read_time_seconds_total{job=\"node_datavm\",site=\"jammy-a\",node=~\"db-.*\",device!~\"loop.*|dm.*|sr.*\"}[$__rate_interval]) + rate(node_disk_write_time_seconds_total{job=\"node_datavm\",site=\"jammy-a\",node=~\"db-.*\",device!~\"loop.*|dm.*|sr.*\"}[$__rate_interval])) / ((rate(node_disk_reads_completed_total{job=\"node_datavm\",site=\"jammy-a\",node=~\"db-.*\",device!~\"loop.*|dm.*|sr.*\"}[$__rate_interval]) + rate(node_disk_writes_completed_total{job=\"node_datavm\",site=\"jammy-a\",node=~\"db-.*\",device!~\"loop.*|dm.*|sr.*\"}[$__rate_interval])) > 0))) and topk(1, max_over_time((max by (node, device) (1000 * (rate(node_disk_read_time_seconds_total{job=\"node_datavm\",site=\"jammy-a\",node=~\"db-.*\",device!~\"loop.*|dm.*|sr.*\"}[$__rate_interval]) + rate(node_disk_write_time_seconds_total{job=\"node_datavm\",site=\"jammy-a\",node=~\"db-.*\",device!~\"loop.*|dm.*|sr.*\"}[$__rate_interval])) / ((rate(node_disk_reads_completed_total{job=\"node_datavm\",site=\"jammy-a\",node=~\"db-.*\",device!~\"loop.*|dm.*|sr.*\"}[$__rate_interval]) + rate(node_disk_writes_completed_total{job=\"node_datavm\",site=\"jammy-a\",node=~\"db-.*\",device!~\"loop.*|dm.*|sr.*\"}[$__rate_interval])) > 0)))[$__range:1m] @ end())), \"h\", \"A · $1\", \"node\", \"(.*)\"), \"h\", \"B · $1\", \"node\", \"(.*-b[12])\")) or (label_replace(label_replace((max by (node, device) (1000 * (rate(node_disk_read_time_seconds_total{job=\"node_datavm\",site=\"jammy-b\",node=~\"db-.*\",device!~\"loop.*|dm.*|sr.*\"}[$__rate_interval]) + rate(node_disk_write_time_seconds_total{job=\"node_datavm\",site=\"jammy-b\",node=~\"db-.*\",device!~\"loop.*|dm.*|sr.*\"}[$__rate_interval])) / ((rate(node_disk_reads_completed_total{job=\"node_datavm\",site=\"jammy-b\",node=~\"db-.*\",device!~\"loop.*|dm.*|sr.*\"}[$__rate_interval]) + rate(node_disk_writes_completed_total{job=\"node_datavm\",site=\"jammy-b\",node=~\"db-.*\",device!~\"loop.*|dm.*|sr.*\"}[$__rate_interval])) > 0))) and topk(1, max_over_time((max by (node, device) (1000 * (rate(node_disk_read_time_seconds_total{job=\"node_datavm\",site=\"jammy-b\",node=~\"db-.*\",device!~\"loop.*|dm.*|sr.*\"}[$__rate_interval]) + rate(node_disk_write_time_seconds_total{job=\"node_datavm\",site=\"jammy-b\",node=~\"db-.*\",device!~\"loop.*|dm.*|sr.*\"}[$__rate_interval])) / ((rate(node_disk_reads_completed_total{job=\"node_datavm\",site=\"jammy-b\",node=~\"db-.*\",device!~\"loop.*|dm.*|sr.*\"}[$__rate_interval]) + rate(node_disk_writes_completed_total{job=\"node_datavm\",site=\"jammy-b\",node=~\"db-.*\",device!~\"loop.*|dm.*|sr.*\"}[$__rate_interval])) > 0)))[$__range:1m] @ end())), \"h\", \"A · $1\", \"node\", \"(.*)\"), \"h\", \"B · $1\", \"node\", \"(.*-b[12])\")) or (label_replace(label_replace((max by (node, device) (1000 * (rate(node_disk_read_time_seconds_total{job=\"node_datavm\",site=\"jammy-a\",node=~\"s3-main\",device!~\"loop.*|dm.*|sr.*\"}[$__rate_interval]) + rate(node_disk_write_time_seconds_total{job=\"node_datavm\",site=\"jammy-a\",node=~\"s3-main\",device!~\"loop.*|dm.*|sr.*\"}[$__rate_interval])) / ((rate(node_disk_reads_completed_total{job=\"node_datavm\",site=\"jammy-a\",node=~\"s3-main\",device!~\"loop.*|dm.*|sr.*\"}[$__rate_interval]) + rate(node_disk_writes_completed_total{job=\"node_datavm\",site=\"jammy-a\",node=~\"s3-main\",device!~\"loop.*|dm.*|sr.*\"}[$__rate_interval])) > 0))) and topk(1, max_over_time((max by (node, device) (1000 * (rate(node_disk_read_time_seconds_total{job=\"node_datavm\",site=\"jammy-a\",node=~\"s3-main\",device!~\"loop.*|dm.*|sr.*\"}[$__rate_interval]) + rate(node_disk_write_time_seconds_total{job=\"node_datavm\",site=\"jammy-a\",node=~\"s3-main\",device!~\"loop.*|dm.*|sr.*\"}[$__rate_interval])) / ((rate(node_disk_reads_completed_total{job=\"node_datavm\",site=\"jammy-a\",node=~\"s3-main\",device!~\"loop.*|dm.*|sr.*\"}[$__rate_interval]) + rate(node_disk_writes_completed_total{job=\"node_datavm\",site=\"jammy-a\",node=~\"s3-main\",device!~\"loop.*|dm.*|sr.*\"}[$__rate_interval])) > 0)))[$__range:1m] @ end())), \"h\", \"A · $1\", \"node\", \"(.*)\"), \"h\", \"B · $1\", \"node\", \"(.*-b[12])\")), \"h\", \"${1}·${2}\", \"h\", \"(A|B|관측) · (.*)\")",
-          "legendFormat": "{{h}}·{{device}}",
+          "expr": "(max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-a\"}[1d]))) and on (stream_name) (max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\"}[1d])) > 0)",
+          "legendFormat": "",
           "refId": "A",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-b\"}[1d]))) and on (stream_name) (max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\"}[1d])) > 0)",
+          "legendFormat": "",
+          "refId": "B",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-a\"}[1d])) / (max by (stream_name) (last_over_time(jetstream_stream_limit_bytes{job=\"nats\",site=\"jammy-a\"}[1d])) > 0)) and on (stream_name) (max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\"}[1d])) > 0)",
+          "legendFormat": "",
+          "refId": "C",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "((((max by (stream_name) (last_over_time(jetstream_stream_limit_bytes{job=\"nats\",site=\"jammy-a\"}[1d])) > 0) - max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-a\"}[1d]))) / (max by (stream_name) (deriv(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-a\"}[6h])) > 0)) or on (stream_name) ((max by (stream_name) (last_over_time(jetstream_stream_limit_bytes{job=\"nats\",site=\"jammy-a\"}[1d])) > 0) * 0 - 1)) and on (stream_name) (max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\"}[1d])) > 0)",
+          "legendFormat": "",
+          "refId": "D",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#24452F",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 1,
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "-",
+                  "color": "transparent",
+                  "index": 99
+                }
+              }
+            }
+          ],
+          "custom": {
+            "align": "center",
+            "cellOptions": {
+              "type": "color-background",
+              "mode": "basic"
+            },
+            "inspect": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "stream_name"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "auto"
+                }
+              },
+              {
+                "id": "custom.align",
+                "value": "left"
+              },
+              {
+                "id": "custom.width",
+                "value": 260
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "A 크기"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 155
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "B 크기"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 155
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "A 사용률"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 155
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "가득 참"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 155
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "stream_name"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "스트림"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "A 크기"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "auto"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "B 크기"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "auto"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "A 사용률"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#24452F",
+                      "value": null
+                    },
+                    {
+                      "color": "#E0B400",
+                      "value": 0.7
+                    },
+                    {
+                      "color": "#C4162A",
+                      "value": 0.85
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "가득 참"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#C4162A",
+                      "value": null
+                    },
+                    {
+                      "color": "#E0B400",
+                      "value": 86400
+                    },
+                    {
+                      "color": "#24452F",
+                      "value": 259200
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "-1": {
+                        "text": "증가 없음",
+                        "color": "#24452F",
+                        "index": 1
+                      }
+                    }
+                  },
+                  {
+                    "type": "range",
+                    "options": {
+                      "from": 31536000,
+                      "to": 1e+18,
+                      "result": {
+                        "text": "1년+",
+                        "color": "#24452F",
+                        "index": 0
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        },
+        "sortBy": [
+          {
+            "displayName": "A 사용률",
+            "desc": true
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "joinByField",
+          "options": {
+            "byField": "stream_name",
+            "mode": "outer"
+          }
+        },
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "exclude": {
+              "pattern": "^Time.*"
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "renameByName": {
+              "Value #A": "A 크기",
+              "Value #B": "B 크기",
+              "Value #C": "A 사용률",
+              "Value #D": "가득 참"
+            },
+            "indexByName": {},
+            "excludeByName": {}
+          }
+        }
+      ]
+    },
+    {
+      "id": 121,
+      "type": "timeseries",
+      "title": "DB·WAL·백업 크기",
+      "description": "DB·WAL·백업 추이. 위험선은 현재 primary max_wal_size의 2배(§23.2 잠정), 주의선은 위험의 70%. 아카이브·복제가 밀리면 pg_wal이 디스크 공간을 소진한다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 20,
+        "w": 6,
+        "h": 6
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(pg_database_size_bytes{job=\"postgres\",datname=\"jammy\",site=\"jammy-a\"})",
+          "legendFormat": "A · DB",
+          "refId": "A",
+          "range": true,
+          "instant": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(pg_database_size_bytes{job=\"postgres\",datname=\"jammy\",site=\"jammy-b\"})",
+          "legendFormat": "B · DB",
+          "refId": "B",
+          "range": true,
+          "instant": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(pg_wal_size_bytes{job=\"postgres\",site=\"jammy-a\"})",
+          "legendFormat": "A · WAL",
+          "refId": "C",
+          "range": true,
+          "instant": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(pg_wal_size_bytes{job=\"postgres\",site=\"jammy-b\"})",
+          "legendFormat": "B · WAL",
+          "refId": "D",
+          "range": true,
+          "instant": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(jammy_pgbackrest_last_backup_repo_size_bytes{job=\"node_datavm\",type=\"full\"})",
+          "legendFormat": "A · 백업 full",
+          "refId": "E",
+          "range": true,
+          "instant": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(jammy_pgbackrest_last_backup_repo_size_bytes{job=\"node_datavm\",type=\"diff\"})",
+          "legendFormat": "A · 백업 diff",
+          "refId": "F",
+          "range": true,
+          "instant": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "1.4 * max(pg_settings_max_wal_size_bytes{job=\"postgres\"} and on (site, db_node) pg_replication_is_replica{job=\"postgres\"} == 0)",
+          "legendFormat": "주의 · WAL",
+          "refId": "G",
+          "range": true,
+          "instant": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "2 * max(pg_settings_max_wal_size_bytes{job=\"postgres\"} and on (site, db_node) pg_replication_is_replica{job=\"postgres\"} == 0)",
+          "legendFormat": "위험 · WAL",
+          "refId": "H",
           "range": true,
           "instant": false
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "ms",
+          "unit": "bytes",
           "color": {
             "mode": "palette-classic"
           },
@@ -1495,12 +2177,77 @@
             },
             "thresholdsStyle": {
               "mode": "off"
-            },
-            "axisSoftMax": 25
-          },
-          "min": 0
+            }
+          }
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "주의 · WAL"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#E0B400"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    8,
+                    6
+                  ]
+                }
+              },
+              {
+                "id": "custom.hideFrom",
+                "value": {
+                  "legend": true,
+                  "tooltip": false,
+                  "viz": false
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "위험 · WAL"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#C4162A"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    8,
+                    6
+                  ]
+                }
+              },
+              {
+                "id": "custom.hideFrom",
+                "value": {
+                  "legend": true,
+                  "tooltip": false,
+                  "viz": false
+                }
+              }
+            ]
+          }
+        ]
       },
       "options": {
         "legend": {
@@ -1515,19 +2262,19 @@
       }
     },
     {
-      "id": 113,
+      "id": 124,
       "type": "timeseries",
-      "title": "메모리 압박 (PSI full)",
-      "description": "메모리 때문에 작업 전체가 동시에 멈춘 시간 비율(5분). A 상위 2대와 B DB·JetStream. §24에 따라 full > 0이 지속되면 메모리 회수가 작업을 지연시키는 신호다(1% 주의·5% 위험, 표시 하한 0.25% = 주의선의 25%).",
+      "title": "PG 복제 지연 (standby)",
+      "description": "standby별 마지막 WAL replay 지연. 기존 DR·HA RPO 잠정 위험선 60초, §16 주의선 42초, 로그 축(하한 0.001s, 0값 보정).",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
-        "x": 12,
-        "y": 9,
-        "w": 12,
-        "h": 4
+        "x": 18,
+        "y": 20,
+        "w": 6,
+        "h": 6
       },
       "targets": [
         {
@@ -1535,8 +2282,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_replace(((label_replace(label_replace(max by (node) (rate(node_pressure_memory_stalled_seconds_total{job=\"node_datavm\",node=~\"js-.*|db-.*|s3-main\",site=~\"jammy-a\"}[$__rate_interval])), \"h\", \"A · $1\", \"node\", \"(.*)\"), \"h\", \"B · $1\", \"node\", \"(.*-b[12])\")) and on (h) topk(2, max_over_time((label_replace(label_replace(max by (node) (rate(node_pressure_memory_stalled_seconds_total{job=\"node_datavm\",node=~\"js-.*|db-.*|s3-main\",site=~\"jammy-a\"}[$__rate_interval])), \"h\", \"A · $1\", \"node\", \"(.*)\"), \"h\", \"B · $1\", \"node\", \"(.*-b[12])\"))[$__range:1m] @ end()))) or label_replace(label_replace(max by (node) (rate(node_pressure_memory_stalled_seconds_total{job=\"node_datavm\",node=~\"js-.*|db-.*|s3-main\",site=~\"jammy-b\"}[$__rate_interval])), \"h\", \"A · $1\", \"node\", \"(.*)\"), \"h\", \"B · $1\", \"node\", \"(.*-b[12])\"), \"h\", \"${1}·${2}\", \"h\", \"(A|B|관측) · (.*)\")",
-          "legendFormat": "{{h}}",
+          "expr": "clamp_min((label_replace(label_replace(label_replace(max by (site, db_node) (pg_replication_last_replay_seconds{job=\"postgres\"} and on (site, db_node) pg_replication_is_replica{job=\"postgres\"} == 1), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"), \"s\", \"$1\", \"s\", \"Site (.)\")), 0.001)",
+          "legendFormat": "{{s}}·{{db_node}}",
           "refId": "A",
           "range": true,
           "instant": false
@@ -1544,7 +2291,7 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "percentunit",
+          "unit": "s",
           "color": {
             "mode": "palette-classic"
           },
@@ -1557,15 +2304,14 @@
               },
               {
                 "color": "#E0B400",
-                "value": 0.01
+                "value": 42
               },
               {
                 "color": "#C4162A",
-                "value": 0.05
+                "value": 60
               }
             ]
           },
-          "decimals": 3,
           "custom": {
             "drawStyle": "line",
             "lineWidth": 2,
@@ -1576,229 +2322,30 @@
             "axisPlacement": "auto",
             "axisSoftMin": 0,
             "scaleDistribution": {
-              "type": "linear"
+              "type": "log",
+              "log": 10
             },
             "stacking": {
               "mode": "none"
             },
             "thresholdsStyle": {
-              "mode": "dashed"
+              "mode": "dashed+area"
             },
-            "axisSoftMax": 0.0025
+            "axisSoftMax": 78.0
           },
-          "min": 0
+          "min": 0.001
         },
         "overrides": []
       },
       "options": {
         "legend": {
-          "displayMode": "table",
-          "placement": "right",
-          "showLegend": true,
-          "calcs": [
-            "lastNotNull",
-            "max"
-          ]
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
         },
         "tooltip": {
           "mode": "multi",
           "sort": "desc"
-        }
-      }
-    },
-    {
-      "id": 109,
-      "type": "bargauge",
-      "title": "Pod 메모리 ÷ limit",
-      "description": "모든 namespace의 Running Pod에서 컨테이너별 working set ÷ memory limit 중 최대. 양수 한도가 없는 컨테이너가 있는 Pod는 제외한다. 커널·k8s의 100% 한도에서 OOM 위험이 커져 80% 주의·90% 위험으로 앞서 표시한다. 이름 형식: <site>·<node>·[ns:]<workload>.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "x": 4,
-        "y": 7,
-        "w": 4,
-        "h": 7
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sort_desc(label_replace(label_replace(label_replace(label_join(label_join(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(((max by (site, namespace, pod) (max by (site, namespace, pod, container) (container_memory_working_set_bytes{job=\"cadvisor\",namespace!=\"\",site=~\"jammy-a|jammy-b\",container!=\"\",container!=\"POD\"}) / (max by (site, namespace, pod, container) (kube_pod_container_resource_limits{namespace!=\"\",site=~\"jammy-a|jammy-b\",resource=\"memory\"}) > 0)) and on (site, namespace, pod) (max by (site, namespace, pod) (kube_pod_status_phase{namespace!=\"\",site=~\"jammy-a|jammy-b\",phase=\"Running\"} == 1))) unless on (site, namespace, pod) ((max by (site, namespace, pod, container) (kube_pod_container_info{namespace!=\"\",site=~\"jammy-a|jammy-b\"}) unless on (site, namespace, pod, container) (max by (site, namespace, pod, container) (kube_pod_container_resource_limits{namespace!=\"\",site=~\"jammy-a|jammy-b\",resource=\"memory\"}) > 0)))) * on (site, namespace, pod) group_left (node) max by (site, namespace, pod, node) (kube_pod_info{namespace!=\"\",site=~\"jammy-a|jammy-b\",node!=\"\"}), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"), \"prefix\", \"$1\", \"s\", \"Site (.)\"), \"workload\", \"$1\", \"pod\", \"(?:jammy-platform-)?(.*)\"), \"workload\", \"instr-api$1\", \"workload\", \"instruction-api(.*)\"), \"workload\", \"op-dash$1\", \"workload\", \"operator-dashboard(.*)\"), \"workload\", \"pg$1\", \"workload\", \"postgres-exporter(.*)\"), \"workload\", \"dag-proc$1\", \"workload\", \"airflow-b1-dag-processor(.*)\"), \"workload\", \"$1\", \"workload\", \"(.*)-[a-z0-9]{6,10}-[a-z0-9]{5}\"), \"workload\", \"alloy\", \"workload\", \"alloy-logs-[a-z0-9]{5}\"), \"workload\", \"pub-$1\", \"workload\", \"portal-publisher-(.*)\"), \"ns\", \"mon:\", \"namespace\", \"monitoring\"), \"ns\", \"ks:\", \"namespace\", \"kube-system\"), \"ns\", \"af:\", \"namespace\", \"airflow-test\"), \"ns\", \"\", \"ns\", \"^$\"), \"nw\", \"\", \"ns\", \"workload\"), \"h\", \"·\", \"prefix\", \"node\", \"nw\"), \"s\", \"$1\", \"s\", \"Site (.)\"), \"service\", \"instr-api\", \"service\", \"instruction-api\"), \"service\", \"op-dash\", \"service\", \"operator-dashboard\"))",
-          "legendFormat": "{{h}}",
-          "refId": "A",
-          "range": false,
-          "instant": true
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "percentunit",
-          "color": {
-            "mode": "thresholds"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "yellow",
-                "value": 0.8
-              },
-              {
-                "color": "red",
-                "value": 0.9
-              }
-            ]
-          },
-          "decimals": 1,
-          "mappings": [
-            {
-              "type": "special",
-              "options": {
-                "match": "null",
-                "result": {
-                  "text": "No data",
-                  "color": "#4A4A4A",
-                  "index": 0
-                }
-              }
-            }
-          ],
-          "min": 0,
-          "max": 1
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "orientation": "horizontal",
-        "displayMode": "basic",
-        "valueMode": "color",
-        "namePlacement": "left",
-        "showUnfilled": true,
-        "sizing": "manual",
-        "minVizHeight": 26,
-        "minVizWidth": 8,
-        "maxVizHeight": 26,
-        "text": {
-          "titleSize": 10,
-          "valueSize": 10
-        },
-        "legend": {
-          "showLegend": false,
-          "displayMode": "list",
-          "placement": "bottom"
-        }
-      }
-    },
-    {
-      "id": 143,
-      "type": "bargauge",
-      "title": "Pod CPU throttling",
-      "description": "서비스 namespace(jammy·airflow-test)의 Running Pod에서 1분 CFS throttled periods ÷ periods 최대. monitoring Pod(postgres-exporter·alloy)는 CPU limit이 아주 작고(0.25·0.1) 스크랩 버스트 때문에 평균 사용률 1~3%에서도 20%+ throttling이 보여 서비스 위험이 아니므로 제외한다. 10% 주의(잠정)·25% 위험(잠정, 설계 §16). 이름 형식: <site>·<node>·[ns:]<workload>.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "x": 8,
-        "y": 7,
-        "w": 4,
-        "h": 7
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sort_desc(label_replace(label_replace(label_replace(label_join(label_join(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace((max by (site, namespace, pod) (rate(container_cpu_cfs_throttled_periods_total{job=\"cadvisor\",namespace=~\"jammy|airflow-test\",site=~\"jammy-a|jammy-b\",container!=\"\",container!=\"POD\"}[1m]) / rate(container_cpu_cfs_periods_total{job=\"cadvisor\",namespace=~\"jammy|airflow-test\",site=~\"jammy-a|jammy-b\",container!=\"\",container!=\"POD\"}[1m])) and on (site, namespace, pod) (max by (site, namespace, pod) (kube_pod_status_phase{namespace!=\"\",site=~\"jammy-a|jammy-b\",phase=\"Running\"} == 1))) * on (site, namespace, pod) group_left (node) max by (site, namespace, pod, node) (kube_pod_info{namespace!=\"\",site=~\"jammy-a|jammy-b\",node!=\"\"}), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"), \"prefix\", \"$1\", \"s\", \"Site (.)\"), \"workload\", \"$1\", \"pod\", \"(?:jammy-platform-)?(.*)\"), \"workload\", \"instr-api$1\", \"workload\", \"instruction-api(.*)\"), \"workload\", \"op-dash$1\", \"workload\", \"operator-dashboard(.*)\"), \"workload\", \"pg$1\", \"workload\", \"postgres-exporter(.*)\"), \"workload\", \"dag-proc$1\", \"workload\", \"airflow-b1-dag-processor(.*)\"), \"workload\", \"$1\", \"workload\", \"(.*)-[a-z0-9]{6,10}-[a-z0-9]{5}\"), \"workload\", \"alloy\", \"workload\", \"alloy-logs-[a-z0-9]{5}\"), \"workload\", \"pub-$1\", \"workload\", \"portal-publisher-(.*)\"), \"ns\", \"mon:\", \"namespace\", \"monitoring\"), \"ns\", \"ks:\", \"namespace\", \"kube-system\"), \"ns\", \"af:\", \"namespace\", \"airflow-test\"), \"ns\", \"\", \"ns\", \"^$\"), \"nw\", \"\", \"ns\", \"workload\"), \"h\", \"·\", \"prefix\", \"node\", \"nw\"), \"s\", \"$1\", \"s\", \"Site (.)\"), \"service\", \"instr-api\", \"service\", \"instruction-api\"), \"service\", \"op-dash\", \"service\", \"operator-dashboard\"))",
-          "legendFormat": "{{h}}",
-          "refId": "A",
-          "range": false,
-          "instant": true
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "percentunit",
-          "color": {
-            "mode": "thresholds"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "yellow",
-                "value": 0.1
-              },
-              {
-                "color": "red",
-                "value": 0.25
-              }
-            ]
-          },
-          "decimals": 1,
-          "mappings": [
-            {
-              "type": "special",
-              "options": {
-                "match": "null",
-                "result": {
-                  "text": "No data",
-                  "color": "#4A4A4A",
-                  "index": 0
-                }
-              }
-            }
-          ],
-          "min": 0,
-          "max": 1
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "orientation": "horizontal",
-        "displayMode": "basic",
-        "valueMode": "color",
-        "namePlacement": "left",
-        "showUnfilled": true,
-        "sizing": "manual",
-        "minVizHeight": 26,
-        "minVizWidth": 8,
-        "maxVizHeight": 26,
-        "text": {
-          "titleSize": 10,
-          "valueSize": 10
-        },
-        "legend": {
-          "showLegend": false,
-          "displayMode": "list",
-          "placement": "bottom"
         }
       }
     }
