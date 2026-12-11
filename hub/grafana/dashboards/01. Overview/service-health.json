@@ -2983,7 +2983,7 @@
       "tags": []
     },
     {
-      "title": "Infra Optimal",
+      "title": "Infra Health",
       "type": "link",
       "url": "/d/jammy-infra-optimal/?${__url_time_range}&${site:queryparam}",
       "targetBlank": false,
