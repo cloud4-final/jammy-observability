@@ -26,6 +26,490 @@
   },
   "panels": [
     {
+      "id": 133,
+      "type": "stat",
+      "title": "NATS 노드",
+      "description": "health check가 정상인 NATS 서버 수 / 수집 중인 서버 수. 정상이면 색이 없고 하나라도 빠지면 빨강이다. health check는 raft quorum을 보증하지 않는다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 4,
+        "h": 3
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "label_join(((((count(gnatsd_healthz_status{job=\"nats\"} == 0)) or vector(0)) < bool (count(gnatsd_healthz_status{job=\"nats\"}))) + (((count(gnatsd_healthz_status{job=\"nats\"} == 0)) or vector(0)) <= bool (count(gnatsd_healthz_status{job=\"nats\"})) - 1)) + on () group_left (m) (count_values(\"m\", ((count(gnatsd_healthz_status{job=\"nats\"} == 0)) or vector(0))) * 0) + on () group_left (n) (count_values(\"n\", (count(gnatsd_healthz_status{job=\"nats\"}))) * 0), \"t\", \"/\", \"m\", \"n\")",
+          "legendFormat": "{{t}}",
+          "refId": "A",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              },
+              {
+                "color": "#E0B400",
+                "value": 1
+              },
+              {
+                "color": "#C4162A",
+                "value": 2
+              }
+            ]
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "name",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "text": {
+          "valueSize": 22,
+          "titleSize": 12
+        }
+      }
+    },
+    {
+      "id": 134,
+      "type": "stat",
+      "title": "PG standby",
+      "description": "primary에 streaming으로 붙은 standby 수. 동기 = db-a1·db-a2(목표 2), 비동기 = B의 db-b2(목표 1). 동기가 빠지면 빨강(동기 커밋이 멈출 수 있다), B 비동기만 빠지면 노랑(DR 복제본 없음). 미반영 WAL 양은 아래 'PG 복제 지연'.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 4,
+        "y": 0,
+        "w": 4,
+        "h": 3
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "label_replace(label_join(((((count(max by (application_name) (pg_stat_replication_pg_wal_lsn_diff{job=\"postgres\",state=\"streaming\",application_name=~\"db_a[12]\"}))) or vector(0)) < bool 2) * 2 + (((count(max by (application_name) (pg_stat_replication_pg_wal_lsn_diff{job=\"postgres\",state=\"streaming\",application_name=~\"db_b2\"}))) or vector(0)) < bool 1)) + on () group_left (s) (count_values(\"s\", ((count(max by (application_name) (pg_stat_replication_pg_wal_lsn_diff{job=\"postgres\",state=\"streaming\",application_name=~\"db_a[12]\"}))) or vector(0))) * 0) + on () group_left (a) (count_values(\"a\", ((count(max by (application_name) (pg_stat_replication_pg_wal_lsn_diff{job=\"postgres\",state=\"streaming\",application_name=~\"db_b2\"}))) or vector(0))) * 0), \"t\", \" \", \"s\", \"a\"), \"t\", \"동기 ${1}/2 · 비동기 ${2}/1\", \"t\", \"(.*) (.*)\")",
+          "legendFormat": "{{t}}",
+          "refId": "A",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              },
+              {
+                "color": "#E0B400",
+                "value": 1
+              },
+              {
+                "color": "#C4162A",
+                "value": 2
+              }
+            ]
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "name",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "text": {
+          "valueSize": 18,
+          "titleSize": 12
+        }
+      }
+    },
+    {
+      "id": 135,
+      "type": "stat",
+      "title": "k3s 노드 Ready",
+      "description": "Ready인 k3s 노드(cp·app 전체) / kube-state-metrics가 아는 노드 수. 하나라도 Ready가 아니면 빨강.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 0,
+        "w": 4,
+        "h": 3
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "label_join(((((count(max by (node) (kube_node_status_condition{job=\"kube-state-metrics\",condition=\"Ready\",status=\"true\"} == 1))) or vector(0)) < bool (count(max by (node) (kube_node_info{job=\"kube-state-metrics\"})))) + (((count(max by (node) (kube_node_status_condition{job=\"kube-state-metrics\",condition=\"Ready\",status=\"true\"} == 1))) or vector(0)) <= bool count(max by (node) (kube_node_info{job=\"kube-state-metrics\"})) - 1)) + on () group_left (m) (count_values(\"m\", ((count(max by (node) (kube_node_status_condition{job=\"kube-state-metrics\",condition=\"Ready\",status=\"true\"} == 1))) or vector(0))) * 0) + on () group_left (n) (count_values(\"n\", (count(max by (node) (kube_node_info{job=\"kube-state-metrics\"})))) * 0), \"t\", \"/\", \"m\", \"n\")",
+          "legendFormat": "{{t}}",
+          "refId": "A",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              },
+              {
+                "color": "#E0B400",
+                "value": 1
+              },
+              {
+                "color": "#C4162A",
+                "value": 2
+              }
+            ]
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "name",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "text": {
+          "valueSize": 22,
+          "titleSize": 12
+        }
+      }
+    },
+    {
+      "id": 136,
+      "type": "stat",
+      "title": "네트워크 경로",
+      "description": "기본 경로를 쓰고 있는 경로 수 / 전체 경로 수(wg2 터널은 Tailscale 아님, 게이트웨이는 router2 아님, heartbeat 90초 이내). 우회(failover) 중이거나 heartbeat가 끊긴 경로가 있으면 노랑.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 4,
+        "h": 3
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "label_join((((((count(jammy_wg2_tailscale_active{job=\"node\"} == 0 and on (site) (time() - jammy_wg2_heartbeat_seconds{job=\"node\"} < 90)) or vector(0)) + (count(jammy_gw_router2_active{job=\"node\"} == 0 and on (site) (time() - jammy_gw_heartbeat_seconds{job=\"node\"} < 90)) or vector(0))) or vector(0)) < bool (count(jammy_wg2_tailscale_active{job=\"node\"}) + count(jammy_gw_router2_active{job=\"node\"}))) + ((((count(jammy_wg2_tailscale_active{job=\"node\"} == 0 and on (site) (time() - jammy_wg2_heartbeat_seconds{job=\"node\"} < 90)) or vector(0)) + (count(jammy_gw_router2_active{job=\"node\"} == 0 and on (site) (time() - jammy_gw_heartbeat_seconds{job=\"node\"} < 90)) or vector(0))) or vector(0)) <= bool -1)) + on () group_left (m) (count_values(\"m\", (((count(jammy_wg2_tailscale_active{job=\"node\"} == 0 and on (site) (time() - jammy_wg2_heartbeat_seconds{job=\"node\"} < 90)) or vector(0)) + (count(jammy_gw_router2_active{job=\"node\"} == 0 and on (site) (time() - jammy_gw_heartbeat_seconds{job=\"node\"} < 90)) or vector(0))) or vector(0))) * 0) + on () group_left (n) (count_values(\"n\", (count(jammy_wg2_tailscale_active{job=\"node\"}) + count(jammy_gw_router2_active{job=\"node\"}))) * 0), \"t\", \"/\", \"m\", \"n\")",
+          "legendFormat": "{{t}}",
+          "refId": "A",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              },
+              {
+                "color": "#E0B400",
+                "value": 1
+              },
+              {
+                "color": "#C4162A",
+                "value": 2
+              }
+            ]
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "name",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "text": {
+          "valueSize": 22,
+          "titleSize": 12
+        }
+      }
+    },
+    {
+      "id": 137,
+      "type": "stat",
+      "title": "가장 빨리 차는 저장소",
+      "description": "지금 증가 속도가 이어지면 가장 먼저 가득 차는 저장소와 남은 시간(test·bench 스트림 제외). 14일 미만 노랑, 3일 미만 빨강. 전체 목록은 아래 '저장소 용량 · 가득 참까지'.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 0,
+        "w": 4,
+        "h": 3
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "bottomk(1, max by (item) (label_replace(clamp_min(((max(node_filesystem_size_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"})) - (max(node_filesystem_size_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"} - node_filesystem_avail_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"}))) / ((-max(deriv(node_filesystem_avail_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"}[6h]))) > 0), 0) or ((max(node_filesystem_size_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"} - node_filesystem_avail_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"})) * 0 + 1e15), \"item\", \"Garage 객체 저장소 (s3-main)\", \"\", \"\")) or max by (item) (label_replace(clamp_min(((max(kubelet_volume_stats_capacity_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"})) - (max(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"}))) / ((max(label_replace(deriv(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"}[6h]), \"window\", \"6h\", \"\", \"\") or deriv(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"}[3d]))) > 0), 0) or ((max(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"})) * 0 + 1e15), \"item\", \"A 모니터링 데이터 (vm-data)\", \"\", \"\")) or max by (item) (label_replace(clamp_min(((max(kubelet_volume_stats_capacity_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"})) - (max(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"}))) / ((max(label_replace(deriv(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"}[6h]), \"window\", \"6h\", \"\", \"\") or deriv(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"}[3d]))) > 0), 0) or ((max(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"})) * 0 + 1e15), \"item\", \"B 모니터링 데이터 (vm-data)\", \"\", \"\")) or max by (item) (label_replace(clamp_min(((max(last_over_time(jetstream_server_max_storage{job=\"nats\",site=\"jammy-a\"}[1d]))) - (max(last_over_time(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-a\"}[1d])))) / ((max(deriv(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-a\"}[6h]))) > 0), 0) or ((max(last_over_time(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-a\"}[1d]))) * 0 + 1e15), \"item\", \"A JetStream 전체 저장소\", \"\", \"\")) or max by (item) (label_replace(clamp_min(((max(last_over_time(jetstream_server_max_storage{job=\"nats\",site=\"jammy-b\"}[1d]))) - (max(last_over_time(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-b\"}[1d])))) / ((max(deriv(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-b\"}[6h]))) > 0), 0) or ((max(last_over_time(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-b\"}[1d]))) * 0 + 1e15), \"item\", \"B JetStream 전체 저장소\", \"\", \"\")) or max by (item) (label_replace((clamp_min(((max by (stream_name) (last_over_time(jetstream_stream_limit_bytes{job=\"nats\",site=\"jammy-a\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0) - max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-a\",stream_name!~\".*test.*|.*bench.*\"}[1d]))) / (max by (stream_name) (deriv(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-a\",stream_name!~\".*test.*|.*bench.*\"}[6h])) > 0), 0) or on (stream_name) ((max by (stream_name) (last_over_time(jetstream_stream_limit_bytes{job=\"nats\",site=\"jammy-a\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0) * 0 + 1e15)) and on (stream_name) (max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-a\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0), \"item\", \"A 스트림 ${1}\", \"stream_name\", \"(.*)\")) or max by (item) (label_replace((clamp_min(((max by (stream_name) (last_over_time(jetstream_stream_limit_bytes{job=\"nats\",site=\"jammy-b\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0) - max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-b\",stream_name!~\".*test.*|.*bench.*\"}[1d]))) / (max by (stream_name) (deriv(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-b\",stream_name!~\".*test.*|.*bench.*\"}[6h])) > 0), 0) or on (stream_name) ((max by (stream_name) (last_over_time(jetstream_stream_limit_bytes{job=\"nats\",site=\"jammy-b\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0) * 0 + 1e15)) and on (stream_name) (max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-b\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0), \"item\", \"B 스트림 ${1}\", \"stream_name\", \"(.*)\")))",
+          "legendFormat": "{{item}}",
+          "refId": "A",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#C4162A",
+                "value": null
+              },
+              {
+                "color": "#E0B400",
+                "value": 259200
+              },
+              {
+                "color": "transparent",
+                "value": 1209600
+              }
+            ]
+          },
+          "decimals": 0,
+          "mappings": [
+            {
+              "type": "range",
+              "options": {
+                "from": 1000000000000000.0,
+                "to": 1e+18,
+                "result": {
+                  "text": "증가 없음",
+                  "color": "transparent",
+                  "index": 0
+                }
+              }
+            },
+            {
+              "type": "range",
+              "options": {
+                "from": 31536000,
+                "to": 1000000000000000.0,
+                "result": {
+                  "text": "1년+",
+                  "color": "transparent",
+                  "index": 1
+                }
+              }
+            }
+          ],
+          "noValue": "저장소 없음"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "text": {
+          "valueSize": 18,
+          "titleSize": 12
+        }
+      }
+    },
+    {
+      "id": 138,
+      "type": "stat",
+      "title": "백업 경과",
+      "description": "가장 오래된 repo의 마지막 성공 백업 후 경과 시간(시간). 25시간 넘으면 노랑, 26시간 넘으면 빨강. 복구 시험·WAL 최신성은 보장하지 않는다. repo별 상태는 아래 '백업·WAL 보관 상태'.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 20,
+        "y": 0,
+        "w": 4,
+        "h": 3
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(time() - max by (stanza, repo) (jammy_pgbackrest_repo_last_success_timestamp_seconds > 0)) / 3600",
+          "legendFormat": "백업 경과",
+          "refId": "A",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "h",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              },
+              {
+                "color": "#E0B400",
+                "value": 25
+              },
+              {
+                "color": "#C4162A",
+                "value": 26
+              }
+            ]
+          },
+          "decimals": 1,
+          "noValue": "수집 없음"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "text": {
+          "valueSize": 22,
+          "titleSize": 12
+        }
+      }
+    },
+    {
       "id": 7,
       "type": "bargauge",
       "title": "머신 CPU",
@@ -36,7 +520,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 0,
+        "y": 3,
         "w": 4,
         "h": 7
       },
@@ -128,7 +612,7 @@
       },
       "gridPos": {
         "x": 4,
-        "y": 0,
+        "y": 3,
         "w": 4,
         "h": 7
       },
@@ -220,7 +704,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 0,
+        "y": 3,
         "w": 4,
         "h": 7
       },
@@ -315,7 +799,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 0,
+        "y": 3,
         "w": 6,
         "h": 7
       },
@@ -467,7 +951,7 @@
       },
       "gridPos": {
         "x": 18,
-        "y": 0,
+        "y": 3,
         "w": 6,
         "h": 7
       },
@@ -550,7 +1034,7 @@
       }
     },
     {
-      "id": 134,
+      "id": 1000,
       "type": "timeseries",
       "title": "메시지 적체 (건)",
       "description": "consumer별 대기·처리 중 메시지와 A→B source lag(건, symlog 축). 점선: 현재 유입 속도 기준 42초분(주의)·60초분(위험, 설계 §16·alert ProcessorLagHigh). 평상시 0~수십 건이 정상이며, 점선에 가까워지면 해소가 밀리고 있다는 뜻이다.",
@@ -560,9 +1044,9 @@
       },
       "gridPos": {
         "x": 4,
-        "y": 7,
+        "y": 10,
         "w": 7,
-        "h": 7
+        "h": 6
       },
       "targets": [
         {
@@ -760,9 +1244,9 @@
       },
       "gridPos": {
         "x": 11,
-        "y": 7,
+        "y": 10,
         "w": 7,
-        "h": 7
+        "h": 6
       },
       "targets": [
         {
@@ -850,9 +1334,9 @@
       },
       "gridPos": {
         "x": 18,
-        "y": 7,
+        "y": 10,
         "w": 6,
-        "h": 7
+        "h": 6
       },
       "targets": [
         {
@@ -937,9 +1421,9 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 14,
+        "y": 16,
         "w": 8,
-        "h": 10
+        "h": 8
       },
       "targets": [
         {
@@ -1262,9 +1746,9 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 14,
+        "y": 16,
         "w": 9,
-        "h": 10
+        "h": 8
       },
       "targets": [
         {
@@ -1712,9 +2196,9 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 7,
+        "y": 10,
         "w": 4,
-        "h": 7
+        "h": 6
       },
       "targets": [
         {
@@ -1810,9 +2294,9 @@
       },
       "gridPos": {
         "x": 17,
-        "y": 14,
+        "y": 16,
         "w": 7,
-        "h": 10
+        "h": 8
       },
       "targets": [
         {

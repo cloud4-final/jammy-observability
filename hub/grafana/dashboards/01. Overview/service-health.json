@@ -47,7 +47,7 @@
     {
       "id": 1,
       "type": "stat",
-      "title": "가용성 A · B",
+      "title": "감시 대상 정상 A · B",
       "description": "사이트별 수집 대상 중 up=1 비율. 99% 이상 정상, 95% 미만 장애(빨강). 사이트 수집이 끊기면 그 사이트 값이 No data(회색)로 보인다(0이나 100%로 보이지 않음). $site 필터와 무관하게 두 사이트를 모두 표시.",
       "datasource": {
         "type": "prometheus",
@@ -136,7 +136,7 @@
       "id": 2,
       "type": "stat",
       "title": "Ingest 수락",
-      "description": "분당 수락된 ingest 이벤트 수. 부하 발생기가 동작 중이면 수십~수백/min(초록). 1/min 미만은 유휴(회색)이며 장애가 아니다. 수집 중단이면 No data.",
+      "description": "분당 수락(HTTP 202)된 ingest 배치 수('① Ingest 수락'과 같은 단위). 부하 발생기가 동작 중이면 수십/min(초록). 1/min 미만은 유휴(회색)이며 장애가 아니다. 수집 중단이면 No data.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -153,7 +153,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(jammy_ingest_events_total{result=\"accepted\",site=~\"${site:raw}\"}[$__rate_interval])) * 60",
+          "expr": "sum(rate(http_server_request_duration_seconds_count{service=\"ingest\",http_route=\"/v1/batches\",http_request_method=\"POST\",http_response_status_code=\"202\",site=~\"${site:raw}\"}[$__rate_interval])) * 60",
           "legendFormat": "Ingest 수락",
           "refId": "A",
           "range": true,
@@ -208,8 +208,8 @@
     {
       "id": 3,
       "type": "stat",
-      "title": "서버 오류율",
-      "description": "HTTP 5xx 응답 비율(전 서비스). 1% 미만 정상, 5% 이상 장애. 4xx(클라이언트 오류)는 포함하지 않는다. 5xx 시리즈가 아직 없으면 트래픽이 있을 때만 0으로 계산한다.",
+      "title": "ingest 5xx 비율",
+      "description": "ingest 서비스의 HTTP 5xx 응답 비율(portal-web 등 다른 서비스 트래픽은 섞지 않는다). 1% 미만 정상, 5% 이상 장애. 4xx(클라이언트 오류)는 포함하지 않는다. 5xx 시리즈가 아직 없으면 트래픽이 있을 때만 0으로 계산한다.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -226,8 +226,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "(sum(rate(http_server_request_duration_seconds_count{job=\"jammy\",site=~\"${site:raw}\",http_response_status_code=~\"5..\"}[$__rate_interval])) or sum(rate(http_server_request_duration_seconds_count{job=\"jammy\",site=~\"${site:raw}\"}[$__rate_interval])) * 0) / sum(rate(http_server_request_duration_seconds_count{job=\"jammy\",site=~\"${site:raw}\"}[$__rate_interval]))",
-          "legendFormat": "서버 오류율",
+          "expr": "(sum(rate(http_server_request_duration_seconds_count{job=\"jammy\",site=~\"${site:raw}\",service=\"ingest\",http_response_status_code=~\"5..\"}[$__rate_interval])) or sum(rate(http_server_request_duration_seconds_count{job=\"jammy\",site=~\"${site:raw}\",service=\"ingest\"}[$__rate_interval])) * 0) / sum(rate(http_server_request_duration_seconds_count{job=\"jammy\",site=~\"${site:raw}\",service=\"ingest\"}[$__rate_interval]))",
+          "legendFormat": "ingest 5xx 비율",
           "refId": "A",
           "range": true,
           "instant": false
@@ -269,8 +269,7 @@
                 }
               }
             }
-          ],
-          "noValue": "- (B=DR 대기)"
+          ]
         },
         "overrides": []
       },
@@ -298,8 +297,8 @@
     {
       "id": 4,
       "type": "stat",
-      "title": "응답 p95 (성공)",
-      "description": "성공 요청(5xx 제외) HTTP 응답 시간 95 백분위. 0.35초 이상 주의, 0.5초 이상 위험(alert IngestHighLatency 값).",
+      "title": "ingest 응답 p95",
+      "description": "ingest 배치 요청(/v1/batches, 5xx 제외) HTTP 응답 시간 95 백분위. 0.35초 이상 주의, 0.5초 이상 위험(alert IngestHighLatency 값).",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -316,8 +315,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{job=\"jammy\",site=~\"${site:raw}\",http_route!=\"unmatched\",http_response_status_code!~\"5..\"}[$__rate_interval])))",
-          "legendFormat": "응답 p95 (성공)",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{job=\"jammy\",site=~\"${site:raw}\",service=\"ingest\",http_route=\"/v1/batches\",http_response_status_code!~\"5..\"}[$__rate_interval])))",
+          "legendFormat": "ingest 응답 p95",
           "refId": "A",
           "range": true,
           "instant": false
@@ -358,8 +357,7 @@
                 }
               }
             }
-          ],
-          "noValue": "- (B=DR 대기)"
+          ]
         },
         "overrides": []
       },
@@ -464,8 +462,8 @@
     {
       "id": 6,
       "type": "stat",
-      "title": "명령 실패 (1h)",
-      "description": "최근 1시간 plant 명령 실패(acked 외)와 dispatcher SQS 오류 건수. 0 정상. 두 카운터가 모두 없으면 No data(회색). 카운터가 있으면 실패 결과 시리즈가 없을 때만 0.",
+      "title": "제어 명령 오류 (15분)",
+      "description": "최근 15분 dispatcher의 SQS 전송 오류 건수(plant simulator 결과는 포함하지 않는다). 0 정상. 카운터가 없으면 No data(회색). 카운터가 있으면 오류 결과 시리즈가 없을 때만 0.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -482,8 +480,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(label_replace(sum(increase(jammy_plantsim_commands_total{result!=\"acked\"}[1h])) or sum(increase(jammy_plantsim_commands_total[1h])) * 0, \"k\", \"plant\", \"\", \"\") or label_replace(sum(increase(jammy_dispatcher_sqs_total{result=\"error\"}[1h])) or sum(increase(jammy_dispatcher_sqs_total[1h])) * 0, \"k\", \"sqs\", \"\", \"\"))",
-          "legendFormat": "명령 실패 (1h)",
+          "expr": "sum(increase(jammy_dispatcher_sqs_total{result=\"error\"}[15m])) or sum(increase(jammy_dispatcher_sqs_total[15m])) * 0",
+          "legendFormat": "제어 명령 오류 (15분)",
           "refId": "A",
           "range": true,
           "instant": false
