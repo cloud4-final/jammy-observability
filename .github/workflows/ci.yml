@@ -57,9 +57,14 @@ jobs:
       - name: Run shellcheck
         run: shellcheck hub/*.sh
 
+  ladder-checks:
+    uses: cloud4-final/jammy-docs/.github/workflows/ci-checks.yml@main
+    with:
+      repo: jammy-observability
+
   ci-ok:
     if: always()
-    needs: [validate]
+    needs: [validate, ladder-checks]
     runs-on: ubuntu-latest
     steps:
       - name: Check required jobs
