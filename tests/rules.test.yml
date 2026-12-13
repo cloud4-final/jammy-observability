@@ -386,9 +386,9 @@ tests:
     input_series:
     - series: pg_replication_is_replica{job="postgres",site="jammy-a",instance="a"}
       values: 0+0x12
-    - series: pg_stat_replication_pg_wal_lsn_diff{job="postgres",site="jammy-a",instance="a",state="streaming",application_name="b"}
+    - series: pg_stat_replication_pg_wal_lsn_diff{job="postgres",site="jammy-a",instance="a",state="streaming",application_name="db_a1"}
       values: 0+0x12
-    - series: pg_stat_replication_pg_wal_lsn_diff{job="postgres",site="jammy-a",instance="a",state="streaming",application_name="c"}
+    - series: pg_stat_replication_pg_wal_lsn_diff{job="postgres",site="jammy-a",instance="a",state="streaming",application_name="db_b2"}
       values: 0+0x12
     - series: pg_replication_lag_seconds{site="jammy-b"}
       values: 1000+0x12
@@ -428,6 +428,128 @@ tests:
           summary: ReplicaNotStreaming
           description: Check the Data VM, replication connections and disk. 잠정값, k6
             시험 후 조정
+  # A quorum counts only db_a1/db_a2: db_b2 streaming alone must not hide a lost A quorum.
+  - interval: 1m
+    input_series:
+      - series: 'pg_replication_is_replica{job="postgres",site="jammy-a",instance="a"}'
+        values: '0+0x12'
+      - series: 'pg_stat_replication_pg_wal_lsn_diff{job="postgres",site="jammy-a",instance="a",state="streaming",application_name="db_b2"}'
+        values: '0+0x12'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: ReplicaNotStreaming
+        exp_alerts:
+          - exp_labels: {severity: critical, area: db, site: jammy-a, job: postgres, instance: a}
+            exp_annotations:
+              runbook_url: 'https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/ReplicaNotStreaming.md'
+              summary: 'ReplicaNotStreaming'
+              description: 'Check the Data VM, replication connections and disk. 잠정값, k6 시험 후 조정'
+  # One A standby left is still a quorum (ANY 1); only db_a2 down must stay quiet.
+  - interval: 1m
+    input_series:
+      - series: 'pg_replication_is_replica{job="postgres",site="jammy-a",instance="a"}'
+        values: '0+0x12'
+      - series: 'pg_stat_replication_pg_wal_lsn_diff{job="postgres",site="jammy-a",instance="a",state="streaming",application_name="db_a1"}'
+        values: '0+0x12'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: ReplicaNotStreaming
+        exp_alerts: []
+  # db_b2 row is missing while db_a1 and db_a2 keep streaming: only the B alert fires, after 3m.
+  - interval: 1m
+    input_series:
+      - series: 'pg_replication_is_replica{job="postgres",site="jammy-a",instance="a"}'
+        values: '0+0x12'
+      - series: 'pg_stat_replication_pg_wal_lsn_diff{job="postgres",site="jammy-a",instance="a",state="streaming",application_name="db_a1"}'
+        values: '0+0x12'
+      - series: 'pg_stat_replication_pg_wal_lsn_diff{job="postgres",site="jammy-a",instance="a",state="streaming",application_name="db_a2"}'
+        values: '0+0x12'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: ReplicaBNotStreaming
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: ReplicaBNotStreaming
+        exp_alerts:
+          - exp_labels: {severity: warning, area: db, site: jammy-a, application_name: db_b2}
+            exp_annotations:
+              summary: 'db_b2 (Site B async standby) is not streaming'
+              description: 'The primary reports no streaming WAL sender for db_b2, or the row is missing, for 3 minutes. Writes are not blocked.'
+      - eval_time: 5m
+        alertname: ReplicaNotStreaming
+        exp_alerts: []
+  # db_b2 row present but state=catchup counts as not streaming.
+  - interval: 1m
+    input_series:
+      - series: 'pg_replication_is_replica{job="postgres",site="jammy-a",instance="a"}'
+        values: '0+0x12'
+      - series: 'pg_stat_replication_pg_wal_lsn_diff{job="postgres",site="jammy-a",instance="a",state="catchup",application_name="db_b2"}'
+        values: '0+0x12'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: ReplicaBNotStreaming
+        exp_alerts:
+          - exp_labels: {severity: warning, area: db, site: jammy-a, application_name: db_b2}
+            exp_annotations:
+              summary: 'db_b2 (Site B async standby) is not streaming'
+              description: 'The primary reports no streaming WAL sender for db_b2, or the row is missing, for 3 minutes. Writes are not blocked.'
+  # db_b2 streaming, or a short drop of 2m (path switch), stays quiet.
+  - interval: 1m
+    input_series:
+      - series: 'pg_replication_is_replica{job="postgres",site="jammy-a",instance="a"}'
+        values: '0+0x12'
+      - series: 'pg_stat_replication_pg_wal_lsn_diff{job="postgres",site="jammy-a",instance="a",state="streaming",application_name="db_b2"}'
+        values: '0+0x2 _x2 0+0x8'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: ReplicaBNotStreaming
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: ReplicaBNotStreaming
+        exp_alerts: []
+  # Primary row absent (exporter or primary down): no B alert.
+  - interval: 1m
+    input_series:
+      - series: 'pg_up{job="postgres",site="jammy-a",instance="a"}'
+        values: '0+0x12'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: ReplicaBNotStreaming
+        exp_alerts: []
+  # 12-11 12:53 KST shape: 30s scrape, streaming 30 MB, catchup 38.7 MB, streaming again; pid changes the series.
+  - interval: 30s
+    input_series:
+      - series: 'pg_stat_replication_pg_wal_lsn_diff{job="postgres",site="jammy-a",instance="a",state="streaming",application_name="db_b2",pid="1"}'
+        values: '0 0 7392616 30082664 _ _ _ _ _ _ _ _'
+      - series: 'pg_stat_replication_pg_wal_lsn_diff{job="postgres",site="jammy-a",instance="a",state="catchup",application_name="db_b2",pid="2"}'
+        values: '_ _ _ _ 38757504 _ _ _ _ _ _ _'
+      - series: 'pg_stat_replication_pg_wal_lsn_diff{job="postgres",site="jammy-a",instance="a",state="streaming",application_name="db_b2",pid="3"}'
+        values: '_ _ _ _ _ 376 166576 30192 0 0 0 0'
+    alert_rule_test:
+      - eval_time: 90s
+        alertname: ReplicaBReplayBacklogHigh
+        exp_alerts: []
+      - eval_time: 150s
+        alertname: ReplicaBReplayBacklogHigh
+        exp_alerts:
+          - exp_labels: {severity: warning, area: db, site: jammy-a, application_name: db_b2}
+            exp_annotations:
+              summary: 'db_b2 replay backlog above 16 MiB'
+              description: 'WAL not yet replayed on db_b2 stayed above 16 MiB (any state, including catchup) for 1 minute.'
+      - eval_time: 5m
+        alertname: ReplicaBReplayBacklogHigh
+        exp_alerts: []
+  # Below 16 MiB for a long time stays quiet, and other standbys are ignored.
+  - interval: 30s
+    input_series:
+      - series: 'pg_stat_replication_pg_wal_lsn_diff{job="postgres",site="jammy-a",instance="a",state="streaming",application_name="db_b2"}'
+        values: '16000000+0x20'
+      - series: 'pg_stat_replication_pg_wal_lsn_diff{job="postgres",site="jammy-a",instance="a",state="streaming",application_name="db_a1"}'
+        values: '90000000+0x20'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: ReplicaBReplayBacklogHigh
+        exp_alerts: []
   - interval: 1m
     input_series:
       - series: 'up{job="node_datavm",site="jammy-b",instance="b"}'
