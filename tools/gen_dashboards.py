@@ -1513,7 +1513,7 @@ def infra_optimal():
                                     {"id": "thresholds", "value": th("transparent", (600, RISK))}], "byName"),
                    ov("24h 실패", [cell("color-background"), {"id": "unit", "value": "none"}, {"id": "decimals", "value": 0},
                                  {"id": "thresholds", "value": th("transparent", (1, RISK))}], "byName")],
-        sort=("대상", False), key_width=175, widths={"마지막 성공": 90, "26h 기한까지": 100, "repo": 60, "마지막 아카이브": 110, "24h 실패": 80})
+        sort=("대상", False), key_width=215, widths={"마지막 성공": 90, "26h 기한까지": 100, "repo": 60, "마지막 아카이브": 110, "24h 실패": 80})
     backup_wal["id"] = next(_ids)
 
     # PG 복제 지연: replay backlog per standby as seen by the primary (0 = caught up).
@@ -1526,8 +1526,8 @@ def infra_optimal():
                 f'"n", "{name} 끊김", "", "")', "{{n}}") for app, name in standbys]
     replay_infra = ts("PG 복제 지연 (standby별 미반영 WAL)",
                       "primary가 보는 standby별 아직 반영하지 못한 WAL 양(현재 LSN - replay LSN, 바이트). 0이면 따라잡은 상태다. "
-                      "점선 16 MiB 주의·64 MiB 위험(잠정). 쓰기가 없어도 늘지 않아 유휴 때 오경보가 없다. standby가 streaming 상태가 아니면 선이 끊기고 "
-                      "빨간 점 '끊김'이 위험선 위에 찍힌다. 로그 축(1 KiB~128 MiB, 0은 하한에 표시).",
+                      "점선 16 MiB 주의·64 MiB 위험(잠정). 쓰기가 없어도 늘지 않아 유휴 때 오경보가 없다. standby가 streaming 상태가 아니면(행이 사라지면) 빨간 점 '끊김'이 "
+                      "위험선 위에 찍히고 선은 끊긴다. 로그 축(1 KiB~128 MiB, 0은 하한에 표시).",
                       (4, 23, 20, 7), [tgt(repl, "{{n}}")] + gone_marks, "bytes")
     lines(replay_infra, 16 * MIB, 64 * MIB, log_floor=1024)
     replay_infra["fieldConfig"]["defaults"]["custom"]["spanNulls"] = False

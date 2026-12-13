@@ -1209,7 +1209,7 @@
               },
               {
                 "id": "custom.width",
-                "value": 175
+                "value": 215
               }
             ]
           },
@@ -1628,7 +1628,7 @@
       "id": 122,
       "type": "timeseries",
       "title": "PG 복제 지연 (standby별 미반영 WAL)",
-      "description": "primary가 보는 standby별 아직 반영하지 못한 WAL 양(현재 LSN - replay LSN, 바이트). 0이면 따라잡은 상태다. 점선 16 MiB 주의·64 MiB 위험(잠정). 쓰기가 없어도 늘지 않아 유휴 때 오경보가 없다. standby가 streaming 상태가 아니면 선이 끊기고 빨간 점 '끊김'이 위험선 위에 찍힌다. 로그 축(1 KiB~128 MiB, 0은 하한에 표시).",
+      "description": "primary가 보는 standby별 아직 반영하지 못한 WAL 양(현재 LSN - replay LSN, 바이트). 0이면 따라잡은 상태다. 점선 16 MiB 주의·64 MiB 위험(잠정). 쓰기가 없어도 늘지 않아 유휴 때 오경보가 없다. standby가 streaming 상태가 아니면(행이 사라지면) 빨간 점 '끊김'이 위험선 위에 찍히고 선은 끊긴다. 로그 축(1 KiB~128 MiB, 0은 하한에 표시).",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
