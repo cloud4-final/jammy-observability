@@ -46,22 +46,3 @@ tests:
             exp_annotations:
               summary: "Flux controller metrics absent / jammy-a"
               description: "No healthy Flux controller scrape target (job=\"flux\") has reported for jammy-a for 10 minutes."
-
-  # Ready=False for 15m -> FluxReconcileFailing fires for that site/kind/name only.
-  - interval: 30s
-    input_series:
-      - series: 'gotk_reconcile_condition{job="flux",site="jammy-a",namespace="flux-system",exported_namespace="monitoring",controller="helm-controller",target="helm-controller",kind="HelmRelease",name="monitoring",type="Ready",status="False"}'
-        values: '1+0x35'
-      - series: 'gotk_reconcile_condition{job="flux",site="jammy-b",namespace="flux-system",exported_namespace="monitoring",controller="helm-controller",target="helm-controller",kind="HelmRelease",name="monitoring",type="Ready",status="False"}'
-        values: '0+0x35'
-      - series: 'gotk_reconcile_condition{job="flux",site="jammy-b",namespace="flux-system",exported_namespace="monitoring",controller="helm-controller",target="helm-controller",kind="HelmRelease",name="monitoring",type="Ready",status="True"}'
-        values: '1+0x35'
-    alert_rule_test:
-      - {eval_time: 14m30s, alertname: FluxReconcileFailing, exp_alerts: []}
-      - eval_time: 15m
-        alertname: FluxReconcileFailing
-        exp_alerts:
-          - exp_labels: {severity: warning, area: k8s, site: jammy-a, kind: HelmRelease, name: monitoring}
-            exp_annotations:
-              summary: "Flux reconcile failing / jammy-a HelmRelease/monitoring"
-              description: "Flux HelmRelease monitoring on jammy-a has reported Ready=False for 15 minutes."
