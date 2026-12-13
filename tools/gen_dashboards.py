@@ -1136,11 +1136,13 @@ def infra_optimal():
     })
     back["fieldConfig"]["overrides"] = [
         ov("주의 (42초분)", [{"id": "color", "value": {"mode": "fixed", "fixedColor": "#E0B400"}},
-                             {"id": "custom.lineStyle", "value": {"fill": "dash", "dash": [8, 6]}}], "byName"),
+                             {"id": "custom.lineStyle", "value": {"fill": "dash", "dash": [8, 6]}},
+                             {"id": "custom.hideFrom", "value": {"legend": True, "tooltip": False, "viz": False}}], "byName"),
         ov("위험 (60초분)", [{"id": "color", "value": {"mode": "fixed", "fixedColor": "#C4162A"}},
-                             {"id": "custom.lineStyle", "value": {"fill": "dash", "dash": [8, 6]}}], "byName"),
+                             {"id": "custom.lineStyle", "value": {"fill": "dash", "dash": [8, 6]}},
+                             {"id": "custom.hideFrom", "value": {"legend": True, "tooltip": False, "viz": False}}], "byName"),
     ]
-    back["options"]["legend"] = {"displayMode": "table", "placement": "right", "showLegend": True, "calcs": ["lastNotNull", "max"]}
+    back["options"]["legend"] = {"displayMode": "list", "placement": "bottom", "showLegend": True, "calcs": []}
 
     # DB·WAL·backup sizes: the trend, and a table with growth per day and backup age.
     wal_max = 'max(pg_settings_max_wal_size_bytes{job="postgres"} and on (site, db_node) pg_replication_is_replica{job="postgres"} == 0)'
