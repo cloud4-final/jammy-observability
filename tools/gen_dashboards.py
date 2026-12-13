@@ -1433,7 +1433,11 @@ def infra_optimal():
     # Start from the deployed 10-panel Infra layout (blind-review winner) and add JetStream lines, CPU 온도.
     place(cpu_temp, 0, 7, 4, 7)
     place(net_tp, 12, 0, 6, 7)
-    place(back, 4, 7, 8, 7)
+    place(back, 4, 7, 7, 7)
+    js["title"] = "JetStream 스트림 (%)"
+    js["options"]["legend"] = {"displayMode": "list", "placement": "bottom", "showLegend": True}
+    place(js, 11, 7, 7, 7)
+    js["fieldConfig"]["defaults"]["max"] = 1  # keep the 70% and 85% lines on screen on the log axis
 
     # 저장소 용량 · 가득 참까지: stores and JetStream streams in one table, soonest full first.
     NO_GROWTH = "1e15"  # sentinel above any real ETA so that 'no growth' sorts last
@@ -1522,12 +1526,12 @@ def infra_optimal():
                 f'"n", "{name} 끊김", "", "")', "{{n}}") for app, name in standbys]
     replay_infra = ts("PG 복제 지연 (standby별 미반영 WAL)",
                       "primary가 보는 standby별 아직 반영하지 못한 WAL 양(현재 LSN - replay LSN, 바이트). 0이면 따라잡은 상태다. "
-                      "점선 16 MiB 주의·64 MiB 위험(잠정). 쓰기가 없어도 늘지 않아 유휴 때 오경보가 없다. standby가 streaming 상태가 아니면(행이 사라지면) 빨간 점 '끊김'이 "
-                      "위험선 위에 찍히고 선은 끊긴다. 로그 축(1 KiB~128 MiB, 0은 하한에 표시).",
+                      "알림 기준: ReplicaBReplayBacklogHigh는 16 MiB 초과(B 비동기), 64 MiB 넘으면 위험(잠정). 평소 값이 0에 가까워 기준선은 그리지 않았고, 값이 커지면 축이 함께 늘어난다(기본 축 1 MiB). "
+                      "쓰기가 없어도 늘지 않아 유휴 때 오경보가 없다. standby가 streaming 상태가 아니면(행이 사라지면) 빨간 점 '끊김'이 찍히고 선은 끊긴다.",
                       (17, 14, 7, 10), [tgt(repl, "{{n}}")] + gone_marks, "bytes")
-    lines(replay_infra, 16 * MIB, 64 * MIB, log_floor=1024)
     replay_infra["fieldConfig"]["defaults"]["custom"]["spanNulls"] = False
-    replay_infra["fieldConfig"]["defaults"]["max"] = 128 * MIB  # keep the 16 and 64 MiB lines on screen
+    replay_infra["fieldConfig"]["defaults"]["min"] = 0
+    replay_infra["fieldConfig"]["defaults"]["custom"]["axisSoftMax"] = MIB  # normal values stay low, a spike grows the axis
     replay_infra["fieldConfig"]["overrides"] = [ov("/끊김$/", [{"id": "custom.drawStyle", "value": "points"},
                                                            {"id": "custom.pointSize", "value": 8},
                                                            {"id": "custom.showPoints", "value": "always"},
@@ -1556,7 +1560,7 @@ def infra_optimal():
     cpu_psi = ts("app VM CPU 대기 (PSI)",
                  "app VM별로 최근 1분 중 실행 가능한 작업이 CPU를 기다린 시간의 비율(%). 15% 주의·25% 위험(잠정, 관측한 3시간 기준선 7~9% 위의 운영 초깃값). "
                  "'머신 CPU'의 평균 사용률에 가려지는 CPU 대기, 예를 들어 WireGuard 복호화로 생기는 대기를 잡는다. 오르면 부하 증가를 멈추고 해당 VM의 ingest 배치와 WireGuard 부하를 확인한다.",
-                 (12, 7, 12, 7),
+                 (18, 7, 6, 7),
                  [tgt('label_replace(label_replace(max by (site, node) (100 * rate(container_pressure_cpu_waiting_seconds_total{job="cadvisor",id="/",node=~"app-.+"}[1m])), '
                       '"s", "A", "site", "jammy-a"), "s", "B", "site", "jammy-b")', "{{s}}·{{node}}")], "percent")
     lines(cpu_psi, 15, 25, softmax=False)
@@ -1568,7 +1572,7 @@ def infra_optimal():
 
     # Moved panels go to Workload Detail '7. 인프라 상세' (never squashed on Infra Health).
     MOVED_INFRA[:] = [copy.deepcopy(p) for p in (limit_panel, thr_panel, eff_infra, io, await_panel, memory, net, tcp_retrans, wg)]
-    panels = [by["머신 CPU"], by["머신 메모리"], disk, net_tp, nic_util, back, cpu_psi, storage_all, backup_wal, cpu_temp, replay_infra]
+    panels = [by["머신 CPU"], by["머신 메모리"], disk, net_tp, nic_util, back, js, cpu_psi, storage_all, backup_wal, cpu_temp, replay_infra]
     seen, next_pid = set(), 1000
     for p in panels:
         while p["id"] in seen:

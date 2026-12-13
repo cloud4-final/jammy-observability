@@ -561,7 +561,7 @@
       "gridPos": {
         "x": 4,
         "y": 7,
-        "w": 8,
+        "w": 7,
         "h": 7
       },
       "targets": [
@@ -750,6 +750,96 @@
       }
     },
     {
+      "id": 101,
+      "type": "timeseries",
+      "title": "JetStream 스트림 (%)",
+      "description": "사이트·스트림별 replica exporter 최대 크기 ÷ jetstream_stream_limit_bytes 한도(상위 8개). 70% 주의·85% 위험은 디스크 사용률 관례. 로그 축(하한 0.1%, 0값 보정). 가득 참 ETA는 (한도 - 현재 크기) ÷ 6시간 증가율로 추정할 수 있으며(예: raw-a1/a2 6 GiB, control 1 GiB), 한도에 도달한 스트림은 설정 정책(discard/limits)에 따라 오래된 메시지를 폐기하거나 신규 게재를 차단한다. q-는 quarantine-, ctl-은 control-jammy-.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 11,
+        "y": 7,
+        "w": 7,
+        "h": 7
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "clamp_min((label_replace(label_replace(label_replace(label_replace(label_replace(((max by (site, stream_name) (jetstream_stream_total_bytes{job=\"nats\",site=~\"jammy-a|jammy-b\"}) / (max by (site, stream_name) (jetstream_stream_limit_bytes{job=\"nats\",site=~\"jammy-a|jammy-b\"}) > 0))) and on (site, stream_name) topk(8, max_over_time(((max by (site, stream_name) (jetstream_stream_total_bytes{job=\"nats\",site=~\"jammy-a|jammy-b\"}) / (max by (site, stream_name) (jetstream_stream_limit_bytes{job=\"nats\",site=~\"jammy-a|jammy-b\"}) > 0)))[$__range:1m] @ end())), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"), \"s\", \"$1\", \"s\", \"Site (.)\"), \"stream_name\", \"q-$1\", \"stream_name\", \"quarantine-(.*)\"), \"stream_name\", \"ctl-$1\", \"stream_name\", \"control-jammy-(.*)\")), 0.001)",
+          "legendFormat": "{{s}}·{{stream_name}}",
+          "refId": "A",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              },
+              {
+                "color": "#E0B400",
+                "value": 0.7
+              },
+              {
+                "color": "#C4162A",
+                "value": 0.85
+              }
+            ]
+          },
+          "decimals": 1,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "showPoints": "never",
+            "spanNulls": true,
+            "axisPlacement": "auto",
+            "axisSoftMin": 0,
+            "scaleDistribution": {
+              "type": "log",
+              "log": 10
+            },
+            "stacking": {
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "dashed"
+            },
+            "axisSoftMax": 1.105
+          },
+          "min": 0.001,
+          "max": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
       "id": 126,
       "type": "timeseries",
       "title": "app VM CPU 대기 (PSI)",
@@ -759,9 +849,9 @@
         "uid": "prometheus"
       },
       "gridPos": {
-        "x": 12,
+        "x": 18,
         "y": 7,
-        "w": 12,
+        "w": 6,
         "h": 7
       },
       "targets": [
@@ -1713,7 +1803,7 @@
       "id": 122,
       "type": "timeseries",
       "title": "PG 복제 지연 (standby별 미반영 WAL)",
-      "description": "primary가 보는 standby별 아직 반영하지 못한 WAL 양(현재 LSN - replay LSN, 바이트). 0이면 따라잡은 상태다. 점선 16 MiB 주의·64 MiB 위험(잠정). 쓰기가 없어도 늘지 않아 유휴 때 오경보가 없다. standby가 streaming 상태가 아니면(행이 사라지면) 빨간 점 '끊김'이 위험선 위에 찍히고 선은 끊긴다. 로그 축(1 KiB~128 MiB, 0은 하한에 표시).",
+      "description": "primary가 보는 standby별 아직 반영하지 못한 WAL 양(현재 LSN - replay LSN, 바이트). 0이면 따라잡은 상태다. 알림 기준: ReplicaBReplayBacklogHigh는 16 MiB 초과(B 비동기), 64 MiB 넘으면 위험(잠정). 평소 값이 0에 가까워 기준선은 그리지 않았고, 값이 커지면 축이 함께 늘어난다(기본 축 1 MiB). 쓰기가 없어도 늘지 않아 유휴 때 오경보가 없다. standby가 streaming 상태가 아니면(행이 사라지면) 빨간 점 '끊김'이 찍히고 선은 끊긴다.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -1730,7 +1820,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "clamp_min((label_replace(label_replace(label_replace(max by (application_name) (pg_stat_replication_pg_wal_lsn_diff{job=\"postgres\"}), \"n\", \"db-a1 (A 동기)\", \"application_name\", \"db_a1\"), \"n\", \"db-a2 (A 동기)\", \"application_name\", \"db_a2\"), \"n\", \"db-b2 (B 비동기)\", \"application_name\", \"db_b2\")), 1024)",
+          "expr": "label_replace(label_replace(label_replace(max by (application_name) (pg_stat_replication_pg_wal_lsn_diff{job=\"postgres\"}), \"n\", \"db-a1 (A 동기)\", \"application_name\", \"db_a1\"), \"n\", \"db-a2 (A 동기)\", \"application_name\", \"db_a2\"), \"n\", \"db-b2 (B 비동기)\", \"application_name\", \"db_b2\")",
           "legendFormat": "{{n}}",
           "refId": "A",
           "range": true,
@@ -1741,7 +1831,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "clamp_min((label_replace(vector(104857600) unless on () pg_stat_replication_pg_wal_lsn_diff{job=\"postgres\",application_name=\"db_a1\",state=\"streaming\"}, \"n\", \"db-a1 (A 동기) 끊김\", \"\", \"\")), 1024)",
+          "expr": "label_replace(vector(104857600) unless on () pg_stat_replication_pg_wal_lsn_diff{job=\"postgres\",application_name=\"db_a1\",state=\"streaming\"}, \"n\", \"db-a1 (A 동기) 끊김\", \"\", \"\")",
           "legendFormat": "{{n}}",
           "refId": "B",
           "range": true,
@@ -1752,7 +1842,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "clamp_min((label_replace(vector(104857600) unless on () pg_stat_replication_pg_wal_lsn_diff{job=\"postgres\",application_name=\"db_a2\",state=\"streaming\"}, \"n\", \"db-a2 (A 동기) 끊김\", \"\", \"\")), 1024)",
+          "expr": "label_replace(vector(104857600) unless on () pg_stat_replication_pg_wal_lsn_diff{job=\"postgres\",application_name=\"db_a2\",state=\"streaming\"}, \"n\", \"db-a2 (A 동기) 끊김\", \"\", \"\")",
           "legendFormat": "{{n}}",
           "refId": "C",
           "range": true,
@@ -1763,7 +1853,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "clamp_min((label_replace(vector(104857600) unless on () pg_stat_replication_pg_wal_lsn_diff{job=\"postgres\",application_name=\"db_b2\",state=\"streaming\"}, \"n\", \"db-b2 (B 비동기) 끊김\", \"\", \"\")), 1024)",
+          "expr": "label_replace(vector(104857600) unless on () pg_stat_replication_pg_wal_lsn_diff{job=\"postgres\",application_name=\"db_b2\",state=\"streaming\"}, \"n\", \"db-b2 (B 비동기) 끊김\", \"\", \"\")",
           "legendFormat": "{{n}}",
           "refId": "D",
           "range": true,
@@ -1780,42 +1870,32 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "transparent",
+                "color": "green",
                 "value": null
-              },
-              {
-                "color": "#E0B400",
-                "value": 16777216
-              },
-              {
-                "color": "#C4162A",
-                "value": 67108864
               }
             ]
           },
           "custom": {
             "drawStyle": "line",
             "lineWidth": 2,
-            "fillOpacity": 0,
+            "fillOpacity": 6,
             "gradientMode": "none",
             "showPoints": "never",
             "spanNulls": false,
             "axisPlacement": "auto",
             "axisSoftMin": 0,
             "scaleDistribution": {
-              "type": "log",
-              "log": 10
+              "type": "linear"
             },
             "stacking": {
               "mode": "none"
             },
             "thresholdsStyle": {
-              "mode": "dashed+area"
+              "mode": "off"
             },
-            "axisSoftMax": 87241523.2
+            "axisSoftMax": 1048576
           },
-          "min": 1024,
-          "max": 134217728
+          "min": 0
         },
         "overrides": [
           {
