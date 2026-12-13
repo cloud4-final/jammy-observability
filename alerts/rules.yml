@@ -309,13 +309,30 @@ groups:
           summary: PostgresDown
           description: "Check the Data VM, replication connections and disk. 잠정값, k6 시험 후 조정"
       - alert: ReplicaNotStreaming
-        expr: (pg_replication_is_replica{job="postgres"} == 0) unless on (site, instance) (count by (site, instance) (pg_stat_replication_pg_wal_lsn_diff{job="postgres",state="streaming"}) >= 2)
+        # Site A quorum (synchronous ANY 1 of db_a1, db_a2): fires when no A standby streams, so commits block. db_b2 is excluded.
+        expr: (pg_replication_is_replica{job="postgres"} == 0) unless on (site, instance) (count by (site, instance) (pg_stat_replication_pg_wal_lsn_diff{job="postgres",application_name=~"db_a1|db_a2",state="streaming"}) >= 1)
         for: 2m
         labels: {severity: critical, area: db}
         annotations:
           runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/ReplicaNotStreaming.md"
           summary: ReplicaNotStreaming
           description: "Check the Data VM, replication connections and disk. 잠정값, k6 시험 후 조정"
+      - alert: ReplicaBNotStreaming
+        # for 3m: a WireGuard path switch takes about 2 minutes and drops the WAL sender once; wait it out before warning.
+        expr: label_replace(vector(1), "application_name", "db_b2", "", "") unless on (application_name) pg_stat_replication_pg_wal_lsn_diff{job="postgres",application_name="db_b2",state="streaming"}
+        for: 3m
+        labels: {severity: warning, area: db}
+        annotations:
+          summary: "db_b2 (Site B async standby) is not streaming"
+          description: "The primary reports no streaming WAL sender for db_b2, or the row is missing, for 3 minutes. Writes are not blocked."
+      - alert: ReplicaBReplayBacklogHigh
+        # Backlog is current LSN minus replay_lsn. Postgres scrapes every 30s, so a 1m max_over_time keeps a short spike alive for the 1m for: window.
+        expr: max by (site, application_name) (max_over_time(pg_stat_replication_pg_wal_lsn_diff{job="postgres",application_name="db_b2"}[1m])) > 16777216
+        for: 1m
+        labels: {severity: warning, area: db}
+        annotations:
+          summary: "db_b2 replay backlog above 16 MiB"
+          description: "WAL not yet replayed on db_b2 stayed above 16 MiB (any state, including catchup) for 1 minute."
       - alert: ReplicationLagHigh
         expr: pg_stat_replication_pg_wal_lsn_diff{state="streaming"} > 67108864
         for: 5m
