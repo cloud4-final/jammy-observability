@@ -1665,8 +1665,8 @@
     {
       "id": 12,
       "type": "timeseries",
-      "title": "① Ingest 수락 (/min)",
-      "description": "노드별 분당 수락 이벤트. 거부는 '오류' 패널. 점선(용량 사용률): 노드당 검증 부하 424,560/min(10 MB/s, 사이트 20 MB/s ≈ 14,152 events/s)의 70%·100%(2026-12-06 Task 09, 15분 통과, raw 리더 분산). 100% 위는 검증 범위 초과이며 되는지 측정하지 않았다. 넘은 채 지속되면 ingest 대기·raw 스트림에 쌓인다(40 MB/s 제공 시험에서 NATS OOM·stall). 평소에는 선이 축 밖이다. processor·archiver는 최대 처리량 미확정이라 선을 두지 않는다.",
+      "title": "① Ingest 수락 (배치/분)",
+      "description": "노드별 분당 수락(HTTP 202)된 배치 수. 일정한 선이 정상이며 ①②③은 같은 단위(배치/분)라 한 줄에서 비교한다. 거부(4xx·503)는 '오류' 패널.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -1683,7 +1683,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_replace(label_replace(label_replace(sum by (site, node) (rate(jammy_ingest_events_total{result=\"accepted\",site=~\"${site:raw}\"}[$__rate_interval]) * 60), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"), \"s\", \"$1\", \"s\", \"Site (.)\")",
+          "expr": "label_replace(label_replace(label_replace(sum by (site, node) (rate(http_server_request_duration_seconds_count{service=\"ingest\",http_route=\"/v1/batches\",http_request_method=\"POST\",http_response_status_code=\"202\",site=~\"${site:raw}\"}[$__rate_interval]) * 60), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"), \"s\", \"$1\", \"s\", \"Site (.)\")",
           "legendFormat": "{{s}}·{{node}}",
           "refId": "A",
           "range": true,
@@ -1700,23 +1700,15 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "transparent",
+                "color": "green",
                 "value": null
-              },
-              {
-                "color": "#E0B400",
-                "value": 297192.0
-              },
-              {
-                "color": "#C4162A",
-                "value": 424560
               }
             ]
           },
           "custom": {
             "drawStyle": "line",
             "lineWidth": 2,
-            "fillOpacity": 0,
+            "fillOpacity": 6,
             "gradientMode": "none",
             "showPoints": "never",
             "spanNulls": true,
@@ -1729,7 +1721,7 @@
               "mode": "none"
             },
             "thresholdsStyle": {
-              "mode": "dashed+area"
+              "mode": "off"
             }
           },
           "noValue": "데이터 없음 (Site B = DR 대기)"
@@ -1754,7 +1746,7 @@
     {
       "id": 13,
       "type": "timeseries",
-      "title": "② Processor 배치 (/min)",
+      "title": "② Processor 배치 (배치/분)",
       "description": "노드별 분당 처리 배치(정상+중복). 일정한 선이 정상. 처리 실패는 '오류' 패널, 처리 지연은 Workload Detail.",
       "datasource": {
         "type": "prometheus",
@@ -1835,8 +1827,8 @@
     {
       "id": 14,
       "type": "timeseries",
-      "title": "③ Archiver 업로드 (/min)",
-      "description": "노드별 분당 S3 업로드 성공 파일 수. 일정한 선이 정상. 실패는 '오류' 패널, Seal 건수는 '제어 흐름'.",
+      "title": "③ Archiver 보관 (배치/분)",
+      "description": "노드별 분당 보관한 메시지(배치) 수. 일정한 선이 정상. 실패는 '오류' 패널, Seal 건수는 '제어 흐름'.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -1853,7 +1845,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_replace(label_replace(label_replace(sum by (site, node) (rate(jammy_archiver_files_total{result=\"ok\",site=~\"${site:raw}\"}[$__rate_interval]) * 60), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"), \"s\", \"$1\", \"s\", \"Site (.)\")",
+          "expr": "label_replace(label_replace(label_replace(sum by (site, node) (rate(jammy_archiver_messages_total{site=~\"${site:raw}\"}[$__rate_interval]) * 60), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"), \"s\", \"$1\", \"s\", \"Site (.)\")",
           "legendFormat": "{{s}}·{{node}}",
           "refId": "A",
           "range": true,

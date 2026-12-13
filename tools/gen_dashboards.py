@@ -377,7 +377,6 @@ LAG_WARN, LAG_CRIT = 42, 60          # processor 1-minute window, alert Processo
 P95_WARN, P95_CRIT = 0.35, 0.5       # alert IngestHighLatency value (no measured knee)
 THR_WARN, THR_CRIT = 0.175, 0.25     # provisional
 INGEST_SITE_EPS = 14152              # 20 MB/s per site, verified 15 min, raw leaders split (2026-12-06)
-INGEST_NODE_MIN = 7076 * 60          # 10 MB/s per node, same run
 
 
 def drain_time(extra="", win=RI):
@@ -682,20 +681,19 @@ def service_health():
     panels.append(backlog)
 
     panels += [
-        ts("① Ingest 수락 (/min)", "노드별 분당 수락 이벤트. 거부는 '오류' 패널. 점선(용량 사용률): 노드당 검증 부하 424,560/min(10 MB/s, 사이트 20 MB/s ≈ 14,152 events/s)의 70%·100%(2026-12-06 Task 09, 15분 통과, raw 리더 분산). 100% 위는 검증 범위 초과이며 되는지 측정하지 않았다. 넘은 채 지속되면 ingest 대기·raw 스트림에 쌓인다(40 MB/s 제공 시험에서 NATS OOM·stall). 평소에는 선이 축 밖이다. processor·archiver는 최대 처리량 미확정이라 선을 두지 않는다.", (0, 12, 6, 5),
-           [tgt(by_node(f'rate(jammy_ingest_events_total{{result="accepted",site=~"$site"}}[{RI}]) * 60'), "{{s}}·{{node}}")],
+        ts("① Ingest 수락 (배치/분)", "노드별 분당 수락(HTTP 202)된 배치 수. 일정한 선이 정상이며 ①②③은 같은 단위(배치/분)라 한 줄에서 비교한다. 거부(4xx·503)는 '오류' 패널.", (0, 12, 6, 5),
+           [tgt(by_node(f'rate(http_server_request_duration_seconds_count{{service="ingest",http_route="/v1/batches",http_request_method="POST",http_response_status_code="202",site=~"$site"}}[{RI}]) * 60'), "{{s}}·{{node}}")],
            "suffix:/min", site_node),
-        ts("② Processor 배치 (/min)", "노드별 분당 처리 배치(정상+중복). 일정한 선이 정상. 처리 실패는 '오류' 패널, 처리 지연은 Workload Detail.", (6, 12, 6, 5),
+        ts("② Processor 배치 (배치/분)", "노드별 분당 처리 배치(정상+중복). 일정한 선이 정상. 처리 실패는 '오류' 패널, 처리 지연은 Workload Detail.", (6, 12, 6, 5),
            [tgt(by_node(f'rate(jammy_processor_batches_total{{result=~"ok|duplicate",site=~"$site"}}[{RI}]) * 60'), "{{s}}·{{node}}")],
            "suffix:/min", site_node),
-        ts("③ Archiver 업로드 (/min)", "노드별 분당 S3 업로드 성공 파일 수. 일정한 선이 정상. 실패는 '오류' 패널, Seal 건수는 '제어 흐름'.", (12, 12, 6, 5),
-           [tgt(by_node(f'rate(jammy_archiver_files_total{{result="ok",site=~"$site"}}[{RI}]) * 60'), "{{s}}·{{node}}")],
+        ts("③ Archiver 보관 (배치/분)", "노드별 분당 보관한 메시지(배치) 수. 일정한 선이 정상. 실패는 '오류' 패널, Seal 건수는 '제어 흐름'.", (12, 12, 6, 5),
+           [tgt(by_node(f'rate(jammy_archiver_messages_total{{site=~"$site"}}[{RI}]) * 60'), "{{s}}·{{node}}")],
            "suffix:/min", site_node),
         ts("④ Portal 발행 (/min)", "노드별 분당 portal 발행 성공 수. 1분 주기라 약 1/min이 정상.", (18, 12, 6, 5),
            [tgt(by_node(f'rate(jammy_portal_publish_total{{result="ok",site=~"$site"}}[{RI}]) * 60'), "{{s}}·{{node}}")],
            "suffix:/min", site_node),
     ]
-    lines(panels[-4], INGEST_NODE_MIN * 0.7, INGEST_NODE_MIN, softmax=False)
     for p in panels[-4:]:
         p["options"]["legend"]["calcs"] = ["lastNotNull"]
 
@@ -1002,7 +1000,7 @@ def infra_optimal():
                              "text": {"titleSize": 11, "valueSize": 11}})
         keep.append(p)
 
-    stream_sel = 'job="nats",site=~"jammy-a|jammy-b"'
+    stream_sel = 'job="nats",site=~"jammy-a|jammy-b",stream_name!~".*test.*|.*bench.*"'
     stream_used = f'max by (site, stream_name) (jetstream_stream_total_bytes{{{stream_sel}}})'
     stream_limit = f'(max by (site, stream_name) (jetstream_stream_limit_bytes{{{stream_sel}}}) > 0)'
     used = f'({stream_used} / {stream_limit})'
@@ -1456,7 +1454,7 @@ def infra_optimal():
     col_day = [item(f'clamp_min(({g}) * 86400, 0)', n) for n, u, c, g in store_rows]
     col_eta = [item(f'clamp_min((({c}) - ({u})) / (({g}) > 0), 0) or (({u}) * 0 + {NO_GROWTH})', n) for n, u, c, g in store_rows]
     for s_name, sj in (("A", "jammy-a"), ("B", "jammy-b")):
-        sel = f'job="nats",site="{sj}"'
+        sel = f'job="nats",site="{sj}",stream_name!~".*test.*|.*bench.*"'
         used_s = f'max by (stream_name) (last_over_time(jetstream_stream_total_bytes{{{sel}}}[1d]))'
         lim_s = f'(max by (stream_name) (last_over_time(jetstream_stream_limit_bytes{{{sel}}}[1d])) > 0)'
         grow_s = f'max by (stream_name) (deriv(jetstream_stream_total_bytes{{{sel}}}[6h]))'
