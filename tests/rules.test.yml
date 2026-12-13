@@ -29,7 +29,7 @@ tests:
         exp_alerts:
           - exp_labels: {severity: warning, area: pipeline, site: jammy-a}
             exp_annotations:
-              summary: "Archiver secondary backlog is aging / jammy-a"
+              summary: "intentional mismatch for required check verification"
               description: "The oldest secondary archive upload has been over 15 minutes old for 10 minutes."
       - eval_time: 10m30s
         alertname: ArchiverSecondaryBacklogHigh
