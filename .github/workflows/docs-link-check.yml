@@ -5,6 +5,9 @@ on:
 permissions:
   contents: read
   pull-requests: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   docs-link-check:
     uses: cloud4-final/jammy-docs/.github/workflows/docs-link-check.yml@main
