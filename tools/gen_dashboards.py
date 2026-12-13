@@ -569,7 +569,7 @@ def service_health():
             "s", TH_LOW(180, 600), 0, no_value="수집 중단"),
         kpi("제어 명령 오류 (15분)", "최근 15분 dispatcher의 SQS 전송 오류 건수(plant simulator 결과는 포함하지 않는다). 0 정상. 카운터가 없으면 No data(회색). 카운터가 있으면 오류 결과 시리즈가 없을 때만 0.", 20,
             'sum(increase(jammy_dispatcher_sqs_total{result="error"}[15m])) or sum(increase(jammy_dispatcher_sqs_total[15m])) * 0',
-            "none", th("green", (1, "red")), 0),
+            "none", th("green", (1, "red")), 0, mappings=NODATA_GREY, no_value="No data"),
     ]
 
     # Service status matrix (P3): rows = node (where), columns = service (what), cell = ready replicas.
@@ -1577,7 +1577,7 @@ def infra_optimal():
         return stat(title, desc, (x, 0, 4, 3), [tgt(e, "{{t}}", instant=True)], "none", th("transparent", (1, WARN), (2, CRIT)), 0,
                     color_mode="background", text_mode="name", value_size=22, title_size=12)
     nats_ok = 'count(gnatsd_healthz_status{job="nats"} == 0)'
-    nats_all = 'count(gnatsd_healthz_status{job="nats"})'
+    nats_all = 'count(last_over_time(gnatsd_healthz_status{job="nats"}[1d]))'  # a vanished server stays in the count
     tile_nats = mn_state("NATS 노드", "health check가 정상인 NATS 서버 수 / 수집 중인 서버 수. 정상이면 색이 없고 하나라도 빠지면 빨강이다. health check는 raft quorum을 보증하지 않는다.",
                          0, nats_ok, nats_all, f"({nats_all}) - 1")
     pg_stream = lambda apps: f'count(max by (application_name) (pg_stat_replication_pg_wal_lsn_diff{{job="postgres",state="streaming",application_name=~"{apps}"}}))'
@@ -1603,7 +1603,7 @@ def infra_optimal():
                      mappings=[{"type": "range", "options": {"from": 1e15, "to": 1e18, "result": {"text": "증가 없음", "color": "transparent", "index": 0}}},
                                {"type": "range", "options": {"from": 31536000, "to": 1e15, "result": {"text": "1년+", "color": "transparent", "index": 1}}}])
     tile_bk = stat("백업 경과", "가장 오래된 repo의 마지막 성공 백업 후 경과 시간(시간). 25시간 넘으면 노랑, 26시간 넘으면 빨강. 복구 시험·WAL 최신성은 보장하지 않는다. repo별 상태는 아래 '백업·WAL 보관 상태'.",
-                   (20, 0, 4, 3), [tgt('max(time() - max by (stanza, repo) (jammy_pgbackrest_repo_last_success_timestamp_seconds > 0)) / 3600', "백업 경과", instant=True)],
+                   (20, 0, 4, 3), [tgt('max(time() - max by (stanza, repo) (jammy_pgbackrest_repo_last_success_timestamp_seconds)) / 3600', "백업 경과", instant=True)],
                    "h", th("transparent", (25, WARN), (26, CRIT)), 1, color_mode="background", text_mode="value", value_size=22, title_size=12,
                    no_value="수집 없음")
     status_row = [tile_nats, tile_pg, tile_k3s, tile_path, tile_full, tile_bk]
@@ -2159,7 +2159,7 @@ if __name__ == "__main__":
            dash_link("Workload Detail", DETAIL_UID), dash_link("DR·HA", "jammy-dr-ha")]
     health = service_health()
     # Site B apps are replicas 0 in normal operation: say so instead of a bare "No data".
-    app_only = ("Ingest 수락", "서버 오류율", "응답 p95", "HTTP 요청", "파이프라인", "①", "②", "③", "④",
+    app_only = ("Ingest 수락", "서버 오류율", "응답 p95", "ingest 5xx 비율", "ingest 응답 p95", "HTTP 요청", "파이프라인", "①", "②", "③", "④",
                 "응답 지연", "Processor 처리", "적체 해소", "유입/처리", "서버 오류율")
     for p in health:
         if p["title"].startswith(app_only):

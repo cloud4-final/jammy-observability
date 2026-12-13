@@ -46,7 +46,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_join(((((count(gnatsd_healthz_status{job=\"nats\"} == 0)) or vector(0)) < bool (count(gnatsd_healthz_status{job=\"nats\"}))) + (((count(gnatsd_healthz_status{job=\"nats\"} == 0)) or vector(0)) <= bool (count(gnatsd_healthz_status{job=\"nats\"})) - 1)) + on () group_left (m) (count_values(\"m\", ((count(gnatsd_healthz_status{job=\"nats\"} == 0)) or vector(0))) * 0) + on () group_left (n) (count_values(\"n\", (count(gnatsd_healthz_status{job=\"nats\"}))) * 0), \"t\", \"/\", \"m\", \"n\")",
+          "expr": "label_join(((((count(gnatsd_healthz_status{job=\"nats\"} == 0)) or vector(0)) < bool (count(last_over_time(gnatsd_healthz_status{job=\"nats\"}[1d])))) + (((count(gnatsd_healthz_status{job=\"nats\"} == 0)) or vector(0)) <= bool (count(last_over_time(gnatsd_healthz_status{job=\"nats\"}[1d]))) - 1)) + on () group_left (m) (count_values(\"m\", ((count(gnatsd_healthz_status{job=\"nats\"} == 0)) or vector(0))) * 0) + on () group_left (n) (count_values(\"n\", (count(last_over_time(gnatsd_healthz_status{job=\"nats\"}[1d])))) * 0), \"t\", \"/\", \"m\", \"n\")",
           "legendFormat": "{{t}}",
           "refId": "A",
           "range": false,
@@ -453,7 +453,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max(time() - max by (stanza, repo) (jammy_pgbackrest_repo_last_success_timestamp_seconds > 0)) / 3600",
+          "expr": "max(time() - max by (stanza, repo) (jammy_pgbackrest_repo_last_success_timestamp_seconds)) / 3600",
           "legendFormat": "백업 경과",
           "refId": "A",
           "range": false,
