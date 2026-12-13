@@ -817,10 +817,10 @@
             },
             "thresholdsStyle": {
               "mode": "dashed"
-            }
+            },
+            "axisSoftMax": 30
           },
-          "min": 0,
-          "max": 30
+          "min": 0
         },
         "overrides": []
       },

@@ -1560,7 +1560,8 @@ def infra_optimal():
                  [tgt('label_replace(label_replace(max by (site, node) (100 * rate(container_pressure_cpu_waiting_seconds_total{job="cadvisor",id="/",node=~"app-.+"}[1m])), '
                       '"s", "A", "site", "jammy-a"), "s", "B", "site", "jammy-b")', "{{s}}·{{node}}")], "percent")
     lines(cpu_psi, 15, 25, softmax=False)
-    cpu_psi["fieldConfig"]["defaults"].update({"min": 0, "max": 30})
+    cpu_psi["fieldConfig"]["defaults"].update({"min": 0})
+    cpu_psi["fieldConfig"]["defaults"]["custom"]["axisSoftMax"] = 30
     cpu_psi["fieldConfig"]["defaults"]["custom"]["thresholdsStyle"] = {"mode": "dashed"}
     cpu_psi["options"]["legend"] = {"displayMode": "list", "placement": "bottom", "showLegend": True}
     cpu_psi["id"] = next(_ids)
