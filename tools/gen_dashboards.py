@@ -1432,13 +1432,8 @@ def infra_optimal():
     thr_panel["id"] = 143
     # Start from the deployed 10-panel Infra layout (blind-review winner) and add JetStream lines, CPU 온도.
     place(cpu_temp, 0, 7, 4, 7)
-    place(net_tp, 12, 0, 12, 7)
+    place(net_tp, 12, 0, 6, 7)
     place(back, 4, 7, 8, 7)
-    js["title"] = "JetStream 스트림 (%)"
-    js["options"]["legend"] = {"displayMode": "table", "placement": "right", "showLegend": True,
-                               "calcs": ["lastNotNull", "max"], "sortBy": "Last *", "sortDesc": True}
-    place(js, 12, 7, 8, 7)
-    js["fieldConfig"]["defaults"]["max"] = 1  # keep the 70% and 85% lines on screen on the log axis
 
     # 저장소 용량 · 가득 참까지: stores and JetStream streams in one table, soonest full first.
     NO_GROWTH = "1e15"  # sentinel above any real ETA so that 'no growth' sorts last
@@ -1539,9 +1534,40 @@ def infra_optimal():
                                                            {"id": "color", "value": {"mode": "fixed", "fixedColor": "#C4162A"}}])]
     replay_infra["id"] = next(_ids)
 
+    # 물리 NIC 링크 사용률: per physical port and direction as % of negotiated speed (bond0 left out: its members are listed).
+    nic_dev = 'job="node",layer="host",device=~"eno1|enp2s0|enx[0-9a-f]{12}"'
+    nic_speed = f'(node_network_speed_bytes{{{nic_dev}}} > 0)'
+    nic_pct = lambda d: f'100 * rate(node_network_{d}_bytes_total{{{nic_dev}}}[1m]) / on (site, device) group_left () {nic_speed}'
+    nic_expr = (f'label_join(label_join(label_set({nic_pct("receive")}, "direction", "RX") '
+                f'or label_set({nic_pct("transmit")}, "direction", "TX"), "port", " ", "site", "device"), "n", " ", "port", "direction")')
+    nic_util = ts("물리 NIC 링크 사용률 (포트별 RX/TX)",
+                  "물리 포트(eno1·enp2s0·USB NIC)별 수신(RX)·송신(TX) 처리량 ÷ 협상 링크 속도(1분 평균, 0~100%). 70% 주의·85% 위험(잠정). "
+                  "사이트 합계에 가려진 포트별 여유를 본다. 지속해서 오르면 그 노드의 JetStream leader 배치를 확인해 몰려 있으면 분산한다. "
+                  "bond0는 멤버 포트와 중복이라 뺐다. 순간 burst와 손실(drop)은 이 패널이 보여주지 않는다.",
+                  (18, 0, 6, 7), [tgt(nic_expr, "{{n}}")], "percent")
+    lines(nic_util, 70, 85, softmax=False)
+    nic_util["fieldConfig"]["defaults"].update({"min": 0, "max": 100})
+    nic_util["fieldConfig"]["defaults"]["custom"]["thresholdsStyle"] = {"mode": "dashed"}
+    nic_util["options"]["legend"] = {"displayMode": "table", "placement": "bottom", "showLegend": True,
+                                     "calcs": ["lastNotNull", "max"], "sortBy": "Max", "sortDesc": True}
+    nic_util["id"] = next(_ids)
+
+    # app VM CPU 대기 (PSI): share of the last minute in which runnable tasks waited for a CPU.
+    cpu_psi = ts("app VM CPU 대기 (PSI)",
+                 "app VM별로 최근 1분 중 실행 가능한 작업이 CPU를 기다린 시간의 비율(%). 15% 주의·25% 위험(잠정, 관측한 3시간 기준선 7~9% 위의 운영 초깃값). "
+                 "'머신 CPU'의 평균 사용률에 가려지는 CPU 대기, 예를 들어 WireGuard 복호화로 생기는 대기를 잡는다. 오르면 부하 증가를 멈추고 해당 VM의 ingest 배치와 WireGuard 부하를 확인한다.",
+                 (12, 7, 12, 7),
+                 [tgt('label_replace(label_replace(max by (site, node) (100 * rate(container_pressure_cpu_waiting_seconds_total{job="cadvisor",id="/",node=~"app-.+"}[1m])), '
+                      '"s", "A", "site", "jammy-a"), "s", "B", "site", "jammy-b")', "{{s}}·{{node}}")], "percent")
+    lines(cpu_psi, 15, 25, softmax=False)
+    cpu_psi["fieldConfig"]["defaults"].update({"min": 0, "max": 30})
+    cpu_psi["fieldConfig"]["defaults"]["custom"]["thresholdsStyle"] = {"mode": "dashed"}
+    cpu_psi["options"]["legend"] = {"displayMode": "list", "placement": "bottom", "showLegend": True}
+    cpu_psi["id"] = next(_ids)
+
     # Moved panels go to Workload Detail '7. 인프라 상세' (never squashed on Infra Health).
     MOVED_INFRA[:] = [copy.deepcopy(p) for p in (limit_panel, thr_panel, eff_infra, io, await_panel, memory, net, tcp_retrans, wg)]
-    panels = [by["머신 CPU"], by["머신 메모리"], disk, net_tp, back, js, storage_all, backup_wal, cpu_temp, replay_infra]
+    panels = [by["머신 CPU"], by["머신 메모리"], disk, net_tp, nic_util, back, cpu_psi, storage_all, backup_wal, cpu_temp, replay_infra]
     seen, next_pid = set(), 1000
     for p in panels:
         while p["id"] in seen:

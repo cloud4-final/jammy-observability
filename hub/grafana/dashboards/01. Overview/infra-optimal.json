@@ -316,7 +316,7 @@
       "gridPos": {
         "x": 12,
         "y": 0,
-        "w": 12,
+        "w": 6,
         "h": 7
       },
       "targets": [
@@ -449,6 +449,99 @@
             "lastNotNull",
             "max"
           ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 124,
+      "type": "timeseries",
+      "title": "물리 NIC 링크 사용률 (포트별 RX/TX)",
+      "description": "물리 포트(eno1·enp2s0·USB NIC)별 수신(RX)·송신(TX) 처리량 ÷ 협상 링크 속도(1분 평균, 0~100%). 70% 주의·85% 위험(잠정). 사이트 합계에 가려진 포트별 여유를 본다. 지속해서 오르면 그 노드의 JetStream leader 배치를 확인해 몰려 있으면 분산한다. bond0는 멤버 포트와 중복이라 뺐다. 순간 burst와 손실(drop)은 이 패널이 보여주지 않는다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 7
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "label_join(label_join(label_set(100 * rate(node_network_receive_bytes_total{job=\"node\",layer=\"host\",device=~\"eno1|enp2s0|enx[0-9a-f]{12}\"}[1m]) / on (site, device) group_left () (node_network_speed_bytes{job=\"node\",layer=\"host\",device=~\"eno1|enp2s0|enx[0-9a-f]{12}\"} > 0), \"direction\", \"RX\") or label_set(100 * rate(node_network_transmit_bytes_total{job=\"node\",layer=\"host\",device=~\"eno1|enp2s0|enx[0-9a-f]{12}\"}[1m]) / on (site, device) group_left () (node_network_speed_bytes{job=\"node\",layer=\"host\",device=~\"eno1|enp2s0|enx[0-9a-f]{12}\"} > 0), \"direction\", \"TX\"), \"port\", \" \", \"site\", \"device\"), \"n\", \" \", \"port\", \"direction\")",
+          "legendFormat": "{{n}}",
+          "refId": "A",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              },
+              {
+                "color": "#E0B400",
+                "value": 70
+              },
+              {
+                "color": "#C4162A",
+                "value": 85
+              }
+            ]
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "showPoints": "never",
+            "spanNulls": true,
+            "axisPlacement": "auto",
+            "axisSoftMin": 0,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "stacking": {
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "dashed"
+            }
+          },
+          "min": 0,
+          "max": 100
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ],
+          "sortBy": "Max",
+          "sortDesc": true
         },
         "tooltip": {
           "mode": "multi",
@@ -657,10 +750,10 @@
       }
     },
     {
-      "id": 101,
+      "id": 126,
       "type": "timeseries",
-      "title": "JetStream 스트림 (%)",
-      "description": "사이트·스트림별 replica exporter 최대 크기 ÷ jetstream_stream_limit_bytes 한도(상위 8개). 70% 주의·85% 위험은 디스크 사용률 관례. 로그 축(하한 0.1%, 0값 보정). 가득 참 ETA는 (한도 - 현재 크기) ÷ 6시간 증가율로 추정할 수 있으며(예: raw-a1/a2 6 GiB, control 1 GiB), 한도에 도달한 스트림은 설정 정책(discard/limits)에 따라 오래된 메시지를 폐기하거나 신규 게재를 차단한다. q-는 quarantine-, ctl-은 control-jammy-.",
+      "title": "app VM CPU 대기 (PSI)",
+      "description": "app VM별로 최근 1분 중 실행 가능한 작업이 CPU를 기다린 시간의 비율(%). 15% 주의·25% 위험(잠정, 관측한 3시간 기준선 7~9% 위의 운영 초깃값). '머신 CPU'의 평균 사용률에 가려지는 CPU 대기, 예를 들어 WireGuard 복호화로 생기는 대기를 잡는다. 오르면 부하 증가를 멈추고 해당 VM의 ingest 배치와 WireGuard 부하를 확인한다.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -668,7 +761,7 @@
       "gridPos": {
         "x": 12,
         "y": 7,
-        "w": 8,
+        "w": 12,
         "h": 7
       },
       "targets": [
@@ -677,8 +770,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "clamp_min((label_replace(label_replace(label_replace(label_replace(label_replace(((max by (site, stream_name) (jetstream_stream_total_bytes{job=\"nats\",site=~\"jammy-a|jammy-b\"}) / (max by (site, stream_name) (jetstream_stream_limit_bytes{job=\"nats\",site=~\"jammy-a|jammy-b\"}) > 0))) and on (site, stream_name) topk(8, max_over_time(((max by (site, stream_name) (jetstream_stream_total_bytes{job=\"nats\",site=~\"jammy-a|jammy-b\"}) / (max by (site, stream_name) (jetstream_stream_limit_bytes{job=\"nats\",site=~\"jammy-a|jammy-b\"}) > 0)))[$__range:1m] @ end())), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"), \"s\", \"$1\", \"s\", \"Site (.)\"), \"stream_name\", \"q-$1\", \"stream_name\", \"quarantine-(.*)\"), \"stream_name\", \"ctl-$1\", \"stream_name\", \"control-jammy-(.*)\")), 0.001)",
-          "legendFormat": "{{s}}·{{stream_name}}",
+          "expr": "label_replace(label_replace(max by (site, node) (100 * rate(container_pressure_cpu_waiting_seconds_total{job=\"cadvisor\",id=\"/\",node=~\"app-.+\"}[1m])), \"s\", \"A\", \"site\", \"jammy-a\"), \"s\", \"B\", \"site\", \"jammy-b\")",
+          "legendFormat": "{{s}}·{{node}}",
           "refId": "A",
           "range": true,
           "instant": false
@@ -686,7 +779,7 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "percentunit",
+          "unit": "percent",
           "color": {
             "mode": "palette-classic"
           },
@@ -699,15 +792,14 @@
               },
               {
                 "color": "#E0B400",
-                "value": 0.7
+                "value": 15
               },
               {
                 "color": "#C4162A",
-                "value": 0.85
+                "value": 25
               }
             ]
           },
-          "decimals": 1,
           "custom": {
             "drawStyle": "line",
             "lineWidth": 2,
@@ -718,33 +810,25 @@
             "axisPlacement": "auto",
             "axisSoftMin": 0,
             "scaleDistribution": {
-              "type": "log",
-              "log": 10
+              "type": "linear"
             },
             "stacking": {
               "mode": "none"
             },
             "thresholdsStyle": {
               "mode": "dashed"
-            },
-            "axisSoftMax": 1.105
+            }
           },
-          "min": 0.001,
-          "max": 1
+          "min": 0,
+          "max": 30
         },
         "overrides": []
       },
       "options": {
         "legend": {
-          "displayMode": "table",
-          "placement": "right",
-          "showLegend": true,
-          "calcs": [
-            "lastNotNull",
-            "max"
-          ],
-          "sortBy": "Last *",
-          "sortDesc": true
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
         },
         "tooltip": {
           "mode": "multi",
