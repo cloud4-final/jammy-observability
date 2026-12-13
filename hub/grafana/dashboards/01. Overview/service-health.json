@@ -1387,8 +1387,8 @@
     {
       "id": 9,
       "type": "bargauge",
-      "title": "위험까지 거리",
-      "description": "각 위험 신호의 현재 최악 값 ÷ 위험선(%). 100%면 위험선 도달, 가까운 순 정렬. 모든 행이 같은 단위('위험선 대비 %')와 같은 의미('얼마나 남았나')를 가져 한 패널에 모았다(서로 다른 단위 혼합 아님). 공통 색상 기준: 70% 이상 노랑(일부 신호는 개별 주의선 비율이 20~80%로 다름), 100% 이상 빨강. 처리 지연(5분 최대, alert ProcessorLagHigh)·적체 해소(1분 창, §16)·응답 p95(1분 창, alert IngestHighLatency).",
+      "title": "경보선 대비 현재값",
+      "description": "행 이름은 가장 나쁜 노드의 현재값과 경보선이고, 막대는 현재값 ÷ 경보선(%)이며 100%면 경보선에 닿은 것이다. 처리 지연(5분 최대, alert ProcessorLagHigh)·적체 해소(1분 창, §16)·응답 p95(1분 창, alert IngestHighLatency).",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -1405,7 +1405,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sort_desc(label_replace(label_replace(label_replace(max by (r) (label_replace(label_replace(topk(1, label_join(label_replace(label_replace(label_replace(sum by (site, node) (max by (site, node) (max_over_time(jammy_processor_lag_seconds{site=~\"${site:raw}\"}[5m]))), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"), \"s\", \"$1\", \"s\", \"Site (.)\"), \"h\", \"·\", \"s\", \"node\")) / 60 * 100, \"h\", \"${1}·${2}\", \"h\", \"([AB])·jammy-(.*)\"), \"r\", \"처리 지연 · ${1} · 60s\", \"h\", \"(.*)\")) or max by (r) (label_replace(label_replace(topk(1, label_join(label_replace(label_replace(label_replace(max by (site, consumer_name) (clamp_max(max by (site, stream_name, consumer_name) (last_over_time(jetstream_consumer_num_pending{job=\"nats\",consumer_name=~\"processor|archiver\",site=~\"${site:raw}\"}[2m])) / clamp_min(max by (site, stream_name, consumer_name) (rate(jetstream_consumer_ack_floor_consumer_seq{job=\"nats\",consumer_name=~\"processor|archiver\",site=~\"${site:raw}\"}[1m])), 0.01), 3600)), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"), \"s\", \"$1\", \"s\", \"Site (.)\"), \"h\", \"·\", \"s\", \"consumer_name\")) / 60 * 100, \"h\", \"${1}·${2}\", \"h\", \"([AB])·jammy-(.*)\"), \"r\", \"적체 해소 · ${1} · 60s\", \"h\", \"(.*)\")) or max by (r) (label_replace(label_replace(topk(1, label_join(label_replace(label_replace(label_replace(label_replace(label_replace(histogram_quantile(0.95, sum by (site, service, le) (rate(http_server_request_duration_seconds_bucket{job=\"jammy\",site=~\"${site:raw}\",http_route!=\"unmatched\",http_response_status_code!~\"5..\"}[1m]))), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"), \"s\", \"$1\", \"s\", \"Site (.)\"), \"service\", \"instr-api\", \"service\", \"instruction-api\"), \"service\", \"op-dash\", \"service\", \"operator-dashboard\"), \"h\", \"·\", \"s\", \"service\")) / 0.5 * 100, \"h\", \"${1}·${2}\", \"h\", \"([AB])·jammy-(.*)\"), \"r\", \"응답 p95 · ${1} · 0.5s\", \"h\", \"(.*)\")), \"s\", \"$1\", \"s\", \"Site (.)\"), \"service\", \"instr-api\", \"service\", \"instruction-api\"), \"service\", \"op-dash\", \"service\", \"operator-dashboard\"))",
+          "expr": "sort_desc(label_replace(label_replace(label_replace(max by (r) (label_replace(label_replace(((topk(1, label_join(label_replace(label_replace(label_replace(sum by (site, node) (max by (site, node) (max_over_time(jammy_processor_lag_seconds{site=~\"${site:raw}\"}[5m]))), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"), \"s\", \"$1\", \"s\", \"Site (.)\"), \"h\", \"·\", \"s\", \"node\")) / 60 * 100) + on () group_left (v) (count_values(\"v\", round(topk(1, label_join(label_replace(label_replace(label_replace(sum by (site, node) (max by (site, node) (max_over_time(jammy_processor_lag_seconds{site=~\"${site:raw}\"}[5m]))), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"), \"s\", \"$1\", \"s\", \"Site (.)\"), \"h\", \"·\", \"s\", \"node\")), 0.01)) * 0)), \"h\", \"${1}·${2}\", \"h\", \"([AB])·jammy-(.*)\"), \"r\", \"처리 지연 ${1}s / 경보 60s\", \"v\", \"(.*)\")) or max by (r) (label_replace(label_replace(((topk(1, label_join(label_replace(label_replace(label_replace(max by (site, consumer_name) (clamp_max(max by (site, stream_name, consumer_name) (last_over_time(jetstream_consumer_num_pending{job=\"nats\",consumer_name=~\"processor|archiver\",site=~\"${site:raw}\"}[2m])) / clamp_min(max by (site, stream_name, consumer_name) (rate(jetstream_consumer_ack_floor_consumer_seq{job=\"nats\",consumer_name=~\"processor|archiver\",site=~\"${site:raw}\"}[1m])), 0.01), 3600)), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"), \"s\", \"$1\", \"s\", \"Site (.)\"), \"h\", \"·\", \"s\", \"consumer_name\")) / 60 * 100) + on () group_left (v) (count_values(\"v\", round(topk(1, label_join(label_replace(label_replace(label_replace(max by (site, consumer_name) (clamp_max(max by (site, stream_name, consumer_name) (last_over_time(jetstream_consumer_num_pending{job=\"nats\",consumer_name=~\"processor|archiver\",site=~\"${site:raw}\"}[2m])) / clamp_min(max by (site, stream_name, consumer_name) (rate(jetstream_consumer_ack_floor_consumer_seq{job=\"nats\",consumer_name=~\"processor|archiver\",site=~\"${site:raw}\"}[1m])), 0.01), 3600)), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"), \"s\", \"$1\", \"s\", \"Site (.)\"), \"h\", \"·\", \"s\", \"consumer_name\")), 0.01)) * 0)), \"h\", \"${1}·${2}\", \"h\", \"([AB])·jammy-(.*)\"), \"r\", \"적체 해소 ${1}s / 경보 60s\", \"v\", \"(.*)\")) or max by (r) (label_replace(label_replace(((topk(1, label_join(label_replace(label_replace(label_replace(label_replace(label_replace(histogram_quantile(0.95, sum by (site, service, le) (rate(http_server_request_duration_seconds_bucket{job=\"jammy\",site=~\"${site:raw}\",http_route!=\"unmatched\",http_response_status_code!~\"5..\"}[1m]))), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"), \"s\", \"$1\", \"s\", \"Site (.)\"), \"service\", \"instr-api\", \"service\", \"instruction-api\"), \"service\", \"op-dash\", \"service\", \"operator-dashboard\"), \"h\", \"·\", \"s\", \"service\")) / 0.5 * 100) + on () group_left (v) (count_values(\"v\", round(topk(1, label_join(label_replace(label_replace(label_replace(label_replace(label_replace(histogram_quantile(0.95, sum by (site, service, le) (rate(http_server_request_duration_seconds_bucket{job=\"jammy\",site=~\"${site:raw}\",http_route!=\"unmatched\",http_response_status_code!~\"5..\"}[1m]))), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"), \"s\", \"$1\", \"s\", \"Site (.)\"), \"service\", \"instr-api\", \"service\", \"instruction-api\"), \"service\", \"op-dash\", \"service\", \"operator-dashboard\"), \"h\", \"·\", \"s\", \"service\")), 0.001)) * 0)), \"h\", \"${1}·${2}\", \"h\", \"([AB])·jammy-(.*)\"), \"r\", \"응답 p95 ${1}s / 경보 0.5s\", \"v\", \"(.*)\")), \"s\", \"$1\", \"s\", \"Site (.)\"), \"service\", \"instr-api\", \"service\", \"instruction-api\"), \"service\", \"op-dash\", \"service\", \"operator-dashboard\"))",
           "legendFormat": "{{r}}",
           "refId": "A",
           "range": false,
@@ -1583,9 +1583,9 @@
     },
     {
       "id": 11,
-      "type": "bargauge",
-      "title": "유입/처리 비율 (15분)",
-      "description": "버퍼별 15분 유입 ÷ 처리. 100% 부근이 정상, 102% 넘게 지속되면 그 버퍼가 쌓인다. 유휴 = 유입 1/min 미만, ∞ = 들어오는데 처리 0. ① HTTP /v1/batches 요청 ÷ raw 스트림 게시(ingest 안에 대기·거부). ② raw 게시 ÷ processor ack(pending·처리 지연). ③ raw 게시 ÷ archiver ack(pending). ④ 분당 1건 ÷ portal 발행 성공(밀린 분 → 데이터 신선도). processor→PG, archiver→S3, 명령 처리, outbox 발행은 지표가 없어 그리지 않는다.",
+      "type": "timeseries",
+      "title": "적체 증가 속도 (건/분)",
+      "description": "버퍼별 대기+처리 중 메시지(pending + ack_pending)가 1분에 몇 건 늘거나 줄었는지(최근 구간 기울기). 0이면 들어오는 만큼 처리해 균형, 양수면 쌓이는 중, 음수면 해소 중. processor 대기열 = 수신 데이터 처리 대기, archiver 대기열 = S3 보관 대기. 포털 발행은 '데이터 신선도'에서 본다.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -1602,121 +1602,63 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sort_desc(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace((clamp_max(avg_over_time((sum by (site) (increase(http_server_request_duration_seconds_count{service=\"ingest\",http_route=\"/v1/batches\",http_request_method=\"POST\",site=~\"${site:raw}\"}[5m])) / 300)[15m:1m]) / clamp_min(avg_over_time((sum by (site) (max by (site, stream_name) (rate(jetstream_stream_last_seq{stream_name=~\"raw-.*\",site=~\"${site:raw}\"}[5m]))))[15m:1m]) or avg_over_time((sum by (site) (increase(http_server_request_duration_seconds_count{service=\"ingest\",http_route=\"/v1/batches\",http_request_method=\"POST\",site=~\"${site:raw}\"}[5m])) / 300)[15m:1m]) * 0, 1e-9), 9.99) and (avg_over_time((sum by (site) (increase(http_server_request_duration_seconds_count{service=\"ingest\",http_route=\"/v1/batches\",http_request_method=\"POST\",site=~\"${site:raw}\"}[5m])) / 300)[15m:1m]) >= 0.016666666666666666)) or (avg_over_time((sum by (site) (increase(http_server_request_duration_seconds_count{service=\"ingest\",http_route=\"/v1/batches\",http_request_method=\"POST\",site=~\"${site:raw}\"}[5m])) / 300)[15m:1m]) * 0 - 1), \"stage\", \"① ingest 게시\", \"\", \"\"), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"), \"s\", \"$1\", \"s\", \"Site (.)\"), \"service\", \"instr-api\", \"service\", \"instruction-api\"), \"service\", \"op-dash\", \"service\", \"operator-dashboard\"))",
-          "legendFormat": "{{s}}·{{stage}}",
+          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(sum by (site, consumer_name) (max by (site, stream_name, consumer_name) (deriv(jetstream_consumer_num_pending{job=\"nats\",consumer_name=~\"processor|archiver\",site=~\"${site:raw}\"}[$__rate_interval]) + deriv(jetstream_consumer_num_ack_pending{job=\"nats\",consumer_name=~\"processor|archiver\",site=~\"${site:raw}\"}[$__rate_interval]))) * 60, \"buf\", \"processor 대기열\", \"consumer_name\", \"processor\"), \"buf\", \"archiver 대기열\", \"consumer_name\", \"archiver\"), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"), \"s\", \"$1\", \"s\", \"Site (.)\")",
+          "legendFormat": "{{s}}·{{buf}}",
           "refId": "A",
-          "range": false,
-          "instant": true
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sort_desc(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace((clamp_max(avg_over_time((sum by (site) (max by (site, stream_name) (rate(jetstream_stream_last_seq{stream_name=~\"raw-.*\",site=~\"${site:raw}\"}[5m]))))[15m:1m]) / clamp_min(avg_over_time((sum by (site) (max by (site, stream_name, consumer_name) (rate(jetstream_consumer_ack_floor_stream_seq{stream_name=~\"raw-.*\",consumer_name=\"processor\",site=~\"${site:raw}\"}[5m]))))[15m:1m]) or avg_over_time((sum by (site) (max by (site, stream_name) (rate(jetstream_stream_last_seq{stream_name=~\"raw-.*\",site=~\"${site:raw}\"}[5m]))))[15m:1m]) * 0, 1e-9), 9.99) and (avg_over_time((sum by (site) (max by (site, stream_name) (rate(jetstream_stream_last_seq{stream_name=~\"raw-.*\",site=~\"${site:raw}\"}[5m]))))[15m:1m]) >= 0.016666666666666666)) or (avg_over_time((sum by (site) (max by (site, stream_name) (rate(jetstream_stream_last_seq{stream_name=~\"raw-.*\",site=~\"${site:raw}\"}[5m]))))[15m:1m]) * 0 - 1), \"stage\", \"② processor\", \"\", \"\"), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"), \"s\", \"$1\", \"s\", \"Site (.)\"), \"service\", \"instr-api\", \"service\", \"instruction-api\"), \"service\", \"op-dash\", \"service\", \"operator-dashboard\"))",
-          "legendFormat": "{{s}}·{{stage}}",
-          "refId": "B",
-          "range": false,
-          "instant": true
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sort_desc(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace((clamp_max(avg_over_time((sum by (site) (max by (site, stream_name) (rate(jetstream_stream_last_seq{stream_name=~\"raw-.*\",site=~\"${site:raw}\"}[5m]))))[15m:1m]) / clamp_min(avg_over_time((sum by (site) (max by (site, stream_name, consumer_name) (rate(jetstream_consumer_ack_floor_stream_seq{stream_name=~\"raw-.*\",consumer_name=\"archiver\",site=~\"${site:raw}\"}[5m]))))[15m:1m]) or avg_over_time((sum by (site) (max by (site, stream_name) (rate(jetstream_stream_last_seq{stream_name=~\"raw-.*\",site=~\"${site:raw}\"}[5m]))))[15m:1m]) * 0, 1e-9), 9.99) and (avg_over_time((sum by (site) (max by (site, stream_name) (rate(jetstream_stream_last_seq{stream_name=~\"raw-.*\",site=~\"${site:raw}\"}[5m]))))[15m:1m]) >= 0.016666666666666666)) or (avg_over_time((sum by (site) (max by (site, stream_name) (rate(jetstream_stream_last_seq{stream_name=~\"raw-.*\",site=~\"${site:raw}\"}[5m]))))[15m:1m]) * 0 - 1), \"stage\", \"③ archiver\", \"\", \"\"), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"), \"s\", \"$1\", \"s\", \"Site (.)\"), \"service\", \"instr-api\", \"service\", \"instruction-api\"), \"service\", \"op-dash\", \"service\", \"operator-dashboard\"))",
-          "legendFormat": "{{s}}·{{stage}}",
-          "refId": "C",
-          "range": false,
-          "instant": true
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sort_desc(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace((clamp_max(avg_over_time((sum by (site) (increase(jammy_portal_publish_total{result=\"ok\",site=~\"${site:raw}\"}[5m])) / 300 * 0 + 1 / 60)[15m:1m]) / clamp_min(avg_over_time((sum by (site) (increase(jammy_portal_publish_total{result=\"ok\",site=~\"${site:raw}\"}[5m])) / 300)[15m:1m]) or avg_over_time((sum by (site) (increase(jammy_portal_publish_total{result=\"ok\",site=~\"${site:raw}\"}[5m])) / 300 * 0 + 1 / 60)[15m:1m]) * 0, 1e-9), 9.99) and (avg_over_time((sum by (site) (increase(jammy_portal_publish_total{result=\"ok\",site=~\"${site:raw}\"}[5m])) / 300 * 0 + 1 / 60)[15m:1m]) >= 0.016666666666666666)) or (avg_over_time((sum by (site) (increase(jammy_portal_publish_total{result=\"ok\",site=~\"${site:raw}\"}[5m])) / 300 * 0 + 1 / 60)[15m:1m]) * 0 - 1), \"stage\", \"④ portal\", \"\", \"\"), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"), \"s\", \"$1\", \"s\", \"Site (.)\"), \"service\", \"instr-api\", \"service\", \"instruction-api\"), \"service\", \"op-dash\", \"service\", \"operator-dashboard\"))",
-          "legendFormat": "{{s}}·{{stage}}",
-          "refId": "D",
-          "range": false,
-          "instant": true
+          "range": true,
+          "instant": false
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "percentunit",
+          "unit": "suffix:/min",
           "color": {
-            "mode": "thresholds"
+            "mode": "palette-classic"
           },
           "thresholds": {
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
+                "color": "transparent",
                 "value": null
               },
               {
-                "color": "red",
-                "value": 1.02
+                "color": "#808080",
+                "value": 0
               }
             ]
           },
-          "decimals": 1,
-          "mappings": [
-            {
-              "type": "value",
-              "options": {
-                "-1": {
-                  "text": "유휴",
-                  "color": "#4A4A4A",
-                  "index": 0
-                }
-              }
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "showPoints": "never",
+            "spanNulls": true,
+            "axisPlacement": "auto",
+            "axisSoftMin": 0,
+            "scaleDistribution": {
+              "type": "linear"
             },
-            {
-              "type": "range",
-              "options": {
-                "from": 9.98,
-                "to": 100,
-                "result": {
-                  "text": "∞",
-                  "color": "red",
-                  "index": 1
-                }
-              }
+            "stacking": {
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "line"
             }
-          ],
-          "min": 0,
-          "max": 1.5,
-          "noValue": "데이터 없음 (Site B = DR 대기)"
+          }
         },
         "overrides": []
       },
       "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "orientation": "horizontal",
-        "displayMode": "basic",
-        "valueMode": "color",
-        "namePlacement": "left",
-        "showUnfilled": true,
-        "sizing": "manual",
-        "minVizHeight": 16,
-        "minVizWidth": 8,
-        "maxVizHeight": 18,
-        "text": {
-          "titleSize": 11,
-          "valueSize": 11
-        },
         "legend": {
-          "showLegend": false,
           "displayMode": "list",
-          "placement": "bottom"
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
         }
       }
     },
