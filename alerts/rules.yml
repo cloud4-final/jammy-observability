@@ -318,8 +318,9 @@ groups:
           summary: ReplicaNotStreaming
           description: "Check the Data VM, replication connections and disk. 잠정값, k6 시험 후 조정"
       - alert: ReplicaBNotStreaming
+        # Anchored on the live primary row, so an exporter or primary outage stays quiet (PostgresExporterDown covers it) and the site label is kept.
         # for 3m: a WireGuard path switch takes about 2 minutes and drops the WAL sender once; wait it out before warning.
-        expr: label_replace(vector(1), "application_name", "db_b2", "", "") unless on (application_name) pg_stat_replication_pg_wal_lsn_diff{job="postgres",application_name="db_b2",state="streaming"}
+        expr: label_replace(max by (site) (pg_replication_is_replica{job="postgres",site="jammy-a"} == 0), "application_name", "db_b2", "", "") unless on (application_name) pg_stat_replication_pg_wal_lsn_diff{job="postgres",application_name="db_b2",state="streaming"}
         for: 3m
         labels: {severity: warning, area: db}
         annotations:
