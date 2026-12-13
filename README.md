@@ -1,4 +1,5 @@
 # Jammy Observability Stack
+<!-- required check verification -->
 
 3거점 하이브리드 모빌리티 데이터 플랫폼을 위한 중앙 집중식 관측성(Metrics, Logs, Traces, Alerts) 스택입니다.
 
