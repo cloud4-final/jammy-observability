@@ -466,10 +466,10 @@
         "uid": "prometheus"
       },
       "gridPos": {
-        "x": 0,
+        "x": 4,
         "y": 7,
-        "w": 12,
-        "h": 6
+        "w": 8,
+        "h": 7
       },
       "targets": [
         {
@@ -477,7 +477,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(max by (stream_name, consumer_name) (jetstream_consumer_num_pending{job=\"nats\",stream_name=~\"raw-.*\"}))",
+          "expr": "sum(max by (stream_name, consumer_name) (jetstream_consumer_num_pending{job=\"nats\",stream_name=~\"raw-.*\",consumer_name=\"processor\"}))",
           "legendFormat": "processor 대기",
           "refId": "A",
           "range": true,
@@ -488,7 +488,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(max by (stream_name, consumer_name) (jetstream_consumer_num_ack_pending{job=\"nats\",stream_name=~\"raw-.*\"}))",
+          "expr": "sum(max by (stream_name, consumer_name) (jetstream_consumer_num_ack_pending{job=\"nats\",stream_name=~\"raw-.*\",consumer_name=\"processor\"}))",
           "legendFormat": "processor 처리 중",
           "refId": "B",
           "range": true,
@@ -499,7 +499,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(max by (stream_name, consumer_name) (jetstream_consumer_num_pending{job=\"nats\",stream_name=~\"control-.*\"}))",
+          "expr": "sum(max by (stream_name, consumer_name) (jetstream_consumer_num_pending{job=\"nats\",stream_name=~\"raw-.*\",consumer_name=\"archiver\"}))",
           "legendFormat": "archiver 대기",
           "refId": "C",
           "range": true,
@@ -510,7 +510,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(max by (stream_name, consumer_name) (jetstream_consumer_num_ack_pending{job=\"nats\",stream_name=~\"control-.*\"}))",
+          "expr": "sum(max by (stream_name, consumer_name) (jetstream_consumer_num_ack_pending{job=\"nats\",stream_name=~\"raw-.*\",consumer_name=\"archiver\"}))",
           "legendFormat": "archiver 처리 중",
           "refId": "D",
           "range": true,
@@ -668,8 +668,8 @@
       "gridPos": {
         "x": 12,
         "y": 7,
-        "w": 12,
-        "h": 6
+        "w": 8,
+        "h": 7
       },
       "targets": [
         {
@@ -729,7 +729,8 @@
             },
             "axisSoftMax": 1.105
           },
-          "min": 0.001
+          "min": 0.001,
+          "max": 1
         },
         "overrides": []
       },
@@ -762,8 +763,8 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 13,
-        "w": 12,
+        "y": 14,
+        "w": 8,
         "h": 10
       },
       "targets": [
@@ -860,7 +861,7 @@
               },
               {
                 "id": "custom.width",
-                "value": 230
+                "value": 270
               }
             ]
           },
@@ -1080,15 +1081,15 @@
       "id": 120,
       "type": "table",
       "title": "백업·WAL 보관 상태",
-      "description": "백업 행(스탠자·repo별): 마지막 성공 이후 시간, 26시간 기한까지 남은 시간(0 미만이면 기한 초과), repo 상태. WAL 아카이브 행(DB 노드별): 마지막 아카이브 경과와 최근 24시간 실패 횟수. 색은 위험일 때만 칠한다: 기한까지 6시간 미만(노랑)·초과(빨강), repo 이상, 아카이브 경과 10분 초과, 실패 1회 이상(빨강). 아무 색이 없으면 할 일 없음. '-' = 해당 없음(복제 DB는 아카이브하지 않음).",
+      "description": "백업 행(스탠자·repo별): 마지막 성공 이후 시간, 26시간 기한까지 남은 시간(0 미만이면 기한 초과), repo 상태. WAL 아카이브 행(DB 노드별): 마지막 아카이브 경과와 최근 24시간 실패 횟수. 색은 위험일 때만 칠한다: 마지막 성공 25시간 초과(기한까지 1시간 미만, 노랑)·26시간 초과(빨강), repo 이상, 아카이브 경과 10분 초과, 실패 1회 이상(빨강). 아무 색이 없으면 할 일 없음. '-' = 해당 없음(복제 DB는 아카이브하지 않음).",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
-        "x": 12,
-        "y": 13,
-        "w": 12,
+        "x": 8,
+        "y": 14,
+        "w": 9,
         "h": 10
       },
       "targets": [
@@ -1343,7 +1344,7 @@
                     },
                     {
                       "color": "transparent",
-                      "value": 6
+                      "value": 1
                     }
                   ]
                 }
@@ -1537,7 +1538,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 23,
+        "y": 7,
         "w": 4,
         "h": 7
       },
@@ -1634,10 +1635,10 @@
         "uid": "prometheus"
       },
       "gridPos": {
-        "x": 4,
-        "y": 23,
-        "w": 20,
-        "h": 7
+        "x": 17,
+        "y": 14,
+        "w": 7,
+        "h": 10
       },
       "targets": [
         {

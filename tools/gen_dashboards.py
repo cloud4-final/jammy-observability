@@ -1124,10 +1124,10 @@ def infra_optimal():
               "점선: 현재 유입 속도 기준 42초분(주의)·60초분(위험, 설계 §16·alert ProcessorLagHigh). "
               "평상시 0~수십 건이 정상이며, 점선에 가까워지면 해소가 밀리고 있다는 뜻이다.",
               (12, 21, 12, 5),
-              [tgt('sum(max by (stream_name, consumer_name) (jetstream_consumer_num_pending{job="nats",stream_name=~"raw-.*"}))', "processor 대기"),
-               tgt('sum(max by (stream_name, consumer_name) (jetstream_consumer_num_ack_pending{job="nats",stream_name=~"raw-.*"}))', "processor 처리 중"),
-               tgt('sum(max by (stream_name, consumer_name) (jetstream_consumer_num_pending{job="nats",stream_name=~"control-.*"}))', "archiver 대기"),
-               tgt('sum(max by (stream_name, consumer_name) (jetstream_consumer_num_ack_pending{job="nats",stream_name=~"control-.*"}))', "archiver 처리 중"),
+              [tgt('sum(max by (stream_name, consumer_name) (jetstream_consumer_num_pending{job="nats",stream_name=~"raw-.*",consumer_name="processor"}))', "processor 대기"),
+               tgt('sum(max by (stream_name, consumer_name) (jetstream_consumer_num_ack_pending{job="nats",stream_name=~"raw-.*",consumer_name="processor"}))', "processor 처리 중"),
+               tgt('sum(max by (stream_name, consumer_name) (jetstream_consumer_num_pending{job="nats",stream_name=~"raw-.*",consumer_name="archiver"}))', "archiver 대기"),
+               tgt('sum(max by (stream_name, consumer_name) (jetstream_consumer_num_ack_pending{job="nats",stream_name=~"raw-.*",consumer_name="archiver"}))', "archiver 처리 중"),
                tgt('sum(max by (stream_name) (jetstream_stream_source_lag{job="nats"}))', "A→B 지연"),
                tgt(f'42 * {inflow_rate}', "주의 (42초분)"),
                tgt(f'60 * {inflow_rate}', "위험 (60초분)")], "short")
@@ -1431,13 +1431,14 @@ def infra_optimal():
     thr_panel["options"].update({"minVizHeight": 26, "maxVizHeight": 26, "text": {"titleSize": 10, "valueSize": 10}})
     thr_panel["id"] = 143
     # Start from the deployed 10-panel Infra layout (blind-review winner) and add JetStream lines, CPU 온도.
-    place(cpu_temp, 0, 23, 4, 7)
+    place(cpu_temp, 0, 7, 4, 7)
     place(net_tp, 12, 0, 12, 7)
-    place(back, 0, 7, 12, 6)
+    place(back, 4, 7, 8, 7)
     js["title"] = "JetStream 스트림 (%)"
     js["options"]["legend"] = {"displayMode": "table", "placement": "right", "showLegend": True,
                                "calcs": ["lastNotNull", "max"], "sortBy": "Last *", "sortDesc": True}
-    place(js, 12, 7, 12, 6)
+    place(js, 12, 7, 8, 7)
+    js["fieldConfig"]["defaults"]["max"] = 1  # keep the 70% and 85% lines on screen on the log axis
 
     # 저장소 용량 · 가득 참까지: stores and JetStream streams in one table, soonest full first.
     NO_GROWTH = "1e15"  # sentinel above any real ETA so that 'no growth' sorts last
@@ -1471,7 +1472,7 @@ def infra_optimal():
         "저장소별 사용률(한도 대비)과 하루 증가량, 지금 속도로 계속 늘면 가득 찰 때까지 남은 시간. 가득 찰 날이 가까운 순으로 정렬한다. "
         "사용률 70% 노랑·85% 빨강, 가득 참까지 72시간 미만 노랑·24시간 미만 빨강(잠정, §16). '증가 없음' = 최근 6시간 늘지 않음, '1년+' = 1년 넘게 여유. "
         "스트림 행은 한도가 있고 비어 있지 않은 JetStream 스트림만(A·B 사이트별), '-' = 해당 없음.",
-        (0, 13, 12, 10), [tgt(" or ".join(col_use)), tgt(" or ".join(col_day)), tgt(" or ".join(col_eta))],
+        (0, 14, 8, 10), [tgt(" or ".join(col_use)), tgt(" or ".join(col_day)), tgt(" or ".join(col_eta))],
         "item", {"A": "사용률/한도 대비", "B": "증가 /일", "C": "가득 참까지"}, unit="bytes",
         overrides=[ov("item", [{"id": "displayName", "value": "저장소"}], "byName"),
                    ov("사용률/한도 대비", [{"id": "unit", "value": "percentunit"}, {"id": "decimals", "value": 1},
@@ -1481,7 +1482,7 @@ def infra_optimal():
                                   {"id": "mappings", "value": [
                                       {"type": "range", "options": {"from": 1e15, "to": 1e18, "result": {"text": "증가 없음", "color": "#24452F", "index": 0}}},
                                       {"type": "range", "options": {"from": 31536000, "to": 1e15, "result": {"text": "1년+", "color": "#24452F", "index": 1}}}]}], "byName")],
-        sort=("가득 참까지", False), key_width=230, widths={"사용률/한도 대비": 120, "증가 /일": 90, "가득 참까지": 110})
+        sort=("가득 참까지", False), key_width=270, widths={"사용률/한도 대비": 120, "증가 /일": 90, "가득 참까지": 110})
     storage_all["id"] = next(_ids)
 
     # 백업·WAL 보관 상태: one row per stanza+repo and per DB node; colour only on risk.
@@ -1495,16 +1496,16 @@ def infra_optimal():
     backup_wal = table(
         "백업·WAL 보관 상태",
         "백업 행(스탠자·repo별): 마지막 성공 이후 시간, 26시간 기한까지 남은 시간(0 미만이면 기한 초과), repo 상태. "
-        "WAL 아카이브 행(DB 노드별): 마지막 아카이브 경과와 최근 24시간 실패 횟수. 색은 위험일 때만 칠한다: 기한까지 6시간 미만(노랑)·초과(빨강), repo 이상, "
+        "WAL 아카이브 행(DB 노드별): 마지막 아카이브 경과와 최근 24시간 실패 횟수. 색은 위험일 때만 칠한다: 마지막 성공 25시간 초과(기한까지 1시간 미만, 노랑)·26시간 초과(빨강), repo 이상, "
         "아카이브 경과 10분 초과, 실패 1회 이상(빨강). 아무 색이 없으면 할 일 없음. '-' = 해당 없음(복제 DB는 아카이브하지 않음).",
-        (12, 13, 12, 10),
+        (8, 14, 9, 10),
         [tgt(lab(f'(time() - {last_ok}) / 3600')), tgt(lab(f'(26 * 3600 - (time() - {last_ok})) / 3600')),
          tgt(lab(bkr("jammy_pgbackrest_repo_ok"))), tgt(wal_item(arch_age)), tgt(wal_item(arch_fail))],
         "item", {"A": "마지막 성공", "B": "26h 기한까지", "C": "repo", "D": "마지막 아카이브", "E": "24h 실패"},
         overrides=[ov("item", [{"id": "displayName", "value": "대상"}], "byName"),
                    ov("마지막 성공", [cell("auto"), {"id": "unit", "value": "h"}, {"id": "decimals", "value": 1}], "byName"),
                    ov("26h 기한까지", [cell("color-background"), {"id": "unit", "value": "h"}, {"id": "decimals", "value": 1},
-                                    {"id": "thresholds", "value": th(RISK, (0, "#A87F00"), (6, "transparent"))}], "byName"),
+                                    {"id": "thresholds", "value": th(RISK, (0, "#A87F00"), (1, "transparent"))}], "byName"),
                    ov("repo", [cell("color-background"), {"id": "thresholds", "value": th(RISK, (1, "transparent"))},
                                {"id": "mappings", "value": [{"type": "value", "options": {
                                    "1": {"text": "OK", "color": "transparent", "index": 0},
@@ -1528,7 +1529,7 @@ def infra_optimal():
                       "primary가 보는 standby별 아직 반영하지 못한 WAL 양(현재 LSN - replay LSN, 바이트). 0이면 따라잡은 상태다. "
                       "점선 16 MiB 주의·64 MiB 위험(잠정). 쓰기가 없어도 늘지 않아 유휴 때 오경보가 없다. standby가 streaming 상태가 아니면(행이 사라지면) 빨간 점 '끊김'이 "
                       "위험선 위에 찍히고 선은 끊긴다. 로그 축(1 KiB~128 MiB, 0은 하한에 표시).",
-                      (4, 23, 20, 7), [tgt(repl, "{{n}}")] + gone_marks, "bytes")
+                      (17, 14, 7, 10), [tgt(repl, "{{n}}")] + gone_marks, "bytes")
     lines(replay_infra, 16 * MIB, 64 * MIB, log_floor=1024)
     replay_infra["fieldConfig"]["defaults"]["custom"]["spanNulls"] = False
     replay_infra["fieldConfig"]["defaults"]["max"] = 128 * MIB  # keep the 16 and 64 MiB lines on screen
