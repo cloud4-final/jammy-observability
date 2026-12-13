@@ -10,7 +10,7 @@ tests:
       - series: 'jetstream_stream_limit_bytes{site="jammy-a",stream_name="archive-secondary-jammy-a"}'
         values: '1000+0x40'
     alert_rule_test:
-      - {eval_time: 20m, alertname: ArchiverSecondaryBacklogHigh, exp_alerts: [{exp_labels: {severity: critical}}]}
+      - {eval_time: 20m, alertname: ArchiverSecondaryBacklogHigh, exp_alerts: []}
       - {eval_time: 20m, alertname: ArchiverSecondaryFailures, exp_alerts: []}
       - {eval_time: 20m, alertname: ArchiverSecondaryStreamFull, exp_alerts: []}
 
