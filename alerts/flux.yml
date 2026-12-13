@@ -1,0 +1,27 @@
+groups:
+  - name: flux
+    rules:
+      # Expected Flux sites are explicit so one healthy site cannot mask a missing site.
+      - alert: FluxControllerAbsent
+        expr: |
+          (
+            label_replace(vector(1), "site", "jammy-a", "", "")
+            or label_replace(vector(1), "site", "jammy-b", "", "")
+          )
+          unless on (site) (count by (site) (up{job="flux"} == 1) > 0)
+        for: 10m
+        labels:
+          severity: warning
+          area: k8s
+        annotations:
+          summary: "Flux controller metrics absent / {{ $labels.site }}"
+          description: "No healthy Flux controller scrape target (job=\"flux\") has reported for {{ $labels.site }} for 10 minutes."
+      - alert: FluxReconcileFailing
+        expr: max by (site, kind, name) (gotk_reconcile_condition{type="Ready",status="False"}) == 1
+        for: 15m
+        labels:
+          severity: warning
+          area: k8s
+        annotations:
+          summary: "Flux reconcile failing / {{ $labels.site }} {{ $labels.kind }}/{{ $labels.name }}"
+          description: "Flux {{ $labels.kind }} {{ $labels.name }} on {{ $labels.site }} has reported Ready=False for 15 minutes."
