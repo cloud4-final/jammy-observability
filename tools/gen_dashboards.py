@@ -24,6 +24,7 @@ DS = {"type": "prometheus", "uid": "prometheus"}
 
 A_BLUE = "#3274D9"
 OK_BG, WARN, CRIT, STANDBY, GREY = "#24452F", "#E0B400", "#C4162A", "#3D5A80", "#4A4A4A"
+GREEN_C = "#2F7D3A"  # Fleet Overview board: a healthy part is explicitly green
 INFO_BLUE = "#5794F2"
 
 SITE_A_RE = "jammy-a|jammy-main|jammy-a1|jammy-a2"
@@ -2222,7 +2223,11 @@ def text_tile(title, desc, pos, state, parts, tmpl, uid, fixups=(), size=20):
 # Alert names per layer (disjoint, so a firing alert colours exactly one layer tile). Anything not listed here still
 # counts in the banner. DR 준비 turns yellow for db, nats and net alerts on Site B.
 LAYER_RE = {
-    "ingest": "Ingest.*|Processor.*|Archiver.*|Portal.*|Dispatcher.*|Instruction.*|AppMetrics.*|HighHttp.*",
+    "in": "Ingest.*|HighHttp.*|Instruction.*",
+    "proc": "Processor.*|Dispatcher.*",
+    "arch": "Archiver.*",
+    "fresh": "Portal.*|AppMetrics.*",
+    "targets": "InstanceDown|ClusterTargetDown|VMAgent.*|.*ExporterDown|.*MetricsMissing",
     "nats": "JetStream(NodesDegraded|QuorumLost|Consumer.*|RawBacklogHigh|RawMetricsMissing|Leafnode.*|Source.*|QuarantineNotEmpty)|Nats.*",
     "db": "Postgres(Down|Exporter.*|Metrics.*|Node.*|Connections.*|ReplicationSlot.*)|Replica.*|Replication.*|MultiplePrimaries",
     "store": "JetStream(Storage|StreamStorage).*|DataVm(Disk|Inode)Low|Host(Disk|Inode)Low|HubDiskLow|K8s(Pvc|NodeFilesystem).*|Garage.*|VictoriaMetricsReadOnly",
@@ -2274,13 +2279,18 @@ def alert_state(sel, cap=2):
     return f'clamp_max((({c}) > bool 0) * {cap} + (({w}) > bool 0), {cap})'
 
 
-def alert_tile(title, desc, pos, state, parts, tmpl, uid, sel, fixups=(), keep=(), size=20, cap=2, atmpl="{ast} {ac}", fold=False, thresholds=None):
+def alert_tile(title, desc, pos, state, parts, tmpl, uid, sel, fixups=(), keep=(), size=20, cap=2, atmpl="{ast} {ac}", fold=False, thresholds=None, board=False):
     """Layer tile: state from the metric plus the worst firing alert of the layer, text with the cause when one fires.
 
+    board=True is the Fleet Overview traffic light: green 0, yellow 1, red 2, grey when the metric returns nothing ('No data').
     Labels are joined as parts..., keep..., ac, ast, at with '~'. fixups are full regexes over that string.
     atmpl uses {ac} {ast} {at}; tmpl shapes the healthy text from the parts and keep labels.
     """
     n = len(parts) + len(keep)
+    if board:  # a missing metric becomes -10 / -1 (grey 'No data'), never a green 0
+        state = f'(({state}) or vector(-10))'
+        parts = [(lb, f'({pe}) or vector(-1)') for lb, pe in parts]
+        fixups = [("(.*~)?-1(~.*)?", "No data")] + list(fixups)
     e = state if fold else f'clamp_max(({state}) + on () group_left () ({alert_state(sel, cap)}), 2)'
     for lb, pe in parts:
         e += f' + on () group_left ({lb}) (count_values("{lb}", ({pe})) * 0)'
@@ -2293,13 +2303,15 @@ def alert_tile(title, desc, pos, state, parts, tmpl, uid, sel, fixups=(), keep=(
     cause = atmpl.replace("{ac}", f"${{{n + 1}}}").replace("{ast}", f"${{{n + 2}}}").replace("{at}", f"${{{n + 3}}}")
     e = f'label_replace({e}, "t", "{cause}", "t", "{pre}~(.+)~(.*)~(.*)")'
     e = f'label_replace({e}, "t", "{tmpl}", "t", "{pre}~~~")'
+    if board:
+        thresholds = thresholds or th(GREY, (0, GREEN_C), (1, WARN), (2, CRIT))
     return stat(title, desc, pos, [tgt(e, "{{t}}", instant=True)], "none", thresholds or th("transparent", (1, WARN), (2, CRIT)), 0,
-                color_mode="background_solid", text_mode="name", value_size=size, title_size=13,
+                color_mode="background_solid", text_mode="name", value_size=size, title_size=13, no_value="No data",
                 links=[uid_link(f"{title} 상세", uid)] if uid else None)
 
 
 def fleet_overview():
-    """Fleet Overview v2 (SPEC-fleet-v2-1214): 6 status tiles with layer-alert colouring, 6 trend charts, the firing-alert list."""
+    """Fleet Overview v3 (SPEC-fleet-v3-1214): traffic-light board (green/yellow/red/grey) first, trends second."""
     global _ids
     infra = {p["title"]: p for p in infra_optimal()}
     _ids = iter(range(1, 100))
@@ -2309,92 +2321,127 @@ def fleet_overview():
     warn = f'(count({ALL},severity!="critical"}}) or vector(0))'
     tot = f'({crit} + {warn})'
     state = f'clamp_max((({crit}) > bool 0) * 2 + (({warn}) > bool 0), 2)'
-    ALERT_PANEL = 12
-    W = 4
+    SA, SB = ',site!~"jammy-b.*"', ',site=~"jammy-b.*"'   # alerts without a site label colour the Site A row
+    RULE = (" 색: 초록 = 정상, 노랑 = 값이 주의선을 넘었거나 이 부분에 알람이 울림(글자가 알람 원인으로 바뀐다), 빨강 = 위험선을 넘었거나 critical 알람, "
+            "회색 = 데이터 없음(조회 결과가 없으면 절대 초록이 아니다).")
     panels = []
-    ty, th_ = 0, 4
 
-    # ---- 1 활성 경보
+    # ---- row 1: banner
     banner = alert_tile(
-        "활성 경보", "지금 울리는 알람(Watchdog 제외, 어느 층에도 안 속하는 알람 포함) 수와 가장 심각한 알람의 사이트·대상·원인. 위험(critical)이 있으면 빨강, 주의만 있으면 노랑, 없으면 색 없음. 누르면 아래 '지금 울리는 알람' 표로 간다.",
-        (0, ty, W, th_), "vector(0)", [("s", state), ("a", tot), ("c", crit)], "${1}", FLEET_UID, ALL, size=14, fixups=[
+        "전체 상태", "지금 울리는 알람(Watchdog 제외, 어느 부분에도 안 속한 알람 포함)으로 정한 전체 상태. 초록 = 알람 없음, 노랑 = warning만 있음, 빨강 = critical 있음. 글자는 가장 심각한 알람의 사이트·대상·원인이다. 아래 칸 색은 칸마다 값과 알람을 따로 본다. 누르면 '지금 울리는 알람' 표로 간다.",
+        (0, 0, 24, 3), "vector(0)", [("s", state), ("a", tot), ("c", crit)], "${1}", FLEET_UID, ALL, size=30, board=True, fixups=[
             ("2~(.*)~(.*)~(.+)~(.*)~(.*)", "장애 ${1}건 · ${4} · ${5} ${3}"),
             ("1~(.*)~(.*)~(.+)~(.*)~(.*)", "주의 ${1}건 · ${4} · ${5} ${3}"),
-            ("0~.*", "알람 없음")])
-    banner["fieldConfig"]["defaults"]["links"] = [uid_link("지금 울리는 알람", FLEET_UID, f"&viewPanel=panel-{ALERT_PANEL}")]
+            ("0~.*", "전체 정상")])
     panels.append(banner)
 
-    # ---- 2 수집·처리
-    dep = 'namespace="jammy",deployment=~"jammy-platform-(ingest.*|processor|archiver.*)"'
-    bad = f'(count(kube_deployment_status_replicas_unavailable{{{dep}}} > 0) or vector(0))'
-    tot_d = f'count(kube_deployment_spec_replicas{{{dep}}} > 0)'
-    fresh = 'time() - max(jammy_portal_publish_last_minute_seconds)'
-    fresh_g = f'({fresh}) and on () (time() - max(timestamp(jammy_portal_publish_last_minute_seconds)) < 300)'
-    panels.append(alert_tile(
-        "수집·처리", "ingest·processor·archiver Deployment 정상 수 / 전체, portal 발행 신선도, 그리고 이 층의 알람(Ingest·Processor·Archiver·Portal·Dispatcher 등). 미준비면 빨강, 신선도 3분 초과 노랑·10분 초과 빨강, 알람이 울리면 노랑·빨강이고 글자는 원인으로 바뀐다. 누르면 Service Health.",
-        (W, ty, W, th_), f'clamp_max(({bad} > bool 0) * 2 + (({fresh_g}) >= bool 180) + (({fresh_g}) >= bool 600), 2) + ({fresh_g}) * 0',
-        [("m", f"{tot_d} - {bad}"), ("n", tot_d), ("f", f"round({fresh_g})")], "${1}/${2} · 신선도 ${3}초", SV_UID, a_sel(["ingest"])))
+    # ---- rows 2-3: the board. label cell (w1) + seven chips w3 + one chip w2
+    def label(text, y):
+        return {"id": next(_ids), "type": "text", "title": "", "gridPos": {"x": 0, "y": y, "w": 1, "h": 3}, "transparent": True,
+                "options": {"mode": "markdown", "content": text}}
+    xs = [(1, 3), (4, 3), (7, 3), (10, 3), (13, 3), (16, 3), (19, 3), (22, 2)]
 
-    # ---- 3 DB·복제
+    def chip(i, row_y, title, desc, state_, parts, tmpl, uid, layers, sa, **kw):
+        x, w = xs[i]
+        return alert_tile(title, desc + RULE, (x, row_y, w, 3), state_, parts, tmpl, uid, a_sel(layers, sa), size=18, board=True, atmpl="{ac}", **kw)
+
+    ing = lambda s: f'{http_}_count{{service="ingest",http_route="/v1/batches",http_request_method="POST",http_response_status_code="202",site="{s}"}}'
+    http_ = "http_server_request_duration_seconds"
+    rate = lambda s: f'sum(rate({ing(s)}[5m])) * 60'
+    err = lambda s: (f'((sum(rate({http_}_count{{service="ingest",site="{s}",http_response_status_code=~"5.."}}[5m])) or sum(rate({http_}_count{{service="ingest",site="{s}"}}[5m])) * 0) '
+                     f'/ sum(rate({http_}_count{{service="ingest",site="{s}"}}[5m])) or vector(0))')
+    lag = lambda s: f'max(max_over_time(jammy_processor_lag_seconds{{site="{s}"}}[1m]))'
+    arch_sel = 'job="nats",consumer_name="archiver",site="jammy-a"'
+    drain_a = (f'max(clamp_max(max by (site, stream_name, consumer_name) (last_over_time(jetstream_consumer_num_pending{{{arch_sel}}}[2m])) '
+               f'/ clamp_min(max by (site, stream_name, consumer_name) (rate(jetstream_consumer_ack_floor_consumer_seq{{{arch_sel}}}[5m])), 0.01), 3600))')
+    fresh = 'time() - max(jammy_portal_publish_last_minute_seconds{site="jammy-a"})'
+    fresh_g = f'({fresh}) and on () (time() - max(timestamp(jammy_portal_publish_last_minute_seconds{{site="jammy-a"}})) < 300)'
+    nats = lambda s, ok: (f'count(gnatsd_healthz_status{{job="nats",site="{s}"}} == 0) or vector(0)' if ok
+                          else f'count(last_over_time(gnatsd_healthz_status{{job="nats",site="{s}"}}[1d]))')
     prim = 'count(pg_up{job="postgres"} == 1 and on (db_node) (pg_replication_is_replica{job="postgres"} == 0)) or vector(0)'
     sync = 'count(max by (application_name) (pg_stat_replication_pg_wal_lsn_diff{job="postgres",state="streaming",application_name=~"db_a[12]"})) or vector(0)'
     asyn = 'count(max by (application_name) (pg_stat_replication_pg_wal_lsn_diff{job="postgres",state="streaming",application_name="db_b2"})) or vector(0)'
-    panels.append(alert_tile(
-        "DB·복제", "primary 가동, Site A 동기 standby(a1·a2) 스트리밍 수 / 2, Site B 비동기 replica(b2) 복제 상태, 그리고 DB 알람(Postgres·Replica·Replication). primary가 없거나 동기 standby가 빠지면 빨강, B만 빠지면 노랑, 복제 슬롯 비활성 같은 알람이 울리면 노랑·빨강이고 글자는 원인으로 바뀐다. 누르면 DR·HA.",
-        (2 * W, ty, W, th_), f'clamp_max((({prim}) < bool 1) * 2 + (({sync}) < bool 2) * 2 + (({asyn}) < bool 1), 2)',
-        [("p", prim), ("s", sync), ("a", asyn)], "동기 ${2}/2 · B 복제 ${3}/1", DR_UID, a_sel(["db"]),
-        fixups=[("0~(.*)~(.*)~~~", "primary 없음"), ("1~(.*)~1~~~", "동기 ${1}/2 · B 복제 OK")]))
+    nodes = lambda s, ok: (f'count(max by (node) (kube_node_status_condition{{condition="Ready",status="true",site="{s}"}} == 1)) or vector(0)' if ok
+                           else f'count(max by (node) (kube_node_info{{site="{s}"}}))')
+    unav = lambda s: f'count(kube_deployment_status_replicas_unavailable{{site="{s}"}} > 0) or vector(0)'
+    lvl = lambda v, w_, c_: f'(({v}) >= bool {w_}) + (({v}) >= bool {c_})'
 
-    # ---- 4 네트워크 경로
-    pp_m, pp_n = 'count(probe_success{job="blackbox_path"} == 1) or vector(0)', 'count(probe_success{job="blackbox_path"})'
-    fo = '(count(jammy_wg2_tailscale_active{job="node"} == 1) or vector(0)) + (count(jammy_gw_router2_active{job="node"} == 1) or vector(0))'
-    panels.append(alert_tile(
-        "네트워크 경로", "관측 서버에서 각 호스트로 가는 경로 probe 성공 수 / 전체와 연결 상태(평상시 경로 primary, 우회 중이면 failover 수), 그리고 경로 알람(Path·Wg2·Gw·Router·Site 등). probe 실패는 빨강, 우회 중이면 노랑, 알람이 울리면 노랑·빨강이고 글자는 원인으로 바뀐다. 누르면 DR·HA.",
-        (3 * W, ty, W, th_), f'clamp_max((({pp_m}) < bool ({pp_n})) * 2 + (({fo}) > bool 0), 2)',
-        [("m", pp_m), ("n", pp_n), ("f", fo)], "경로 ${1}/${2} · 우회 ${3}", DR_UID, a_sel(["net"]),
-        fixups=[("(.*)~(.*)~0~~~", "경로 ${1}/${2} · primary")]))
-
-    # ---- 5 k8s 노드 Ready A/B
-    def nodes(site_, ready):
-        r = 'condition="Ready",status="true",' if ready else ""
-        m = (f'count(max by (node) (kube_node_status_condition{{condition="Ready",status="true",site="{site_}"}} == 1)) or vector(0)' if ready
-             else f'count(max by (node) (kube_node_info{{site="{site_}"}}))')
-        return m
-    am, an, bm, bn = nodes("jammy-a", True), nodes("jammy-a", False), nodes("jammy-b", True), nodes("jammy-b", False)
-    panels.append(alert_tile(
-        "k8s 노드", "k3s 노드 Ready 수 / 전체, 사이트별(A, B), 그리고 k8s 알람(Node·Pod·Etcd 등). 노드가 빠지면 빨강, 알람이 울리면 노랑·빨강이고 글자는 원인으로 바뀐다. 누르면 Workload Detail(K8s 워크로드 현황).",
-        (4 * W, ty, W, th_), f'clamp_max(((({am}) < bool ({an})) + (({bm}) < bool ({bn}))) * 2, 2)',
-        [("am", am), ("an", an), ("bm", bm), ("bn", bn)], "Ready A ${1}/${2} · B ${3}/${4}", DETAIL_UID, a_sel(["k8s"])))
-
-    # ---- 6 저장소 + 백업
+    ya = 3
+    panels.append(label("**A**\n운영", ya))
     ttf = allsite(infra["가장 빨리 차는 저장소"]["targets"][0]["expr"])
-    TT = f'label_replace({ttf}, "item", "$1 $2", "item", "([AB]) 모니터링 데이터 [(]([^)]*)[)]")'
-    days = f'round(clamp_max(({TT}) / 86400, 365))'
-    bk = allsite(infra["백업 경과"]["targets"][0]["expr"])
-    bk_h = f'({bk}) or vector(-1)'
-    sel_sb = a_sel(["store", "backup"])
-    c_, w_ = f'(count({sel_sb},severity="critical"}}) or vector(0))', f'(count({sel_sb},severity!="critical"}}) or vector(0))'
-    # value = days left, pulled under the yellow (14) or red (3) line by a storage/backup alert or a stale backup
-    yel = f'clamp_max(((({c_}) + ({w_})) > bool 0) + (({bk_h}) >= bool 25) + (({bk_h}) < bool 0), 1)'
-    red = f'clamp_max((({c_}) > bool 0) + (({bk_h}) >= bool 26), 1)'
-    cap = f'scalar(365 - 351.1 * {yel} - 11 * {red})'
-    panels.append(alert_tile(
-        "저장소 · 백업", "가장 먼저 가득 찰 저장소(디스크·JetStream·vm-data)가 지금 추세로 가득 차기까지 남은 일수와 마지막 성공 백업 이후 경과 시간, 그리고 저장소·백업 알람. 가득 참 3일 미만 빨강·14일 미만 노랑, 백업 25시간 초과 노랑·26시간 초과 빨강, 알람이 울리면 노랑·빨강이고 글자는 원인으로 바뀐다. 누르면 Infra Health.",
-        (5 * W, ty, W, th_), f'clamp_max({days}, {cap})', [("d", days), ("h", f"round(({bk_h}) * 10) / 10")],
-        "${3} ${1}일 · 백업 ${2}h", INFRA_UID, sel_sb, keep=["item"], fold=True,
-        fixups=[("365~(.*)~(.*)~~~", "${2} 증가 없음 · 백업 ${1}h"), ("(.*)~-1~(.*)~~~", "${3} ${1}일 · 백업 수집 없음")],
-        thresholds=th(CRIT, (3, WARN), (14, "transparent"))))
+    assert ttf.startswith("bottomk(1, ") and ttf.endswith(")")
+    TT = f'label_replace(bottomk(1, label_match({ttf[len("bottomk(1, "):-1]}, "item", "A .*|Garage.*")), "item", "$1 $2", "item", "([AB]) 모니터링 데이터 [(]([^)]*)[)]")'
+    days = f'round(clamp_max(max({TT}) / 86400, 365))'
+    sel_st = a_sel(["store"], SA)
+    c_, w_ = f'(count({sel_st},severity="critical"}}) or vector(0))', f'(count({sel_st},severity!="critical"}}) or vector(0))'
+    cap = f'scalar(365 - 351.1 * clamp_max((({c_}) + ({w_})) > bool 0, 1) - 11 * (({c_}) > bool 0))'
+    panels += [
+        chip(0, ya, "수신", "Site A ingest가 지금 받는 배치 수(분당)와 5xx 응답 비율. 5xx 1% 노랑·5% 빨강(Service Health 기준), 받는 배치가 없으면 '유휴'(오류 아님). 누르면 Service Health.",
+             f'clamp_max({lvl(err("jammy-a"), 0.01, 0.05)}, 2) + ({rate("jammy-a")}) * 0', [("r", f"round({rate('jammy-a')})")], "${1}/분", SV_UID, ["in"], SA,
+             fixups=[("0~~~", "유휴")]),
+        chip(1, ya, "처리", "Site A processor의 처리 지연(최근 1분 최대, 수신 후 DB 반영까지). 42초 노랑·60초 빨강(alert ProcessorLagHigh). 누르면 Service Health.",
+             lvl(lag("jammy-a"), 42, 60), [("l", f"round({lag('jammy-a')})")], "지연 ${1}초", SV_UID, ["proc"], SA),
+        chip(2, ya, "보관", "Site A archiver 대기열이 비는 데 걸리는 시간(대기 ÷ 처리 속도, S3 보관). 42초 노랑·60초 빨강(Service Health '적체 해소' 기준). 누르면 Service Health.",
+             lvl(drain_a, 42, 60), [("d", f"round({drain_a})")], "해소 ${1}초", SV_UID, ["arch"], SA),
+        chip(3, ya, "신선도", "마지막 portal 분 집계 발행 후 경과(초). 180초 노랑·600초 빨강(Service Health '데이터 신선도' 기준), 지표가 300초 넘게 멈추면 회색. 누르면 Service Health.",
+             f'{lvl(fresh_g, 180, 600)} + ({fresh_g}) * 0', [("f", f"round({fresh_g})")], "신선 ${1}초", SV_UID, ["fresh"], SA),
+        chip(4, ya, "NATS", "Site A NATS 서버 정상 수 / 수집 중인 수. 하나라도 빠지면 빨강. 누르면 Infra Health.",
+             f'(({nats("jammy-a", True)}) < bool ({nats("jammy-a", False)})) * 2', [("m", nats("jammy-a", True)), ("n", nats("jammy-a", False))],
+             "${1}/${2}", INFRA_UID, ["nats"], SA),
+        chip(5, ya, "DB 동기", "primary 가동과 동기 standby(db-a1·db-a2) 스트리밍 수 / 2. primary가 없거나 동기 standby가 빠지면 빨강. 누르면 DR·HA.",
+             f'(({prim}) < bool 1) * 2 + (({sync}) < bool 2) * 2', [("p", prim), ("s", sync)], "동기 ${2}/2", DR_UID, ["db"], SA,
+             fixups=[("0~(.*)~~~", "primary 없음")]),
+        chip(6, ya, "저장소", "Site A 저장소(vm-data·JetStream·디스크·Garage) 중 지금 추세로 가장 먼저 가득 찰 곳까지 남은 일수. 14일 미만 노랑, 3일 미만 빨강(Infra Health 기준), 가득 차지 않는 추세면 '증가 없음'. 누르면 Infra Health.",
+             f'clamp_max({days}, {cap})', [("d", days)], "${1}일", INFRA_UID, ["store"], SA, fold=True,
+             thresholds=th(GREY, (0, CRIT), (3, WARN), (14, GREEN_C)), fixups=[("365~~~", "증가 없음")]),
+        chip(7, ya, "k8s", "Site A k3s 노드 Ready 수 / 전체, 미준비 Deployment가 있으면 노랑. 노드가 빠지면 빨강. 누르면 Workload Detail.",
+             f'(({nodes("jammy-a", True)}) < bool ({nodes("jammy-a", False)})) * 2 + (({unav("jammy-a")}) > bool 0)',
+             [("m", nodes("jammy-a", True)), ("n", nodes("jammy-a", False))], "${1}/${2}", DETAIL_UID, ["k8s"], SA),
+    ]
 
-    # ---- charts
-    y = ty + th_
-    ch = 10
-    http = "http_server_request_duration_seconds"
-    ing = (f'sum(rate({http}_count{{service="ingest",http_route="/v1/batches",http_request_method="POST",http_response_status_code="202"}}[{RI}])) * 60')
+    yb = 6
+    panels.append(label("**B**\nDR", yb))
+    src = ('max by (source_name) (last_over_time(jetstream_stream_source_lag{site="jammy-b",is_stream_leader="true",'
+           'source_name=~"control-jammy-a|evt-(instruction|sequence|status)"}[2m]))')
+    mir = f'max({src}) and on () (count({src}) == 4)'
+    pm = 'count(probe_success{job="blackbox_path",site=~"jammy-b[12]"} == 1) or vector(0)'
+    pn = 'count(probe_success{job="blackbox_path",site=~"jammy-b[12]"})'
+    pf = ('(count(jammy_wg2_tailscale_active{job="node",site=~"jammy-b[12]"} == 1) or vector(0)) '
+          '+ (count(jammy_gw_router2_active{job="node",site=~"jammy-b[12]"} == 1) or vector(0))')
+    bk = allsite(infra["백업 경과"]["targets"][0]["expr"])
+    upb, totb = 'sum(up{site="jammy-b"})', 'count(up{site="jammy-b"})'
+    nb = f'(count({ALL}{SB}}}) or vector(0))'
+    panels += [
+        chip(0, yb, "수신 대기", "Site B ingest. 평상시 받는 배치가 없는 'DR 대기'는 오류가 아니라 초록이다. failover로 받기 시작하면 분당 배치 수와 5xx 비율(1% 노랑·5% 빨강)을 본다. 누르면 Service Health.",
+             f'clamp_max({lvl(err("jammy-b"), 0.01, 0.05)}, 2) + ({rate("jammy-b")}) * 0', [("r", f"round({rate('jammy-b')})")], "${1}/분", SV_UID, ["in"], SB,
+             fixups=[("0~~~", "DR 대기")]),
+        chip(1, yb, "NATS 미러", "Site B JetStream 미러 4개(control-jammy-a, evt-instruction, evt-sequence, evt-status)가 A보다 뒤처진 메시지 수 중 최대. 100건 노랑·1000건 빨강(잠정, alert JetStreamConsumerLagRising 기준). 누르면 DR·HA.",
+             lvl(mir, 100, 1000), [("l", f"round({mir})")], "미반영 ${1}", DR_UID, ["nats"], SB),
+        chip(2, yb, "DB 복제", "Site B 비동기 replica(db-b2) 스트리밍 여부. 끊기면 노랑, 복제 슬롯 비활성 같은 DB 알람이 울려도 노랑이고 글자가 원인으로 바뀐다. 누르면 DR·HA.",
+             f'(({asyn}) < bool 1)', [("a", asyn)], "${1}", DR_UID, ["db"], SB, fixups=[("1~~~", "OK"), ("0~~~", "끊김")]),
+        chip(3, yb, "경로·VPN", "Site B 호스트(b1·b2)로 가는 경로 probe 성공 수 / 전체, 우회(wg2 → tailscale, router2) 중이면 '우회'. probe 실패는 빨강, 우회는 노랑. 누르면 DR·HA.",
+             f'(({pm}) < bool ({pn})) * 2 + (({pf}) > bool 0)', [("m", pm), ("n", pn), ("f", pf)], "${1}/${2}", DR_UID, ["net"], SB,
+             fixups=[("(.*)~(.*)~[1-9].*~~~", "${1}/${2} 우회")]),
+        chip(4, yb, "k8s", "Site B k3s 노드 Ready 수 / 전체, 미준비 Deployment가 있으면 노랑(DR 대기 중 replica 0인 것은 제외). 노드가 빠지면 빨강. 누르면 Workload Detail.",
+             f'(({nodes("jammy-b", True)}) < bool ({nodes("jammy-b", False)})) * 2 + (({unav("jammy-b")}) > bool 0)',
+             [("m", nodes("jammy-b", True)), ("n", nodes("jammy-b", False))], "${1}/${2}", DETAIL_UID, ["k8s"], SB),
+        chip(5, yb, "백업", "마지막 성공 백업 이후 경과 시간(pgBackRest). 25시간 초과 노랑·26시간 초과 빨강(Infra Health 기준), 지표가 600초 넘게 멈추면 회색. 누르면 Infra Health.",
+             lvl(bk, 25, 26), [("h", f"round(({bk}) * 10) / 10")], "${1}h", INFRA_UID, ["backup"], ""),
+        chip(6, yb, "감시 대상", "Site B 수집 대상(up) 정상 수 / 전체. 99% 미만 노랑, 95% 미만 빨강(Service Health 기준). 누르면 Service Health.",
+             f'((({upb}) / ({totb})) < bool 0.99) + ((({upb}) / ({totb})) < bool 0.95)', [("m", upb), ("n", totb)], "${1}/${2}", SV_UID, ["targets"], SB),
+        chip(7, yb, "알람", "Site B에 울리는 알람 수(어느 부분이든). 없으면 초록, warning 노랑, critical 빨강. 누르면 아래 알람 표로 간다.",
+             "vector(0)", [("n", nb)], "${1}건", FLEET_UID, ["db", "nats", "net", "k8s", "store", "backup", "in", "proc", "arch", "fresh", "targets"], SB),
+    ]
+
+    # ---- row 4: trends
+    y = 9
+    ch = 8
+    ing_all = f'sum(rate({http_}_count{{service="ingest",http_route="/v1/batches",http_request_method="POST",http_response_status_code="202"}}[{RI}])) * 60'
     prc = f'sum(rate(jammy_processor_batches_total{{result=~"ok|duplicate"}}[{RI}])) * 60'
     arc = f'sum(rate(jammy_archiver_messages_total[{RI}])) * 60'
     flow = ts("수신 · 처리 · 보관 (배치/분)",
               "단계별 분당 배치 수(두 사이트 합계). 수신 = ingest가 수락(HTTP 202)한 배치, 처리 = processor가 처리한 배치(정상+중복), 보관 = archiver가 보관한 메시지. 세 선이 나란하면 들어온 만큼 처리·보관하는 것이고, 수신보다 처리·보관이 낮게 이어지면 적체가 쌓인다(Service Health ①②③과 같은 정의). 누르면 Service Health.",
-              (0, y, 8, ch), [tgt(ing, "수신 (ingest)"), tgt(prc, "처리 (processor)"), tgt(arc, "보관 (archiver)")], "suffix:/min")
+              (0, y, 8, ch), [tgt(ing_all, "수신 (ingest)"), tgt(prc, "처리 (processor)"), tgt(arc, "보관 (archiver)")], "suffix:/min")
     lead = lambda m: (f'sum by (consumer_name) (max by (site, stream_name, consumer_name) '
                       f'(avg_over_time({m}{{job="nats",consumer_name=~"processor|archiver",site=~"{SITE_ALL_RE}"}}[5m])))')
     bl = (f'label_replace(label_replace({lead("jetstream_consumer_num_pending")} + {lead("jetstream_consumer_num_ack_pending")}, '
@@ -2406,30 +2453,30 @@ def fleet_overview():
     lat = lambda q, b: f'histogram_quantile({q}, sum by (le) (rate({b}[{RI}])))'
     latency = ts("단계별 지연 p95·p99 (초)",
                  "단계별 처리 시간: ingest 배치 응답 p95(5xx 제외), processor DB 커밋 p99, archiver S3 업로드 p99. 오르면 그 단계가 병목이다. 경보선(응답 p95 0.35·0.5초)은 평소 값에 비해 멀어 축을 누르므로 그리지 않았다. 누르면 Service Health.",
-                 (16, y, 8, ch), [tgt(lat(0.95, f'{http}_bucket{{service="ingest",http_route="/v1/batches",http_response_status_code!~"5.."}}'), "ingest 응답 p95"),
+                 (16, y, 8, ch), [tgt(lat(0.95, f'{http_}_bucket{{service="ingest",http_route="/v1/batches",http_response_status_code!~"5.."}}'), "ingest 응답 p95"),
                                   tgt(lat(0.99, "jammy_processor_commit_duration_seconds_bucket"), "processor DB 커밋 p99"),
                                   tgt(lat(0.99, "jammy_archiver_upload_duration_seconds_bucket"), "archiver 업로드 p99")], "s")
+    # ---- row 5: alerts + two small DR charts
     y2 = y + ch
+    h5 = 6
     wal = copy.deepcopy(infra["PG 복제 지연 (standby별 미반영 WAL)"])
-    wal.update(id=next(_ids), gridPos={"x": 0, "y": y2, "w": 8, "h": ch}, title="PG 복제 미반영 WAL (standby별)")
+    wal.update(id=next(_ids), gridPos={"x": 12, "y": y2, "w": 6, "h": h5}, title="PG 복제 미반영 WAL")
     wal["description"] = ("standby(db-a1·db-a2 = Site A 동기, db-b2 = Site B 비동기)가 아직 반영하지 못한 WAL 양. 0 근처가 정상이고 계속 늘면 복제가 밀린다. "
-                          "연결이 끊기면 점선 100 MiB로 올라가 '끊김'으로 표시한다. 누르면 DR·HA.")
+                          "연결이 끊기면 100 MiB로 올라가 '끊김'으로 표시한다. 누르면 DR·HA.")
     wal["options"]["legend"] = {"displayMode": "list", "placement": "bottom", "showLegend": True}
-    src = ('max by (source_name) (last_over_time(jetstream_stream_source_lag{site="jammy-b",is_stream_leader="true",'
-           'source_name=~"control-jammy-a|evt-(instruction|sequence|status)"}[2m]))')
+    src_all = ('max by (source_name) (last_over_time(jetstream_stream_source_lag{site="jammy-b",is_stream_leader="true",'
+               'source_name=~"control-jammy-a|evt-(instruction|sequence|status)"}[2m]))')
     mirror = ts("B 메시지 미러 지연 (건)",
-                "Site B JetStream 미러 4개(control-jammy-a, evt-instruction, evt-sequence, evt-status)가 A보다 뒤처진 메시지 수. 0이 정상이고 늘면 failover 때 잃는 메시지가 는다. 점선: 100건 주의(잠정), 1000건 위험(alert JetStreamConsumerLagRising 기준). 누르면 DR·HA.",
-                (8, y2, 8, ch), [tgt(src, "{{source_name}}")], "short")
+                "Site B JetStream 미러 4개가 A보다 뒤처진 메시지 수. 0이 정상이고 늘면 failover 때 잃는 메시지가 는다. 점선: 100건 주의(잠정), 1000건 위험. 누르면 DR·HA.",
+                (18, y2, 6, h5), [tgt(src_all, "{{source_name}}")], "short")
     lines(mirror, 100, 1000, softmax=False)
     for p in (flow, backlog, latency, mirror):
         p["options"]["legend"] = {"displayMode": "list", "placement": "bottom", "showLegend": True}
     for p, uid in ((flow, SV_UID), (backlog, SV_UID), (latency, SV_UID), (wal, DR_UID), (mirror, DR_UID)):
         p["fieldConfig"]["defaults"]["links"] = [uid_link("상세 대시보드 열기", uid)]
         p["links"] = [uid_link("상세 대시보드 열기", uid)]
-    panels += [flow, backlog, latency]
-    wal_mirror = [wal, mirror]
+    panels += [flow, backlog, latency, wal, mirror]
 
-    panels += wal_mirror
     # ---- firing alerts
     e_src = '(time() - ALERTS_FOR_STATE{alertname!="Watchdog"}) and ignoring (alertstate) ALERTS{alertstate="firing"}'
     e = e_src
@@ -2450,7 +2497,7 @@ def fleet_overview():
     alerts = base("table", "지금 울리는 알람",
                   "지금 firing 중인 알람(vmalert ALERTS, Watchdog 제외). 위험(critical) 먼저, 알람 이름을 누르면 관련 대시보드로 간다(이름 앞부분으로 고름: Ingest·Processor·Archiver·Portal 등 → Service Health, Pod·Node·K8s 등 → Workload Detail, Postgres·Replica·Router·Site 등 → DR·HA, 그 밖 → Infra Health). "
                   "경과 = 알람이 켜진 뒤 시간. 대상 = pod·node·db_node 등 알람 라벨. 알람이 없으면 '울리는 알람 없음' 한 줄만 보인다.",
-                  (16, y2, 8, ch), [tgt(f'{e} or {none}', "", table=True)], "s", [], thresholds=th("transparent"), mappings=[
+                  (0, y2, 12, h5), [tgt(f'{e} or {none}', "", table=True)], "s", [], thresholds=th("transparent"), mappings=[
                       {"type": "value", "options": {"-1": {"text": "-", "color": "transparent", "index": 0}}}])
     ad = alerts["fieldConfig"]["defaults"]
     ad["custom"] = {"align": "left", "cellOptions": {"type": "auto"}, "inspect": False}
@@ -2471,7 +2518,7 @@ def fleet_overview():
     ]
     alerts["options"] = {"showHeader": True, "cellHeight": "sm", "footer": {"show": False}, "sortBy": [{"displayName": "심각도", "desc": False}]}
     panels.append(alerts)
-    assert alerts["id"] == ALERT_PANEL, alerts["id"]
+    banner["fieldConfig"]["defaults"]["links"] = [uid_link("지금 울리는 알람", FLEET_UID, f"&viewPanel=panel-{alerts['id']}")]
 
     return panels
 
