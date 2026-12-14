@@ -522,6 +522,10 @@ def sh_risk(sel, http):
     over = over_minutes(',site=~"$site"', crit=1.05)
     items.append(("유입>처리", f'({over} >= bool 3) + ({over} >= bool 10)', [over], "{0}/15분"))
     pods_ = pending_count("," + s_)
+    bk = 'max(jammy_dispatcher_control_events_backlog)'
+    items.append(("dispatcher 적체", f'(({bk}) > bool 100) + (({bk}) > bool 1000)', [bk], "{0}건"))
+    ld = 'sum(jammy_dispatcher_is_leader)'
+    items.append(("leader", f'(({ld}) != bool 1) * 2', [ld], "{0}/1"))
     items.append(("재배치 불가", f'({pods_} > bool 0) * 2', [pods_], "{0}개"))
     items.append(("한도 도달", f'(({soon}) > bool 0) + (({near}) > bool 0)', [soon], "{0}곳/72h"))
     af_hb = 'airflow_scheduler_heartbeat{job="airflow"}'
@@ -650,7 +654,7 @@ def service_health():
 
     sh_lag_now = by_node(f'max by (site, node) (max_over_time(jammy_processor_lag_seconds{{site=~"$site"}}[5m]))')
     sh_dist = distance_bar(
-        (8, 5, 6, 3),
+        (8, 5, 6, 7),
         [dist_row(f'label_join({sh_lag_now}, "h", "·", "s", "node")', "처리 지연", LAG_CRIT, "60s", unit="s", prec=0.01),
          dist_row(f'label_join({short_site(drain_time(win="1m"))}, "h", "·", "s", "consumer_name")', "적체 해소", LAG_CRIT, "60s", unit="s", prec=0.01),
          dist_row(f'label_join({short_svc_label(short_site(p95_svc))}, "h", "·", "s", "service")', "응답 p95", P95_CRIT, "0.5s", unit="s", prec=0.001)],
@@ -659,14 +663,6 @@ def service_health():
         head="행 이름은 가장 나쁜 노드의 현재값과 경보선이고, 막대는 현재값 ÷ 경보선(%)이며 100%면 경보선에 닿은 것이다.")
     sh_dist["options"].update({"minVizHeight": 13, "maxVizHeight": 14, "text": {"titleSize": 10, "valueSize": 11}})
     panels.append(sh_dist)
-
-    panels.append(bars(
-        "응답 p95 (성공, 사이트·서비스별)",
-        "성공 요청(5xx 제외)의 p95 응답 시간, 사이트·서비스별, 느린 순. 0.35초 이상 노랑, 0.5초 이상 빨강(alert IngestHighLatency 값, 용량 knee 미측정). 넘은 채 지속되면 요청이 서비스에 쌓이고 호출자 timeout·재시도로 이어진다. 실패 요청은 빠르게 끝나 지연을 왜곡하므로 뺐다. 노드별 추이는 Workload Detail.",
-        (8, 8, 6, 4),
-        [tgt(f'sort_desc({site(p95_svc)})', "{{s}}·{{service}}")],
-        "s", th("green", (P95_WARN, "yellow"), (P95_CRIT, "red")), 0, vmax=P95_CRIT))
-    panels[-1]["options"].update({"minVizHeight": 16, "maxVizHeight": 20, "text": {"titleSize": 10, "valueSize": 10}})
 
     grow = (f'max by (site, stream_name, consumer_name) (deriv(jetstream_consumer_num_pending{{job="nats",consumer_name=~"processor|archiver",site=~"$site"}}[{RI}]) '
             f'+ deriv(jetstream_consumer_num_ack_pending{{job="nats",consumer_name=~"processor|archiver",site=~"$site"}}[{RI}]))')
@@ -691,19 +687,17 @@ def service_health():
         ts("③ Archiver 보관 (배치/분)", "노드별 분당 보관한 메시지(배치) 수. 일정한 선이 정상. 실패는 '오류' 패널, Seal 건수는 '제어 흐름'.", (12, 12, 6, 5),
            [tgt(by_node(f'rate(jammy_archiver_messages_total{{site=~"$site"}}[{RI}]) * 60'), "{{s}}·{{node}}")],
            "suffix:/min", site_node),
-        ts("④ Portal 발행 (/min)", "노드별 분당 portal 발행 성공 수. 1분 주기라 약 1/min이 정상.", (18, 12, 6, 5),
-           [tgt(by_node(f'rate(jammy_portal_publish_total{{result="ok",site=~"$site"}}[{RI}]) * 60'), "{{s}}·{{node}}")],
-           "suffix:/min", site_node),
+        ts("지시 수락 결과 (건/10분)", "최근 10분 동안 dispatcher가 지시를 받아들였는지 판정한 건수: met = 기준 충족, not_met = 기준 미충족, no_data = 판정할 데이터 없음. 알람 ComplianceNotMet의 근거가 되는 시리즈(jammy_dispatcher_compliance_total)이며, not_met이 0보다 크면 그 알람이 울릴 수 있다. 지시가 없으면 0이다.", (18, 12, 6, 5),
+           [tgt('sum by (result) (increase(jammy_dispatcher_compliance_total[10m]))', "{{result}}")], "short"),
     ]
-    for p in panels[-4:]:
+    for p in panels[-4:-1]:
         p["options"]["legend"]["calcs"] = ["lastNotNull"]
+    panels[-1]["options"]["legend"] = {"displayMode": "list", "placement": "bottom", "showLegend": True}
 
     panels += [
-        lines(ts("Processor 처리 지연 (5분 최대)", "수신 후 DB 반영까지 걸린 시간, 노드별. 점선: 42초 주의, 60초 위험(1분 요약 창, alert ProcessorLagHigh). 로그 축(하한 0.01s, 0값 보정)으로 평상시 값과 기준선을 함께 본다. 계속 넘으면 raw 스트림에 쌓이고 portal 분 집계가 창 단위로 밀린다.", (0, 17, 6, 6),
+        lines(ts("Processor 처리 지연 (5분 최대)", "수신 후 DB 반영까지 걸린 시간, 노드별. 점선: 42초 주의, 60초 위험(1분 요약 창, alert ProcessorLagHigh). 로그 축(하한 0.01s, 0값 보정)으로 평상시 값과 기준선을 함께 본다. 계속 넘으면 raw 스트림에 쌓이고 portal 분 집계가 창 단위로 밀린다.", (0, 17, 8, 6),
                  [tgt(by_node(f'max by (site, node) (max_over_time(jammy_processor_lag_seconds{{site=~"$site"}}[5m]))'), "{{s}}·{{node}}")], "s"), LAG_WARN, LAG_CRIT, log_floor=0.01),
-        lines(ts("적체 해소 시간", DRAIN_DESC + " 로그 축(하한 0.01s, 0값 보정)으로 평상시 값과 기준선을 함께 본다.", (6, 17, 6, 6),
-                 [tgt(short_site(drain_time()), "{{s}}·{{consumer_name}}")], "s"), LAG_WARN, LAG_CRIT, log_floor=0.01),
-        lines(ts("응답 지연 p95 (성공)", "성공 요청 p95 추이, 사이트·서비스별. 점선: 0.35초 주의, 0.5초 위험(alert IngestHighLatency 값, 용량 knee 미측정). 로그 축(하한 0.001s, 0값 보정)으로 평상시 값과 기준선을 함께 본다. 넘은 채 지속되면 요청이 서비스에 쌓이고 호출자 timeout·재시도로 이어진다.", (12, 17, 6, 6),
+        lines(ts("응답 지연 p95 (성공)", "성공 요청 p95 추이, 사이트·서비스별. 점선: 0.35초 주의, 0.5초 위험(alert IngestHighLatency 값, 용량 knee 미측정). 로그 축(하한 0.001s, 0값 보정)으로 평상시 값과 기준선을 함께 본다. 넘은 채 지속되면 요청이 서비스에 쌓이고 호출자 timeout·재시도로 이어진다.", (8, 17, 8, 6),
                  [tgt(short_svc_label(short_site(p95_svc_ts)), "{{s}}·{{service}}")], "s"), P95_WARN, P95_CRIT, log_floor=0.001),
     ]
 
@@ -714,7 +708,7 @@ def service_health():
               f'or (rate({http}_count{{{sel}}}[{RI}]) * 0)) * 60')
     panels.append(ts(
         "오류: 서버 vs 클라이언트 (/min)", "서버 측 실패(5xx, instruction 내부 오류, processor·archiver 실패)는 빨강. 클라이언트 측 404와 그 밖의 4xx·ingest 거부는 노랑 계열이며 장애가 아니다. 빨강이 0이면 정상.",
-        (18, 17, 6, 6),
+        (16, 17, 8, 6),
         [tgt(short_site(server), "{{s}}·서버"),
          tgt(short_site(f'sum by (site, service) ((rate({http}_count{{{sel},http_response_status_code=~"5.."}}[{RI}])) '
                         f'or label_replace(rate(jammy_instruction_requests_total{{result="error",site=~"$site"}}[{RI}]), "service", "instruction", "", "") '
@@ -724,23 +718,13 @@ def service_health():
          tgt(f'sum((rate({http}_count{{{sel},http_response_status_code=~"4..",http_response_status_code!="404"}}[{RI}])) or (rate(jammy_ingest_events_total{{result=~"rejected|too_large",site=~"$site"}}[{RI}]))) * 60', "4xx·거부")],
         "suffix:/min", [color_ov("/서버/", "#E02F44"), color_ov("/^404$/", "#F2CC0C"), color_ov("/4xx/", "#FF9830")]))
 
-    def inc1h(e, name):
-        # Counter present but no matching result yet -> 0; counter absent -> No data (P8).
-        metric = e.split("{")[0]
-        return tgt(f'sum(increase({e}[1h])) or sum(increase({metric}[1h])) * 0 or vector(-1)', name, instant=True)
-
-    panels.append(bars(
-        "제어 흐름·산출 (최근 1h)", "최근 1시간 완료 건수: 지시 수락 → SQS 삽입 → 명령 ACK → plant ACK, 그리고 Seal·Portal 발행(약 60이 정상). 지시·명령은 운영자가 보낼 때만 생긴다. 카운터가 없으면 No data.",
-        (19, 5, 5, 7),
-        [inc1h('jammy_instruction_requests_total{result="accepted"}', "지시 수락"),
-         inc1h('jammy_dispatcher_sqs_total{result="inserted"}', "SQS 삽입"),
-         inc1h('jammy_dispatcher_commands_total{result="acked"}', "명령 ACK"),
-         inc1h('jammy_plantsim_commands_total{result="acked"}', "plant ACK"),
-         inc1h('jammy_archiver_seals_total{result="ok"}', "Seal"),
-         inc1h('jammy_portal_publish_total{result="ok"}', "Portal 발행")],
-        "none", th(A_BLUE), 0))
-    panels[-1]["options"].update({"orientation": "horizontal", "sizing": "auto", "minVizHeight": 10, "text": {"titleSize": 11, "valueSize": 12}})
-    panels[-1]["fieldConfig"]["defaults"]["mappings"] = [{"type": "value", "options": {"-1": {"text": "-", "color": GREY, "index": 0}}}]
+    req_e = 'sum by (result) (rate(jammy_instruction_requests_total[{RI}]) * 60)'.replace("{RI}", RI)
+    req = ts("지시 요청 결과 (건/분)",
+             "instruction-api가 받은 지시 요청의 처리 결과, 결과별 분당 건수(데이터가 있는 결과만 선으로 그린다). accepted = 새 지시 수락, existing = 이미 받은 지시(중복), conflict = 다른 지시와 충돌, invalid = 형식·값 오류, unauthorized = 권한 없음, not_found = 대상을 찾지 못함, fenced = 이전 leader의 요청이라 거부, error = 서버 내부 오류. "
+             "지금은 거의 모든 요청이 not_found로 들어오고 있다(관찰): not_found가 계속 대부분이면 요청을 보내는 쪽을 확인해 볼 만하다.",
+             (19, 5, 5, 7), [tgt(f'({req_e}) and on (result) (sum by (result) (increase(jammy_instruction_requests_total[$__range])) > 0)', "{{result}}")], "suffix:/min")
+    req["options"]["legend"] = {"displayMode": "list", "placement": "bottom", "showLegend": True}
+    panels.append(req)
     deps = [("NATS 게시", "jammy_ingest_store_duration_seconds_bucket", 'jammy_dispatcher_control_events_total{result="error"}'),
             ("PG 커밋", "jammy_processor_commit_duration_seconds_bucket", 'jammy_processor_batches_total{result!~"ok|duplicate"}'),
             ("S3 업로드", "jammy_archiver_upload_duration_seconds_bucket", 'jammy_archiver_files_total{result!="ok"}'),
