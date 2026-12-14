@@ -24,8 +24,8 @@
     {
       "id": 1,
       "type": "stat",
-      "title": "전체 상태",
-      "description": "지금 울리는 알람(Watchdog 제외, 어느 층에도 안 속하는 알람 포함)으로 정한 전체 상태. 위험(critical) 1건 이상이면 장애(빨강), 주의 1건 이상이면 주의(노랑), 없으면 정상(색 없음). 뒤에 가장 심각한 알람의 사이트·대상·원인을 붙인다. 누르면 아래 '지금 울리는 알람'으로 간다.",
+      "title": "활성 경보",
+      "description": "지금 울리는 알람(Watchdog 제외, 어느 층에도 안 속하는 알람 포함) 수와 가장 심각한 알람의 사이트·대상·원인. 위험(critical)이 있으면 빨강, 주의만 있으면 노랑, 없으면 색 없음. 누르면 아래 '지금 울리는 알람' 표로 간다.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -33,7 +33,7 @@
       "gridPos": {
         "x": 0,
         "y": 0,
-        "w": 24,
+        "w": 4,
         "h": 4
       },
       "targets": [
@@ -42,7 +42,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_join(clamp_max((vector(0)) + on () group_left () (clamp_max((((count(ALERTS{alertstate=\"firing\",alertname!=\"Watchdog\",severity=\"critical\"}) or vector(0))) > bool 0) * 2 + (((count(ALERTS{alertstate=\"firing\",alertname!=\"Watchdog\",severity!=\"critical\"}) or vector(0))) > bool 0), 2)), 2) + on () group_left (s) (count_values(\"s\", (clamp_max((((count(ALERTS{alertstate=\"firing\",alertname!=\"Watchdog\",severity=\"critical\"}) or vector(0))) > bool 0) * 2 + (((count(ALERTS{alertstate=\"firing\",alertname!=\"Watchdog\",severity!=\"critical\"}) or vector(0))) > bool 0), 2))) * 0) + on () group_left (a) (count_values(\"a\", (((count(ALERTS{alertstate=\"firing\",alertname!=\"Watchdog\",severity=\"critical\"}) or vector(0)) + (count(ALERTS{alertstate=\"firing\",alertname!=\"Watchdog\",severity!=\"critical\"}) or vector(0))))) * 0) + on () group_left (c) (count_values(\"c\", ((count(ALERTS{alertstate=\"firing\",alertname!=\"Watchdog\",severity=\"critical\"}) or vector(0)))) * 0) + on () group_left (ac, ast, at) ((label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(topk(1, (ALERTS{alertstate=\"firing\",alertname!=\"Watchdog\",severity=\"critical\"} * 2 or ALERTS{alertstate=\"firing\",alertname!=\"Watchdog\",severity!=\"critical\"})), \"ac\", \"$1\", \"alertname\", \"(.*)\"), \"ac\", \"복제 슬롯 비활성\", \"alertname\", \"ReplicationSlotInactive\"), \"ac\", \"복제 슬롯 WAL 적체\", \"alertname\", \"ReplicationSlotWalRetained\"), \"ac\", \"복제 지연\", \"alertname\", \"ReplicationLagHigh\"), \"ac\", \"복제 끊김\", \"alertname\", \"ReplicaNotStreaming\"), \"ac\", \"B 복제 끊김\", \"alertname\", \"ReplicaBNotStreaming\"), \"ac\", \"B 반영 지연\", \"alertname\", \"ReplicaBReplayBacklogHigh\"), \"ac\", \"PG 중단\", \"alertname\", \"PostgresDown\"), \"ac\", \"primary 중복\", \"alertname\", \"MultiplePrimaries\"), \"ac\", \"PG 연결 많음\", \"alertname\", \"PostgresConnectionsHigh\"), \"ac\", \"복제 슬롯 WAL 위험\", \"alertname\", \"PostgresReplicationSlotWalCritical\"), \"ac\", \"NATS 노드 이탈\", \"alertname\", \"JetStreamNodesDegraded\"), \"ac\", \"NATS quorum 상실\", \"alertname\", \"JetStreamQuorumLost\"), \"ac\", \"NATS 적체 증가\", \"alertname\", \"JetStreamConsumerLagRising\"), \"ac\", \"NATS consumer 정지\", \"alertname\", \"JetStreamConsumerStalled\"), \"ac\", \"A→B 미러 지연\", \"alertname\", \"JetStreamSourceLagHigh\"), \"ac\", \"A→B 미러 정지\", \"alertname\", \"JetStreamSourceStalled\"), \"ac\", \"NATS 느린 consumer\", \"alertname\", \"NatsSlowConsumers\"), \"ac\", \"Garage 중단\", \"alertname\", \"GarageDown\"), \"ac\", \"디스크 부족\", \"alertname\", \"HostDiskLow\"), \"ac\", \"데이터 VM 디스크 부족\", \"alertname\", \"DataVmDiskLow\"), \"ac\", \"노드 NotReady\", \"alertname\", \"NodeNotReady\"), \"ac\", \"Pod CrashLoop\", \"alertname\", \"PodCrashLoopBackOff\"), \"ac\", \"Pod 미기동\", \"alertname\", \"PodNotStarted\"), \"ac\", \"Pod 준비 안 됨\", \"alertname\", \"PodRunningNotReady\"), \"ac\", \"Pod 재시작 많음\", \"alertname\", \"PodRestartsHigh\"), \"ac\", \"경로 probe 실패\", \"alertname\", \"PathProbeDown\"), \"ac\", \"wg2 → tailscale 우회\", \"alertname\", \"Wg2OnTailscale\"), \"ac\", \"router2 우회\", \"alertname\", \"GwOnRouter2\"), \"ac\", \"라우터 접속 불가\", \"alertname\", \"SiteRouterUnreachable\"), \"ac\", \"백업 오래됨\", \"alertname\", \"PgBackRestBackupStale\"), \"ac\", \"백업 실패\", \"alertname\", \"PgBackRestBackupFailed\"), \"ac\", \"ingest 응답 지연\", \"alertname\", \"IngestHighLatency\"), \"ac\", \"processor 지연\", \"alertname\", \"ProcessorLagHigh\"), \"ac\", \"portal 발행 정지\", \"alertname\", \"PortalPublishStalled\"), \"ac\", \"archiver dead letter\", \"alertname\", \"ArchiverDeadLetter\"), \"ast\", \"Site A\", \"site\", \"jammy-(a|main|a1|a2)\"), \"ast\", \"Site B\", \"site\", \"jammy-b.*\"), \"ast\", \"관측\", \"site\", \"jammy-obs\"), \"at\", \"$1\", \"instance\", \"(.*)\"), \"at\", \"$1\", \"node\", \"(.+)\"), \"at\", \"$1\", \"db_node\", \"(.+)\"), \"at\", \"$1\", \"stream_name\", \"(.+)\"), \"at\", \"$1\", \"pod\", \"(.+)\")) * 0 or (label_replace(label_replace(label_replace(vector(0), \"ac\", \"\", \"\", \"\"), \"ast\", \"\", \"\", \"\"), \"at\", \"\", \"\", \"\") unless on () ALERTS{alertstate=\"firing\",alertname!=\"Watchdog\"})), \"t\", \"~\", \"s\", \"a\", \"c\", \"ac\", \"ast\", \"at\"), \"t\", \"장애 ${1}건 (위험 ${2}) · ${4} · ${5} ${3}\", \"t\", \"2~(.*)~(.*)~(.+)~(.*)~(.*)\"), \"t\", \"주의 ${1}건 · ${4} · ${5} ${3}\", \"t\", \"1~(.*)~(.*)~(.+)~(.*)~(.*)\"), \"t\", \"정상 · 울리는 알람 없음\", \"t\", \"0~.*\"), \"t\", \"${5} ${4}\", \"t\", \"(.*)~(.*)~(.*)~(.+)~(.*)~(.*)\"), \"t\", \"${1}\", \"t\", \"(.*)~(.*)~(.*)~~~\")",
+          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_join(clamp_max((vector(0)) + on () group_left () (clamp_max((((count(ALERTS{alertstate=\"firing\",alertname!=\"Watchdog\",severity=\"critical\"}) or vector(0))) > bool 0) * 2 + (((count(ALERTS{alertstate=\"firing\",alertname!=\"Watchdog\",severity!=\"critical\"}) or vector(0))) > bool 0), 2)), 2) + on () group_left (s) (count_values(\"s\", (clamp_max((((count(ALERTS{alertstate=\"firing\",alertname!=\"Watchdog\",severity=\"critical\"}) or vector(0))) > bool 0) * 2 + (((count(ALERTS{alertstate=\"firing\",alertname!=\"Watchdog\",severity!=\"critical\"}) or vector(0))) > bool 0), 2))) * 0) + on () group_left (a) (count_values(\"a\", (((count(ALERTS{alertstate=\"firing\",alertname!=\"Watchdog\",severity=\"critical\"}) or vector(0)) + (count(ALERTS{alertstate=\"firing\",alertname!=\"Watchdog\",severity!=\"critical\"}) or vector(0))))) * 0) + on () group_left (c) (count_values(\"c\", ((count(ALERTS{alertstate=\"firing\",alertname!=\"Watchdog\",severity=\"critical\"}) or vector(0)))) * 0) + on () group_left (ac, ast, at) ((label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(topk(1, (ALERTS{alertstate=\"firing\",alertname!=\"Watchdog\",severity=\"critical\"} * 2 or ALERTS{alertstate=\"firing\",alertname!=\"Watchdog\",severity!=\"critical\"})), \"ac\", \"$1\", \"alertname\", \"(.*)\"), \"ac\", \"복제 슬롯 비활성\", \"alertname\", \"ReplicationSlotInactive\"), \"ac\", \"복제 슬롯 WAL 적체\", \"alertname\", \"ReplicationSlotWalRetained\"), \"ac\", \"복제 지연\", \"alertname\", \"ReplicationLagHigh\"), \"ac\", \"복제 끊김\", \"alertname\", \"ReplicaNotStreaming\"), \"ac\", \"B 복제 끊김\", \"alertname\", \"ReplicaBNotStreaming\"), \"ac\", \"B 반영 지연\", \"alertname\", \"ReplicaBReplayBacklogHigh\"), \"ac\", \"PG 중단\", \"alertname\", \"PostgresDown\"), \"ac\", \"primary 중복\", \"alertname\", \"MultiplePrimaries\"), \"ac\", \"PG 연결 많음\", \"alertname\", \"PostgresConnectionsHigh\"), \"ac\", \"복제 슬롯 WAL 위험\", \"alertname\", \"PostgresReplicationSlotWalCritical\"), \"ac\", \"NATS 노드 이탈\", \"alertname\", \"JetStreamNodesDegraded\"), \"ac\", \"NATS quorum 상실\", \"alertname\", \"JetStreamQuorumLost\"), \"ac\", \"NATS 적체 증가\", \"alertname\", \"JetStreamConsumerLagRising\"), \"ac\", \"NATS consumer 정지\", \"alertname\", \"JetStreamConsumerStalled\"), \"ac\", \"A→B 미러 지연\", \"alertname\", \"JetStreamSourceLagHigh\"), \"ac\", \"A→B 미러 정지\", \"alertname\", \"JetStreamSourceStalled\"), \"ac\", \"NATS 느린 consumer\", \"alertname\", \"NatsSlowConsumers\"), \"ac\", \"Garage 중단\", \"alertname\", \"GarageDown\"), \"ac\", \"디스크 부족\", \"alertname\", \"HostDiskLow\"), \"ac\", \"데이터 VM 디스크 부족\", \"alertname\", \"DataVmDiskLow\"), \"ac\", \"노드 NotReady\", \"alertname\", \"NodeNotReady\"), \"ac\", \"Pod CrashLoop\", \"alertname\", \"PodCrashLoopBackOff\"), \"ac\", \"Pod 미기동\", \"alertname\", \"PodNotStarted\"), \"ac\", \"Pod 준비 안 됨\", \"alertname\", \"PodRunningNotReady\"), \"ac\", \"Pod 재시작 많음\", \"alertname\", \"PodRestartsHigh\"), \"ac\", \"경로 probe 실패\", \"alertname\", \"PathProbeDown\"), \"ac\", \"wg2 → tailscale 우회\", \"alertname\", \"Wg2OnTailscale\"), \"ac\", \"router2 우회\", \"alertname\", \"GwOnRouter2\"), \"ac\", \"라우터 접속 불가\", \"alertname\", \"SiteRouterUnreachable\"), \"ac\", \"백업 오래됨\", \"alertname\", \"PgBackRestBackupStale\"), \"ac\", \"백업 실패\", \"alertname\", \"PgBackRestBackupFailed\"), \"ac\", \"ingest 응답 지연\", \"alertname\", \"IngestHighLatency\"), \"ac\", \"processor 지연\", \"alertname\", \"ProcessorLagHigh\"), \"ac\", \"portal 발행 정지\", \"alertname\", \"PortalPublishStalled\"), \"ac\", \"archiver dead letter\", \"alertname\", \"ArchiverDeadLetter\"), \"ast\", \"Site A\", \"site\", \"jammy-(a|main|a1|a2)\"), \"ast\", \"Site B\", \"site\", \"jammy-b.*\"), \"ast\", \"관측\", \"site\", \"jammy-obs\"), \"at\", \"$1\", \"instance\", \"(.*)\"), \"at\", \"$1\", \"node\", \"(.+)\"), \"at\", \"$1\", \"db_node\", \"(.+)\"), \"at\", \"$1\", \"stream_name\", \"(.+)\"), \"at\", \"$1\", \"pod\", \"(.+)\")) * 0 or (label_replace(label_replace(label_replace(vector(0), \"ac\", \"\", \"\", \"\"), \"ast\", \"\", \"\", \"\"), \"at\", \"\", \"\", \"\") unless on () ALERTS{alertstate=\"firing\",alertname!=\"Watchdog\"})), \"t\", \"~\", \"s\", \"a\", \"c\", \"ac\", \"ast\", \"at\"), \"t\", \"장애 ${1}건 · ${4} · ${5} ${3}\", \"t\", \"2~(.*)~(.*)~(.+)~(.*)~(.*)\"), \"t\", \"주의 ${1}건 · ${4} · ${5} ${3}\", \"t\", \"1~(.*)~(.*)~(.+)~(.*)~(.*)\"), \"t\", \"알람 없음\", \"t\", \"0~.*\"), \"t\", \"${5} ${4}\", \"t\", \"(.*)~(.*)~(.*)~(.+)~(.*)~(.*)\"), \"t\", \"${1}\", \"t\", \"(.*)~(.*)~(.*)~~~\")",
           "legendFormat": "{{t}}",
           "refId": "A",
           "range": false,
@@ -77,7 +77,7 @@
             {
               "title": "지금 울리는 알람",
               "targetBlank": false,
-              "url": "/d/jammy-fleet-overview/?${__url_time_range}&viewPanel=panel-11"
+              "url": "/d/jammy-fleet-overview/?${__url_time_range}&viewPanel=panel-12"
             }
           ]
         },
@@ -99,7 +99,7 @@
         "wideLayout": true,
         "showPercentChange": false,
         "text": {
-          "valueSize": 34,
+          "valueSize": 14,
           "titleSize": 13
         }
       }
@@ -108,16 +108,16 @@
       "id": 2,
       "type": "stat",
       "title": "수집·처리",
-      "description": "ingest·processor·archiver Deployment가 모두 정상인지(정상 수 / 전체), portal 발행 신선도, 그리고 이 층의 알람(Ingest·Processor·Archiver·Portal·Dispatcher 등). 하나라도 미준비면 빨강, 신선도 3분 초과 노랑·10분 초과 빨강, 알람이 울리면 노랑(warning)·빨강(critical)이고 글자는 원인으로 바뀐다. 누르면 Service Health.",
+      "description": "ingest·processor·archiver Deployment 정상 수 / 전체, portal 발행 신선도, 그리고 이 층의 알람(Ingest·Processor·Archiver·Portal·Dispatcher 등). 미준비면 빨강, 신선도 3분 초과 노랑·10분 초과 빨강, 알람이 울리면 노랑·빨강이고 글자는 원인으로 바뀐다. 누르면 Service Health.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
-        "x": 0,
-        "y": 4,
-        "w": 3,
-        "h": 5
+        "x": 4,
+        "y": 0,
+        "w": 4,
+        "h": 4
       },
       "targets": [
         {
@@ -190,17 +190,17 @@
     {
       "id": 3,
       "type": "stat",
-      "title": "메시지 큐 NATS",
-      "description": "NATS 서버 정상 수 / 수집 중인 수, 가장 늦은 consumer의 적체 해소 시간, 그리고 이 층의 알람(JetStream·Nats). 서버가 빠지면 빨강, 해소 시간 42초 노랑·60초 빨강, 알람이 울리면 노랑·빨강과 원인 글자. 누르면 Infra Health.",
+      "title": "DB·복제",
+      "description": "primary 가동, Site A 동기 standby(a1·a2) 스트리밍 수 / 2, Site B 비동기 replica(b2) 복제 상태, 그리고 DB 알람(Postgres·Replica·Replication). primary가 없거나 동기 standby가 빠지면 빨강, B만 빠지면 노랑, 복제 슬롯 비활성 같은 알람이 울리면 노랑·빨강이고 글자는 원인으로 바뀐다. 누르면 DR·HA.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
-        "x": 3,
-        "y": 4,
-        "w": 3,
-        "h": 5
+        "x": 8,
+        "y": 0,
+        "w": 4,
+        "h": 4
       },
       "targets": [
         {
@@ -208,7 +208,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_replace(label_replace(label_join(clamp_max((clamp_max(((count(gnatsd_healthz_status{job=\"nats\"} == 0) or vector(0)) < bool (count(last_over_time(gnatsd_healthz_status{job=\"nats\"}[1d])))) * 2 + ((max(max by (site, consumer_name) (clamp_max(max by (site, stream_name, consumer_name) (last_over_time(jetstream_consumer_num_pending{job=\"nats\",consumer_name=~\"processor|archiver\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"}[2m])) / clamp_min(max by (site, stream_name, consumer_name) (rate(jetstream_consumer_ack_floor_consumer_seq{job=\"nats\",consumer_name=~\"processor|archiver\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"}[$__rate_interval])), 0.01), 3600)))) >= bool 42) + ((max(max by (site, consumer_name) (clamp_max(max by (site, stream_name, consumer_name) (last_over_time(jetstream_consumer_num_pending{job=\"nats\",consumer_name=~\"processor|archiver\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"}[2m])) / clamp_min(max by (site, stream_name, consumer_name) (rate(jetstream_consumer_ack_floor_consumer_seq{job=\"nats\",consumer_name=~\"processor|archiver\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"}[$__rate_interval])), 0.01), 3600)))) >= bool 60), 2)) + on () group_left () (clamp_max((((count(ALERTS{alertstate=\"firing\",alertname=~\"(JetStream(NodesDegraded|QuorumLost|Consumer.*|RawBacklogHigh|RawMetricsMissing|Leafnode.*|Source.*|QuarantineNotEmpty)|Nats.*)\",severity=\"critical\"}) or vector(0))) > bool 0) * 2 + (((count(ALERTS{alertstate=\"firing\",alertname=~\"(JetStream(NodesDegraded|QuorumLost|Consumer.*|RawBacklogHigh|RawMetricsMissing|Leafnode.*|Source.*|QuarantineNotEmpty)|Nats.*)\",severity!=\"critical\"}) or vector(0))) > bool 0), 2)), 2) + on () group_left (m) (count_values(\"m\", (count(gnatsd_healthz_status{job=\"nats\"} == 0) or vector(0))) * 0) + on () group_left (n) (count_values(\"n\", (count(last_over_time(gnatsd_healthz_status{job=\"nats\"}[1d])))) * 0) + on () group_left (d) (count_values(\"d\", (round(max(max by (site, consumer_name) (clamp_max(max by (site, stream_name, consumer_name) (last_over_time(jetstream_consumer_num_pending{job=\"nats\",consumer_name=~\"processor|archiver\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"}[2m])) / clamp_min(max by (site, stream_name, consumer_name) (rate(jetstream_consumer_ack_floor_consumer_seq{job=\"nats\",consumer_name=~\"processor|archiver\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"}[$__rate_interval])), 0.01), 3600)))))) * 0) + on () group_left (ac, ast, at) ((label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(topk(1, (ALERTS{alertstate=\"firing\",alertname=~\"(JetStream(NodesDegraded|QuorumLost|Consumer.*|RawBacklogHigh|RawMetricsMissing|Leafnode.*|Source.*|QuarantineNotEmpty)|Nats.*)\",severity=\"critical\"} * 2 or ALERTS{alertstate=\"firing\",alertname=~\"(JetStream(NodesDegraded|QuorumLost|Consumer.*|RawBacklogHigh|RawMetricsMissing|Leafnode.*|Source.*|QuarantineNotEmpty)|Nats.*)\",severity!=\"critical\"})), \"ac\", \"$1\", \"alertname\", \"(.*)\"), \"ac\", \"복제 슬롯 비활성\", \"alertname\", \"ReplicationSlotInactive\"), \"ac\", \"복제 슬롯 WAL 적체\", \"alertname\", \"ReplicationSlotWalRetained\"), \"ac\", \"복제 지연\", \"alertname\", \"ReplicationLagHigh\"), \"ac\", \"복제 끊김\", \"alertname\", \"ReplicaNotStreaming\"), \"ac\", \"B 복제 끊김\", \"alertname\", \"ReplicaBNotStreaming\"), \"ac\", \"B 반영 지연\", \"alertname\", \"ReplicaBReplayBacklogHigh\"), \"ac\", \"PG 중단\", \"alertname\", \"PostgresDown\"), \"ac\", \"primary 중복\", \"alertname\", \"MultiplePrimaries\"), \"ac\", \"PG 연결 많음\", \"alertname\", \"PostgresConnectionsHigh\"), \"ac\", \"복제 슬롯 WAL 위험\", \"alertname\", \"PostgresReplicationSlotWalCritical\"), \"ac\", \"NATS 노드 이탈\", \"alertname\", \"JetStreamNodesDegraded\"), \"ac\", \"NATS quorum 상실\", \"alertname\", \"JetStreamQuorumLost\"), \"ac\", \"NATS 적체 증가\", \"alertname\", \"JetStreamConsumerLagRising\"), \"ac\", \"NATS consumer 정지\", \"alertname\", \"JetStreamConsumerStalled\"), \"ac\", \"A→B 미러 지연\", \"alertname\", \"JetStreamSourceLagHigh\"), \"ac\", \"A→B 미러 정지\", \"alertname\", \"JetStreamSourceStalled\"), \"ac\", \"NATS 느린 consumer\", \"alertname\", \"NatsSlowConsumers\"), \"ac\", \"Garage 중단\", \"alertname\", \"GarageDown\"), \"ac\", \"디스크 부족\", \"alertname\", \"HostDiskLow\"), \"ac\", \"데이터 VM 디스크 부족\", \"alertname\", \"DataVmDiskLow\"), \"ac\", \"노드 NotReady\", \"alertname\", \"NodeNotReady\"), \"ac\", \"Pod CrashLoop\", \"alertname\", \"PodCrashLoopBackOff\"), \"ac\", \"Pod 미기동\", \"alertname\", \"PodNotStarted\"), \"ac\", \"Pod 준비 안 됨\", \"alertname\", \"PodRunningNotReady\"), \"ac\", \"Pod 재시작 많음\", \"alertname\", \"PodRestartsHigh\"), \"ac\", \"경로 probe 실패\", \"alertname\", \"PathProbeDown\"), \"ac\", \"wg2 → tailscale 우회\", \"alertname\", \"Wg2OnTailscale\"), \"ac\", \"router2 우회\", \"alertname\", \"GwOnRouter2\"), \"ac\", \"라우터 접속 불가\", \"alertname\", \"SiteRouterUnreachable\"), \"ac\", \"백업 오래됨\", \"alertname\", \"PgBackRestBackupStale\"), \"ac\", \"백업 실패\", \"alertname\", \"PgBackRestBackupFailed\"), \"ac\", \"ingest 응답 지연\", \"alertname\", \"IngestHighLatency\"), \"ac\", \"processor 지연\", \"alertname\", \"ProcessorLagHigh\"), \"ac\", \"portal 발행 정지\", \"alertname\", \"PortalPublishStalled\"), \"ac\", \"archiver dead letter\", \"alertname\", \"ArchiverDeadLetter\"), \"ast\", \"Site A\", \"site\", \"jammy-(a|main|a1|a2)\"), \"ast\", \"Site B\", \"site\", \"jammy-b.*\"), \"ast\", \"관측\", \"site\", \"jammy-obs\"), \"at\", \"$1\", \"instance\", \"(.*)\"), \"at\", \"$1\", \"node\", \"(.+)\"), \"at\", \"$1\", \"db_node\", \"(.+)\"), \"at\", \"$1\", \"stream_name\", \"(.+)\"), \"at\", \"$1\", \"pod\", \"(.+)\")) * 0 or (label_replace(label_replace(label_replace(vector(0), \"ac\", \"\", \"\", \"\"), \"ast\", \"\", \"\", \"\"), \"at\", \"\", \"\", \"\") unless on () ALERTS{alertstate=\"firing\",alertname=~\"(JetStream(NodesDegraded|QuorumLost|Consumer.*|RawBacklogHigh|RawMetricsMissing|Leafnode.*|Source.*|QuarantineNotEmpty)|Nats.*)\"})), \"t\", \"~\", \"m\", \"n\", \"d\", \"ac\", \"ast\", \"at\"), \"t\", \"${5} ${4}\", \"t\", \"(.*)~(.*)~(.*)~(.+)~(.*)~(.*)\"), \"t\", \"${1}/${2} · 적체 ${3}초\", \"t\", \"(.*)~(.*)~(.*)~~~\")",
+          "expr": "label_replace(label_replace(label_replace(label_replace(label_join(clamp_max((clamp_max(((count(pg_up{job=\"postgres\"} == 1 and on (db_node) (pg_replication_is_replica{job=\"postgres\"} == 0)) or vector(0)) < bool 1) * 2 + ((count(max by (application_name) (pg_stat_replication_pg_wal_lsn_diff{job=\"postgres\",state=\"streaming\",application_name=~\"db_a[12]\"})) or vector(0)) < bool 2) * 2 + ((count(max by (application_name) (pg_stat_replication_pg_wal_lsn_diff{job=\"postgres\",state=\"streaming\",application_name=\"db_b2\"})) or vector(0)) < bool 1), 2)) + on () group_left () (clamp_max((((count(ALERTS{alertstate=\"firing\",alertname=~\"(Postgres(Down|Exporter.*|Metrics.*|Node.*|Connections.*|ReplicationSlot.*)|Replica.*|Replication.*|MultiplePrimaries)\",severity=\"critical\"}) or vector(0))) > bool 0) * 2 + (((count(ALERTS{alertstate=\"firing\",alertname=~\"(Postgres(Down|Exporter.*|Metrics.*|Node.*|Connections.*|ReplicationSlot.*)|Replica.*|Replication.*|MultiplePrimaries)\",severity!=\"critical\"}) or vector(0))) > bool 0), 2)), 2) + on () group_left (p) (count_values(\"p\", (count(pg_up{job=\"postgres\"} == 1 and on (db_node) (pg_replication_is_replica{job=\"postgres\"} == 0)) or vector(0))) * 0) + on () group_left (s) (count_values(\"s\", (count(max by (application_name) (pg_stat_replication_pg_wal_lsn_diff{job=\"postgres\",state=\"streaming\",application_name=~\"db_a[12]\"})) or vector(0))) * 0) + on () group_left (a) (count_values(\"a\", (count(max by (application_name) (pg_stat_replication_pg_wal_lsn_diff{job=\"postgres\",state=\"streaming\",application_name=\"db_b2\"})) or vector(0))) * 0) + on () group_left (ac, ast, at) ((label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(topk(1, (ALERTS{alertstate=\"firing\",alertname=~\"(Postgres(Down|Exporter.*|Metrics.*|Node.*|Connections.*|ReplicationSlot.*)|Replica.*|Replication.*|MultiplePrimaries)\",severity=\"critical\"} * 2 or ALERTS{alertstate=\"firing\",alertname=~\"(Postgres(Down|Exporter.*|Metrics.*|Node.*|Connections.*|ReplicationSlot.*)|Replica.*|Replication.*|MultiplePrimaries)\",severity!=\"critical\"})), \"ac\", \"$1\", \"alertname\", \"(.*)\"), \"ac\", \"복제 슬롯 비활성\", \"alertname\", \"ReplicationSlotInactive\"), \"ac\", \"복제 슬롯 WAL 적체\", \"alertname\", \"ReplicationSlotWalRetained\"), \"ac\", \"복제 지연\", \"alertname\", \"ReplicationLagHigh\"), \"ac\", \"복제 끊김\", \"alertname\", \"ReplicaNotStreaming\"), \"ac\", \"B 복제 끊김\", \"alertname\", \"ReplicaBNotStreaming\"), \"ac\", \"B 반영 지연\", \"alertname\", \"ReplicaBReplayBacklogHigh\"), \"ac\", \"PG 중단\", \"alertname\", \"PostgresDown\"), \"ac\", \"primary 중복\", \"alertname\", \"MultiplePrimaries\"), \"ac\", \"PG 연결 많음\", \"alertname\", \"PostgresConnectionsHigh\"), \"ac\", \"복제 슬롯 WAL 위험\", \"alertname\", \"PostgresReplicationSlotWalCritical\"), \"ac\", \"NATS 노드 이탈\", \"alertname\", \"JetStreamNodesDegraded\"), \"ac\", \"NATS quorum 상실\", \"alertname\", \"JetStreamQuorumLost\"), \"ac\", \"NATS 적체 증가\", \"alertname\", \"JetStreamConsumerLagRising\"), \"ac\", \"NATS consumer 정지\", \"alertname\", \"JetStreamConsumerStalled\"), \"ac\", \"A→B 미러 지연\", \"alertname\", \"JetStreamSourceLagHigh\"), \"ac\", \"A→B 미러 정지\", \"alertname\", \"JetStreamSourceStalled\"), \"ac\", \"NATS 느린 consumer\", \"alertname\", \"NatsSlowConsumers\"), \"ac\", \"Garage 중단\", \"alertname\", \"GarageDown\"), \"ac\", \"디스크 부족\", \"alertname\", \"HostDiskLow\"), \"ac\", \"데이터 VM 디스크 부족\", \"alertname\", \"DataVmDiskLow\"), \"ac\", \"노드 NotReady\", \"alertname\", \"NodeNotReady\"), \"ac\", \"Pod CrashLoop\", \"alertname\", \"PodCrashLoopBackOff\"), \"ac\", \"Pod 미기동\", \"alertname\", \"PodNotStarted\"), \"ac\", \"Pod 준비 안 됨\", \"alertname\", \"PodRunningNotReady\"), \"ac\", \"Pod 재시작 많음\", \"alertname\", \"PodRestartsHigh\"), \"ac\", \"경로 probe 실패\", \"alertname\", \"PathProbeDown\"), \"ac\", \"wg2 → tailscale 우회\", \"alertname\", \"Wg2OnTailscale\"), \"ac\", \"router2 우회\", \"alertname\", \"GwOnRouter2\"), \"ac\", \"라우터 접속 불가\", \"alertname\", \"SiteRouterUnreachable\"), \"ac\", \"백업 오래됨\", \"alertname\", \"PgBackRestBackupStale\"), \"ac\", \"백업 실패\", \"alertname\", \"PgBackRestBackupFailed\"), \"ac\", \"ingest 응답 지연\", \"alertname\", \"IngestHighLatency\"), \"ac\", \"processor 지연\", \"alertname\", \"ProcessorLagHigh\"), \"ac\", \"portal 발행 정지\", \"alertname\", \"PortalPublishStalled\"), \"ac\", \"archiver dead letter\", \"alertname\", \"ArchiverDeadLetter\"), \"ast\", \"Site A\", \"site\", \"jammy-(a|main|a1|a2)\"), \"ast\", \"Site B\", \"site\", \"jammy-b.*\"), \"ast\", \"관측\", \"site\", \"jammy-obs\"), \"at\", \"$1\", \"instance\", \"(.*)\"), \"at\", \"$1\", \"node\", \"(.+)\"), \"at\", \"$1\", \"db_node\", \"(.+)\"), \"at\", \"$1\", \"stream_name\", \"(.+)\"), \"at\", \"$1\", \"pod\", \"(.+)\")) * 0 or (label_replace(label_replace(label_replace(vector(0), \"ac\", \"\", \"\", \"\"), \"ast\", \"\", \"\", \"\"), \"at\", \"\", \"\", \"\") unless on () ALERTS{alertstate=\"firing\",alertname=~\"(Postgres(Down|Exporter.*|Metrics.*|Node.*|Connections.*|ReplicationSlot.*)|Replica.*|Replication.*|MultiplePrimaries)\"})), \"t\", \"~\", \"p\", \"s\", \"a\", \"ac\", \"ast\", \"at\"), \"t\", \"primary 없음\", \"t\", \"0~(.*)~(.*)~~~\"), \"t\", \"동기 ${1}/2 · B 복제 OK\", \"t\", \"1~(.*)~1~~~\"), \"t\", \"${5} ${4}\", \"t\", \"(.*)~(.*)~(.*)~(.+)~(.*)~(.*)\"), \"t\", \"동기 ${2}/2 · B 복제 ${3}/1\", \"t\", \"(.*)~(.*)~(.*)~~~\")",
           "legendFormat": "{{t}}",
           "refId": "A",
           "range": false,
@@ -241,9 +241,9 @@
           "decimals": 0,
           "links": [
             {
-              "title": "메시지 큐 NATS 상세",
+              "title": "DB·복제 상세",
               "targetBlank": false,
-              "url": "/d/jammy-infra-optimal/?${__url_time_range}"
+              "url": "/d/jammy-dr-ha/?${__url_time_range}"
             }
           ]
         },
@@ -273,266 +273,17 @@
     {
       "id": 4,
       "type": "stat",
-      "title": "DB PostgreSQL",
-      "description": "primary 가동, Site A 동기 standby(a1·a2) 스트리밍 수 / 2, Site B 비동기 replica(b2) 수 / 1, 그리고 DB 알람(Postgres·Replica·Replication). primary가 없거나 동기 standby가 빠지면 빨강, B만 빠지면 노랑. 복제 슬롯 비활성 같은 알람이 울리면 노랑(warning)·빨강(critical)이고 글자는 원인('B 복제 슬롯 비활성')으로 바뀐다. 누르면 Infra Health.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "x": 6,
-        "y": 4,
-        "w": 3,
-        "h": 5
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "label_replace(label_replace(label_replace(label_join(clamp_max((clamp_max(((count(pg_up{job=\"postgres\"} == 1 and on (db_node) (pg_replication_is_replica{job=\"postgres\"} == 0)) or vector(0)) < bool 1) * 2 + ((count(max by (application_name) (pg_stat_replication_pg_wal_lsn_diff{job=\"postgres\",state=\"streaming\",application_name=~\"db_a[12]\"})) or vector(0)) < bool 2) * 2 + ((count(max by (application_name) (pg_stat_replication_pg_wal_lsn_diff{job=\"postgres\",state=\"streaming\",application_name=\"db_b2\"})) or vector(0)) < bool 1), 2)) + on () group_left () (clamp_max((((count(ALERTS{alertstate=\"firing\",alertname=~\"(Postgres(Down|Exporter.*|Metrics.*|Node.*|Connections.*|ReplicationSlot.*)|Replica.*|Replication.*|MultiplePrimaries)\",severity=\"critical\"}) or vector(0))) > bool 0) * 2 + (((count(ALERTS{alertstate=\"firing\",alertname=~\"(Postgres(Down|Exporter.*|Metrics.*|Node.*|Connections.*|ReplicationSlot.*)|Replica.*|Replication.*|MultiplePrimaries)\",severity!=\"critical\"}) or vector(0))) > bool 0), 2)), 2) + on () group_left (p) (count_values(\"p\", (count(pg_up{job=\"postgres\"} == 1 and on (db_node) (pg_replication_is_replica{job=\"postgres\"} == 0)) or vector(0))) * 0) + on () group_left (s) (count_values(\"s\", (count(max by (application_name) (pg_stat_replication_pg_wal_lsn_diff{job=\"postgres\",state=\"streaming\",application_name=~\"db_a[12]\"})) or vector(0))) * 0) + on () group_left (a) (count_values(\"a\", (count(max by (application_name) (pg_stat_replication_pg_wal_lsn_diff{job=\"postgres\",state=\"streaming\",application_name=\"db_b2\"})) or vector(0))) * 0) + on () group_left (ac, ast, at) ((label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(topk(1, (ALERTS{alertstate=\"firing\",alertname=~\"(Postgres(Down|Exporter.*|Metrics.*|Node.*|Connections.*|ReplicationSlot.*)|Replica.*|Replication.*|MultiplePrimaries)\",severity=\"critical\"} * 2 or ALERTS{alertstate=\"firing\",alertname=~\"(Postgres(Down|Exporter.*|Metrics.*|Node.*|Connections.*|ReplicationSlot.*)|Replica.*|Replication.*|MultiplePrimaries)\",severity!=\"critical\"})), \"ac\", \"$1\", \"alertname\", \"(.*)\"), \"ac\", \"복제 슬롯 비활성\", \"alertname\", \"ReplicationSlotInactive\"), \"ac\", \"복제 슬롯 WAL 적체\", \"alertname\", \"ReplicationSlotWalRetained\"), \"ac\", \"복제 지연\", \"alertname\", \"ReplicationLagHigh\"), \"ac\", \"복제 끊김\", \"alertname\", \"ReplicaNotStreaming\"), \"ac\", \"B 복제 끊김\", \"alertname\", \"ReplicaBNotStreaming\"), \"ac\", \"B 반영 지연\", \"alertname\", \"ReplicaBReplayBacklogHigh\"), \"ac\", \"PG 중단\", \"alertname\", \"PostgresDown\"), \"ac\", \"primary 중복\", \"alertname\", \"MultiplePrimaries\"), \"ac\", \"PG 연결 많음\", \"alertname\", \"PostgresConnectionsHigh\"), \"ac\", \"복제 슬롯 WAL 위험\", \"alertname\", \"PostgresReplicationSlotWalCritical\"), \"ac\", \"NATS 노드 이탈\", \"alertname\", \"JetStreamNodesDegraded\"), \"ac\", \"NATS quorum 상실\", \"alertname\", \"JetStreamQuorumLost\"), \"ac\", \"NATS 적체 증가\", \"alertname\", \"JetStreamConsumerLagRising\"), \"ac\", \"NATS consumer 정지\", \"alertname\", \"JetStreamConsumerStalled\"), \"ac\", \"A→B 미러 지연\", \"alertname\", \"JetStreamSourceLagHigh\"), \"ac\", \"A→B 미러 정지\", \"alertname\", \"JetStreamSourceStalled\"), \"ac\", \"NATS 느린 consumer\", \"alertname\", \"NatsSlowConsumers\"), \"ac\", \"Garage 중단\", \"alertname\", \"GarageDown\"), \"ac\", \"디스크 부족\", \"alertname\", \"HostDiskLow\"), \"ac\", \"데이터 VM 디스크 부족\", \"alertname\", \"DataVmDiskLow\"), \"ac\", \"노드 NotReady\", \"alertname\", \"NodeNotReady\"), \"ac\", \"Pod CrashLoop\", \"alertname\", \"PodCrashLoopBackOff\"), \"ac\", \"Pod 미기동\", \"alertname\", \"PodNotStarted\"), \"ac\", \"Pod 준비 안 됨\", \"alertname\", \"PodRunningNotReady\"), \"ac\", \"Pod 재시작 많음\", \"alertname\", \"PodRestartsHigh\"), \"ac\", \"경로 probe 실패\", \"alertname\", \"PathProbeDown\"), \"ac\", \"wg2 → tailscale 우회\", \"alertname\", \"Wg2OnTailscale\"), \"ac\", \"router2 우회\", \"alertname\", \"GwOnRouter2\"), \"ac\", \"라우터 접속 불가\", \"alertname\", \"SiteRouterUnreachable\"), \"ac\", \"백업 오래됨\", \"alertname\", \"PgBackRestBackupStale\"), \"ac\", \"백업 실패\", \"alertname\", \"PgBackRestBackupFailed\"), \"ac\", \"ingest 응답 지연\", \"alertname\", \"IngestHighLatency\"), \"ac\", \"processor 지연\", \"alertname\", \"ProcessorLagHigh\"), \"ac\", \"portal 발행 정지\", \"alertname\", \"PortalPublishStalled\"), \"ac\", \"archiver dead letter\", \"alertname\", \"ArchiverDeadLetter\"), \"ast\", \"Site A\", \"site\", \"jammy-(a|main|a1|a2)\"), \"ast\", \"Site B\", \"site\", \"jammy-b.*\"), \"ast\", \"관측\", \"site\", \"jammy-obs\"), \"at\", \"$1\", \"instance\", \"(.*)\"), \"at\", \"$1\", \"node\", \"(.+)\"), \"at\", \"$1\", \"db_node\", \"(.+)\"), \"at\", \"$1\", \"stream_name\", \"(.+)\"), \"at\", \"$1\", \"pod\", \"(.+)\")) * 0 or (label_replace(label_replace(label_replace(vector(0), \"ac\", \"\", \"\", \"\"), \"ast\", \"\", \"\", \"\"), \"at\", \"\", \"\", \"\") unless on () ALERTS{alertstate=\"firing\",alertname=~\"(Postgres(Down|Exporter.*|Metrics.*|Node.*|Connections.*|ReplicationSlot.*)|Replica.*|Replication.*|MultiplePrimaries)\"})), \"t\", \"~\", \"p\", \"s\", \"a\", \"ac\", \"ast\", \"at\"), \"t\", \"primary 없음\", \"t\", \"0~(.*)~(.*)~~~\"), \"t\", \"${5} ${4}\", \"t\", \"(.*)~(.*)~(.*)~(.+)~(.*)~(.*)\"), \"t\", \"동기 ${2}/2 · B ${3}/1\", \"t\", \"(.*)~(.*)~(.*)~~~\")",
-          "legendFormat": "{{t}}",
-          "refId": "A",
-          "range": false,
-          "instant": true
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "none",
-          "color": {
-            "mode": "thresholds"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "transparent",
-                "value": null
-              },
-              {
-                "color": "#E0B400",
-                "value": 1
-              },
-              {
-                "color": "#C4162A",
-                "value": 2
-              }
-            ]
-          },
-          "decimals": 0,
-          "links": [
-            {
-              "title": "DB PostgreSQL 상세",
-              "targetBlank": false,
-              "url": "/d/jammy-infra-optimal/?${__url_time_range}"
-            }
-          ]
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "colorMode": "background_solid",
-        "graphMode": "none",
-        "textMode": "name",
-        "justifyMode": "center",
-        "orientation": "auto",
-        "wideLayout": true,
-        "showPercentChange": false,
-        "text": {
-          "valueSize": 20,
-          "titleSize": 13
-        }
-      }
-    },
-    {
-      "id": 5,
-      "type": "stat",
-      "title": "저장소 (가장 빨리 차는 곳)",
-      "description": "디스크·JetStream·vm-data 중 지금 추세로 가장 먼저 가득 찰 곳과 남은 일수, 그리고 저장소 알람(디스크·스트림 용량·Garage). 3일 미만 빨강, 14일 미만 노랑, 알람이 울리면 노랑·빨강과 원인 글자. 누르면 Infra Health.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "x": 9,
-        "y": 4,
-        "w": 4,
-        "h": 5
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "label_replace(label_replace(label_replace(label_join(clamp_max(round(clamp_max((label_replace(bottomk(1, max by (item) (label_replace(clamp_min(((max(node_filesystem_size_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"})) - (max(node_filesystem_size_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"} - node_filesystem_avail_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"}))) / ((-max(deriv(node_filesystem_avail_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"}[6h]))) > 0), 0) or ((max(node_filesystem_size_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"} - node_filesystem_avail_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"})) * 0 + 1e15), \"item\", \"Garage 객체 저장소 (s3-main)\", \"\", \"\")) or max by (item) (label_replace(clamp_min(((max(kubelet_volume_stats_capacity_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"})) - (max(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"}))) / ((max(label_replace(deriv(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"}[6h]), \"window\", \"6h\", \"\", \"\") or deriv(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"}[3d]))) > 0), 0) or ((max(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"})) * 0 + 1e15), \"item\", \"A 모니터링 데이터 (vm-data)\", \"\", \"\")) or max by (item) (label_replace(clamp_min(((max(kubelet_volume_stats_capacity_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"})) - (max(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"}))) / ((max(label_replace(deriv(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"}[6h]), \"window\", \"6h\", \"\", \"\") or deriv(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"}[3d]))) > 0), 0) or ((max(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"})) * 0 + 1e15), \"item\", \"B 모니터링 데이터 (vm-data)\", \"\", \"\")) or max by (item) (label_replace(clamp_min(((max(last_over_time(jetstream_server_max_storage{job=\"nats\",site=\"jammy-a\"}[1d]))) - (max(last_over_time(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-a\"}[1d])))) / ((max(deriv(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-a\"}[6h]))) > 0), 0) or ((max(last_over_time(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-a\"}[1d]))) * 0 + 1e15), \"item\", \"A JetStream 전체 저장소\", \"\", \"\")) or max by (item) (label_replace(clamp_min(((max(last_over_time(jetstream_server_max_storage{job=\"nats\",site=\"jammy-b\"}[1d]))) - (max(last_over_time(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-b\"}[1d])))) / ((max(deriv(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-b\"}[6h]))) > 0), 0) or ((max(last_over_time(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-b\"}[1d]))) * 0 + 1e15), \"item\", \"B JetStream 전체 저장소\", \"\", \"\")) or max by (item) (label_replace((clamp_min(((max by (stream_name) (last_over_time(jetstream_stream_limit_bytes{job=\"nats\",site=\"jammy-a\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0) - max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-a\",stream_name!~\".*test.*|.*bench.*\"}[1d]))) / (max by (stream_name) (deriv(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-a\",stream_name!~\".*test.*|.*bench.*\"}[6h])) > 0), 0) or on (stream_name) ((max by (stream_name) (last_over_time(jetstream_stream_limit_bytes{job=\"nats\",site=\"jammy-a\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0) * 0 + 1e15)) and on (stream_name) (max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-a\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0), \"item\", \"A 스트림 ${1}\", \"stream_name\", \"(.*)\")) or max by (item) (label_replace((clamp_min(((max by (stream_name) (last_over_time(jetstream_stream_limit_bytes{job=\"nats\",site=\"jammy-b\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0) - max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-b\",stream_name!~\".*test.*|.*bench.*\"}[1d]))) / (max by (stream_name) (deriv(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-b\",stream_name!~\".*test.*|.*bench.*\"}[6h])) > 0), 0) or on (stream_name) ((max by (stream_name) (last_over_time(jetstream_stream_limit_bytes{job=\"nats\",site=\"jammy-b\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0) * 0 + 1e15)) and on (stream_name) (max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-b\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0), \"item\", \"B 스트림 ${1}\", \"stream_name\", \"(.*)\"))), \"item\", \"$1 $2\", \"item\", \"([AB]) 모니터링 데이터 [(]([^)]*)[)]\")) / 86400, 365)), scalar(365 - 351.1 * ((((count(ALERTS{alertstate=\"firing\",alertname=~\"(JetStream(Storage|StreamStorage).*|DataVm(Disk|Inode)Low|Host(Disk|Inode)Low|HubDiskLow|K8s(Pvc|NodeFilesystem).*|Garage.*|VictoriaMetricsReadOnly)\",severity=\"critical\"}) or vector(0))) + ((count(ALERTS{alertstate=\"firing\",alertname=~\"(JetStream(Storage|StreamStorage).*|DataVm(Disk|Inode)Low|Host(Disk|Inode)Low|HubDiskLow|K8s(Pvc|NodeFilesystem).*|Garage.*|VictoriaMetricsReadOnly)\",severity!=\"critical\"}) or vector(0)))) > bool 0) - 11 * (((count(ALERTS{alertstate=\"firing\",alertname=~\"(JetStream(Storage|StreamStorage).*|DataVm(Disk|Inode)Low|Host(Disk|Inode)Low|HubDiskLow|K8s(Pvc|NodeFilesystem).*|Garage.*|VictoriaMetricsReadOnly)\",severity=\"critical\"}) or vector(0))) > bool 0))) + on () group_left (d) (count_values(\"d\", (round(clamp_max((label_replace(bottomk(1, max by (item) (label_replace(clamp_min(((max(node_filesystem_size_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"})) - (max(node_filesystem_size_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"} - node_filesystem_avail_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"}))) / ((-max(deriv(node_filesystem_avail_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"}[6h]))) > 0), 0) or ((max(node_filesystem_size_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"} - node_filesystem_avail_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"})) * 0 + 1e15), \"item\", \"Garage 객체 저장소 (s3-main)\", \"\", \"\")) or max by (item) (label_replace(clamp_min(((max(kubelet_volume_stats_capacity_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"})) - (max(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"}))) / ((max(label_replace(deriv(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"}[6h]), \"window\", \"6h\", \"\", \"\") or deriv(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"}[3d]))) > 0), 0) or ((max(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"})) * 0 + 1e15), \"item\", \"A 모니터링 데이터 (vm-data)\", \"\", \"\")) or max by (item) (label_replace(clamp_min(((max(kubelet_volume_stats_capacity_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"})) - (max(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"}))) / ((max(label_replace(deriv(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"}[6h]), \"window\", \"6h\", \"\", \"\") or deriv(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"}[3d]))) > 0), 0) or ((max(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"})) * 0 + 1e15), \"item\", \"B 모니터링 데이터 (vm-data)\", \"\", \"\")) or max by (item) (label_replace(clamp_min(((max(last_over_time(jetstream_server_max_storage{job=\"nats\",site=\"jammy-a\"}[1d]))) - (max(last_over_time(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-a\"}[1d])))) / ((max(deriv(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-a\"}[6h]))) > 0), 0) or ((max(last_over_time(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-a\"}[1d]))) * 0 + 1e15), \"item\", \"A JetStream 전체 저장소\", \"\", \"\")) or max by (item) (label_replace(clamp_min(((max(last_over_time(jetstream_server_max_storage{job=\"nats\",site=\"jammy-b\"}[1d]))) - (max(last_over_time(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-b\"}[1d])))) / ((max(deriv(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-b\"}[6h]))) > 0), 0) or ((max(last_over_time(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-b\"}[1d]))) * 0 + 1e15), \"item\", \"B JetStream 전체 저장소\", \"\", \"\")) or max by (item) (label_replace((clamp_min(((max by (stream_name) (last_over_time(jetstream_stream_limit_bytes{job=\"nats\",site=\"jammy-a\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0) - max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-a\",stream_name!~\".*test.*|.*bench.*\"}[1d]))) / (max by (stream_name) (deriv(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-a\",stream_name!~\".*test.*|.*bench.*\"}[6h])) > 0), 0) or on (stream_name) ((max by (stream_name) (last_over_time(jetstream_stream_limit_bytes{job=\"nats\",site=\"jammy-a\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0) * 0 + 1e15)) and on (stream_name) (max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-a\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0), \"item\", \"A 스트림 ${1}\", \"stream_name\", \"(.*)\")) or max by (item) (label_replace((clamp_min(((max by (stream_name) (last_over_time(jetstream_stream_limit_bytes{job=\"nats\",site=\"jammy-b\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0) - max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-b\",stream_name!~\".*test.*|.*bench.*\"}[1d]))) / (max by (stream_name) (deriv(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-b\",stream_name!~\".*test.*|.*bench.*\"}[6h])) > 0), 0) or on (stream_name) ((max by (stream_name) (last_over_time(jetstream_stream_limit_bytes{job=\"nats\",site=\"jammy-b\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0) * 0 + 1e15)) and on (stream_name) (max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-b\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0), \"item\", \"B 스트림 ${1}\", \"stream_name\", \"(.*)\"))), \"item\", \"$1 $2\", \"item\", \"([AB]) 모니터링 데이터 [(]([^)]*)[)]\")) / 86400, 365)))) * 0) + on () group_left (ac, ast, at) ((label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(topk(1, (ALERTS{alertstate=\"firing\",alertname=~\"(JetStream(Storage|StreamStorage).*|DataVm(Disk|Inode)Low|Host(Disk|Inode)Low|HubDiskLow|K8s(Pvc|NodeFilesystem).*|Garage.*|VictoriaMetricsReadOnly)\",severity=\"critical\"} * 2 or ALERTS{alertstate=\"firing\",alertname=~\"(JetStream(Storage|StreamStorage).*|DataVm(Disk|Inode)Low|Host(Disk|Inode)Low|HubDiskLow|K8s(Pvc|NodeFilesystem).*|Garage.*|VictoriaMetricsReadOnly)\",severity!=\"critical\"})), \"ac\", \"$1\", \"alertname\", \"(.*)\"), \"ac\", \"복제 슬롯 비활성\", \"alertname\", \"ReplicationSlotInactive\"), \"ac\", \"복제 슬롯 WAL 적체\", \"alertname\", \"ReplicationSlotWalRetained\"), \"ac\", \"복제 지연\", \"alertname\", \"ReplicationLagHigh\"), \"ac\", \"복제 끊김\", \"alertname\", \"ReplicaNotStreaming\"), \"ac\", \"B 복제 끊김\", \"alertname\", \"ReplicaBNotStreaming\"), \"ac\", \"B 반영 지연\", \"alertname\", \"ReplicaBReplayBacklogHigh\"), \"ac\", \"PG 중단\", \"alertname\", \"PostgresDown\"), \"ac\", \"primary 중복\", \"alertname\", \"MultiplePrimaries\"), \"ac\", \"PG 연결 많음\", \"alertname\", \"PostgresConnectionsHigh\"), \"ac\", \"복제 슬롯 WAL 위험\", \"alertname\", \"PostgresReplicationSlotWalCritical\"), \"ac\", \"NATS 노드 이탈\", \"alertname\", \"JetStreamNodesDegraded\"), \"ac\", \"NATS quorum 상실\", \"alertname\", \"JetStreamQuorumLost\"), \"ac\", \"NATS 적체 증가\", \"alertname\", \"JetStreamConsumerLagRising\"), \"ac\", \"NATS consumer 정지\", \"alertname\", \"JetStreamConsumerStalled\"), \"ac\", \"A→B 미러 지연\", \"alertname\", \"JetStreamSourceLagHigh\"), \"ac\", \"A→B 미러 정지\", \"alertname\", \"JetStreamSourceStalled\"), \"ac\", \"NATS 느린 consumer\", \"alertname\", \"NatsSlowConsumers\"), \"ac\", \"Garage 중단\", \"alertname\", \"GarageDown\"), \"ac\", \"디스크 부족\", \"alertname\", \"HostDiskLow\"), \"ac\", \"데이터 VM 디스크 부족\", \"alertname\", \"DataVmDiskLow\"), \"ac\", \"노드 NotReady\", \"alertname\", \"NodeNotReady\"), \"ac\", \"Pod CrashLoop\", \"alertname\", \"PodCrashLoopBackOff\"), \"ac\", \"Pod 미기동\", \"alertname\", \"PodNotStarted\"), \"ac\", \"Pod 준비 안 됨\", \"alertname\", \"PodRunningNotReady\"), \"ac\", \"Pod 재시작 많음\", \"alertname\", \"PodRestartsHigh\"), \"ac\", \"경로 probe 실패\", \"alertname\", \"PathProbeDown\"), \"ac\", \"wg2 → tailscale 우회\", \"alertname\", \"Wg2OnTailscale\"), \"ac\", \"router2 우회\", \"alertname\", \"GwOnRouter2\"), \"ac\", \"라우터 접속 불가\", \"alertname\", \"SiteRouterUnreachable\"), \"ac\", \"백업 오래됨\", \"alertname\", \"PgBackRestBackupStale\"), \"ac\", \"백업 실패\", \"alertname\", \"PgBackRestBackupFailed\"), \"ac\", \"ingest 응답 지연\", \"alertname\", \"IngestHighLatency\"), \"ac\", \"processor 지연\", \"alertname\", \"ProcessorLagHigh\"), \"ac\", \"portal 발행 정지\", \"alertname\", \"PortalPublishStalled\"), \"ac\", \"archiver dead letter\", \"alertname\", \"ArchiverDeadLetter\"), \"ast\", \"Site A\", \"site\", \"jammy-(a|main|a1|a2)\"), \"ast\", \"Site B\", \"site\", \"jammy-b.*\"), \"ast\", \"관측\", \"site\", \"jammy-obs\"), \"at\", \"$1\", \"instance\", \"(.*)\"), \"at\", \"$1\", \"node\", \"(.+)\"), \"at\", \"$1\", \"db_node\", \"(.+)\"), \"at\", \"$1\", \"stream_name\", \"(.+)\"), \"at\", \"$1\", \"pod\", \"(.+)\")) * 0 or (label_replace(label_replace(label_replace(vector(0), \"ac\", \"\", \"\", \"\"), \"ast\", \"\", \"\", \"\"), \"at\", \"\", \"\", \"\") unless on () ALERTS{alertstate=\"firing\",alertname=~\"(JetStream(Storage|StreamStorage).*|DataVm(Disk|Inode)Low|Host(Disk|Inode)Low|HubDiskLow|K8s(Pvc|NodeFilesystem).*|Garage.*|VictoriaMetricsReadOnly)\"})), \"t\", \"~\", \"d\", \"item\", \"ac\", \"ast\", \"at\"), \"t\", \"${1} 증가 없음\", \"t\", \"365~(.*)~~~\"), \"t\", \"${4} ${3}\", \"t\", \"(.*)~(.*)~(.+)~(.*)~(.*)\"), \"t\", \"${2} ${1}일\", \"t\", \"(.*)~(.*)~~~\")",
-          "legendFormat": "{{t}}",
-          "refId": "A",
-          "range": false,
-          "instant": true
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "none",
-          "color": {
-            "mode": "thresholds"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "#C4162A",
-                "value": null
-              },
-              {
-                "color": "#E0B400",
-                "value": 3
-              },
-              {
-                "color": "transparent",
-                "value": 14
-              }
-            ]
-          },
-          "decimals": 0,
-          "links": [
-            {
-              "title": "저장소 (가장 빨리 차는 곳) 상세",
-              "targetBlank": false,
-              "url": "/d/jammy-infra-optimal/?${__url_time_range}"
-            }
-          ]
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "colorMode": "background_solid",
-        "graphMode": "none",
-        "textMode": "name",
-        "justifyMode": "center",
-        "orientation": "auto",
-        "wideLayout": true,
-        "showPercentChange": false,
-        "text": {
-          "valueSize": 20,
-          "titleSize": 13
-        }
-      }
-    },
-    {
-      "id": 6,
-      "type": "stat",
-      "title": "k8s",
-      "description": "k3s 노드 Ready 수 / 전체, 미준비 Deployment 수, 그리고 k8s 알람(Node·Pod·Etcd 등). 노드가 빠지면 빨강, 미준비 Deployment가 있으면 노랑, 알람이 울리면 노랑·빨강과 원인 글자. 누르면 Workload Detail(K8s 워크로드 현황).",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "x": 13,
-        "y": 4,
-        "w": 3,
-        "h": 5
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "label_replace(label_replace(label_join(clamp_max((clamp_max(((count(max by (node) (kube_node_status_condition{condition=\"Ready\",status=\"true\"} == 1)) or vector(0)) < bool (count(max by (node) (kube_node_info)))) * 2 + ((count(kube_deployment_status_replicas_unavailable > 0) or vector(0)) > bool 0), 2)) + on () group_left () (clamp_max((((count(ALERTS{alertstate=\"firing\",alertname=~\"(Node(NotReady|Pressure)|K8sNodeMemoryHigh|K3s.*|Pod.*|Scheduler.*|ControlPlane.*|Etcd.*|Cluster.*)\",severity=\"critical\"}) or vector(0))) > bool 0) * 2 + (((count(ALERTS{alertstate=\"firing\",alertname=~\"(Node(NotReady|Pressure)|K8sNodeMemoryHigh|K3s.*|Pod.*|Scheduler.*|ControlPlane.*|Etcd.*|Cluster.*)\",severity!=\"critical\"}) or vector(0))) > bool 0), 2)), 2) + on () group_left (m) (count_values(\"m\", (count(max by (node) (kube_node_status_condition{condition=\"Ready\",status=\"true\"} == 1)) or vector(0))) * 0) + on () group_left (n) (count_values(\"n\", (count(max by (node) (kube_node_info)))) * 0) + on () group_left (u) (count_values(\"u\", (count(kube_deployment_status_replicas_unavailable > 0) or vector(0))) * 0) + on () group_left (ac, ast, at) ((label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(topk(1, (ALERTS{alertstate=\"firing\",alertname=~\"(Node(NotReady|Pressure)|K8sNodeMemoryHigh|K3s.*|Pod.*|Scheduler.*|ControlPlane.*|Etcd.*|Cluster.*)\",severity=\"critical\"} * 2 or ALERTS{alertstate=\"firing\",alertname=~\"(Node(NotReady|Pressure)|K8sNodeMemoryHigh|K3s.*|Pod.*|Scheduler.*|ControlPlane.*|Etcd.*|Cluster.*)\",severity!=\"critical\"})), \"ac\", \"$1\", \"alertname\", \"(.*)\"), \"ac\", \"복제 슬롯 비활성\", \"alertname\", \"ReplicationSlotInactive\"), \"ac\", \"복제 슬롯 WAL 적체\", \"alertname\", \"ReplicationSlotWalRetained\"), \"ac\", \"복제 지연\", \"alertname\", \"ReplicationLagHigh\"), \"ac\", \"복제 끊김\", \"alertname\", \"ReplicaNotStreaming\"), \"ac\", \"B 복제 끊김\", \"alertname\", \"ReplicaBNotStreaming\"), \"ac\", \"B 반영 지연\", \"alertname\", \"ReplicaBReplayBacklogHigh\"), \"ac\", \"PG 중단\", \"alertname\", \"PostgresDown\"), \"ac\", \"primary 중복\", \"alertname\", \"MultiplePrimaries\"), \"ac\", \"PG 연결 많음\", \"alertname\", \"PostgresConnectionsHigh\"), \"ac\", \"복제 슬롯 WAL 위험\", \"alertname\", \"PostgresReplicationSlotWalCritical\"), \"ac\", \"NATS 노드 이탈\", \"alertname\", \"JetStreamNodesDegraded\"), \"ac\", \"NATS quorum 상실\", \"alertname\", \"JetStreamQuorumLost\"), \"ac\", \"NATS 적체 증가\", \"alertname\", \"JetStreamConsumerLagRising\"), \"ac\", \"NATS consumer 정지\", \"alertname\", \"JetStreamConsumerStalled\"), \"ac\", \"A→B 미러 지연\", \"alertname\", \"JetStreamSourceLagHigh\"), \"ac\", \"A→B 미러 정지\", \"alertname\", \"JetStreamSourceStalled\"), \"ac\", \"NATS 느린 consumer\", \"alertname\", \"NatsSlowConsumers\"), \"ac\", \"Garage 중단\", \"alertname\", \"GarageDown\"), \"ac\", \"디스크 부족\", \"alertname\", \"HostDiskLow\"), \"ac\", \"데이터 VM 디스크 부족\", \"alertname\", \"DataVmDiskLow\"), \"ac\", \"노드 NotReady\", \"alertname\", \"NodeNotReady\"), \"ac\", \"Pod CrashLoop\", \"alertname\", \"PodCrashLoopBackOff\"), \"ac\", \"Pod 미기동\", \"alertname\", \"PodNotStarted\"), \"ac\", \"Pod 준비 안 됨\", \"alertname\", \"PodRunningNotReady\"), \"ac\", \"Pod 재시작 많음\", \"alertname\", \"PodRestartsHigh\"), \"ac\", \"경로 probe 실패\", \"alertname\", \"PathProbeDown\"), \"ac\", \"wg2 → tailscale 우회\", \"alertname\", \"Wg2OnTailscale\"), \"ac\", \"router2 우회\", \"alertname\", \"GwOnRouter2\"), \"ac\", \"라우터 접속 불가\", \"alertname\", \"SiteRouterUnreachable\"), \"ac\", \"백업 오래됨\", \"alertname\", \"PgBackRestBackupStale\"), \"ac\", \"백업 실패\", \"alertname\", \"PgBackRestBackupFailed\"), \"ac\", \"ingest 응답 지연\", \"alertname\", \"IngestHighLatency\"), \"ac\", \"processor 지연\", \"alertname\", \"ProcessorLagHigh\"), \"ac\", \"portal 발행 정지\", \"alertname\", \"PortalPublishStalled\"), \"ac\", \"archiver dead letter\", \"alertname\", \"ArchiverDeadLetter\"), \"ast\", \"Site A\", \"site\", \"jammy-(a|main|a1|a2)\"), \"ast\", \"Site B\", \"site\", \"jammy-b.*\"), \"ast\", \"관측\", \"site\", \"jammy-obs\"), \"at\", \"$1\", \"instance\", \"(.*)\"), \"at\", \"$1\", \"node\", \"(.+)\"), \"at\", \"$1\", \"db_node\", \"(.+)\"), \"at\", \"$1\", \"stream_name\", \"(.+)\"), \"at\", \"$1\", \"pod\", \"(.+)\")) * 0 or (label_replace(label_replace(label_replace(vector(0), \"ac\", \"\", \"\", \"\"), \"ast\", \"\", \"\", \"\"), \"at\", \"\", \"\", \"\") unless on () ALERTS{alertstate=\"firing\",alertname=~\"(Node(NotReady|Pressure)|K8sNodeMemoryHigh|K3s.*|Pod.*|Scheduler.*|ControlPlane.*|Etcd.*|Cluster.*)\"})), \"t\", \"~\", \"m\", \"n\", \"u\", \"ac\", \"ast\", \"at\"), \"t\", \"${5} ${4}\", \"t\", \"(.*)~(.*)~(.*)~(.+)~(.*)~(.*)\"), \"t\", \"노드 ${1}/${2} · 미준비 ${3}\", \"t\", \"(.*)~(.*)~(.*)~~~\")",
-          "legendFormat": "{{t}}",
-          "refId": "A",
-          "range": false,
-          "instant": true
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "none",
-          "color": {
-            "mode": "thresholds"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "transparent",
-                "value": null
-              },
-              {
-                "color": "#E0B400",
-                "value": 1
-              },
-              {
-                "color": "#C4162A",
-                "value": 2
-              }
-            ]
-          },
-          "decimals": 0,
-          "links": [
-            {
-              "title": "k8s 상세",
-              "targetBlank": false,
-              "url": "/d/jammy-workload-detail/?${__url_time_range}"
-            }
-          ]
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "colorMode": "background_solid",
-        "graphMode": "none",
-        "textMode": "name",
-        "justifyMode": "center",
-        "orientation": "auto",
-        "wideLayout": true,
-        "showPercentChange": false,
-        "text": {
-          "valueSize": 20,
-          "titleSize": 13
-        }
-      }
-    },
-    {
-      "id": 7,
-      "type": "stat",
       "title": "네트워크 경로",
-      "description": "관측 서버에서 각 호스트로 가는 경로 probe 성공 수 / 전체, 우회(failover) 중인 경로 수, 그리고 경로 알람(Path·Wg2·Gw·Router·Site 등). probe 실패는 빨강, 우회 중이면 노랑, 알람이 울리면 노랑·빨강과 원인 글자. 누르면 DR·HA.",
+      "description": "관측 서버에서 각 호스트로 가는 경로 probe 성공 수 / 전체와 연결 상태(평상시 경로 primary, 우회 중이면 failover 수), 그리고 경로 알람(Path·Wg2·Gw·Router·Site 등). probe 실패는 빨강, 우회 중이면 노랑, 알람이 울리면 노랑·빨강이고 글자는 원인으로 바뀐다. 누르면 DR·HA.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
-        "x": 16,
-        "y": 4,
-        "w": 3,
-        "h": 5
+        "x": 12,
+        "y": 0,
+        "w": 4,
+        "h": 4
       },
       "targets": [
         {
@@ -540,7 +291,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_replace(label_replace(label_join(clamp_max((clamp_max(((count(probe_success{job=\"blackbox_path\"} == 1) or vector(0)) < bool (count(probe_success{job=\"blackbox_path\"}))) * 2 + (((count(jammy_wg2_tailscale_active{job=\"node\"} == 1) or vector(0)) + (count(jammy_gw_router2_active{job=\"node\"} == 1) or vector(0))) > bool 0), 2)) + on () group_left () (clamp_max((((count(ALERTS{alertstate=\"firing\",alertname=~\"(Path.*|Wg2.*|Gw.*|Router.*|SiteRouter.*|SiteNetwork.*|SiteProbe.*|SiteTelemetry.*|SiteMetrics.*|Bond.*|Failover.*)\",severity=\"critical\"}) or vector(0))) > bool 0) * 2 + (((count(ALERTS{alertstate=\"firing\",alertname=~\"(Path.*|Wg2.*|Gw.*|Router.*|SiteRouter.*|SiteNetwork.*|SiteProbe.*|SiteTelemetry.*|SiteMetrics.*|Bond.*|Failover.*)\",severity!=\"critical\"}) or vector(0))) > bool 0), 2)), 2) + on () group_left (m) (count_values(\"m\", (count(probe_success{job=\"blackbox_path\"} == 1) or vector(0))) * 0) + on () group_left (n) (count_values(\"n\", (count(probe_success{job=\"blackbox_path\"}))) * 0) + on () group_left (f) (count_values(\"f\", ((count(jammy_wg2_tailscale_active{job=\"node\"} == 1) or vector(0)) + (count(jammy_gw_router2_active{job=\"node\"} == 1) or vector(0)))) * 0) + on () group_left (ac, ast, at) ((label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(topk(1, (ALERTS{alertstate=\"firing\",alertname=~\"(Path.*|Wg2.*|Gw.*|Router.*|SiteRouter.*|SiteNetwork.*|SiteProbe.*|SiteTelemetry.*|SiteMetrics.*|Bond.*|Failover.*)\",severity=\"critical\"} * 2 or ALERTS{alertstate=\"firing\",alertname=~\"(Path.*|Wg2.*|Gw.*|Router.*|SiteRouter.*|SiteNetwork.*|SiteProbe.*|SiteTelemetry.*|SiteMetrics.*|Bond.*|Failover.*)\",severity!=\"critical\"})), \"ac\", \"$1\", \"alertname\", \"(.*)\"), \"ac\", \"복제 슬롯 비활성\", \"alertname\", \"ReplicationSlotInactive\"), \"ac\", \"복제 슬롯 WAL 적체\", \"alertname\", \"ReplicationSlotWalRetained\"), \"ac\", \"복제 지연\", \"alertname\", \"ReplicationLagHigh\"), \"ac\", \"복제 끊김\", \"alertname\", \"ReplicaNotStreaming\"), \"ac\", \"B 복제 끊김\", \"alertname\", \"ReplicaBNotStreaming\"), \"ac\", \"B 반영 지연\", \"alertname\", \"ReplicaBReplayBacklogHigh\"), \"ac\", \"PG 중단\", \"alertname\", \"PostgresDown\"), \"ac\", \"primary 중복\", \"alertname\", \"MultiplePrimaries\"), \"ac\", \"PG 연결 많음\", \"alertname\", \"PostgresConnectionsHigh\"), \"ac\", \"복제 슬롯 WAL 위험\", \"alertname\", \"PostgresReplicationSlotWalCritical\"), \"ac\", \"NATS 노드 이탈\", \"alertname\", \"JetStreamNodesDegraded\"), \"ac\", \"NATS quorum 상실\", \"alertname\", \"JetStreamQuorumLost\"), \"ac\", \"NATS 적체 증가\", \"alertname\", \"JetStreamConsumerLagRising\"), \"ac\", \"NATS consumer 정지\", \"alertname\", \"JetStreamConsumerStalled\"), \"ac\", \"A→B 미러 지연\", \"alertname\", \"JetStreamSourceLagHigh\"), \"ac\", \"A→B 미러 정지\", \"alertname\", \"JetStreamSourceStalled\"), \"ac\", \"NATS 느린 consumer\", \"alertname\", \"NatsSlowConsumers\"), \"ac\", \"Garage 중단\", \"alertname\", \"GarageDown\"), \"ac\", \"디스크 부족\", \"alertname\", \"HostDiskLow\"), \"ac\", \"데이터 VM 디스크 부족\", \"alertname\", \"DataVmDiskLow\"), \"ac\", \"노드 NotReady\", \"alertname\", \"NodeNotReady\"), \"ac\", \"Pod CrashLoop\", \"alertname\", \"PodCrashLoopBackOff\"), \"ac\", \"Pod 미기동\", \"alertname\", \"PodNotStarted\"), \"ac\", \"Pod 준비 안 됨\", \"alertname\", \"PodRunningNotReady\"), \"ac\", \"Pod 재시작 많음\", \"alertname\", \"PodRestartsHigh\"), \"ac\", \"경로 probe 실패\", \"alertname\", \"PathProbeDown\"), \"ac\", \"wg2 → tailscale 우회\", \"alertname\", \"Wg2OnTailscale\"), \"ac\", \"router2 우회\", \"alertname\", \"GwOnRouter2\"), \"ac\", \"라우터 접속 불가\", \"alertname\", \"SiteRouterUnreachable\"), \"ac\", \"백업 오래됨\", \"alertname\", \"PgBackRestBackupStale\"), \"ac\", \"백업 실패\", \"alertname\", \"PgBackRestBackupFailed\"), \"ac\", \"ingest 응답 지연\", \"alertname\", \"IngestHighLatency\"), \"ac\", \"processor 지연\", \"alertname\", \"ProcessorLagHigh\"), \"ac\", \"portal 발행 정지\", \"alertname\", \"PortalPublishStalled\"), \"ac\", \"archiver dead letter\", \"alertname\", \"ArchiverDeadLetter\"), \"ast\", \"Site A\", \"site\", \"jammy-(a|main|a1|a2)\"), \"ast\", \"Site B\", \"site\", \"jammy-b.*\"), \"ast\", \"관측\", \"site\", \"jammy-obs\"), \"at\", \"$1\", \"instance\", \"(.*)\"), \"at\", \"$1\", \"node\", \"(.+)\"), \"at\", \"$1\", \"db_node\", \"(.+)\"), \"at\", \"$1\", \"stream_name\", \"(.+)\"), \"at\", \"$1\", \"pod\", \"(.+)\")) * 0 or (label_replace(label_replace(label_replace(vector(0), \"ac\", \"\", \"\", \"\"), \"ast\", \"\", \"\", \"\"), \"at\", \"\", \"\", \"\") unless on () ALERTS{alertstate=\"firing\",alertname=~\"(Path.*|Wg2.*|Gw.*|Router.*|SiteRouter.*|SiteNetwork.*|SiteProbe.*|SiteTelemetry.*|SiteMetrics.*|Bond.*|Failover.*)\"})), \"t\", \"~\", \"m\", \"n\", \"f\", \"ac\", \"ast\", \"at\"), \"t\", \"${5} ${4}\", \"t\", \"(.*)~(.*)~(.*)~(.+)~(.*)~(.*)\"), \"t\", \"경로 ${1}/${2} · 우회 ${3}\", \"t\", \"(.*)~(.*)~(.*)~~~\")",
+          "expr": "label_replace(label_replace(label_replace(label_join(clamp_max((clamp_max(((count(probe_success{job=\"blackbox_path\"} == 1) or vector(0)) < bool (count(probe_success{job=\"blackbox_path\"}))) * 2 + (((count(jammy_wg2_tailscale_active{job=\"node\"} == 1) or vector(0)) + (count(jammy_gw_router2_active{job=\"node\"} == 1) or vector(0))) > bool 0), 2)) + on () group_left () (clamp_max((((count(ALERTS{alertstate=\"firing\",alertname=~\"(Path.*|Wg2.*|Gw.*|Router.*|SiteRouter.*|SiteNetwork.*|SiteProbe.*|SiteTelemetry.*|SiteMetrics.*|Bond.*|Failover.*)\",severity=\"critical\"}) or vector(0))) > bool 0) * 2 + (((count(ALERTS{alertstate=\"firing\",alertname=~\"(Path.*|Wg2.*|Gw.*|Router.*|SiteRouter.*|SiteNetwork.*|SiteProbe.*|SiteTelemetry.*|SiteMetrics.*|Bond.*|Failover.*)\",severity!=\"critical\"}) or vector(0))) > bool 0), 2)), 2) + on () group_left (m) (count_values(\"m\", (count(probe_success{job=\"blackbox_path\"} == 1) or vector(0))) * 0) + on () group_left (n) (count_values(\"n\", (count(probe_success{job=\"blackbox_path\"}))) * 0) + on () group_left (f) (count_values(\"f\", ((count(jammy_wg2_tailscale_active{job=\"node\"} == 1) or vector(0)) + (count(jammy_gw_router2_active{job=\"node\"} == 1) or vector(0)))) * 0) + on () group_left (ac, ast, at) ((label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(topk(1, (ALERTS{alertstate=\"firing\",alertname=~\"(Path.*|Wg2.*|Gw.*|Router.*|SiteRouter.*|SiteNetwork.*|SiteProbe.*|SiteTelemetry.*|SiteMetrics.*|Bond.*|Failover.*)\",severity=\"critical\"} * 2 or ALERTS{alertstate=\"firing\",alertname=~\"(Path.*|Wg2.*|Gw.*|Router.*|SiteRouter.*|SiteNetwork.*|SiteProbe.*|SiteTelemetry.*|SiteMetrics.*|Bond.*|Failover.*)\",severity!=\"critical\"})), \"ac\", \"$1\", \"alertname\", \"(.*)\"), \"ac\", \"복제 슬롯 비활성\", \"alertname\", \"ReplicationSlotInactive\"), \"ac\", \"복제 슬롯 WAL 적체\", \"alertname\", \"ReplicationSlotWalRetained\"), \"ac\", \"복제 지연\", \"alertname\", \"ReplicationLagHigh\"), \"ac\", \"복제 끊김\", \"alertname\", \"ReplicaNotStreaming\"), \"ac\", \"B 복제 끊김\", \"alertname\", \"ReplicaBNotStreaming\"), \"ac\", \"B 반영 지연\", \"alertname\", \"ReplicaBReplayBacklogHigh\"), \"ac\", \"PG 중단\", \"alertname\", \"PostgresDown\"), \"ac\", \"primary 중복\", \"alertname\", \"MultiplePrimaries\"), \"ac\", \"PG 연결 많음\", \"alertname\", \"PostgresConnectionsHigh\"), \"ac\", \"복제 슬롯 WAL 위험\", \"alertname\", \"PostgresReplicationSlotWalCritical\"), \"ac\", \"NATS 노드 이탈\", \"alertname\", \"JetStreamNodesDegraded\"), \"ac\", \"NATS quorum 상실\", \"alertname\", \"JetStreamQuorumLost\"), \"ac\", \"NATS 적체 증가\", \"alertname\", \"JetStreamConsumerLagRising\"), \"ac\", \"NATS consumer 정지\", \"alertname\", \"JetStreamConsumerStalled\"), \"ac\", \"A→B 미러 지연\", \"alertname\", \"JetStreamSourceLagHigh\"), \"ac\", \"A→B 미러 정지\", \"alertname\", \"JetStreamSourceStalled\"), \"ac\", \"NATS 느린 consumer\", \"alertname\", \"NatsSlowConsumers\"), \"ac\", \"Garage 중단\", \"alertname\", \"GarageDown\"), \"ac\", \"디스크 부족\", \"alertname\", \"HostDiskLow\"), \"ac\", \"데이터 VM 디스크 부족\", \"alertname\", \"DataVmDiskLow\"), \"ac\", \"노드 NotReady\", \"alertname\", \"NodeNotReady\"), \"ac\", \"Pod CrashLoop\", \"alertname\", \"PodCrashLoopBackOff\"), \"ac\", \"Pod 미기동\", \"alertname\", \"PodNotStarted\"), \"ac\", \"Pod 준비 안 됨\", \"alertname\", \"PodRunningNotReady\"), \"ac\", \"Pod 재시작 많음\", \"alertname\", \"PodRestartsHigh\"), \"ac\", \"경로 probe 실패\", \"alertname\", \"PathProbeDown\"), \"ac\", \"wg2 → tailscale 우회\", \"alertname\", \"Wg2OnTailscale\"), \"ac\", \"router2 우회\", \"alertname\", \"GwOnRouter2\"), \"ac\", \"라우터 접속 불가\", \"alertname\", \"SiteRouterUnreachable\"), \"ac\", \"백업 오래됨\", \"alertname\", \"PgBackRestBackupStale\"), \"ac\", \"백업 실패\", \"alertname\", \"PgBackRestBackupFailed\"), \"ac\", \"ingest 응답 지연\", \"alertname\", \"IngestHighLatency\"), \"ac\", \"processor 지연\", \"alertname\", \"ProcessorLagHigh\"), \"ac\", \"portal 발행 정지\", \"alertname\", \"PortalPublishStalled\"), \"ac\", \"archiver dead letter\", \"alertname\", \"ArchiverDeadLetter\"), \"ast\", \"Site A\", \"site\", \"jammy-(a|main|a1|a2)\"), \"ast\", \"Site B\", \"site\", \"jammy-b.*\"), \"ast\", \"관측\", \"site\", \"jammy-obs\"), \"at\", \"$1\", \"instance\", \"(.*)\"), \"at\", \"$1\", \"node\", \"(.+)\"), \"at\", \"$1\", \"db_node\", \"(.+)\"), \"at\", \"$1\", \"stream_name\", \"(.+)\"), \"at\", \"$1\", \"pod\", \"(.+)\")) * 0 or (label_replace(label_replace(label_replace(vector(0), \"ac\", \"\", \"\", \"\"), \"ast\", \"\", \"\", \"\"), \"at\", \"\", \"\", \"\") unless on () ALERTS{alertstate=\"firing\",alertname=~\"(Path.*|Wg2.*|Gw.*|Router.*|SiteRouter.*|SiteNetwork.*|SiteProbe.*|SiteTelemetry.*|SiteMetrics.*|Bond.*|Failover.*)\"})), \"t\", \"~\", \"m\", \"n\", \"f\", \"ac\", \"ast\", \"at\"), \"t\", \"경로 ${1}/${2} · primary\", \"t\", \"(.*)~(.*)~0~~~\"), \"t\", \"${5} ${4}\", \"t\", \"(.*)~(.*)~(.*)~(.+)~(.*)~(.*)\"), \"t\", \"경로 ${1}/${2} · 우회 ${3}\", \"t\", \"(.*)~(.*)~(.*)~~~\")",
           "legendFormat": "{{t}}",
           "refId": "A",
           "range": false,
@@ -603,19 +354,19 @@
       }
     },
     {
-      "id": 8,
+      "id": 5,
       "type": "stat",
-      "title": "백업",
-      "description": "마지막 성공한 백업 이후 경과 시간(pgBackRest)과 백업 알람(PgBackRest·WAL archive). 25시간 초과 노랑·26시간 초과 빨강, 지표가 없으면 '수집 없음'(노랑), 알람이 울리면 노랑·빨강과 원인 글자. 누르면 Infra Health.",
+      "title": "k8s 노드",
+      "description": "k3s 노드 Ready 수 / 전체, 사이트별(A, B), 그리고 k8s 알람(Node·Pod·Etcd 등). 노드가 빠지면 빨강, 알람이 울리면 노랑·빨강이고 글자는 원인으로 바뀐다. 누르면 Workload Detail(K8s 워크로드 현황).",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
-        "x": 19,
-        "y": 4,
-        "w": 2,
-        "h": 5
+        "x": 16,
+        "y": 0,
+        "w": 4,
+        "h": 4
       },
       "targets": [
         {
@@ -623,7 +374,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_replace(label_replace(label_replace(label_join(clamp_max(((((max(time() - max by (stanza, repo) (jammy_pgbackrest_repo_last_success_timestamp_seconds)) / 3600) or vector(-1)) < bool 0) + (((max(time() - max by (stanza, repo) (jammy_pgbackrest_repo_last_success_timestamp_seconds)) / 3600) or vector(-1)) >= bool 25) + (((max(time() - max by (stanza, repo) (jammy_pgbackrest_repo_last_success_timestamp_seconds)) / 3600) or vector(-1)) >= bool 26)) + on () group_left () (clamp_max((((count(ALERTS{alertstate=\"firing\",alertname=~\"(PgBackRest.*|PostgresWalArchive.*)\",severity=\"critical\"}) or vector(0))) > bool 0) * 2 + (((count(ALERTS{alertstate=\"firing\",alertname=~\"(PgBackRest.*|PostgresWalArchive.*)\",severity!=\"critical\"}) or vector(0))) > bool 0), 2)), 2) + on () group_left (h) (count_values(\"h\", (round(((max(time() - max by (stanza, repo) (jammy_pgbackrest_repo_last_success_timestamp_seconds)) / 3600) or vector(-1)) * 10) / 10)) * 0) + on () group_left (ac, ast, at) ((label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(topk(1, (ALERTS{alertstate=\"firing\",alertname=~\"(PgBackRest.*|PostgresWalArchive.*)\",severity=\"critical\"} * 2 or ALERTS{alertstate=\"firing\",alertname=~\"(PgBackRest.*|PostgresWalArchive.*)\",severity!=\"critical\"})), \"ac\", \"$1\", \"alertname\", \"(.*)\"), \"ac\", \"복제 슬롯 비활성\", \"alertname\", \"ReplicationSlotInactive\"), \"ac\", \"복제 슬롯 WAL 적체\", \"alertname\", \"ReplicationSlotWalRetained\"), \"ac\", \"복제 지연\", \"alertname\", \"ReplicationLagHigh\"), \"ac\", \"복제 끊김\", \"alertname\", \"ReplicaNotStreaming\"), \"ac\", \"B 복제 끊김\", \"alertname\", \"ReplicaBNotStreaming\"), \"ac\", \"B 반영 지연\", \"alertname\", \"ReplicaBReplayBacklogHigh\"), \"ac\", \"PG 중단\", \"alertname\", \"PostgresDown\"), \"ac\", \"primary 중복\", \"alertname\", \"MultiplePrimaries\"), \"ac\", \"PG 연결 많음\", \"alertname\", \"PostgresConnectionsHigh\"), \"ac\", \"복제 슬롯 WAL 위험\", \"alertname\", \"PostgresReplicationSlotWalCritical\"), \"ac\", \"NATS 노드 이탈\", \"alertname\", \"JetStreamNodesDegraded\"), \"ac\", \"NATS quorum 상실\", \"alertname\", \"JetStreamQuorumLost\"), \"ac\", \"NATS 적체 증가\", \"alertname\", \"JetStreamConsumerLagRising\"), \"ac\", \"NATS consumer 정지\", \"alertname\", \"JetStreamConsumerStalled\"), \"ac\", \"A→B 미러 지연\", \"alertname\", \"JetStreamSourceLagHigh\"), \"ac\", \"A→B 미러 정지\", \"alertname\", \"JetStreamSourceStalled\"), \"ac\", \"NATS 느린 consumer\", \"alertname\", \"NatsSlowConsumers\"), \"ac\", \"Garage 중단\", \"alertname\", \"GarageDown\"), \"ac\", \"디스크 부족\", \"alertname\", \"HostDiskLow\"), \"ac\", \"데이터 VM 디스크 부족\", \"alertname\", \"DataVmDiskLow\"), \"ac\", \"노드 NotReady\", \"alertname\", \"NodeNotReady\"), \"ac\", \"Pod CrashLoop\", \"alertname\", \"PodCrashLoopBackOff\"), \"ac\", \"Pod 미기동\", \"alertname\", \"PodNotStarted\"), \"ac\", \"Pod 준비 안 됨\", \"alertname\", \"PodRunningNotReady\"), \"ac\", \"Pod 재시작 많음\", \"alertname\", \"PodRestartsHigh\"), \"ac\", \"경로 probe 실패\", \"alertname\", \"PathProbeDown\"), \"ac\", \"wg2 → tailscale 우회\", \"alertname\", \"Wg2OnTailscale\"), \"ac\", \"router2 우회\", \"alertname\", \"GwOnRouter2\"), \"ac\", \"라우터 접속 불가\", \"alertname\", \"SiteRouterUnreachable\"), \"ac\", \"백업 오래됨\", \"alertname\", \"PgBackRestBackupStale\"), \"ac\", \"백업 실패\", \"alertname\", \"PgBackRestBackupFailed\"), \"ac\", \"ingest 응답 지연\", \"alertname\", \"IngestHighLatency\"), \"ac\", \"processor 지연\", \"alertname\", \"ProcessorLagHigh\"), \"ac\", \"portal 발행 정지\", \"alertname\", \"PortalPublishStalled\"), \"ac\", \"archiver dead letter\", \"alertname\", \"ArchiverDeadLetter\"), \"ast\", \"Site A\", \"site\", \"jammy-(a|main|a1|a2)\"), \"ast\", \"Site B\", \"site\", \"jammy-b.*\"), \"ast\", \"관측\", \"site\", \"jammy-obs\"), \"at\", \"$1\", \"instance\", \"(.*)\"), \"at\", \"$1\", \"node\", \"(.+)\"), \"at\", \"$1\", \"db_node\", \"(.+)\"), \"at\", \"$1\", \"stream_name\", \"(.+)\"), \"at\", \"$1\", \"pod\", \"(.+)\")) * 0 or (label_replace(label_replace(label_replace(vector(0), \"ac\", \"\", \"\", \"\"), \"ast\", \"\", \"\", \"\"), \"at\", \"\", \"\", \"\") unless on () ALERTS{alertstate=\"firing\",alertname=~\"(PgBackRest.*|PostgresWalArchive.*)\"})), \"t\", \"~\", \"h\", \"ac\", \"ast\", \"at\"), \"t\", \"수집 없음\", \"t\", \"-1~~~\"), \"t\", \"${3} ${2}\", \"t\", \"(.*)~(.+)~(.*)~(.*)\"), \"t\", \"${1}시간 전\", \"t\", \"(.*)~~~\")",
+          "expr": "label_replace(label_replace(label_join(clamp_max((clamp_max((((count(max by (node) (kube_node_status_condition{condition=\"Ready\",status=\"true\",site=\"jammy-a\"} == 1)) or vector(0)) < bool (count(max by (node) (kube_node_info{site=\"jammy-a\"})))) + ((count(max by (node) (kube_node_status_condition{condition=\"Ready\",status=\"true\",site=\"jammy-b\"} == 1)) or vector(0)) < bool (count(max by (node) (kube_node_info{site=\"jammy-b\"}))))) * 2, 2)) + on () group_left () (clamp_max((((count(ALERTS{alertstate=\"firing\",alertname=~\"(Node(NotReady|Pressure)|K8sNodeMemoryHigh|K3s.*|Pod.*|Scheduler.*|ControlPlane.*|Etcd.*|Cluster.*)\",severity=\"critical\"}) or vector(0))) > bool 0) * 2 + (((count(ALERTS{alertstate=\"firing\",alertname=~\"(Node(NotReady|Pressure)|K8sNodeMemoryHigh|K3s.*|Pod.*|Scheduler.*|ControlPlane.*|Etcd.*|Cluster.*)\",severity!=\"critical\"}) or vector(0))) > bool 0), 2)), 2) + on () group_left (am) (count_values(\"am\", (count(max by (node) (kube_node_status_condition{condition=\"Ready\",status=\"true\",site=\"jammy-a\"} == 1)) or vector(0))) * 0) + on () group_left (an) (count_values(\"an\", (count(max by (node) (kube_node_info{site=\"jammy-a\"})))) * 0) + on () group_left (bm) (count_values(\"bm\", (count(max by (node) (kube_node_status_condition{condition=\"Ready\",status=\"true\",site=\"jammy-b\"} == 1)) or vector(0))) * 0) + on () group_left (bn) (count_values(\"bn\", (count(max by (node) (kube_node_info{site=\"jammy-b\"})))) * 0) + on () group_left (ac, ast, at) ((label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(topk(1, (ALERTS{alertstate=\"firing\",alertname=~\"(Node(NotReady|Pressure)|K8sNodeMemoryHigh|K3s.*|Pod.*|Scheduler.*|ControlPlane.*|Etcd.*|Cluster.*)\",severity=\"critical\"} * 2 or ALERTS{alertstate=\"firing\",alertname=~\"(Node(NotReady|Pressure)|K8sNodeMemoryHigh|K3s.*|Pod.*|Scheduler.*|ControlPlane.*|Etcd.*|Cluster.*)\",severity!=\"critical\"})), \"ac\", \"$1\", \"alertname\", \"(.*)\"), \"ac\", \"복제 슬롯 비활성\", \"alertname\", \"ReplicationSlotInactive\"), \"ac\", \"복제 슬롯 WAL 적체\", \"alertname\", \"ReplicationSlotWalRetained\"), \"ac\", \"복제 지연\", \"alertname\", \"ReplicationLagHigh\"), \"ac\", \"복제 끊김\", \"alertname\", \"ReplicaNotStreaming\"), \"ac\", \"B 복제 끊김\", \"alertname\", \"ReplicaBNotStreaming\"), \"ac\", \"B 반영 지연\", \"alertname\", \"ReplicaBReplayBacklogHigh\"), \"ac\", \"PG 중단\", \"alertname\", \"PostgresDown\"), \"ac\", \"primary 중복\", \"alertname\", \"MultiplePrimaries\"), \"ac\", \"PG 연결 많음\", \"alertname\", \"PostgresConnectionsHigh\"), \"ac\", \"복제 슬롯 WAL 위험\", \"alertname\", \"PostgresReplicationSlotWalCritical\"), \"ac\", \"NATS 노드 이탈\", \"alertname\", \"JetStreamNodesDegraded\"), \"ac\", \"NATS quorum 상실\", \"alertname\", \"JetStreamQuorumLost\"), \"ac\", \"NATS 적체 증가\", \"alertname\", \"JetStreamConsumerLagRising\"), \"ac\", \"NATS consumer 정지\", \"alertname\", \"JetStreamConsumerStalled\"), \"ac\", \"A→B 미러 지연\", \"alertname\", \"JetStreamSourceLagHigh\"), \"ac\", \"A→B 미러 정지\", \"alertname\", \"JetStreamSourceStalled\"), \"ac\", \"NATS 느린 consumer\", \"alertname\", \"NatsSlowConsumers\"), \"ac\", \"Garage 중단\", \"alertname\", \"GarageDown\"), \"ac\", \"디스크 부족\", \"alertname\", \"HostDiskLow\"), \"ac\", \"데이터 VM 디스크 부족\", \"alertname\", \"DataVmDiskLow\"), \"ac\", \"노드 NotReady\", \"alertname\", \"NodeNotReady\"), \"ac\", \"Pod CrashLoop\", \"alertname\", \"PodCrashLoopBackOff\"), \"ac\", \"Pod 미기동\", \"alertname\", \"PodNotStarted\"), \"ac\", \"Pod 준비 안 됨\", \"alertname\", \"PodRunningNotReady\"), \"ac\", \"Pod 재시작 많음\", \"alertname\", \"PodRestartsHigh\"), \"ac\", \"경로 probe 실패\", \"alertname\", \"PathProbeDown\"), \"ac\", \"wg2 → tailscale 우회\", \"alertname\", \"Wg2OnTailscale\"), \"ac\", \"router2 우회\", \"alertname\", \"GwOnRouter2\"), \"ac\", \"라우터 접속 불가\", \"alertname\", \"SiteRouterUnreachable\"), \"ac\", \"백업 오래됨\", \"alertname\", \"PgBackRestBackupStale\"), \"ac\", \"백업 실패\", \"alertname\", \"PgBackRestBackupFailed\"), \"ac\", \"ingest 응답 지연\", \"alertname\", \"IngestHighLatency\"), \"ac\", \"processor 지연\", \"alertname\", \"ProcessorLagHigh\"), \"ac\", \"portal 발행 정지\", \"alertname\", \"PortalPublishStalled\"), \"ac\", \"archiver dead letter\", \"alertname\", \"ArchiverDeadLetter\"), \"ast\", \"Site A\", \"site\", \"jammy-(a|main|a1|a2)\"), \"ast\", \"Site B\", \"site\", \"jammy-b.*\"), \"ast\", \"관측\", \"site\", \"jammy-obs\"), \"at\", \"$1\", \"instance\", \"(.*)\"), \"at\", \"$1\", \"node\", \"(.+)\"), \"at\", \"$1\", \"db_node\", \"(.+)\"), \"at\", \"$1\", \"stream_name\", \"(.+)\"), \"at\", \"$1\", \"pod\", \"(.+)\")) * 0 or (label_replace(label_replace(label_replace(vector(0), \"ac\", \"\", \"\", \"\"), \"ast\", \"\", \"\", \"\"), \"at\", \"\", \"\", \"\") unless on () ALERTS{alertstate=\"firing\",alertname=~\"(Node(NotReady|Pressure)|K8sNodeMemoryHigh|K3s.*|Pod.*|Scheduler.*|ControlPlane.*|Etcd.*|Cluster.*)\"})), \"t\", \"~\", \"am\", \"an\", \"bm\", \"bn\", \"ac\", \"ast\", \"at\"), \"t\", \"${6} ${5}\", \"t\", \"(.*)~(.*)~(.*)~(.*)~(.+)~(.*)~(.*)\"), \"t\", \"Ready A ${1}/${2} · B ${3}/${4}\", \"t\", \"(.*)~(.*)~(.*)~(.*)~~~\")",
           "legendFormat": "{{t}}",
           "refId": "A",
           "range": false,
@@ -656,7 +407,90 @@
           "decimals": 0,
           "links": [
             {
-              "title": "백업 상세",
+              "title": "k8s 노드 상세",
+              "targetBlank": false,
+              "url": "/d/jammy-workload-detail/?${__url_time_range}"
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background_solid",
+        "graphMode": "none",
+        "textMode": "name",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "text": {
+          "valueSize": 20,
+          "titleSize": 13
+        }
+      }
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "저장소 · 백업",
+      "description": "가장 먼저 가득 찰 저장소(디스크·JetStream·vm-data)가 지금 추세로 가득 차기까지 남은 일수와 마지막 성공 백업 이후 경과 시간, 그리고 저장소·백업 알람. 가득 참 3일 미만 빨강·14일 미만 노랑, 백업 25시간 초과 노랑·26시간 초과 빨강, 알람이 울리면 노랑·빨강이고 글자는 원인으로 바뀐다. 누르면 Infra Health.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 20,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "label_replace(label_replace(label_replace(label_replace(label_join(clamp_max(round(clamp_max((label_replace(bottomk(1, max by (item) (label_replace(clamp_min(((max(node_filesystem_size_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"})) - (max(node_filesystem_size_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"} - node_filesystem_avail_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"}))) / ((-max(deriv(node_filesystem_avail_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"}[6h]))) > 0), 0) or ((max(node_filesystem_size_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"} - node_filesystem_avail_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"})) * 0 + 1e15), \"item\", \"Garage 객체 저장소 (s3-main)\", \"\", \"\")) or max by (item) (label_replace(clamp_min(((max(kubelet_volume_stats_capacity_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"})) - (max(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"}))) / ((max(label_replace(deriv(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"}[6h]), \"window\", \"6h\", \"\", \"\") or deriv(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"}[3d]))) > 0), 0) or ((max(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"})) * 0 + 1e15), \"item\", \"A 모니터링 데이터 (vm-data)\", \"\", \"\")) or max by (item) (label_replace(clamp_min(((max(kubelet_volume_stats_capacity_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"})) - (max(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"}))) / ((max(label_replace(deriv(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"}[6h]), \"window\", \"6h\", \"\", \"\") or deriv(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"}[3d]))) > 0), 0) or ((max(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"})) * 0 + 1e15), \"item\", \"B 모니터링 데이터 (vm-data)\", \"\", \"\")) or max by (item) (label_replace(clamp_min(((max(last_over_time(jetstream_server_max_storage{job=\"nats\",site=\"jammy-a\"}[1d]))) - (max(last_over_time(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-a\"}[1d])))) / ((max(deriv(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-a\"}[6h]))) > 0), 0) or ((max(last_over_time(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-a\"}[1d]))) * 0 + 1e15), \"item\", \"A JetStream 전체 저장소\", \"\", \"\")) or max by (item) (label_replace(clamp_min(((max(last_over_time(jetstream_server_max_storage{job=\"nats\",site=\"jammy-b\"}[1d]))) - (max(last_over_time(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-b\"}[1d])))) / ((max(deriv(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-b\"}[6h]))) > 0), 0) or ((max(last_over_time(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-b\"}[1d]))) * 0 + 1e15), \"item\", \"B JetStream 전체 저장소\", \"\", \"\")) or max by (item) (label_replace((clamp_min(((max by (stream_name) (last_over_time(jetstream_stream_limit_bytes{job=\"nats\",site=\"jammy-a\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0) - max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-a\",stream_name!~\".*test.*|.*bench.*\"}[1d]))) / (max by (stream_name) (deriv(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-a\",stream_name!~\".*test.*|.*bench.*\"}[6h])) > 0), 0) or on (stream_name) ((max by (stream_name) (last_over_time(jetstream_stream_limit_bytes{job=\"nats\",site=\"jammy-a\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0) * 0 + 1e15)) and on (stream_name) (max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-a\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0), \"item\", \"A 스트림 ${1}\", \"stream_name\", \"(.*)\")) or max by (item) (label_replace((clamp_min(((max by (stream_name) (last_over_time(jetstream_stream_limit_bytes{job=\"nats\",site=\"jammy-b\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0) - max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-b\",stream_name!~\".*test.*|.*bench.*\"}[1d]))) / (max by (stream_name) (deriv(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-b\",stream_name!~\".*test.*|.*bench.*\"}[6h])) > 0), 0) or on (stream_name) ((max by (stream_name) (last_over_time(jetstream_stream_limit_bytes{job=\"nats\",site=\"jammy-b\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0) * 0 + 1e15)) and on (stream_name) (max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-b\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0), \"item\", \"B 스트림 ${1}\", \"stream_name\", \"(.*)\"))), \"item\", \"$1 $2\", \"item\", \"([AB]) 모니터링 데이터 [(]([^)]*)[)]\")) / 86400, 365)), scalar(365 - 351.1 * clamp_max(((((count(ALERTS{alertstate=\"firing\",alertname=~\"(JetStream(Storage|StreamStorage).*|DataVm(Disk|Inode)Low|Host(Disk|Inode)Low|HubDiskLow|K8s(Pvc|NodeFilesystem).*|Garage.*|VictoriaMetricsReadOnly)|(PgBackRest.*|PostgresWalArchive.*)\",severity=\"critical\"}) or vector(0))) + ((count(ALERTS{alertstate=\"firing\",alertname=~\"(JetStream(Storage|StreamStorage).*|DataVm(Disk|Inode)Low|Host(Disk|Inode)Low|HubDiskLow|K8s(Pvc|NodeFilesystem).*|Garage.*|VictoriaMetricsReadOnly)|(PgBackRest.*|PostgresWalArchive.*)\",severity!=\"critical\"}) or vector(0)))) > bool 0) + (((max(time() - max by (stanza, repo) (jammy_pgbackrest_repo_last_success_timestamp_seconds)) / 3600) or vector(-1)) >= bool 25) + (((max(time() - max by (stanza, repo) (jammy_pgbackrest_repo_last_success_timestamp_seconds)) / 3600) or vector(-1)) < bool 0), 1) - 11 * clamp_max((((count(ALERTS{alertstate=\"firing\",alertname=~\"(JetStream(Storage|StreamStorage).*|DataVm(Disk|Inode)Low|Host(Disk|Inode)Low|HubDiskLow|K8s(Pvc|NodeFilesystem).*|Garage.*|VictoriaMetricsReadOnly)|(PgBackRest.*|PostgresWalArchive.*)\",severity=\"critical\"}) or vector(0))) > bool 0) + (((max(time() - max by (stanza, repo) (jammy_pgbackrest_repo_last_success_timestamp_seconds)) / 3600) or vector(-1)) >= bool 26), 1))) + on () group_left (d) (count_values(\"d\", (round(clamp_max((label_replace(bottomk(1, max by (item) (label_replace(clamp_min(((max(node_filesystem_size_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"})) - (max(node_filesystem_size_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"} - node_filesystem_avail_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"}))) / ((-max(deriv(node_filesystem_avail_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"}[6h]))) > 0), 0) or ((max(node_filesystem_size_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"} - node_filesystem_avail_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"})) * 0 + 1e15), \"item\", \"Garage 객체 저장소 (s3-main)\", \"\", \"\")) or max by (item) (label_replace(clamp_min(((max(kubelet_volume_stats_capacity_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"})) - (max(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"}))) / ((max(label_replace(deriv(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"}[6h]), \"window\", \"6h\", \"\", \"\") or deriv(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"}[3d]))) > 0), 0) or ((max(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"})) * 0 + 1e15), \"item\", \"A 모니터링 데이터 (vm-data)\", \"\", \"\")) or max by (item) (label_replace(clamp_min(((max(kubelet_volume_stats_capacity_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"})) - (max(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"}))) / ((max(label_replace(deriv(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"}[6h]), \"window\", \"6h\", \"\", \"\") or deriv(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"}[3d]))) > 0), 0) or ((max(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"})) * 0 + 1e15), \"item\", \"B 모니터링 데이터 (vm-data)\", \"\", \"\")) or max by (item) (label_replace(clamp_min(((max(last_over_time(jetstream_server_max_storage{job=\"nats\",site=\"jammy-a\"}[1d]))) - (max(last_over_time(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-a\"}[1d])))) / ((max(deriv(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-a\"}[6h]))) > 0), 0) or ((max(last_over_time(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-a\"}[1d]))) * 0 + 1e15), \"item\", \"A JetStream 전체 저장소\", \"\", \"\")) or max by (item) (label_replace(clamp_min(((max(last_over_time(jetstream_server_max_storage{job=\"nats\",site=\"jammy-b\"}[1d]))) - (max(last_over_time(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-b\"}[1d])))) / ((max(deriv(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-b\"}[6h]))) > 0), 0) or ((max(last_over_time(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-b\"}[1d]))) * 0 + 1e15), \"item\", \"B JetStream 전체 저장소\", \"\", \"\")) or max by (item) (label_replace((clamp_min(((max by (stream_name) (last_over_time(jetstream_stream_limit_bytes{job=\"nats\",site=\"jammy-a\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0) - max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-a\",stream_name!~\".*test.*|.*bench.*\"}[1d]))) / (max by (stream_name) (deriv(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-a\",stream_name!~\".*test.*|.*bench.*\"}[6h])) > 0), 0) or on (stream_name) ((max by (stream_name) (last_over_time(jetstream_stream_limit_bytes{job=\"nats\",site=\"jammy-a\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0) * 0 + 1e15)) and on (stream_name) (max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-a\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0), \"item\", \"A 스트림 ${1}\", \"stream_name\", \"(.*)\")) or max by (item) (label_replace((clamp_min(((max by (stream_name) (last_over_time(jetstream_stream_limit_bytes{job=\"nats\",site=\"jammy-b\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0) - max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-b\",stream_name!~\".*test.*|.*bench.*\"}[1d]))) / (max by (stream_name) (deriv(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-b\",stream_name!~\".*test.*|.*bench.*\"}[6h])) > 0), 0) or on (stream_name) ((max by (stream_name) (last_over_time(jetstream_stream_limit_bytes{job=\"nats\",site=\"jammy-b\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0) * 0 + 1e15)) and on (stream_name) (max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-b\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0), \"item\", \"B 스트림 ${1}\", \"stream_name\", \"(.*)\"))), \"item\", \"$1 $2\", \"item\", \"([AB]) 모니터링 데이터 [(]([^)]*)[)]\")) / 86400, 365)))) * 0) + on () group_left (h) (count_values(\"h\", (round(((max(time() - max by (stanza, repo) (jammy_pgbackrest_repo_last_success_timestamp_seconds)) / 3600) or vector(-1)) * 10) / 10)) * 0) + on () group_left (ac, ast, at) ((label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(topk(1, (ALERTS{alertstate=\"firing\",alertname=~\"(JetStream(Storage|StreamStorage).*|DataVm(Disk|Inode)Low|Host(Disk|Inode)Low|HubDiskLow|K8s(Pvc|NodeFilesystem).*|Garage.*|VictoriaMetricsReadOnly)|(PgBackRest.*|PostgresWalArchive.*)\",severity=\"critical\"} * 2 or ALERTS{alertstate=\"firing\",alertname=~\"(JetStream(Storage|StreamStorage).*|DataVm(Disk|Inode)Low|Host(Disk|Inode)Low|HubDiskLow|K8s(Pvc|NodeFilesystem).*|Garage.*|VictoriaMetricsReadOnly)|(PgBackRest.*|PostgresWalArchive.*)\",severity!=\"critical\"})), \"ac\", \"$1\", \"alertname\", \"(.*)\"), \"ac\", \"복제 슬롯 비활성\", \"alertname\", \"ReplicationSlotInactive\"), \"ac\", \"복제 슬롯 WAL 적체\", \"alertname\", \"ReplicationSlotWalRetained\"), \"ac\", \"복제 지연\", \"alertname\", \"ReplicationLagHigh\"), \"ac\", \"복제 끊김\", \"alertname\", \"ReplicaNotStreaming\"), \"ac\", \"B 복제 끊김\", \"alertname\", \"ReplicaBNotStreaming\"), \"ac\", \"B 반영 지연\", \"alertname\", \"ReplicaBReplayBacklogHigh\"), \"ac\", \"PG 중단\", \"alertname\", \"PostgresDown\"), \"ac\", \"primary 중복\", \"alertname\", \"MultiplePrimaries\"), \"ac\", \"PG 연결 많음\", \"alertname\", \"PostgresConnectionsHigh\"), \"ac\", \"복제 슬롯 WAL 위험\", \"alertname\", \"PostgresReplicationSlotWalCritical\"), \"ac\", \"NATS 노드 이탈\", \"alertname\", \"JetStreamNodesDegraded\"), \"ac\", \"NATS quorum 상실\", \"alertname\", \"JetStreamQuorumLost\"), \"ac\", \"NATS 적체 증가\", \"alertname\", \"JetStreamConsumerLagRising\"), \"ac\", \"NATS consumer 정지\", \"alertname\", \"JetStreamConsumerStalled\"), \"ac\", \"A→B 미러 지연\", \"alertname\", \"JetStreamSourceLagHigh\"), \"ac\", \"A→B 미러 정지\", \"alertname\", \"JetStreamSourceStalled\"), \"ac\", \"NATS 느린 consumer\", \"alertname\", \"NatsSlowConsumers\"), \"ac\", \"Garage 중단\", \"alertname\", \"GarageDown\"), \"ac\", \"디스크 부족\", \"alertname\", \"HostDiskLow\"), \"ac\", \"데이터 VM 디스크 부족\", \"alertname\", \"DataVmDiskLow\"), \"ac\", \"노드 NotReady\", \"alertname\", \"NodeNotReady\"), \"ac\", \"Pod CrashLoop\", \"alertname\", \"PodCrashLoopBackOff\"), \"ac\", \"Pod 미기동\", \"alertname\", \"PodNotStarted\"), \"ac\", \"Pod 준비 안 됨\", \"alertname\", \"PodRunningNotReady\"), \"ac\", \"Pod 재시작 많음\", \"alertname\", \"PodRestartsHigh\"), \"ac\", \"경로 probe 실패\", \"alertname\", \"PathProbeDown\"), \"ac\", \"wg2 → tailscale 우회\", \"alertname\", \"Wg2OnTailscale\"), \"ac\", \"router2 우회\", \"alertname\", \"GwOnRouter2\"), \"ac\", \"라우터 접속 불가\", \"alertname\", \"SiteRouterUnreachable\"), \"ac\", \"백업 오래됨\", \"alertname\", \"PgBackRestBackupStale\"), \"ac\", \"백업 실패\", \"alertname\", \"PgBackRestBackupFailed\"), \"ac\", \"ingest 응답 지연\", \"alertname\", \"IngestHighLatency\"), \"ac\", \"processor 지연\", \"alertname\", \"ProcessorLagHigh\"), \"ac\", \"portal 발행 정지\", \"alertname\", \"PortalPublishStalled\"), \"ac\", \"archiver dead letter\", \"alertname\", \"ArchiverDeadLetter\"), \"ast\", \"Site A\", \"site\", \"jammy-(a|main|a1|a2)\"), \"ast\", \"Site B\", \"site\", \"jammy-b.*\"), \"ast\", \"관측\", \"site\", \"jammy-obs\"), \"at\", \"$1\", \"instance\", \"(.*)\"), \"at\", \"$1\", \"node\", \"(.+)\"), \"at\", \"$1\", \"db_node\", \"(.+)\"), \"at\", \"$1\", \"stream_name\", \"(.+)\"), \"at\", \"$1\", \"pod\", \"(.+)\")) * 0 or (label_replace(label_replace(label_replace(vector(0), \"ac\", \"\", \"\", \"\"), \"ast\", \"\", \"\", \"\"), \"at\", \"\", \"\", \"\") unless on () ALERTS{alertstate=\"firing\",alertname=~\"(JetStream(Storage|StreamStorage).*|DataVm(Disk|Inode)Low|Host(Disk|Inode)Low|HubDiskLow|K8s(Pvc|NodeFilesystem).*|Garage.*|VictoriaMetricsReadOnly)|(PgBackRest.*|PostgresWalArchive.*)\"})), \"t\", \"~\", \"d\", \"h\", \"item\", \"ac\", \"ast\", \"at\"), \"t\", \"${2} 증가 없음 · 백업 ${1}h\", \"t\", \"365~(.*)~(.*)~~~\"), \"t\", \"${3} ${1}일 · 백업 수집 없음\", \"t\", \"(.*)~-1~(.*)~~~\"), \"t\", \"${5} ${4}\", \"t\", \"(.*)~(.*)~(.*)~(.+)~(.*)~(.*)\"), \"t\", \"${3} ${1}일 · 백업 ${2}h\", \"t\", \"(.*)~(.*)~(.*)~~~\")",
+          "legendFormat": "{{t}}",
+          "refId": "A",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#C4162A",
+                "value": null
+              },
+              {
+                "color": "#E0B400",
+                "value": 3
+              },
+              {
+                "color": "transparent",
+                "value": 14
+              }
+            ]
+          },
+          "decimals": 0,
+          "links": [
+            {
+              "title": "저장소 · 백업 상세",
               "targetBlank": false,
               "url": "/d/jammy-infra-optimal/?${__url_time_range}"
             }
@@ -686,19 +520,19 @@
       }
     },
     {
-      "id": 9,
-      "type": "stat",
-      "title": "DR 준비",
-      "description": "Site B가 인계받을 준비가 됐는지(Standby(B) 인계 준비와 같은 6개 조건)와 Site B 쪽 DB·NATS·경로 알람. 준비면 색 없음, 미준비이거나 Site B의 DB·NATS·경로 알람이 울리면 노랑이고 글자는 원인으로 바뀐다. 누르면 DR·HA.",
+      "id": 7,
+      "type": "timeseries",
+      "title": "수신 · 처리 · 보관 (배치/분)",
+      "description": "단계별 분당 배치 수(두 사이트 합계). 수신 = ingest가 수락(HTTP 202)한 배치, 처리 = processor가 처리한 배치(정상+중복), 보관 = archiver가 보관한 메시지. 세 선이 나란하면 들어온 만큼 처리·보관하는 것이고, 수신보다 처리·보관이 낮게 이어지면 적체가 쌓인다(Service Health ①②③과 같은 정의). 누르면 Service Health.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
-        "x": 21,
+        "x": 0,
         "y": 4,
-        "w": 3,
-        "h": 5
+        "w": 8,
+        "h": 10
       },
       "targets": [
         {
@@ -706,18 +540,131 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_replace(label_replace(label_replace(label_replace(label_join(clamp_max((((count((label_replace(min(kube_deployment_status_replicas_ready{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-instruction-api\"} > bool 0), \"c\", \"1\", \"\", \"\") or label_replace(min(kube_deployment_status_replicas_ready{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-operator-dashboard\"} > bool 0), \"c\", \"2\", \"\", \"\") or label_replace(min(pg_up{job=\"postgres\",site=\"jammy-b\"}), \"c\", \"3\", \"\", \"\") or label_replace(min(up{job=\"nats\",site=\"jammy-b\",target=\"js-b1\"}), \"c\", \"4\", \"\", \"\") or label_replace(count(jetstream_stream_source_lag{site=\"jammy-b\"}) >= bool 4, \"c\", \"5\", \"\", \"\") or label_replace(min(label_replace((1 - max_over_time(sum(kube_pod_container_resource_requests{namespace=\"jammy\",site=\"jammy-a\",resource=\"cpu\"})[1d:10m]) / sum(kube_node_status_allocatable{site=\"jammy-b\",node=~\"app-b.*\",resource=\"cpu\"})), \"r\", \"cpu\", \"\", \"\") or label_replace((1 - max_over_time(sum(kube_pod_container_resource_requests{namespace=\"jammy\",site=\"jammy-a\",resource=\"memory\"})[1d:10m]) / sum(kube_node_status_allocatable{site=\"jammy-b\",node=~\"app-b.*\",resource=\"memory\"})), \"r\", \"mem\", \"\", \"\")) >= bool 0, \"c\", \"6\", \"\", \"\")) == 1) == bool 6 or vector(0)) < bool 1)) + on () group_left () (clamp_max((((count(ALERTS{alertstate=\"firing\",alertname=~\"(Postgres(Down|Exporter.*|Metrics.*|Node.*|Connections.*|ReplicationSlot.*)|Replica.*|Replication.*|MultiplePrimaries)|(JetStream(NodesDegraded|QuorumLost|Consumer.*|RawBacklogHigh|RawMetricsMissing|Leafnode.*|Source.*|QuarantineNotEmpty)|Nats.*)|(Path.*|Wg2.*|Gw.*|Router.*|SiteRouter.*|SiteNetwork.*|SiteProbe.*|SiteTelemetry.*|SiteMetrics.*|Bond.*|Failover.*)\",site=~\"jammy-b.*\",severity=\"critical\"}) or vector(0))) > bool 0) * 1 + (((count(ALERTS{alertstate=\"firing\",alertname=~\"(Postgres(Down|Exporter.*|Metrics.*|Node.*|Connections.*|ReplicationSlot.*)|Replica.*|Replication.*|MultiplePrimaries)|(JetStream(NodesDegraded|QuorumLost|Consumer.*|RawBacklogHigh|RawMetricsMissing|Leafnode.*|Source.*|QuarantineNotEmpty)|Nats.*)|(Path.*|Wg2.*|Gw.*|Router.*|SiteRouter.*|SiteNetwork.*|SiteProbe.*|SiteTelemetry.*|SiteMetrics.*|Bond.*|Failover.*)\",site=~\"jammy-b.*\",severity!=\"critical\"}) or vector(0))) > bool 0), 1)), 2) + on () group_left (r) (count_values(\"r\", (count((label_replace(min(kube_deployment_status_replicas_ready{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-instruction-api\"} > bool 0), \"c\", \"1\", \"\", \"\") or label_replace(min(kube_deployment_status_replicas_ready{namespace=\"jammy\",site=\"jammy-b\",deployment=\"jammy-platform-operator-dashboard\"} > bool 0), \"c\", \"2\", \"\", \"\") or label_replace(min(pg_up{job=\"postgres\",site=\"jammy-b\"}), \"c\", \"3\", \"\", \"\") or label_replace(min(up{job=\"nats\",site=\"jammy-b\",target=\"js-b1\"}), \"c\", \"4\", \"\", \"\") or label_replace(count(jetstream_stream_source_lag{site=\"jammy-b\"}) >= bool 4, \"c\", \"5\", \"\", \"\") or label_replace(min(label_replace((1 - max_over_time(sum(kube_pod_container_resource_requests{namespace=\"jammy\",site=\"jammy-a\",resource=\"cpu\"})[1d:10m]) / sum(kube_node_status_allocatable{site=\"jammy-b\",node=~\"app-b.*\",resource=\"cpu\"})), \"r\", \"cpu\", \"\", \"\") or label_replace((1 - max_over_time(sum(kube_pod_container_resource_requests{namespace=\"jammy\",site=\"jammy-a\",resource=\"memory\"})[1d:10m]) / sum(kube_node_status_allocatable{site=\"jammy-b\",node=~\"app-b.*\",resource=\"memory\"})), \"r\", \"mem\", \"\", \"\")) >= bool 0, \"c\", \"6\", \"\", \"\")) == 1) == bool 6 or vector(0))) * 0) + on () group_left (ac, ast, at) ((label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(topk(1, (ALERTS{alertstate=\"firing\",alertname=~\"(Postgres(Down|Exporter.*|Metrics.*|Node.*|Connections.*|ReplicationSlot.*)|Replica.*|Replication.*|MultiplePrimaries)|(JetStream(NodesDegraded|QuorumLost|Consumer.*|RawBacklogHigh|RawMetricsMissing|Leafnode.*|Source.*|QuarantineNotEmpty)|Nats.*)|(Path.*|Wg2.*|Gw.*|Router.*|SiteRouter.*|SiteNetwork.*|SiteProbe.*|SiteTelemetry.*|SiteMetrics.*|Bond.*|Failover.*)\",site=~\"jammy-b.*\",severity=\"critical\"} * 2 or ALERTS{alertstate=\"firing\",alertname=~\"(Postgres(Down|Exporter.*|Metrics.*|Node.*|Connections.*|ReplicationSlot.*)|Replica.*|Replication.*|MultiplePrimaries)|(JetStream(NodesDegraded|QuorumLost|Consumer.*|RawBacklogHigh|RawMetricsMissing|Leafnode.*|Source.*|QuarantineNotEmpty)|Nats.*)|(Path.*|Wg2.*|Gw.*|Router.*|SiteRouter.*|SiteNetwork.*|SiteProbe.*|SiteTelemetry.*|SiteMetrics.*|Bond.*|Failover.*)\",site=~\"jammy-b.*\",severity!=\"critical\"})), \"ac\", \"$1\", \"alertname\", \"(.*)\"), \"ac\", \"복제 슬롯 비활성\", \"alertname\", \"ReplicationSlotInactive\"), \"ac\", \"복제 슬롯 WAL 적체\", \"alertname\", \"ReplicationSlotWalRetained\"), \"ac\", \"복제 지연\", \"alertname\", \"ReplicationLagHigh\"), \"ac\", \"복제 끊김\", \"alertname\", \"ReplicaNotStreaming\"), \"ac\", \"B 복제 끊김\", \"alertname\", \"ReplicaBNotStreaming\"), \"ac\", \"B 반영 지연\", \"alertname\", \"ReplicaBReplayBacklogHigh\"), \"ac\", \"PG 중단\", \"alertname\", \"PostgresDown\"), \"ac\", \"primary 중복\", \"alertname\", \"MultiplePrimaries\"), \"ac\", \"PG 연결 많음\", \"alertname\", \"PostgresConnectionsHigh\"), \"ac\", \"복제 슬롯 WAL 위험\", \"alertname\", \"PostgresReplicationSlotWalCritical\"), \"ac\", \"NATS 노드 이탈\", \"alertname\", \"JetStreamNodesDegraded\"), \"ac\", \"NATS quorum 상실\", \"alertname\", \"JetStreamQuorumLost\"), \"ac\", \"NATS 적체 증가\", \"alertname\", \"JetStreamConsumerLagRising\"), \"ac\", \"NATS consumer 정지\", \"alertname\", \"JetStreamConsumerStalled\"), \"ac\", \"A→B 미러 지연\", \"alertname\", \"JetStreamSourceLagHigh\"), \"ac\", \"A→B 미러 정지\", \"alertname\", \"JetStreamSourceStalled\"), \"ac\", \"NATS 느린 consumer\", \"alertname\", \"NatsSlowConsumers\"), \"ac\", \"Garage 중단\", \"alertname\", \"GarageDown\"), \"ac\", \"디스크 부족\", \"alertname\", \"HostDiskLow\"), \"ac\", \"데이터 VM 디스크 부족\", \"alertname\", \"DataVmDiskLow\"), \"ac\", \"노드 NotReady\", \"alertname\", \"NodeNotReady\"), \"ac\", \"Pod CrashLoop\", \"alertname\", \"PodCrashLoopBackOff\"), \"ac\", \"Pod 미기동\", \"alertname\", \"PodNotStarted\"), \"ac\", \"Pod 준비 안 됨\", \"alertname\", \"PodRunningNotReady\"), \"ac\", \"Pod 재시작 많음\", \"alertname\", \"PodRestartsHigh\"), \"ac\", \"경로 probe 실패\", \"alertname\", \"PathProbeDown\"), \"ac\", \"wg2 → tailscale 우회\", \"alertname\", \"Wg2OnTailscale\"), \"ac\", \"router2 우회\", \"alertname\", \"GwOnRouter2\"), \"ac\", \"라우터 접속 불가\", \"alertname\", \"SiteRouterUnreachable\"), \"ac\", \"백업 오래됨\", \"alertname\", \"PgBackRestBackupStale\"), \"ac\", \"백업 실패\", \"alertname\", \"PgBackRestBackupFailed\"), \"ac\", \"ingest 응답 지연\", \"alertname\", \"IngestHighLatency\"), \"ac\", \"processor 지연\", \"alertname\", \"ProcessorLagHigh\"), \"ac\", \"portal 발행 정지\", \"alertname\", \"PortalPublishStalled\"), \"ac\", \"archiver dead letter\", \"alertname\", \"ArchiverDeadLetter\"), \"ast\", \"Site A\", \"site\", \"jammy-(a|main|a1|a2)\"), \"ast\", \"Site B\", \"site\", \"jammy-b.*\"), \"ast\", \"관측\", \"site\", \"jammy-obs\"), \"at\", \"$1\", \"instance\", \"(.*)\"), \"at\", \"$1\", \"node\", \"(.+)\"), \"at\", \"$1\", \"db_node\", \"(.+)\"), \"at\", \"$1\", \"stream_name\", \"(.+)\"), \"at\", \"$1\", \"pod\", \"(.+)\")) * 0 or (label_replace(label_replace(label_replace(vector(0), \"ac\", \"\", \"\", \"\"), \"ast\", \"\", \"\", \"\"), \"at\", \"\", \"\", \"\") unless on () ALERTS{alertstate=\"firing\",alertname=~\"(Postgres(Down|Exporter.*|Metrics.*|Node.*|Connections.*|ReplicationSlot.*)|Replica.*|Replication.*|MultiplePrimaries)|(JetStream(NodesDegraded|QuorumLost|Consumer.*|RawBacklogHigh|RawMetricsMissing|Leafnode.*|Source.*|QuarantineNotEmpty)|Nats.*)|(Path.*|Wg2.*|Gw.*|Router.*|SiteRouter.*|SiteNetwork.*|SiteProbe.*|SiteTelemetry.*|SiteMetrics.*|Bond.*|Failover.*)\",site=~\"jammy-b.*\"})), \"t\", \"~\", \"r\", \"ac\", \"ast\", \"at\"), \"t\", \"준비\", \"t\", \"1~~~\"), \"t\", \"미준비\", \"t\", \"0~~~\"), \"t\", \"${3} ${2}\", \"t\", \"(.*)~(.+)~(.*)~(.*)\"), \"t\", \"${1}\", \"t\", \"(.*)~~~\")",
-          "legendFormat": "{{t}}",
+          "expr": "sum(rate(http_server_request_duration_seconds_count{service=\"ingest\",http_route=\"/v1/batches\",http_request_method=\"POST\",http_response_status_code=\"202\"}[$__rate_interval])) * 60",
+          "legendFormat": "수신 (ingest)",
           "refId": "A",
-          "range": false,
-          "instant": true
+          "range": true,
+          "instant": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(rate(jammy_processor_batches_total{result=~\"ok|duplicate\"}[$__rate_interval])) * 60",
+          "legendFormat": "처리 (processor)",
+          "refId": "B",
+          "range": true,
+          "instant": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(rate(jammy_archiver_messages_total[$__rate_interval])) * 60",
+          "legendFormat": "보관 (archiver)",
+          "refId": "C",
+          "range": true,
+          "instant": false
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "none",
+          "unit": "suffix:/min",
           "color": {
-            "mode": "thresholds"
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 6,
+            "gradientMode": "none",
+            "showPoints": "never",
+            "spanNulls": true,
+            "axisPlacement": "auto",
+            "axisSoftMin": 0,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "stacking": {
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "links": [
+            {
+              "title": "상세 대시보드 열기",
+              "targetBlank": false,
+              "url": "/d/jammy-service-health/?${__url_time_range}"
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "links": [
+        {
+          "title": "상세 대시보드 열기",
+          "targetBlank": false,
+          "url": "/d/jammy-service-health/?${__url_time_range}"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "처리 적체 (건)",
+      "description": "processor(DB 반영 대기)와 archiver(S3 보관 대기) consumer의 대기 + 처리 중 메시지 수(Infra Health '메시지 적체'와 같은 식). 0 근처가 정상이고 계속 늘면 처리가 못 따라간다. 점선: 100건 주의(잠정), 1000건 위험(alert JetStreamConsumerLagRising). 누르면 Service Health.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 4,
+        "w": 8,
+        "h": 10
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "label_replace(label_replace(sum by (consumer_name) (max by (site, stream_name, consumer_name) (avg_over_time(jetstream_consumer_num_pending{job=\"nats\",consumer_name=~\"processor|archiver\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"}[5m]))) + sum by (consumer_name) (max by (site, stream_name, consumer_name) (avg_over_time(jetstream_consumer_num_ack_pending{job=\"nats\",consumer_name=~\"processor|archiver\",site=~\"jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2\"}[5m]))), \"b\", \"processor 대기열\", \"consumer_name\", \"processor\"), \"b\", \"archiver 대기열\", \"consumer_name\", \"archiver\")",
+          "legendFormat": "{{b}}",
+          "refId": "A",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "palette-classic"
           },
           "thresholds": {
             "mode": "absolute",
@@ -728,18 +675,402 @@
               },
               {
                 "color": "#E0B400",
-                "value": 1
+                "value": 100
               },
               {
                 "color": "#C4162A",
-                "value": 2
+                "value": 1000
               }
             ]
           },
-          "decimals": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "showPoints": "never",
+            "spanNulls": true,
+            "axisPlacement": "auto",
+            "axisSoftMin": 0,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "stacking": {
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "dashed+area"
+            }
+          },
           "links": [
             {
-              "title": "DR 준비 상세",
+              "title": "상세 대시보드 열기",
+              "targetBlank": false,
+              "url": "/d/jammy-service-health/?${__url_time_range}"
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "links": [
+        {
+          "title": "상세 대시보드 열기",
+          "targetBlank": false,
+          "url": "/d/jammy-service-health/?${__url_time_range}"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "단계별 지연 p95·p99 (초)",
+      "description": "단계별 처리 시간: ingest 배치 응답 p95(5xx 제외), processor DB 커밋 p99, archiver S3 업로드 p99. 오르면 그 단계가 병목이다. 경보선(응답 p95 0.35·0.5초)은 평소 값에 비해 멀어 축을 누르므로 그리지 않았다. 누르면 Service Health.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 4,
+        "w": 8,
+        "h": 10
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{service=\"ingest\",http_route=\"/v1/batches\",http_response_status_code!~\"5..\"}[$__rate_interval])))",
+          "legendFormat": "ingest 응답 p95",
+          "refId": "A",
+          "range": true,
+          "instant": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "histogram_quantile(0.99, sum by (le) (rate(jammy_processor_commit_duration_seconds_bucket[$__rate_interval])))",
+          "legendFormat": "processor DB 커밋 p99",
+          "refId": "B",
+          "range": true,
+          "instant": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "histogram_quantile(0.99, sum by (le) (rate(jammy_archiver_upload_duration_seconds_bucket[$__rate_interval])))",
+          "legendFormat": "archiver 업로드 p99",
+          "refId": "C",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 6,
+            "gradientMode": "none",
+            "showPoints": "never",
+            "spanNulls": true,
+            "axisPlacement": "auto",
+            "axisSoftMin": 0,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "stacking": {
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "links": [
+            {
+              "title": "상세 대시보드 열기",
+              "targetBlank": false,
+              "url": "/d/jammy-service-health/?${__url_time_range}"
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "links": [
+        {
+          "title": "상세 대시보드 열기",
+          "targetBlank": false,
+          "url": "/d/jammy-service-health/?${__url_time_range}"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "PG 복제 미반영 WAL (standby별)",
+      "description": "standby(db-a1·db-a2 = Site A 동기, db-b2 = Site B 비동기)가 아직 반영하지 못한 WAL 양. 0 근처가 정상이고 계속 늘면 복제가 밀린다. 연결이 끊기면 점선 100 MiB로 올라가 '끊김'으로 표시한다. 누르면 DR·HA.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 8,
+        "h": 10
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "label_replace(label_replace(label_replace(max by (application_name) (pg_stat_replication_pg_wal_lsn_diff{job=\"postgres\"}), \"n\", \"db-a1 (A 동기)\", \"application_name\", \"db_a1\"), \"n\", \"db-a2 (A 동기)\", \"application_name\", \"db_a2\"), \"n\", \"db-b2 (B 비동기)\", \"application_name\", \"db_b2\")",
+          "legendFormat": "{{n}}",
+          "refId": "A",
+          "range": true,
+          "instant": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "label_replace(vector(104857600) unless on () pg_stat_replication_pg_wal_lsn_diff{job=\"postgres\",application_name=\"db_a1\",state=\"streaming\"}, \"n\", \"db-a1 (A 동기) 끊김\", \"\", \"\")",
+          "legendFormat": "{{n}}",
+          "refId": "B",
+          "range": true,
+          "instant": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "label_replace(vector(104857600) unless on () pg_stat_replication_pg_wal_lsn_diff{job=\"postgres\",application_name=\"db_a2\",state=\"streaming\"}, \"n\", \"db-a2 (A 동기) 끊김\", \"\", \"\")",
+          "legendFormat": "{{n}}",
+          "refId": "C",
+          "range": true,
+          "instant": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "label_replace(vector(104857600) unless on () pg_stat_replication_pg_wal_lsn_diff{job=\"postgres\",application_name=\"db_b2\",state=\"streaming\"}, \"n\", \"db-b2 (B 비동기) 끊김\", \"\", \"\")",
+          "legendFormat": "{{n}}",
+          "refId": "D",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 6,
+            "gradientMode": "none",
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisPlacement": "auto",
+            "axisSoftMin": 0,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "stacking": {
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            },
+            "axisSoftMax": 1048576
+          },
+          "min": 0,
+          "links": [
+            {
+              "title": "상세 대시보드 열기",
+              "targetBlank": false,
+              "url": "/d/jammy-dr-ha/?${__url_time_range}"
+            }
+          ]
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/끊김$/"
+            },
+            "properties": [
+              {
+                "id": "custom.drawStyle",
+                "value": "points"
+              },
+              {
+                "id": "custom.pointSize",
+                "value": 8
+              },
+              {
+                "id": "custom.showPoints",
+                "value": "always"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#C4162A"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "links": [
+        {
+          "title": "상세 대시보드 열기",
+          "targetBlank": false,
+          "url": "/d/jammy-dr-ha/?${__url_time_range}"
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "B 메시지 미러 지연 (건)",
+      "description": "Site B JetStream 미러 4개(control-jammy-a, evt-instruction, evt-sequence, evt-status)가 A보다 뒤처진 메시지 수. 0이 정상이고 늘면 failover 때 잃는 메시지가 는다. 점선: 100건 주의(잠정), 1000건 위험(alert JetStreamConsumerLagRising 기준). 누르면 DR·HA.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 14,
+        "w": 8,
+        "h": 10
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (source_name) (last_over_time(jetstream_stream_source_lag{site=\"jammy-b\",is_stream_leader=\"true\",source_name=~\"control-jammy-a|evt-(instruction|sequence|status)\"}[2m]))",
+          "legendFormat": "{{source_name}}",
+          "refId": "A",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              },
+              {
+                "color": "#E0B400",
+                "value": 100
+              },
+              {
+                "color": "#C4162A",
+                "value": 1000
+              }
+            ]
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "showPoints": "never",
+            "spanNulls": true,
+            "axisPlacement": "auto",
+            "axisSoftMin": 0,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "stacking": {
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "dashed+area"
+            }
+          },
+          "links": [
+            {
+              "title": "상세 대시보드 열기",
               "targetBlank": false,
               "url": "/d/jammy-dr-ha/?${__url_time_range}"
             }
@@ -748,389 +1079,26 @@
         "overrides": []
       },
       "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
         },
-        "colorMode": "background_solid",
-        "graphMode": "none",
-        "textMode": "name",
-        "justifyMode": "center",
-        "orientation": "auto",
-        "wideLayout": true,
-        "showPercentChange": false,
-        "text": {
-          "valueSize": 20,
-          "titleSize": 13
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
         }
-      }
-    },
-    {
-      "id": 10,
-      "type": "table",
-      "title": "사이트별 가동 현황",
-      "description": "행 = 사이트(Site A = 평상시 Active, Site B = DR 대기; failover 때는 반대가 된다), 열 = app(jammy Deployment ready replica / 설정 replica) · NATS(서버 정상 / 수집 중) · DB(PostgreSQL up / 수집 중) · S3(Garage up, Site A만 있음) · k3s(노드 Ready / 전체) · 경로(관측 서버에서 호스트로 probe 성공 / 전체). 초록 = 모두 정상, 노랑 = 일부 빠졌거나 그 사이트에 이 층의 알람(warning)이 울림('· 주의'), 빨강 = 하나도 안 되거나 알람(critical)이 울림('· 장애'), '-' = 해당 없음. 'DR 대기 N' = 평상시 꺼 두고 failover 때 켜는 Deployment 수(오류 아님). 칸을 누르면 그 사이트로 거른 상세 대시보드가 열린다.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
       },
-      "gridPos": {
-        "x": 0,
-        "y": 9,
-        "w": 12,
-        "h": 7
-      },
-      "targets": [
+      "links": [
         {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join((sum by (s) (label_replace(label_replace(kube_deployment_spec_replicas{namespace=\"jammy\"}, \"s\", \"Site A · Active\", \"site\", \"jammy-a\"), \"s\", \"Site B · DR 대기\", \"site\", \"jammy-b\"))) * 0 + on (s) group_left (m) (count_values by (s) (\"m\", ((sum by (s) (label_replace(label_replace(kube_deployment_status_replicas_ready{namespace=\"jammy\"}, \"s\", \"Site A · Active\", \"site\", \"jammy-a\"), \"s\", \"Site B · DR 대기\", \"site\", \"jammy-b\"))) or ((sum by (s) (label_replace(label_replace(kube_deployment_spec_replicas{namespace=\"jammy\"}, \"s\", \"Site A · Active\", \"site\", \"jammy-a\"), \"s\", \"Site B · DR 대기\", \"site\", \"jammy-b\"))) * 0))) * 0) + on (s) group_left (n) (count_values by (s) (\"n\", (sum by (s) (label_replace(label_replace(kube_deployment_spec_replicas{namespace=\"jammy\"}, \"s\", \"Site A · Active\", \"site\", \"jammy-a\"), \"s\", \"Site B · DR 대기\", \"site\", \"jammy-b\")))) * 0) + on (s) group_left (i) (count_values by (s) (\"i\", (count by (s) (label_replace(label_replace(kube_deployment_spec_replicas{namespace=\"jammy\"} == 0, \"s\", \"Site A · Active\", \"site\", \"jammy-a\"), \"s\", \"Site B · DR 대기\", \"site\", \"jammy-b\")) or ((sum by (s) (label_replace(label_replace(kube_deployment_spec_replicas{namespace=\"jammy\"}, \"s\", \"Site A · Active\", \"site\", \"jammy-a\"), \"s\", \"Site B · DR 대기\", \"site\", \"jammy-b\"))) * 0))) * 0) + on (s) group_left (w) (count_values by (s) (\"w\", (count by (s) (label_replace(label_replace(label_replace(label_replace(ALERTS{alertstate=\"firing\",alertname=~\"(Ingest.*|Processor.*|Archiver.*|Portal.*|Dispatcher.*|Instruction.*|AppMetrics.*|HighHttp.*)\",severity!=\"critical\"}, \"s\", \"Site A · Active\", \"site\", \"jammy-a\"), \"s\", \"Site B · DR 대기\", \"site\", \"jammy-b\"), \"s\", \"Site A · Active\", \"site\", \"jammy-(main|a1|a2)\"), \"s\", \"Site B · DR 대기\", \"site\", \"jammy-b[12]\")) or ((sum by (s) (label_replace(label_replace(kube_deployment_spec_replicas{namespace=\"jammy\"}, \"s\", \"Site A · Active\", \"site\", \"jammy-a\"), \"s\", \"Site B · DR 대기\", \"site\", \"jammy-b\"))) * 0))) * 0) + on (s) group_left (c) (count_values by (s) (\"c\", (count by (s) (label_replace(label_replace(label_replace(label_replace(ALERTS{alertstate=\"firing\",alertname=~\"(Ingest.*|Processor.*|Archiver.*|Portal.*|Dispatcher.*|Instruction.*|AppMetrics.*|HighHttp.*)\",severity=\"critical\"}, \"s\", \"Site A · Active\", \"site\", \"jammy-a\"), \"s\", \"Site B · DR 대기\", \"site\", \"jammy-b\"), \"s\", \"Site A · Active\", \"site\", \"jammy-(main|a1|a2)\"), \"s\", \"Site B · DR 대기\", \"site\", \"jammy-b[12]\")) or ((sum by (s) (label_replace(label_replace(kube_deployment_spec_replicas{namespace=\"jammy\"}, \"s\", \"Site A · Active\", \"site\", \"jammy-a\"), \"s\", \"Site B · DR 대기\", \"site\", \"jammy-b\"))) * 0))) * 0), \"app\", \"~\", \"m\", \"n\", \"i\", \"w\", \"c\"), \"app\", \"${1}/${2}~${3}~${4}\", \"app\", \"(.*)~(.*)~0~(.*)~(.*)\"), \"app\", \"${1}/${2} · DR 대기 ${3}~${4}~${5}\", \"app\", \"(.*)~(.*)~(.+)~(.*)~(.*)\"), \"app\", \"${1}\", \"app\", \"(.*)~0~0\"), \"app\", \"${1} · 주의\", \"app\", \"(.*)~(.+)~0\"), \"app\", \"${1} · 장애\", \"app\", \"(.*)~(.*)~(.+)\"), \"sv\", \"jammy-a%7Cjammy-main%7Cjammy-a1%7Cjammy-a2\", \"s\", \"Site A.*\"), \"sv\", \"jammy-b%7Cjammy-b1%7Cjammy-b2\", \"s\", \"Site B.*\")",
-          "legendFormat": "",
-          "refId": "A",
-          "range": false,
-          "instant": true,
-          "format": "table"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "label_replace(label_replace(label_replace(label_replace(label_join((count by (s) (label_replace(label_replace(last_over_time(gnatsd_healthz_status{job=\"nats\"}[1d]), \"s\", \"Site A · Active\", \"site\", \"jammy-a\"), \"s\", \"Site B · DR 대기\", \"site\", \"jammy-b\"))) * 0 + on (s) group_left (m) (count_values by (s) (\"m\", ((count by (s) (label_replace(label_replace(gnatsd_healthz_status{job=\"nats\"} == 0, \"s\", \"Site A · Active\", \"site\", \"jammy-a\"), \"s\", \"Site B · DR 대기\", \"site\", \"jammy-b\"))) or ((count by (s) (label_replace(label_replace(last_over_time(gnatsd_healthz_status{job=\"nats\"}[1d]), \"s\", \"Site A · Active\", \"site\", \"jammy-a\"), \"s\", \"Site B · DR 대기\", \"site\", \"jammy-b\"))) * 0))) * 0) + on (s) group_left (n) (count_values by (s) (\"n\", (count by (s) (label_replace(label_replace(last_over_time(gnatsd_healthz_status{job=\"nats\"}[1d]), \"s\", \"Site A · Active\", \"site\", \"jammy-a\"), \"s\", \"Site B · DR 대기\", \"site\", \"jammy-b\")))) * 0) + on (s) group_left (w) (count_values by (s) (\"w\", (count by (s) (label_replace(label_replace(label_replace(label_replace(ALERTS{alertstate=\"firing\",alertname=~\"(JetStream(NodesDegraded|QuorumLost|Consumer.*|RawBacklogHigh|RawMetricsMissing|Leafnode.*|Source.*|QuarantineNotEmpty)|Nats.*)\",severity!=\"critical\"}, \"s\", \"Site A · Active\", \"site\", \"jammy-a\"), \"s\", \"Site B · DR 대기\", \"site\", \"jammy-b\"), \"s\", \"Site A · Active\", \"site\", \"jammy-(main|a1|a2)\"), \"s\", \"Site B · DR 대기\", \"site\", \"jammy-b[12]\")) or ((count by (s) (label_replace(label_replace(last_over_time(gnatsd_healthz_status{job=\"nats\"}[1d]), \"s\", \"Site A · Active\", \"site\", \"jammy-a\"), \"s\", \"Site B · DR 대기\", \"site\", \"jammy-b\"))) * 0))) * 0) + on (s) group_left (c) (count_values by (s) (\"c\", (count by (s) (label_replace(label_replace(label_replace(label_replace(ALERTS{alertstate=\"firing\",alertname=~\"(JetStream(NodesDegraded|QuorumLost|Consumer.*|RawBacklogHigh|RawMetricsMissing|Leafnode.*|Source.*|QuarantineNotEmpty)|Nats.*)\",severity=\"critical\"}, \"s\", \"Site A · Active\", \"site\", \"jammy-a\"), \"s\", \"Site B · DR 대기\", \"site\", \"jammy-b\"), \"s\", \"Site A · Active\", \"site\", \"jammy-(main|a1|a2)\"), \"s\", \"Site B · DR 대기\", \"site\", \"jammy-b[12]\")) or ((count by (s) (label_replace(label_replace(last_over_time(gnatsd_healthz_status{job=\"nats\"}[1d]), \"s\", \"Site A · Active\", \"site\", \"jammy-a\"), \"s\", \"Site B · DR 대기\", \"site\", \"jammy-b\"))) * 0))) * 0), \"NATS\", \"~\", \"m\", \"n\", \"w\", \"c\"), \"NATS\", \"${1}/${2}~${3}~${4}\", \"NATS\", \"(.*)~(.*)~(.*)~(.*)\"), \"NATS\", \"${1}\", \"NATS\", \"(.*)~0~0\"), \"NATS\", \"${1} · 주의\", \"NATS\", \"(.*)~(.+)~0\"), \"NATS\", \"${1} · 장애\", \"NATS\", \"(.*)~(.*)~(.+)\")",
-          "legendFormat": "",
-          "refId": "B",
-          "range": false,
-          "instant": true,
-          "format": "table"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "label_replace(label_replace(label_replace(label_replace(label_join((count by (s) (label_replace(label_replace(last_over_time(pg_up{job=\"postgres\"}[1d]), \"s\", \"Site A · Active\", \"site\", \"jammy-a\"), \"s\", \"Site B · DR 대기\", \"site\", \"jammy-b\"))) * 0 + on (s) group_left (m) (count_values by (s) (\"m\", ((count by (s) (label_replace(label_replace(pg_up{job=\"postgres\"} == 1, \"s\", \"Site A · Active\", \"site\", \"jammy-a\"), \"s\", \"Site B · DR 대기\", \"site\", \"jammy-b\"))) or ((count by (s) (label_replace(label_replace(last_over_time(pg_up{job=\"postgres\"}[1d]), \"s\", \"Site A · Active\", \"site\", \"jammy-a\"), \"s\", \"Site B · DR 대기\", \"site\", \"jammy-b\"))) * 0))) * 0) + on (s) group_left (n) (count_values by (s) (\"n\", (count by (s) (label_replace(label_replace(last_over_time(pg_up{job=\"postgres\"}[1d]), \"s\", \"Site A · Active\", \"site\", \"jammy-a\"), \"s\", \"Site B · DR 대기\", \"site\", \"jammy-b\")))) * 0) + on (s) group_left (w) (count_values by (s) (\"w\", (count by (s) (label_replace(label_replace(label_replace(label_replace(ALERTS{alertstate=\"firing\",alertname=~\"(Postgres(Down|Exporter.*|Metrics.*|Node.*|Connections.*|ReplicationSlot.*)|Replica.*|Replication.*|MultiplePrimaries)\",severity!=\"critical\"}, \"s\", \"Site A · Active\", \"site\", \"jammy-a\"), \"s\", \"Site B · DR 대기\", \"site\", \"jammy-b\"), \"s\", \"Site A · Active\", \"site\", \"jammy-(main|a1|a2)\"), \"s\", \"Site B · DR 대기\", \"site\", \"jammy-b[12]\")) or ((count by (s) (label_replace(label_replace(last_over_time(pg_up{job=\"postgres\"}[1d]), \"s\", \"Site A · Active\", \"site\", \"jammy-a\"), \"s\", \"Site B · DR 대기\", \"site\", \"jammy-b\"))) * 0))) * 0) + on (s) group_left (c) (count_values by (s) (\"c\", (count by (s) (label_replace(label_replace(label_replace(label_replace(ALERTS{alertstate=\"firing\",alertname=~\"(Postgres(Down|Exporter.*|Metrics.*|Node.*|Connections.*|ReplicationSlot.*)|Replica.*|Replication.*|MultiplePrimaries)\",severity=\"critical\"}, \"s\", \"Site A · Active\", \"site\", \"jammy-a\"), \"s\", \"Site B · DR 대기\", \"site\", \"jammy-b\"), \"s\", \"Site A · Active\", \"site\", \"jammy-(main|a1|a2)\"), \"s\", \"Site B · DR 대기\", \"site\", \"jammy-b[12]\")) or ((count by (s) (label_replace(label_replace(last_over_time(pg_up{job=\"postgres\"}[1d]), \"s\", \"Site A · Active\", \"site\", \"jammy-a\"), \"s\", \"Site B · DR 대기\", \"site\", \"jammy-b\"))) * 0))) * 0), \"DB\", \"~\", \"m\", \"n\", \"w\", \"c\"), \"DB\", \"${1}/${2}~${3}~${4}\", \"DB\", \"(.*)~(.*)~(.*)~(.*)\"), \"DB\", \"${1}\", \"DB\", \"(.*)~0~0\"), \"DB\", \"${1} · 주의\", \"DB\", \"(.*)~(.+)~0\"), \"DB\", \"${1} · 장애\", \"DB\", \"(.*)~(.*)~(.+)\")",
-          "legendFormat": "",
-          "refId": "C",
-          "range": false,
-          "instant": true,
-          "format": "table"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "label_replace(label_replace(label_replace(label_replace(label_join((count by (s) (label_replace(label_replace(last_over_time(up{job=\"garage\"}[1d]), \"s\", \"Site A · Active\", \"site\", \"jammy-a\"), \"s\", \"Site B · DR 대기\", \"site\", \"jammy-b\"))) * 0 + on (s) group_left (m) (count_values by (s) (\"m\", ((count by (s) (label_replace(label_replace(up{job=\"garage\"} == 1, \"s\", \"Site A · Active\", \"site\", \"jammy-a\"), \"s\", \"Site B · DR 대기\", \"site\", \"jammy-b\"))) or ((count by (s) (label_replace(label_replace(last_over_time(up{job=\"garage\"}[1d]), \"s\", \"Site A · Active\", \"site\", \"jammy-a\"), \"s\", \"Site B · DR 대기\", \"site\", \"jammy-b\"))) * 0))) * 0) + on (s) group_left (n) (count_values by (s) (\"n\", (count by (s) (label_replace(label_replace(last_over_time(up{job=\"garage\"}[1d]), \"s\", \"Site A · Active\", \"site\", \"jammy-a\"), \"s\", \"Site B · DR 대기\", \"site\", \"jammy-b\")))) * 0) + on (s) group_left (w) (count_values by (s) (\"w\", (count by (s) (label_replace(label_replace(label_replace(label_replace(ALERTS{alertstate=\"firing\",alertname=~\"(Garage.*)\",severity!=\"critical\"}, \"s\", \"Site A · Active\", \"site\", \"jammy-a\"), \"s\", \"Site B · DR 대기\", \"site\", \"jammy-b\"), \"s\", \"Site A · Active\", \"site\", \"jammy-(main|a1|a2)\"), \"s\", \"Site B · DR 대기\", \"site\", \"jammy-b[12]\")) or ((count by (s) (label_replace(label_replace(last_over_time(up{job=\"garage\"}[1d]), \"s\", \"Site A · Active\", \"site\", \"jammy-a\"), \"s\", \"Site B · DR 대기\", \"site\", \"jammy-b\"))) * 0))) * 0) + on (s) group_left (c) (count_values by (s) (\"c\", (count by (s) (label_replace(label_replace(label_replace(label_replace(ALERTS{alertstate=\"firing\",alertname=~\"(Garage.*)\",severity=\"critical\"}, \"s\", \"Site A · Active\", \"site\", \"jammy-a\"), \"s\", \"Site B · DR 대기\", \"site\", \"jammy-b\"), \"s\", \"Site A · Active\", \"site\", \"jammy-(main|a1|a2)\"), \"s\", \"Site B · DR 대기\", \"site\", \"jammy-b[12]\")) or ((count by (s) (label_replace(label_replace(last_over_time(up{job=\"garage\"}[1d]), \"s\", \"Site A · Active\", \"site\", \"jammy-a\"), \"s\", \"Site B · DR 대기\", \"site\", \"jammy-b\"))) * 0))) * 0), \"S3\", \"~\", \"m\", \"n\", \"w\", \"c\"), \"S3\", \"${1}/${2}~${3}~${4}\", \"S3\", \"(.*)~(.*)~(.*)~(.*)\"), \"S3\", \"${1}\", \"S3\", \"(.*)~0~0\"), \"S3\", \"${1} · 주의\", \"S3\", \"(.*)~(.+)~0\"), \"S3\", \"${1} · 장애\", \"S3\", \"(.*)~(.*)~(.+)\")",
-          "legendFormat": "",
-          "refId": "D",
-          "range": false,
-          "instant": true,
-          "format": "table"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "label_replace(label_replace(label_replace(label_replace(label_join((count by (s) (label_replace(label_replace(max by (site, node) (kube_node_info), \"s\", \"Site A · Active\", \"site\", \"jammy-a\"), \"s\", \"Site B · DR 대기\", \"site\", \"jammy-b\"))) * 0 + on (s) group_left (m) (count_values by (s) (\"m\", ((count by (s) (label_replace(label_replace(max by (site, node) (kube_node_status_condition{condition=\"Ready\",status=\"true\"} == 1), \"s\", \"Site A · Active\", \"site\", \"jammy-a\"), \"s\", \"Site B · DR 대기\", \"site\", \"jammy-b\"))) or ((count by (s) (label_replace(label_replace(max by (site, node) (kube_node_info), \"s\", \"Site A · Active\", \"site\", \"jammy-a\"), \"s\", \"Site B · DR 대기\", \"site\", \"jammy-b\"))) * 0))) * 0) + on (s) group_left (n) (count_values by (s) (\"n\", (count by (s) (label_replace(label_replace(max by (site, node) (kube_node_info), \"s\", \"Site A · Active\", \"site\", \"jammy-a\"), \"s\", \"Site B · DR 대기\", \"site\", \"jammy-b\")))) * 0) + on (s) group_left (w) (count_values by (s) (\"w\", (count by (s) (label_replace(label_replace(label_replace(label_replace(ALERTS{alertstate=\"firing\",alertname=~\"(Node(NotReady|Pressure)|K8sNodeMemoryHigh|K3s.*|Pod.*|Scheduler.*|ControlPlane.*|Etcd.*|Cluster.*)\",severity!=\"critical\"}, \"s\", \"Site A · Active\", \"site\", \"jammy-a\"), \"s\", \"Site B · DR 대기\", \"site\", \"jammy-b\"), \"s\", \"Site A · Active\", \"site\", \"jammy-(main|a1|a2)\"), \"s\", \"Site B · DR 대기\", \"site\", \"jammy-b[12]\")) or ((count by (s) (label_replace(label_replace(max by (site, node) (kube_node_info), \"s\", \"Site A · Active\", \"site\", \"jammy-a\"), \"s\", \"Site B · DR 대기\", \"site\", \"jammy-b\"))) * 0))) * 0) + on (s) group_left (c) (count_values by (s) (\"c\", (count by (s) (label_replace(label_replace(label_replace(label_replace(ALERTS{alertstate=\"firing\",alertname=~\"(Node(NotReady|Pressure)|K8sNodeMemoryHigh|K3s.*|Pod.*|Scheduler.*|ControlPlane.*|Etcd.*|Cluster.*)\",severity=\"critical\"}, \"s\", \"Site A · Active\", \"site\", \"jammy-a\"), \"s\", \"Site B · DR 대기\", \"site\", \"jammy-b\"), \"s\", \"Site A · Active\", \"site\", \"jammy-(main|a1|a2)\"), \"s\", \"Site B · DR 대기\", \"site\", \"jammy-b[12]\")) or ((count by (s) (label_replace(label_replace(max by (site, node) (kube_node_info), \"s\", \"Site A · Active\", \"site\", \"jammy-a\"), \"s\", \"Site B · DR 대기\", \"site\", \"jammy-b\"))) * 0))) * 0), \"k3s\", \"~\", \"m\", \"n\", \"w\", \"c\"), \"k3s\", \"${1}/${2}~${3}~${4}\", \"k3s\", \"(.*)~(.*)~(.*)~(.*)\"), \"k3s\", \"${1}\", \"k3s\", \"(.*)~0~0\"), \"k3s\", \"${1} · 주의\", \"k3s\", \"(.*)~(.+)~0\"), \"k3s\", \"${1} · 장애\", \"k3s\", \"(.*)~(.*)~(.+)\")",
-          "legendFormat": "",
-          "refId": "E",
-          "range": false,
-          "instant": true,
-          "format": "table"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "label_replace(label_replace(label_replace(label_replace(label_join((count by (s) (label_replace(label_replace(probe_success{job=\"blackbox_path\"} , \"s\", \"Site A · Active\", \"site\", \"jammy-(main|a1|a2)\"), \"s\", \"Site B · DR 대기\", \"site\", \"jammy-b[12]\"))) * 0 + on (s) group_left (m) (count_values by (s) (\"m\", ((count by (s) (label_replace(label_replace(probe_success{job=\"blackbox_path\"} == 1, \"s\", \"Site A · Active\", \"site\", \"jammy-(main|a1|a2)\"), \"s\", \"Site B · DR 대기\", \"site\", \"jammy-b[12]\"))) or ((count by (s) (label_replace(label_replace(probe_success{job=\"blackbox_path\"} , \"s\", \"Site A · Active\", \"site\", \"jammy-(main|a1|a2)\"), \"s\", \"Site B · DR 대기\", \"site\", \"jammy-b[12]\"))) * 0))) * 0) + on (s) group_left (n) (count_values by (s) (\"n\", (count by (s) (label_replace(label_replace(probe_success{job=\"blackbox_path\"} , \"s\", \"Site A · Active\", \"site\", \"jammy-(main|a1|a2)\"), \"s\", \"Site B · DR 대기\", \"site\", \"jammy-b[12]\")))) * 0) + on (s) group_left (w) (count_values by (s) (\"w\", (count by (s) (label_replace(label_replace(label_replace(label_replace(ALERTS{alertstate=\"firing\",alertname=~\"(Path.*|Wg2.*|Gw.*|Router.*|SiteRouter.*|SiteNetwork.*|SiteProbe.*|SiteTelemetry.*|SiteMetrics.*|Bond.*|Failover.*)\",severity!=\"critical\"}, \"s\", \"Site A · Active\", \"site\", \"jammy-a\"), \"s\", \"Site B · DR 대기\", \"site\", \"jammy-b\"), \"s\", \"Site A · Active\", \"site\", \"jammy-(main|a1|a2)\"), \"s\", \"Site B · DR 대기\", \"site\", \"jammy-b[12]\")) or ((count by (s) (label_replace(label_replace(probe_success{job=\"blackbox_path\"} , \"s\", \"Site A · Active\", \"site\", \"jammy-(main|a1|a2)\"), \"s\", \"Site B · DR 대기\", \"site\", \"jammy-b[12]\"))) * 0))) * 0) + on (s) group_left (c) (count_values by (s) (\"c\", (count by (s) (label_replace(label_replace(label_replace(label_replace(ALERTS{alertstate=\"firing\",alertname=~\"(Path.*|Wg2.*|Gw.*|Router.*|SiteRouter.*|SiteNetwork.*|SiteProbe.*|SiteTelemetry.*|SiteMetrics.*|Bond.*|Failover.*)\",severity=\"critical\"}, \"s\", \"Site A · Active\", \"site\", \"jammy-a\"), \"s\", \"Site B · DR 대기\", \"site\", \"jammy-b\"), \"s\", \"Site A · Active\", \"site\", \"jammy-(main|a1|a2)\"), \"s\", \"Site B · DR 대기\", \"site\", \"jammy-b[12]\")) or ((count by (s) (label_replace(label_replace(probe_success{job=\"blackbox_path\"} , \"s\", \"Site A · Active\", \"site\", \"jammy-(main|a1|a2)\"), \"s\", \"Site B · DR 대기\", \"site\", \"jammy-b[12]\"))) * 0))) * 0), \"경로\", \"~\", \"m\", \"n\", \"w\", \"c\"), \"경로\", \"${1}/${2}~${3}~${4}\", \"경로\", \"(.*)~(.*)~(.*)~(.*)\"), \"경로\", \"${1}\", \"경로\", \"(.*)~0~0\"), \"경로\", \"${1} · 주의\", \"경로\", \"(.*)~(.+)~0\"), \"경로\", \"${1} · 장애\", \"경로\", \"(.*)~(.*)~(.+)\")",
-          "legendFormat": "",
-          "refId": "F",
-          "range": false,
-          "instant": true,
-          "format": "table"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "none",
-          "color": {
-            "mode": "thresholds"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "transparent",
-                "value": null
-              }
-            ]
-          },
-          "mappings": [
-            {
-              "type": "regex",
-              "options": {
-                "pattern": "0/[1-9].*|.*장애.*",
-                "result": {
-                  "color": "#C4162A",
-                  "index": 0
-                }
-              }
-            },
-            {
-              "type": "regex",
-              "options": {
-                "pattern": "(\\d+)/\\1( · DR 대기 \\d+)?",
-                "result": {
-                  "color": "#24452F",
-                  "index": 1
-                }
-              }
-            },
-            {
-              "type": "regex",
-              "options": {
-                "pattern": "(?!(\\d+)/\\1( · DR 대기 \\d+)?$)[1-9]\\d*/\\d+(?!.*장애).*",
-                "result": {
-                  "color": "#E0B400",
-                  "index": 2
-                }
-              }
-            },
-            {
-              "type": "special",
-              "options": {
-                "match": "null",
-                "result": {
-                  "text": "-",
-                  "color": "transparent",
-                  "index": 9
-                }
-              }
-            }
-          ],
-          "custom": {
-            "align": "center",
-            "cellOptions": {
-              "type": "color-background",
-              "mode": "basic"
-            },
-            "inspect": false,
-            "minWidth": 50
-          }
-        },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "s"
-            },
-            "properties": [
-              {
-                "id": "custom.cellOptions",
-                "value": {
-                  "type": "auto"
-                }
-              },
-              {
-                "id": "custom.align",
-                "value": "left"
-              },
-              {
-                "id": "custom.width",
-                "value": 130
-              },
-              {
-                "id": "displayName",
-                "value": "사이트"
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "sv"
-            },
-            "properties": [
-              {
-                "id": "custom.hidden",
-                "value": true
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "app"
-            },
-            "properties": [
-              {
-                "id": "links",
-                "value": [
-                  {
-                    "title": "app 상세",
-                    "targetBlank": false,
-                    "url": "/d/jammy-service-health/?${__url_time_range}&var-site=${__data.fields.sv}"
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "NATS"
-            },
-            "properties": [
-              {
-                "id": "links",
-                "value": [
-                  {
-                    "title": "NATS 상세",
-                    "targetBlank": false,
-                    "url": "/d/jammy-infra-optimal/?${__url_time_range}&var-site=${__data.fields.sv}"
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "DB"
-            },
-            "properties": [
-              {
-                "id": "links",
-                "value": [
-                  {
-                    "title": "DB 상세",
-                    "targetBlank": false,
-                    "url": "/d/jammy-infra-optimal/?${__url_time_range}&var-site=${__data.fields.sv}"
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "S3"
-            },
-            "properties": [
-              {
-                "id": "links",
-                "value": [
-                  {
-                    "title": "S3 상세",
-                    "targetBlank": false,
-                    "url": "/d/jammy-infra-optimal/?${__url_time_range}&var-site=${__data.fields.sv}"
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "k3s"
-            },
-            "properties": [
-              {
-                "id": "links",
-                "value": [
-                  {
-                    "title": "k3s 상세",
-                    "targetBlank": false,
-                    "url": "/d/jammy-workload-detail/?${__url_time_range}&var-site=${__data.fields.sv}"
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "경로"
-            },
-            "properties": [
-              {
-                "id": "links",
-                "value": [
-                  {
-                    "title": "경로 상세",
-                    "targetBlank": false,
-                    "url": "/d/jammy-dr-ha/?${__url_time_range}&var-site=${__data.fields.sv}"
-                  }
-                ]
-              }
-            ]
-          }
-        ]
-      },
-      "options": {
-        "showHeader": true,
-        "cellHeight": "lg",
-        "footer": {
-          "show": false
-        },
-        "sortBy": [
-          {
-            "displayName": "사이트",
-            "desc": false
-          }
-        ]
-      },
-      "transformations": [
-        {
-          "id": "joinByField",
-          "options": {
-            "byField": "s",
-            "mode": "outer"
-          }
-        },
-        {
-          "id": "filterFieldsByName",
-          "options": {
-            "include": {
-              "names": [
-                "s",
-                "sv",
-                "app",
-                "NATS",
-                "DB",
-                "S3",
-                "k3s",
-                "경로"
-              ]
-            }
-          }
-        },
-        {
-          "id": "organize",
-          "options": {
-            "indexByName": {
-              "s": 0,
-              "sv": 1,
-              "app": 2,
-              "NATS": 3,
-              "DB": 4,
-              "S3": 5,
-              "k3s": 6,
-              "경로": 7
-            }
-          }
+          "title": "상세 대시보드 열기",
+          "targetBlank": false,
+          "url": "/d/jammy-dr-ha/?${__url_time_range}"
         }
       ]
     },
     {
-      "id": 11,
+      "id": 12,
       "type": "table",
       "title": "지금 울리는 알람",
       "description": "지금 firing 중인 알람(vmalert ALERTS, Watchdog 제외). 위험(critical) 먼저, 알람 이름을 누르면 관련 대시보드로 간다(이름 앞부분으로 고름: Ingest·Processor·Archiver·Portal 등 → Service Health, Pod·Node·K8s 등 → Workload Detail, Postgres·Replica·Router·Site 등 → DR·HA, 그 밖 → Infra Health). 경과 = 알람이 켜진 뒤 시간. 대상 = pod·node·db_node 등 알람 라벨. 알람이 없으면 '울리는 알람 없음' 한 줄만 보인다.",
@@ -1139,10 +1107,10 @@
         "uid": "prometheus"
       },
       "gridPos": {
-        "x": 12,
-        "y": 9,
-        "w": 12,
-        "h": 7
+        "x": 16,
+        "y": 14,
+        "w": 8,
+        "h": 10
       },
       "targets": [
         {
@@ -1376,299 +1344,6 @@
               "tgt": 3,
               "Value": 4,
               "d": 5
-            }
-          }
-        }
-      ]
-    },
-    {
-      "id": 12,
-      "type": "table",
-      "title": "주의가 필요한 것 (가까운 5개)",
-      "description": "경보선에 가장 가까운 5가지(현재 ÷ 경보선 순). 칸에는 현재값 / 경보선을 각 항목의 단위로 쓴다: 저장소 가득 참까지 남은 일수(3일 아래가 위험), 백업 경과(26시간), 응답 p95(0.5초, alert IngestHighLatency 값), CPU 대기 PSI(25%, 가장 나쁜 곳 1줄만), Pod 메모리 ÷ limit(90%, 상위 2줄). 상태: 경보선의 70% 이상 주의(노랑), 경보선에 닿으면 위험(빨강). 행을 누르면 해당 대시보드로 간다.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 16,
-        "w": 24,
-        "h": 9
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "topk(2, max by (k, tgt, d, val) (label_replace(label_replace(label_replace(label_replace(((3) / ((max by (item) (label_replace(clamp_min(((max(node_filesystem_size_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"})) - (max(node_filesystem_size_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"} - node_filesystem_avail_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"}))) / ((-max(deriv(node_filesystem_avail_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"}[6h]))) > 0), 0) or ((max(node_filesystem_size_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"} - node_filesystem_avail_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"})) * 0 + 1e15), \"item\", \"Garage 객체 저장소 (s3-main)\", \"\", \"\")) or max by (item) (label_replace(clamp_min(((max(kubelet_volume_stats_capacity_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"})) - (max(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"}))) / ((max(label_replace(deriv(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"}[6h]), \"window\", \"6h\", \"\", \"\") or deriv(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"}[3d]))) > 0), 0) or ((max(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"})) * 0 + 1e15), \"item\", \"A 모니터링 데이터 (vm-data)\", \"\", \"\")) or max by (item) (label_replace(clamp_min(((max(kubelet_volume_stats_capacity_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"})) - (max(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"}))) / ((max(label_replace(deriv(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"}[6h]), \"window\", \"6h\", \"\", \"\") or deriv(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"}[3d]))) > 0), 0) or ((max(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"})) * 0 + 1e15), \"item\", \"B 모니터링 데이터 (vm-data)\", \"\", \"\")) or max by (item) (label_replace(clamp_min(((max(last_over_time(jetstream_server_max_storage{job=\"nats\",site=\"jammy-a\"}[1d]))) - (max(last_over_time(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-a\"}[1d])))) / ((max(deriv(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-a\"}[6h]))) > 0), 0) or ((max(last_over_time(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-a\"}[1d]))) * 0 + 1e15), \"item\", \"A JetStream 전체 저장소\", \"\", \"\")) or max by (item) (label_replace(clamp_min(((max(last_over_time(jetstream_server_max_storage{job=\"nats\",site=\"jammy-b\"}[1d]))) - (max(last_over_time(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-b\"}[1d])))) / ((max(deriv(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-b\"}[6h]))) > 0), 0) or ((max(last_over_time(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-b\"}[1d]))) * 0 + 1e15), \"item\", \"B JetStream 전체 저장소\", \"\", \"\")) or max by (item) (label_replace((clamp_min(((max by (stream_name) (last_over_time(jetstream_stream_limit_bytes{job=\"nats\",site=\"jammy-a\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0) - max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-a\",stream_name!~\".*test.*|.*bench.*\"}[1d]))) / (max by (stream_name) (deriv(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-a\",stream_name!~\".*test.*|.*bench.*\"}[6h])) > 0), 0) or on (stream_name) ((max by (stream_name) (last_over_time(jetstream_stream_limit_bytes{job=\"nats\",site=\"jammy-a\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0) * 0 + 1e15)) and on (stream_name) (max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-a\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0), \"item\", \"A 스트림 ${1}\", \"stream_name\", \"(.*)\")) or max by (item) (label_replace((clamp_min(((max by (stream_name) (last_over_time(jetstream_stream_limit_bytes{job=\"nats\",site=\"jammy-b\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0) - max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-b\",stream_name!~\".*test.*|.*bench.*\"}[1d]))) / (max by (stream_name) (deriv(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-b\",stream_name!~\".*test.*|.*bench.*\"}[6h])) > 0), 0) or on (stream_name) ((max by (stream_name) (last_over_time(jetstream_stream_limit_bytes{job=\"nats\",site=\"jammy-b\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0) * 0 + 1e15)) and on (stream_name) (max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-b\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0), \"item\", \"B 스트림 ${1}\", \"stream_name\", \"(.*)\"))) / 86400 < 365)) + on (item) group_left (v) (count_values by (item) (\"v\", round(((max by (item) (label_replace(clamp_min(((max(node_filesystem_size_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"})) - (max(node_filesystem_size_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"} - node_filesystem_avail_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"}))) / ((-max(deriv(node_filesystem_avail_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"}[6h]))) > 0), 0) or ((max(node_filesystem_size_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"} - node_filesystem_avail_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"})) * 0 + 1e15), \"item\", \"Garage 객체 저장소 (s3-main)\", \"\", \"\")) or max by (item) (label_replace(clamp_min(((max(kubelet_volume_stats_capacity_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"})) - (max(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"}))) / ((max(label_replace(deriv(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"}[6h]), \"window\", \"6h\", \"\", \"\") or deriv(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"}[3d]))) > 0), 0) or ((max(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"})) * 0 + 1e15), \"item\", \"A 모니터링 데이터 (vm-data)\", \"\", \"\")) or max by (item) (label_replace(clamp_min(((max(kubelet_volume_stats_capacity_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"})) - (max(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"}))) / ((max(label_replace(deriv(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"}[6h]), \"window\", \"6h\", \"\", \"\") or deriv(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"}[3d]))) > 0), 0) or ((max(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"})) * 0 + 1e15), \"item\", \"B 모니터링 데이터 (vm-data)\", \"\", \"\")) or max by (item) (label_replace(clamp_min(((max(last_over_time(jetstream_server_max_storage{job=\"nats\",site=\"jammy-a\"}[1d]))) - (max(last_over_time(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-a\"}[1d])))) / ((max(deriv(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-a\"}[6h]))) > 0), 0) or ((max(last_over_time(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-a\"}[1d]))) * 0 + 1e15), \"item\", \"A JetStream 전체 저장소\", \"\", \"\")) or max by (item) (label_replace(clamp_min(((max(last_over_time(jetstream_server_max_storage{job=\"nats\",site=\"jammy-b\"}[1d]))) - (max(last_over_time(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-b\"}[1d])))) / ((max(deriv(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-b\"}[6h]))) > 0), 0) or ((max(last_over_time(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-b\"}[1d]))) * 0 + 1e15), \"item\", \"B JetStream 전체 저장소\", \"\", \"\")) or max by (item) (label_replace((clamp_min(((max by (stream_name) (last_over_time(jetstream_stream_limit_bytes{job=\"nats\",site=\"jammy-a\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0) - max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-a\",stream_name!~\".*test.*|.*bench.*\"}[1d]))) / (max by (stream_name) (deriv(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-a\",stream_name!~\".*test.*|.*bench.*\"}[6h])) > 0), 0) or on (stream_name) ((max by (stream_name) (last_over_time(jetstream_stream_limit_bytes{job=\"nats\",site=\"jammy-a\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0) * 0 + 1e15)) and on (stream_name) (max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-a\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0), \"item\", \"A 스트림 ${1}\", \"stream_name\", \"(.*)\")) or max by (item) (label_replace((clamp_min(((max by (stream_name) (last_over_time(jetstream_stream_limit_bytes{job=\"nats\",site=\"jammy-b\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0) - max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-b\",stream_name!~\".*test.*|.*bench.*\"}[1d]))) / (max by (stream_name) (deriv(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-b\",stream_name!~\".*test.*|.*bench.*\"}[6h])) > 0), 0) or on (stream_name) ((max by (stream_name) (last_over_time(jetstream_stream_limit_bytes{job=\"nats\",site=\"jammy-b\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0) * 0 + 1e15)) and on (stream_name) (max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-b\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0), \"item\", \"B 스트림 ${1}\", \"stream_name\", \"(.*)\"))) / 86400 < 365), 0.1))  * 0), \"val\", \"${1}일 / 3일\", \"v\", \"(.*)\"), \"tgt\", \"$1\", \"item\", \"(.*)\"), \"k\", \"저장소 가득 참까지\", \"\", \"\"), \"d\", \"jammy-infra-optimal\", \"\", \"\")))",
-          "legendFormat": "",
-          "refId": "A",
-          "range": false,
-          "instant": true,
-          "format": "table"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "max by (k, tgt, d, val) (label_replace(label_replace(label_replace(label_replace(((max(time() - max by (stanza, repo) (jammy_pgbackrest_repo_last_success_timestamp_seconds)) / 3600) / (26)) + on () group_left (v) (count_values (\"v\", round((max(time() - max by (stanza, repo) (jammy_pgbackrest_repo_last_success_timestamp_seconds)) / 3600), 0.1))  * 0), \"val\", \"${1}h / 26h\", \"v\", \"(.*)\"), \"tgt\", \"pgBackRest\", \"\", \"\"), \"k\", \"백업 경과\", \"\", \"\"), \"d\", \"jammy-infra-optimal\", \"\", \"\"))",
-          "legendFormat": "",
-          "refId": "B",
-          "range": false,
-          "instant": true,
-          "format": "table"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "topk(1, max by (k, tgt, d, val) (label_replace(label_replace(label_join(label_replace(((1000 * histogram_quantile(0.95, sum by (site, service, le) (rate(http_server_request_duration_seconds_bucket{job=\"jammy\",http_route!=\"unmatched\",http_response_status_code!~\"5..\"}[5m])))) / (500)) + on (site, service) group_left (v) (count_values by (site, service) (\"v\", round((1000 * histogram_quantile(0.95, sum by (site, service, le) (rate(http_server_request_duration_seconds_bucket{job=\"jammy\",http_route!=\"unmatched\",http_response_status_code!~\"5..\"}[5m])))), 1))  * 0), \"val\", \"${1}ms / 500ms\", \"v\", \"(.*)\"), \"tgt\", \"·\", \"site\", \"service\"), \"k\", \"응답 p95 (최악 1곳)\", \"\", \"\"), \"d\", \"jammy-service-health\", \"\", \"\")))",
-          "legendFormat": "",
-          "refId": "C",
-          "range": false,
-          "instant": true,
-          "format": "table"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "topk(1, max by (k, tgt, d, val) (label_replace(label_replace(label_join(label_replace(((max by (site, node) (100 * rate(container_pressure_cpu_waiting_seconds_total{job=\"cadvisor\",id=\"/\",node=~\"app-.+\"}[5m]))) / (25)) + on (site, node) group_left (v) (count_values by (site, node) (\"v\", round((max by (site, node) (100 * rate(container_pressure_cpu_waiting_seconds_total{job=\"cadvisor\",id=\"/\",node=~\"app-.+\"}[5m]))), 0.1))  * 0), \"val\", \"${1}% / 25%\", \"v\", \"(.*)\"), \"tgt\", \"·\", \"site\", \"node\"), \"k\", \"CPU 대기 PSI (최악 1곳)\", \"\", \"\"), \"d\", \"jammy-infra-optimal\", \"\", \"\")))",
-          "legendFormat": "",
-          "refId": "D",
-          "range": false,
-          "instant": true,
-          "format": "table"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "topk(2, max by (k, tgt, d, val) (label_replace(label_replace(label_join(label_replace(((100 * max by (site, pod) (label_replace(container_memory_working_set_bytes{job=\"cadvisor\",namespace=~\"jammy|airflow-test\",container!=\"\",container!=\"POD\"} / on (site, namespace, pod, container) (kube_pod_container_resource_limits{namespace=~\"jammy|airflow-test\",resource=\"memory\"} > 0), \"pod\", \"$1\", \"pod\", \"(?:jammy-platform-)?(.*?)(?:-[a-z0-9]{6,10}-[a-z0-9]{5})?\"))) / (90)) + on (site, pod) group_left (v) (count_values by (site, pod) (\"v\", round((100 * max by (site, pod) (label_replace(container_memory_working_set_bytes{job=\"cadvisor\",namespace=~\"jammy|airflow-test\",container!=\"\",container!=\"POD\"} / on (site, namespace, pod, container) (kube_pod_container_resource_limits{namespace=~\"jammy|airflow-test\",resource=\"memory\"} > 0), \"pod\", \"$1\", \"pod\", \"(?:jammy-platform-)?(.*?)(?:-[a-z0-9]{6,10}-[a-z0-9]{5})?\"))), 1))  * 0), \"val\", \"${1}% / 90%\", \"v\", \"(.*)\"), \"tgt\", \"·\", \"site\", \"pod\"), \"k\", \"메모리 ÷ limit\", \"\", \"\"), \"d\", \"jammy-workload-detail\", \"\", \"\")))",
-          "legendFormat": "",
-          "refId": "E",
-          "range": false,
-          "instant": true,
-          "format": "table"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "none",
-          "color": {
-            "mode": "thresholds"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "transparent",
-                "value": null
-              }
-            ]
-          },
-          "custom": {
-            "align": "left",
-            "cellOptions": {
-              "type": "auto"
-            },
-            "inspect": false
-          }
-        },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "k"
-            },
-            "properties": [
-              {
-                "id": "displayName",
-                "value": "항목"
-              },
-              {
-                "id": "custom.width",
-                "value": 240
-              },
-              {
-                "id": "links",
-                "value": [
-                  {
-                    "title": "관련 대시보드 열기",
-                    "targetBlank": false,
-                    "url": "/d/${__data.fields.d}/?${__url_time_range}"
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "tgt"
-            },
-            "properties": [
-              {
-                "id": "displayName",
-                "value": "대상"
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "val"
-            },
-            "properties": [
-              {
-                "id": "displayName",
-                "value": "현재 / 경보선"
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Value"
-            },
-            "properties": [
-              {
-                "id": "displayName",
-                "value": "상태"
-              },
-              {
-                "id": "mappings",
-                "value": [
-                  {
-                    "type": "range",
-                    "options": {
-                      "from": 1,
-                      "to": 1000000000.0,
-                      "result": {
-                        "text": "위험",
-                        "color": "#C4162A",
-                        "index": 0
-                      }
-                    }
-                  },
-                  {
-                    "type": "range",
-                    "options": {
-                      "from": 0.7,
-                      "to": 0.9999,
-                      "result": {
-                        "text": "주의",
-                        "color": "#E0B400",
-                        "index": 1
-                      }
-                    }
-                  },
-                  {
-                    "type": "range",
-                    "options": {
-                      "from": 0,
-                      "to": 0.6999,
-                      "result": {
-                        "text": "정상",
-                        "color": "transparent",
-                        "index": 2
-                      }
-                    }
-                  }
-                ]
-              },
-              {
-                "id": "custom.width",
-                "value": 90
-              },
-              {
-                "id": "custom.cellOptions",
-                "value": {
-                  "type": "color-background",
-                  "mode": "basic"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "d"
-            },
-            "properties": [
-              {
-                "id": "custom.hidden",
-                "value": true
-              }
-            ]
-          }
-        ]
-      },
-      "options": {
-        "showHeader": true,
-        "cellHeight": "sm",
-        "footer": {
-          "show": false
-        }
-      },
-      "transformations": [
-        {
-          "id": "renameByRegex",
-          "options": {
-            "regex": "^Value #.*$",
-            "renamePattern": "Value"
-          }
-        },
-        {
-          "id": "merge",
-          "options": {}
-        },
-        {
-          "id": "sortBy",
-          "options": {
-            "sort": [
-              {
-                "field": "Value",
-                "desc": true
-              }
-            ]
-          }
-        },
-        {
-          "id": "limit",
-          "options": {
-            "limitField": 5
-          }
-        },
-        {
-          "id": "filterFieldsByName",
-          "options": {
-            "include": {
-              "names": [
-                "k",
-                "tgt",
-                "val",
-                "Value",
-                "d"
-              ]
-            }
-          }
-        },
-        {
-          "id": "organize",
-          "options": {
-            "indexByName": {
-              "k": 0,
-              "tgt": 1,
-              "val": 2,
-              "Value": 3,
-              "d": 4
             }
           }
         }
