@@ -115,8 +115,8 @@
     {
       "id": 50,
       "type": "stat",
-      "title": "미준비 Deployment",
-      "description": "replica가 모자란(unavailable) Deployment 수(모든 namespace). 0이면 정상, 1개 이상이면 노랑.",
+      "title": "미준비 워크로드",
+      "description": "replica가 모자란 Deployment(unavailable) + StatefulSet(ready < 설정) + DaemonSet(unavailable) 수(모든 namespace). 0이면 정상, 1개 이상이면 노랑. 세 종류의 지표가 모두 없으면 합계를 0으로 보이지 않고 No data로 둔다.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -133,7 +133,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "count(kube_deployment_status_replicas_unavailable{site=~\"${site:raw}\"} > 0) or vector(0)",
+          "expr": "(((count(kube_deployment_status_replicas_unavailable{site=~\"${site:raw}\"} > 0) or vector(0)) + (count((kube_statefulset_replicas{site=~\"${site:raw}\"} - kube_statefulset_status_replicas_ready{site=~\"${site:raw}\"}) > 0) or vector(0)) + (count(kube_daemonset_status_number_unavailable{site=~\"${site:raw}\"} > 0) or vector(0))) and on () (count(kube_deployment_status_replicas_unavailable{site=~\"${site:raw}\"}) or count(kube_statefulset_status_replicas_ready{site=~\"${site:raw}\"}) or count(kube_daemonset_status_number_unavailable{site=~\"${site:raw}\"})))",
           "legendFormat": "",
           "refId": "A",
           "range": false,
@@ -206,7 +206,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(kube_pod_status_phase{phase=~\"Pending|Failed\",site=~\"${site:raw}\"}) or vector(0)",
+          "expr": "sum(kube_pod_status_phase{phase=~\"Pending|Failed\",site=~\"${site:raw}\"})",
           "legendFormat": "",
           "refId": "A",
           "range": false,
@@ -262,7 +262,7 @@
       "id": 52,
       "type": "stat",
       "title": "재시작 (최근 1시간)",
-      "description": "최근 1시간 동안 컨테이너 재시작 횟수 합. 3회 이상 노랑(alert PodRestartsHigh가 15분에 3회 이상으로 울리는 것에 맞춘 잠정선).",
+      "description": "최근 1시간 동안 컨테이너 재시작 횟수 합(지표가 없으면 0이 아니라 No data). 3회 이상 노랑(alert PodRestartsHigh가 15분에 3회 이상으로 울리는 것에 맞춘 잠정선).",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -279,7 +279,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(increase(kube_pod_container_status_restarts_total{site=~\"${site:raw}\"}[1h])) or vector(0)",
+          "expr": "sum(increase(kube_pod_container_status_restarts_total{site=~\"${site:raw}\"}[1h]))",
           "legendFormat": "",
           "refId": "A",
           "range": false,
@@ -352,7 +352,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(increase(container_oom_events_total{site=~\"${site:raw}\"}[1h])) or vector(0)",
+          "expr": "sum(increase(container_oom_events_total{site=~\"${site:raw}\"}[1h]))",
           "legendFormat": "",
           "refId": "A",
           "range": false,
@@ -482,10 +482,10 @@
       }
     },
     {
-      "id": 56,
+      "id": 55,
       "type": "timeseries",
-      "title": "노드 요청 ÷ 할당 가능",
-      "description": "app 노드별 requests ÷ 할당 가능(CPU·메모리 중 큰 값)과 Site A N-1. 80% 주의·95% 위험(잠정, 표시 하한 20% = 주의선의 25%): 100%에 가까우면 옮겨 올 Pod가 Pending으로 쌓인다.",
+      "title": "노드 CPU 요청 ÷ 할당 가능",
+      "description": "app 노드별 cpu requests ÷ 할당 가능(%). 80% 주의·95% 위험(잠정): 100%에 가까우면 옮겨 올 Pod가 Pending으로 쌓인다.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -502,27 +502,16 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_replace(label_replace(max by (node) (label_replace(sum by (node) (kube_pod_container_resource_requests{resource=\"cpu\",node=~\"app-.*\",site=~\"${site:raw}\"} and on (site, pod) (kube_pod_status_phase{phase=\"Running\",site=~\"${site:raw}\"} == 1)) / sum by (node) (kube_node_status_allocatable{resource=\"cpu\",node=~\"app-.*\",site=~\"${site:raw}\"}), \"r\", \"c\", \"\", \"\") or label_replace(sum by (node) (kube_pod_container_resource_requests{resource=\"memory\",node=~\"app-.*\",site=~\"${site:raw}\"} and on (site, pod) (kube_pod_status_phase{phase=\"Running\",site=~\"${site:raw}\"} == 1)) / sum by (node) (kube_node_status_allocatable{resource=\"memory\",node=~\"app-.*\",site=~\"${site:raw}\"}), \"r\", \"m\", \"\", \"\")), \"s\", \"A\", \"node\", \"app-(main|a[12])\"), \"s\", \"B\", \"node\", \"app-b[12]\")",
+          "expr": "label_replace(label_replace(sum by (node) (kube_pod_container_resource_requests{resource=\"cpu\",node=~\"app-.*\",node=~\"$node\",site=~\"${site:raw}\"}) / sum by (node) (kube_node_status_allocatable{resource=\"cpu\",node=~\"app-.*\",node=~\"$node\",site=~\"${site:raw}\"}) * 100, \"s\", \"A\", \"node\", \"app-(main|a[12])\"), \"s\", \"B\", \"node\", \"app-b[12]\")",
           "legendFormat": "{{s}}·{{node}}",
           "refId": "A",
-          "range": true,
-          "instant": false
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "max(label_replace(sum(kube_pod_container_resource_requests{namespace=\"jammy\",site=\"jammy-a\",resource=\"cpu\"}) / (sum(kube_node_status_allocatable{site=\"jammy-a\",node=~\"app-.*\",resource=\"cpu\"}) - max(kube_node_status_allocatable{site=\"jammy-a\",node=~\"app-.*\",resource=\"cpu\"})), \"k\", \"cpu\", \"\", \"\") or label_replace(sum(kube_pod_container_resource_requests{namespace=\"jammy\",site=\"jammy-a\",resource=\"memory\"}) / (sum(kube_node_status_allocatable{site=\"jammy-a\",node=~\"app-.*\",resource=\"memory\"}) - max(kube_node_status_allocatable{site=\"jammy-a\",node=~\"app-.*\",resource=\"memory\"})), \"k\", \"memory\", \"\", \"\")) and on () count(up{site=~\"${site:raw}\",site=\"jammy-a\"}) > 0",
-          "legendFormat": "N-1 (A)",
-          "refId": "B",
           "range": true,
           "instant": false
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "percentunit",
+          "unit": "percent",
           "color": {
             "mode": "palette-classic"
           },
@@ -535,11 +524,11 @@
               },
               {
                 "color": "#E0B400",
-                "value": 0.8
+                "value": 80
               },
               {
                 "color": "#C4162A",
-                "value": 0.95
+                "value": 95
               }
             ]
           },
@@ -561,7 +550,7 @@
             "thresholdsStyle": {
               "mode": "dashed+area"
             },
-            "axisSoftMax": 0.2
+            "axisSoftMax": 50
           },
           "min": 0
         },
@@ -580,10 +569,10 @@
       }
     },
     {
-      "id": 55,
+      "id": 56,
       "type": "timeseries",
-      "title": "재시작 (1시간 증가)",
-      "description": "Pod별 최근 1시간 컨테이너 재시작 증가 횟수(0은 숨김, 상위 8). 늘면 CrashLoop이나 OOM을 의심하고 Pod 목록에서 서비스를 찾는다. 재시작이 없으면 비어 있다.",
+      "title": "노드 메모리 요청 ÷ 할당 가능",
+      "description": "app 노드별 memory requests ÷ 할당 가능(%). 80% 주의·95% 위험(잠정): 100%에 가까우면 옮겨 올 Pod가 Pending으로 쌓인다.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -600,8 +589,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "topk(8, label_join(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(sum by (site, namespace, pod) (increase(kube_pod_container_status_restarts_total{site=~\"${site:raw}\"}[1h])), \"workload\", \"$1\", \"pod\", \"(?:jammy-platform-)?(.*)\"), \"workload\", \"instr-api$1\", \"workload\", \"instruction-api(.*)\"), \"workload\", \"op-dash$1\", \"workload\", \"operator-dashboard(.*)\"), \"workload\", \"dag-proc$1\", \"workload\", \"airflow-b1-dag-processor(.*)\"), \"workload\", \"$1\", \"workload\", \"(.*)-[a-z0-9]{6,10}-[a-z0-9]{5}\"), \"ns\", \"af:\", \"namespace\", \"airflow-test\"), \"ns\", \"\", \"ns\", \"^$\"), \"workload\", \"\", \"ns\", \"workload\") > 0)",
-          "legendFormat": "{{workload}}",
+          "expr": "label_replace(label_replace(sum by (node) (kube_pod_container_resource_requests{resource=\"memory\",node=~\"app-.*\",node=~\"$node\",site=~\"${site:raw}\"}) / sum by (node) (kube_node_status_allocatable{resource=\"memory\",node=~\"app-.*\",node=~\"$node\",site=~\"${site:raw}\"}) * 100, \"s\", \"A\", \"node\", \"app-(main|a[12])\"), \"s\", \"B\", \"node\", \"app-b[12]\")",
+          "legendFormat": "{{s}}·{{node}}",
           "refId": "A",
           "range": true,
           "instant": false
@@ -609,7 +598,7 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "none",
+          "unit": "percent",
           "color": {
             "mode": "palette-classic"
           },
@@ -617,16 +606,23 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
+                "color": "transparent",
                 "value": null
+              },
+              {
+                "color": "#E0B400",
+                "value": 80
+              },
+              {
+                "color": "#C4162A",
+                "value": 95
               }
             ]
           },
-          "decimals": 0,
           "custom": {
             "drawStyle": "line",
             "lineWidth": 2,
-            "fillOpacity": 6,
+            "fillOpacity": 0,
             "gradientMode": "none",
             "showPoints": "never",
             "spanNulls": true,
@@ -639,10 +635,11 @@
               "mode": "none"
             },
             "thresholdsStyle": {
-              "mode": "off"
-            }
+              "mode": "dashed+area"
+            },
+            "axisSoftMax": 50
           },
-          "noValue": "재시작 없음"
+          "min": 0
         },
         "overrides": []
       },
