@@ -187,6 +187,8 @@ def test_alertmanager_groups_by_alertname_and_site():
     with open(ALERTMANAGER_YML, "r", encoding="utf-8") as f:
         am_cfg = yaml.safe_load(f)
     assert {"alertname", "site"}.issubset(am_cfg["route"]["group_by"])
+    assert am_cfg["route"]["group_wait"] == "5s"
+    assert am_cfg["route"]["group_interval"] == "30s"
 
 
 def test_alertmanager_area_routes_and_deadman_webhook():
@@ -202,10 +204,12 @@ def test_alertmanager_area_routes_and_deadman_webhook():
     assert watchdog["repeat_interval"] == "5m"
     assert watchdog.get("continue", False) is False
     assert area_route["group_by"] == ["alertname", "area", "namespace", "site"]
+    assert "group_wait" not in area_route
+    assert "group_interval" not in area_route
     children = {child["matchers"][0]: child["receiver"] for child in area_route["routes"]}
     backlog_route = next(child for child in area_route["routes"] if child["matchers"] == ["alertname = JetStreamRawBacklogHigh"])
     assert backlog_route["group_by"] == ["alertname", "area", "site", "stream_name"]
-    assert backlog_route["group_wait"] == "0s"
+    assert "group_wait" not in backlog_route
     assert children == {
         "alertname = JetStreamRawBacklogHigh": "slack-jammy-alerts",
         "alertname = JetStreamRawMetricsMissing": "slack-jammy-alerts",

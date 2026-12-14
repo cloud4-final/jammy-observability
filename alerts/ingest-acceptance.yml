@@ -32,7 +32,7 @@ groups:
               0.5 * max by (site) (60 * sum by (site, component) (rate(jammy_ingest_events_total{site="jammy-a",job="jammy",component=~"ingest-a[12]",result="accepted"}[1m])))
             )
           )
-        for: 2m
+        for: 1m
         labels: {severity: warning, area: ingest}
         annotations:
           summary: "수신 입구 수락량 하락 / {{ $labels.site }} {{ $labels.component }}"

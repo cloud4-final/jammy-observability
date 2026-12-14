@@ -3,27 +3,27 @@ groups:
     rules:
       - alert: DataVmMemoryLow
         expr: node_memory_MemAvailable_bytes{job="node_datavm"} / node_memory_MemTotal_bytes{job="node_datavm"} < 0.15
-        for: 10m
+        for: 1m
         labels:
           severity: warning
         annotations:
           summary: "Data VM memory available low on {{ $labels.node }} (site: {{ $labels.site }})"
-          description: "Available memory on data VM {{ $labels.node }} is below 15% for 10 minutes."
+          description: "Available memory on data VM {{ $labels.node }} is below 15% for 1 minute."
 
       - alert: DataVmInodeLow
         expr: node_filesystem_files_free{job="node_datavm",fstype!~"tmpfs|squashfs|overlay"} / node_filesystem_files{job="node_datavm",fstype!~"tmpfs|squashfs|overlay"} < 0.10
-        for: 10m
+        for: 1m
         labels:
           severity: warning
         annotations:
           summary: "Data VM inode free low on {{ $labels.node }}:{{ $labels.mountpoint }} (site: {{ $labels.site }})"
-          description: "Free inodes on {{ $labels.node }} ({{ $labels.mountpoint }}) are below 10% for 10 minutes."
+          description: "Free inodes on {{ $labels.node }} ({{ $labels.mountpoint }}) are below 10% for 1 minute."
 
   - name: pgbackrest_backups
     rules:
       - alert: PgBackRestBackupStale
         expr: time() - max by (site, node, stanza) (jammy_pgbackrest_last_success_timestamp_seconds{type="all"}) > 93600
-        for: 30m
+        for: 1m
         labels:
           severity: critical
         annotations:
@@ -32,7 +32,7 @@ groups:
 
       - alert: PgBackRestBackupFailed
         expr: jammy_pgbackrest_info_ok == 0 or jammy_pgbackrest_backup_unit_failed == 1
-        for: 5m
+        for: 1m
         labels:
           severity: critical
         annotations:
@@ -41,6 +41,7 @@ groups:
 
       - alert: PgBackRestRepoBackupStale
         expr: time() - max by (stanza, repo) (jammy_pgbackrest_repo_last_success_timestamp_seconds) > 26*3600
+        for: 1m
         labels:
           severity: warning
         annotations:
@@ -51,18 +52,19 @@ groups:
     rules:
       - alert: GarageDown
         expr: up{job="garage"} == 0
-        for: 2m
+        for: 1m
         labels:
           severity: critical
         annotations:
           summary: "Garage admin metrics target down on {{ $labels.target }} (site: {{ $labels.site }})"
-          description: "Garage metrics endpoint on {{ $labels.target }} has been unreachable for 2 minutes."
+          description: "Garage metrics endpoint on {{ $labels.target }} has been unreachable for 1 minute."
 
   - name: tls_certificates
     rules:
       - alert: TlsCertExpiringSoon
         expr: (jammy_tls_cert_expiry_timestamp_seconds - time()) / 86400 < 30
         for: 1h
+        for: 1m
         labels:
           severity: warning
         annotations:
@@ -72,6 +74,7 @@ groups:
       - alert: TlsCertExpiringCritical
         expr: (jammy_tls_cert_expiry_timestamp_seconds - time()) / 86400 < 7
         for: 1h
+        for: 1m
         labels:
           severity: critical
         annotations:
@@ -80,7 +83,7 @@ groups:
 
       - alert: TlsCertParseError
         expr: jammy_tls_cert_parse_ok == 0
-        for: 10m
+        for: 1m
         labels:
           severity: warning
         annotations:
@@ -94,7 +97,7 @@ groups:
     rules:
       - alert: ComplianceNotMet
         expr: sum by (site) (increase(jammy_dispatcher_compliance_total{result="not_met"}[15m])) > 0
-        for: 5m
+        for: 1m
         labels:
           severity: warning
         annotations:
