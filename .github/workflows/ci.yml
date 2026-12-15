@@ -55,7 +55,7 @@ jobs:
         run: docker compose -f hub/compose.yaml config --quiet
 
       - name: Run shellcheck
-        run: shellcheck hub/*.sh
+        run: shellcheck hub/*.sh hub/headlamp/*.sh
 
   ladder-checks:
     uses: cloud4-final/jammy-docs/.github/workflows/ci-checks.yml@main
