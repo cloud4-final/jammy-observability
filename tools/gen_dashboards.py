@@ -2716,6 +2716,7 @@ def fleet_overview():
     ing = lambda s: f'{http_}_count{{service="ingest",http_route="/v1/batches",http_request_method="POST",http_response_status_code="202",site="{s}"}}'
     http_ = "http_server_request_duration_seconds"
     rate = lambda s: f'sum(rate({ing(s)}[5m])) * 60'
+    rate_b = f'({rate("jammy-b")} or 0 * max(up{{job="jammy",site="jammy-b",pod=~"jammy-platform-ingest-b.*"}}))'
     err = lambda s: (f'((sum(rate({http_}_count{{service="ingest",site="{s}",http_response_status_code=~"5.."}}[5m])) or sum(rate({http_}_count{{service="ingest",site="{s}"}}[5m])) * 0) '
                      f'/ sum(rate({http_}_count{{service="ingest",site="{s}"}}[5m])) or vector(0))')
     lag = lambda s: f'max(max_over_time(jammy_processor_lag_seconds{{site="{s}"}}[1m]))'
@@ -2816,7 +2817,7 @@ def fleet_overview():
     nb = f'(count({ALL}{SB}}}) or vector(0))'
     panels += [
         chip(0, yb, "수신", "Site B ingest. 평상시 받는 배치가 없는 'DR 대기'는 오류가 아니라 초록이다. failover로 받기 시작하면 분당 배치 수와 5xx 비율(1% 노랑·5% 빨강)을 본다. 누르면 Service Health.",
-             f'clamp_max({lvl(err("jammy-b"), 0.01, 0.05)}, 2) + ({rate("jammy-b")}) * 0', [("r", f"round({rate('jammy-b')})")], "${1}/분", SV_UID, ["in"], SB,
+             f'clamp_max({lvl(err("jammy-b"), 0.01, 0.05)}, 2) + ({rate_b}) * 0', [("r", f"round({rate_b})")], "${1}/분", SV_UID, ["in"], SB,
              fixups=[("0~~~", "DR 대기")]),
         chip(1, yb, "NATS 미러", "Site B JetStream 미러 4개(control-jammy-a, evt-instruction, evt-sequence, evt-status)가 A보다 뒤처진 메시지 수 중 최대. 100건 노랑·1000건 빨강(잠정, alert JetStreamConsumerLagRising 기준). 누르면 DR·HA.",
              lvl(mir, 100, 1000), [("l", f"round({mir})")], "미반영 ${1}", DR_UID, ["nats"], SB),
