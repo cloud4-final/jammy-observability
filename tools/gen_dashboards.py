@@ -844,6 +844,7 @@ MOVED_DETAIL, MOVED_DR, MOVED_INFRA = [], [], []  # #28/deployed Infra panels th
 
 
 # =================================================================== Infra Health '인프라 서비스 상태'
+STANDBY_C = "#3D5A80"  # standby / waiting (same blue as DR·HA)
 HC_OK, HC_WARN, HC_BAD, HC_NA = "#4E9A47", "#E0B400", "#C4162A", "#3A3D44"   # same fills as Service Health '서비스 상태'
 NA = -9   # cell that does not apply to this instance (transparent '-'); a missing series is grey instead
 
@@ -881,12 +882,12 @@ def hc_inst(e, label, pat="(.*)", repl="$1"):
     return f'max by (inst) (label_replace({e}, "inst", "{repl}", "{label}", "{pat}"))'
 
 
-def hc_table(title, desc, pos, cols, link, col_width=None):
+def hc_table(title, desc, pos, cols, link, col_width=None, key_width=64):
     """cols: [(header, expr, hc_col kwargs)]. One instant query per column, outer-joined on inst."""
     refs_ = "ABCDEFGH"
     p = table(title, desc, pos, [tgt(e, "") for _, e, _ in cols], "inst", {refs_[i]: h for i, (h, _, _) in enumerate(cols)},
               overrides=[ov("inst", [{"id": "displayName", "value": "서버"}], "byName")]
-              + [hc_col(h, **dict({"width": col_width}, **kw)) for h, _, kw in cols], key_width=64)
+              + [hc_col(h, **dict({"width": col_width}, **kw)) for h, _, kw in cols], key_width=key_width)
     p["links"] = [link]
     return p
 
@@ -1653,7 +1654,7 @@ def infra_optimal():
           {"mappings": hc_map((3, "3/3", HC_OK), (2, "2/3", HC_WARN), ((0, 1), "1/3 이하", HC_BAD), ((4, 99), "3대 초과", HC_WARN))}),
          ("미러 지연", f'label_replace(max({mirror}) and on () (count({mirror}) == 4), "inst", "js-b1", "", "") or {mirror_na}',
           {"thresholds": th(HC_OK, (100, HC_WARN), (1000, HC_BAD)), "unit": "suffix:건", "decimals": 0, "mappings": hc_map()})],
-        uid_link("NATS JetStream 상세", "jammy-nats"), col_width=98)
+        uid_link("NATS JetStream 상세", "jammy-nats"), col_width=76)
     g_ = lambda e: hc_inst(e, "target")
     t_garage = hc_table(
         "인프라 서비스 상태 · Garage",
@@ -1666,8 +1667,8 @@ def infra_optimal():
          ("quorum", g_('cluster_partitions_quorum{job="garage"} / cluster_partitions{job="garage"}'),
           {"mappings": hc_map((1, "정상", HC_OK), ((0, 0.9999), "부족", HC_BAD))}),
          ("재동기화 오류", g_('block_resync_errored_blocks{job="garage"}'),
-          {"thresholds": th(HC_OK, (1, HC_WARN)), "decimals": 0, "mappings": hc_map(), "width": 104})],
-        uid_link("Observability Hub", "jammy-obs-hub"), col_width=78)
+          {"thresholds": th(HC_OK, (1, HC_WARN)), "decimals": 0, "mappings": hc_map(), "width": 100})],
+        uid_link("Observability Hub", "jammy-obs-hub"), col_width=70)
     role_pri = id_('pg_replication_is_replica{job="postgres",db_node="db-main"}')
     role_stby = id_('pg_replication_is_replica{job="postgres",db_node!="db-main"}')
     slot_row = lambda e: hc_inst(e, "slot_name", "db_(.*)", "db-$1")
@@ -1694,19 +1695,57 @@ def infra_optimal():
          ("복제 지연", f'{lag} or {gone} or {pri_na}', {"thresholds": th(HC_OK, (MIB, HC_WARN), (64 * MIB, HC_BAD)), "unit": "bytes", "mappings": hc_map((-1, "끊김", HC_BAD))}),
          ("슬롯 활성", f'{slots} or {pri_na}', {"mappings": hc_map((1, "활성", HC_OK), (0, "끊김", HC_BAD), (2, "끊김", HC_WARN))}),
          ("WAL", f'{wal_expr} or {pri_na}', {"mappings": hc_map((1, "reserved", HC_OK), (2, "extended", HC_OK), (0, "위험", HC_BAD))})],
-        uid_link("PostgreSQL 상세", "jammy-postgres"), col_width=96)
+        uid_link("PostgreSQL 상세", "jammy-postgres"), col_width=76)
+
+    # ---- 인프라 서비스 상태 · AWS 연결·lease: one row per node that runs a dispatcher or ingest pod.
+    nd_ = lambda e: hc_inst(e, "node")
+    DISP_LEASE = "jammy_dispatcher_lease_active"
+    holders = f"sum({DISP_LEASE})"
+    # Handover between two dispatchers leaves ~1 minute with no holder: red only when none held it for 2 minutes.
+    no_holder = f"(max_over_time({holders}[2m:15s]) == bool 0)"
+    split = f"(min_over_time({holders}[1m:15s]) > bool 1)"
+    lease_row = nd_(DISP_LEASE)
+    lease_cell = f'{lease_row} + on () group_left () (2 * {no_holder}) + {lease_row} * on () group_left () (3 * {split})'
+    no_lease_metric = f'label_replace(vector(-1), "inst", "dispatcher", "", "") and on () (absent({DISP_LEASE}) == 1)'
+    sqs_inc = lambda sel, w: f'sum by (node) (increase(jammy_dispatcher_sqs_total{{result{sel}}}[{w}]))'
+    # 4 = error in the last 15 minutes, 2 = error in the last hour, 1 = expired or invalid in the last hour (summed)
+    sqs_err, sqs_bad = '="error"', '=~"expired|invalid"'
+    sqs_state = nd_(f'4 * ({sqs_inc(sqs_err, "15m")} > bool 0) + 2 * ({sqs_inc(sqs_err, "1h")} > bool 0) '
+                    f'+ ({sqs_inc(sqs_bad, "1h")} > bool 0)')
+    sqs_done = nd_(sqs_inc('=~"inserted|duplicate|conflict"', "1h"))
+    gate = nd_('sum by (node) (increase(jammy_ingest_lease_gate_rejected_total[15m]))')
+    # Nodes without an ingest pod show a transparent '-'; if the gate metric is gone everywhere, grey '-' (never a green 0).
+    gate_na = (f"{nd_(f'{DISP_LEASE} unless on (node) jammy_ingest_lease_gate_rejected_total')} * 0 + {NA} "
+               f"+ on () group_left () (8 * (absent(jammy_ingest_lease_gate_rejected_total) or vector(0)))")
+    t_aws = hc_table(
+        "인프라 서비스 상태 · AWS 연결·lease",
+        "행 = dispatcher 또는 ingest pod가 있는 노드. 리스 보유 = 이 노드의 dispatcher가 site lease(DynamoDB에 저장)를 쥐고 있음(초록), 쥐고 있지 않은 대기 dispatcher는 남색 '대기'(정상). "
+        "어느 노드도 2분 넘게 쥐지 않으면 모든 행이 빨강 '없음', 두 노드 이상이 동시에 쥐면(split brain) 보유한 행이 빨강 '중복'. 리스를 쥐고 있다 = 쥔 노드가 AWS(DynamoDB)에 주기적으로 갱신 요청을 보내 성공하고 있다는 간접 증거다. "
+        "SQS 상태 = 최근 SQS 처리 결과: 정상(초록), 만료·무효 1건 이상 노랑, 1시간 안에 오류가 있었으면 노랑 '오류', 최근 15분에도 오류가 있으면 빨강 '오류 중'. SQS 처리 = 1시간 동안 처리한 지시 수(inserted·duplicate·conflict). "
+        "lease 차단 = 최근 15분 ingest가 lease가 없어서 거절한 요청 수, 1건이라도 있으면 빨강(그 ingest가 쓰기를 거부하고 있다. 해당 없는 노드는 투명 '-'). 지표가 없으면 회색 '-'. "
+        "이 표가 증명하는 것: 리스 갱신이 성공한 노드, dispatcher의 SQS 수신 결과, ingest의 lease 차단. 증명하지 않는 것: AWS 도달성 자체(DynamoDB·SQS 직접 probe 지표는 없다), 리스 만료 시각·epoch. "
+        "앱 pod 상태와 제어 이벤트 적체는 Service Health에서, 단순 가동·중단은 Fleet Components에서 본다.",
+        (0, 0, 5, 7),
+        [("리스 보유", f'{lease_cell} or {no_lease_metric}',
+          {"mappings": hc_map((1, "보유", HC_OK), (0, "대기", STANDBY_C), (2, "없음", HC_BAD), (4, "중복", HC_BAD), (-1, "지표 없음", HC_NA))}),
+         ("SQS 상태", sqs_state,
+          {"mappings": hc_map((0, "정상", HC_OK), (1, "만료·무효", HC_WARN), ((2, 3), "오류", HC_WARN), ((4, 7), "오류 중", HC_BAD))}),
+         ("SQS 처리", sqs_done, {"thresholds": th(HC_OK), "unit": "suffix:건", "decimals": 0, "mappings": hc_map()}),
+         ("lease 차단", f'{gate} or {gate_na}',
+          {"thresholds": th(HC_OK, (1, HC_BAD)), "unit": "suffix:건", "decimals": 0, "mappings": hc_map((-1, "-", HC_NA))})],
+        uid_link("Service Health", SV_UID), col_width=84, key_width=80)
 
     panels = [by["머신 CPU"], by["머신 메모리"], disk, net_tp, nic_util, back, js, cpu_psi, storage_all, backup_wal, cpu_temp, replay_infra]
     for p in panels:
         p["gridPos"]["y"] += 8  # base chart rows start at y 0/7/13 -> 8/15/21
     # One screen (1920x1080): the 인프라 서비스 상태 tables take the top 7 rows (4 instances + header), the chart rows are 7/6/6.
-    for t_, (x_, w_) in zip((t_nats, t_garage, t_db), ((0, 8), (8, 7), (15, 9))):
+    for t_, (x_, w_) in zip((t_nats, t_garage, t_db, t_aws), ((0, 6), (6, 6), (12, 6), (18, 6))):
         t_["gridPos"] = {"x": x_, "y": 0, "w": w_, "h": 7}
     for p in panels:
         g = p["gridPos"]
         g["y"] = {8: 7, 15: 14, 21: 20}[g["y"]]
         g["h"] = 7 if g["y"] == 7 else 6
-    panels = [t_nats, t_garage, t_db] + panels
+    panels = [t_nats, t_garage, t_db, t_aws] + panels
     seen, next_pid = set(), 1000
     for p in panels:
         while p["id"] in seen:

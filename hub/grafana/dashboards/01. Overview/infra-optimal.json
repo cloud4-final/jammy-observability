@@ -37,7 +37,7 @@
       "gridPos": {
         "x": 0,
         "y": 0,
-        "w": 8,
+        "w": 6,
         "h": 7
       },
       "targets": [
@@ -247,7 +247,7 @@
               },
               {
                 "id": "custom.width",
-                "value": 98
+                "value": 76
               }
             ]
           },
@@ -326,7 +326,7 @@
               },
               {
                 "id": "custom.width",
-                "value": 98
+                "value": 76
               }
             ]
           },
@@ -403,7 +403,7 @@
               },
               {
                 "id": "custom.width",
-                "value": 98
+                "value": 76
               }
             ]
           },
@@ -504,7 +504,7 @@
               },
               {
                 "id": "custom.width",
-                "value": 98
+                "value": 76
               }
             ]
           },
@@ -577,7 +577,7 @@
               },
               {
                 "id": "custom.width",
-                "value": 98
+                "value": 76
               }
             ]
           }
@@ -639,9 +639,9 @@
         "uid": "prometheus"
       },
       "gridPos": {
-        "x": 8,
+        "x": 6,
         "y": 0,
-        "w": 7,
+        "w": 6,
         "h": 7
       },
       "targets": [
@@ -851,7 +851,7 @@
               },
               {
                 "id": "custom.width",
-                "value": 78
+                "value": 70
               }
             ]
           },
@@ -928,7 +928,7 @@
               },
               {
                 "id": "custom.width",
-                "value": 78
+                "value": 70
               }
             ]
           },
@@ -1525,7 +1525,7 @@
               },
               {
                 "id": "custom.width",
-                "value": 78
+                "value": 70
               }
             ]
           },
@@ -1604,7 +1604,7 @@
               },
               {
                 "id": "custom.width",
-                "value": 78
+                "value": 70
               }
             ]
           },
@@ -1669,7 +1669,7 @@
               },
               {
                 "id": "custom.width",
-                "value": 104
+                "value": 100
               }
             ]
           }
@@ -1731,9 +1731,9 @@
         "uid": "prometheus"
       },
       "gridPos": {
-        "x": 15,
+        "x": 12,
         "y": 0,
-        "w": 9,
+        "w": 6,
         "h": 7
       },
       "targets": [
@@ -1943,7 +1943,7 @@
               },
               {
                 "id": "custom.width",
-                "value": 96
+                "value": 76
               }
             ]
           },
@@ -2040,7 +2040,7 @@
               },
               {
                 "id": "custom.width",
-                "value": 96
+                "value": 76
               }
             ]
           },
@@ -2119,7 +2119,7 @@
               },
               {
                 "id": "custom.width",
-                "value": 96
+                "value": 76
               }
             ]
           },
@@ -2206,7 +2206,7 @@
               },
               {
                 "id": "custom.width",
-                "value": 96
+                "value": 76
               }
             ]
           },
@@ -2293,7 +2293,7 @@
               },
               {
                 "id": "custom.width",
-                "value": 96
+                "value": 76
               }
             ]
           }
@@ -2342,6 +2342,542 @@
           "title": "PostgreSQL 상세",
           "targetBlank": false,
           "url": "/d/jammy-postgres/?${__url_time_range}"
+        }
+      ]
+    },
+    {
+      "id": 130,
+      "type": "table",
+      "title": "인프라 서비스 상태 · AWS 연결·lease",
+      "description": "행 = dispatcher 또는 ingest pod가 있는 노드. 리스 보유 = 이 노드의 dispatcher가 site lease(DynamoDB에 저장)를 쥐고 있음(초록), 쥐고 있지 않은 대기 dispatcher는 남색 '대기'(정상). 어느 노드도 2분 넘게 쥐지 않으면 모든 행이 빨강 '없음', 두 노드 이상이 동시에 쥐면(split brain) 보유한 행이 빨강 '중복'. 리스를 쥐고 있다 = 쥔 노드가 AWS(DynamoDB)에 주기적으로 갱신 요청을 보내 성공하고 있다는 간접 증거다. SQS 상태 = 최근 SQS 처리 결과: 정상(초록), 만료·무효 1건 이상 노랑, 1시간 안에 오류가 있었으면 노랑 '오류', 최근 15분에도 오류가 있으면 빨강 '오류 중'. SQS 처리 = 1시간 동안 처리한 지시 수(inserted·duplicate·conflict). lease 차단 = 최근 15분 ingest가 lease가 없어서 거절한 요청 수, 1건이라도 있으면 빨강(그 ingest가 쓰기를 거부하고 있다. 해당 없는 노드는 투명 '-'). 지표가 없으면 회색 '-'. 이 표가 증명하는 것: 리스 갱신이 성공한 노드, dispatcher의 SQS 수신 결과, ingest의 lease 차단. 증명하지 않는 것: AWS 도달성 자체(DynamoDB·SQS 직접 probe 지표는 없다), 리스 만료 시각·epoch. 앱 pod 상태와 제어 이벤트 적체는 Service Health에서, 단순 가동·중단은 Fleet Components에서 본다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 7
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (inst) (label_replace(jammy_dispatcher_lease_active, \"inst\", \"$1\", \"node\", \"(.*)\")) + on () group_left () (2 * (max_over_time(sum(jammy_dispatcher_lease_active)[2m:15s]) == bool 0)) + max by (inst) (label_replace(jammy_dispatcher_lease_active, \"inst\", \"$1\", \"node\", \"(.*)\")) * on () group_left () (3 * (min_over_time(sum(jammy_dispatcher_lease_active)[1m:15s]) > bool 1)) or label_replace(vector(-1), \"inst\", \"dispatcher\", \"\", \"\") and on () (absent(jammy_dispatcher_lease_active) == 1)",
+          "legendFormat": "",
+          "refId": "A",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (inst) (label_replace(4 * (sum by (node) (increase(jammy_dispatcher_sqs_total{result=\"error\"}[15m])) > bool 0) + 2 * (sum by (node) (increase(jammy_dispatcher_sqs_total{result=\"error\"}[1h])) > bool 0) + (sum by (node) (increase(jammy_dispatcher_sqs_total{result=~\"expired|invalid\"}[1h])) > bool 0), \"inst\", \"$1\", \"node\", \"(.*)\"))",
+          "legendFormat": "",
+          "refId": "B",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (inst) (label_replace(sum by (node) (increase(jammy_dispatcher_sqs_total{result=~\"inserted|duplicate|conflict\"}[1h])), \"inst\", \"$1\", \"node\", \"(.*)\"))",
+          "legendFormat": "",
+          "refId": "C",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (inst) (label_replace(sum by (node) (increase(jammy_ingest_lease_gate_rejected_total[15m])), \"inst\", \"$1\", \"node\", \"(.*)\")) or max by (inst) (label_replace(jammy_dispatcher_lease_active unless on (node) jammy_ingest_lease_gate_rejected_total, \"inst\", \"$1\", \"node\", \"(.*)\")) * 0 + -9 + on () group_left () (8 * (absent(jammy_ingest_lease_gate_rejected_total) or vector(0)))",
+          "legendFormat": "",
+          "refId": "D",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#24452F",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "-",
+                  "color": "transparent",
+                  "index": 99
+                }
+              }
+            }
+          ],
+          "custom": {
+            "align": "center",
+            "cellOptions": {
+              "type": "color-background",
+              "mode": "basic"
+            },
+            "inspect": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "inst"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "auto"
+                }
+              },
+              {
+                "id": "custom.align",
+                "value": "left"
+              },
+              {
+                "id": "custom.width",
+                "value": 80
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "inst"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "서버"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "리스 보유"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "gradient"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "1": {
+                        "text": "보유",
+                        "color": "#4E9A47",
+                        "index": 0
+                      }
+                    }
+                  },
+                  {
+                    "type": "value",
+                    "options": {
+                      "0": {
+                        "text": "대기",
+                        "color": "#3D5A80",
+                        "index": 1
+                      }
+                    }
+                  },
+                  {
+                    "type": "value",
+                    "options": {
+                      "2": {
+                        "text": "없음",
+                        "color": "#C4162A",
+                        "index": 2
+                      }
+                    }
+                  },
+                  {
+                    "type": "value",
+                    "options": {
+                      "4": {
+                        "text": "중복",
+                        "color": "#C4162A",
+                        "index": 3
+                      }
+                    }
+                  },
+                  {
+                    "type": "value",
+                    "options": {
+                      "-1": {
+                        "text": "지표 없음",
+                        "color": "#3A3D44",
+                        "index": 4
+                      }
+                    }
+                  },
+                  {
+                    "type": "value",
+                    "options": {
+                      "-9": {
+                        "text": "-",
+                        "color": "transparent",
+                        "index": 5
+                      }
+                    }
+                  },
+                  {
+                    "type": "special",
+                    "options": {
+                      "match": "null",
+                      "result": {
+                        "text": "-",
+                        "color": "#3A3D44",
+                        "index": 6
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#E0B400",
+                      "value": null
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.width",
+                "value": 84
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "SQS 상태"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "gradient"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "0": {
+                        "text": "정상",
+                        "color": "#4E9A47",
+                        "index": 0
+                      }
+                    }
+                  },
+                  {
+                    "type": "value",
+                    "options": {
+                      "1": {
+                        "text": "만료·무효",
+                        "color": "#E0B400",
+                        "index": 1
+                      }
+                    }
+                  },
+                  {
+                    "type": "range",
+                    "options": {
+                      "from": 2,
+                      "to": 3,
+                      "result": {
+                        "text": "오류",
+                        "color": "#E0B400",
+                        "index": 2
+                      }
+                    }
+                  },
+                  {
+                    "type": "range",
+                    "options": {
+                      "from": 4,
+                      "to": 7,
+                      "result": {
+                        "text": "오류 중",
+                        "color": "#C4162A",
+                        "index": 3
+                      }
+                    }
+                  },
+                  {
+                    "type": "value",
+                    "options": {
+                      "-9": {
+                        "text": "-",
+                        "color": "transparent",
+                        "index": 4
+                      }
+                    }
+                  },
+                  {
+                    "type": "special",
+                    "options": {
+                      "match": "null",
+                      "result": {
+                        "text": "-",
+                        "color": "#3A3D44",
+                        "index": 5
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#E0B400",
+                      "value": null
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.width",
+                "value": 84
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "SQS 처리"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "gradient"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "-9": {
+                        "text": "-",
+                        "color": "transparent",
+                        "index": 0
+                      }
+                    }
+                  },
+                  {
+                    "type": "special",
+                    "options": {
+                      "match": "null",
+                      "result": {
+                        "text": "-",
+                        "color": "#3A3D44",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#4E9A47",
+                      "value": null
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "unit",
+                "value": "suffix:건"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "custom.width",
+                "value": 84
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "lease 차단"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "gradient"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "-1": {
+                        "text": "-",
+                        "color": "#3A3D44",
+                        "index": 0
+                      }
+                    }
+                  },
+                  {
+                    "type": "value",
+                    "options": {
+                      "-9": {
+                        "text": "-",
+                        "color": "transparent",
+                        "index": 1
+                      }
+                    }
+                  },
+                  {
+                    "type": "special",
+                    "options": {
+                      "match": "null",
+                      "result": {
+                        "text": "-",
+                        "color": "#3A3D44",
+                        "index": 2
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#4E9A47",
+                      "value": null
+                    },
+                    {
+                      "color": "#C4162A",
+                      "value": 1
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "unit",
+                "value": "suffix:건"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "custom.width",
+                "value": 84
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "transformations": [
+        {
+          "id": "joinByField",
+          "options": {
+            "byField": "inst",
+            "mode": "outer"
+          }
+        },
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "exclude": {
+              "pattern": "^Time.*"
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "renameByName": {
+              "Value #A": "리스 보유",
+              "Value #B": "SQS 상태",
+              "Value #C": "SQS 처리",
+              "Value #D": "lease 차단"
+            },
+            "indexByName": {},
+            "excludeByName": {}
+          }
+        }
+      ],
+      "links": [
+        {
+          "title": "Service Health",
+          "targetBlank": false,
+          "url": "/d/jammy-service-health/?${__url_time_range}"
         }
       ]
     },
