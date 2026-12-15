@@ -2984,7 +2984,7 @@ if __name__ == "__main__":
                      query_var("pod", "Pod", f'label_values(kube_pod_info{{{WD_NS},site=~"$site",node=~"$node"}}, pod)', hide=2)],
           links=nav_for(DETAIL_UID))
     write("01. Overview/fleet-overview.json", fleet_overview(),
-          meta=new_meta(FLEET_UID, "01. JAMMY Fleet Overview (전체 현황)",
+          meta=new_meta(FLEET_UID, "01-1. Fleet Overview (전체 현황)",
                         "한눈에 보는 전체 상태: 정상인지, 아니면 어디가 문제인지. 칸을 누르면 해당 상세 대시보드로 간다.",
                         ["jammy", "overview", "sre"], time_from="now-1h"),
           links=nav_for(FLEET_UID))

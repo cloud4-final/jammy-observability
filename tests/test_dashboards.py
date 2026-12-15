@@ -78,7 +78,7 @@ def test_vmagent_blackbox_job_sets_target_site():
 
 
 OVERVIEW_TITLES = {
-    "jammy-fleet-overview": "01. JAMMY Fleet Overview (전체 현황)",
+    "jammy-fleet-overview": "01-1. Fleet Overview (전체 현황)",
     "jammy-fleet-components": "01-2. Fleet Components (구성요소 생존)",
     "jammy-dr-ha": "01-3. Fleet DR·HA (재해복구 상태)",
     "jammy-service-health": "01-4. Service Health (서비스 상태)",
