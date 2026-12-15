@@ -1730,7 +1730,7 @@ def infra_optimal():
          ("복제 지연", f'{lag} or {gone} or {pri_na}', {"thresholds": th(HC_OK, (MIB, HC_WARN), (64 * MIB, HC_BAD)), "unit": "bytes", "mappings": hc_map((-1, "끊김", HC_BAD))}),
          ("슬롯 활성", f'{slots} or {pri_na}', {"mappings": hc_map((1, "활성", HC_OK), (0, "끊김", HC_BAD), (2, "끊김", HC_WARN))}),
          ("WAL", f'{wal_expr} or {pri_na}', {"mappings": hc_map((1, "reserved", HC_OK), (2, "extended", HC_OK), (0, "위험", HC_BAD))})],
-        uid_link("PostgreSQL 상세", "jammy-postgres"))
+        uid_link("PostgreSQL 상세", "jammy-postgres"), col_width=96)
 
     panels = [by["머신 CPU"], by["머신 메모리"], disk, net_tp, nic_util, back, js, cpu_psi, storage_all, backup_wal, cpu_temp, replay_infra]
     for p in panels:
@@ -2447,8 +2447,9 @@ NATS_A, NATS_B, DB_A, DB_B = ("js-main", "js-a1", "js-a2"), ("js-b1",), ("db-mai
 K3S_A, K3S_B = ("app-main", "app-a1", "app-a2", "cp-main", "cp-a1", "cp-a2"), ("app-b1", "app-b2", "cp-b2")
 SVC_A_NODE, SVC_A = ("ingest-a1", "ingest-a2", "archiver-a1", "archiver-a2"), ("processor", "dispatcher", "instruction-api", "portal-web", "portal-publisher", "operator-dashboard")
 SVC_B = ("ingest-b", "instruction-api", "operator-dashboard")
-OBS = (("VictoriaMetrics", "victoriametrics"), ("vmagent", "vmagent"), ("vmalert", "vmalert"), ("Alertmanager", "alertmanager"),
-       ("Grafana", "grafana"), ("VictoriaLogs", "victorialogs"), ("Tempo", "tempo"))
+# Names with a space wrap onto two lines inside a narrow cell instead of being cut.
+OBS = (("Victoria Metrics", "victoriametrics"), ("vmagent", "vmagent"), ("vmalert", "vmalert"), ("Alert manager", "alertmanager"),
+       ("Grafana", "grafana"), ("Victoria Logs", "victorialogs"), ("Tempo", "tempo"))
 COLLECT = ("vm", "vmagent-a1", "vmagent-a2")
 
 
@@ -2616,7 +2617,7 @@ def fleet_components():
         "obs": (0, 18, 24, 5)}
     for k, pos in layout.items():
         t, d, c, u = g[k]
-        panels.append(alive_group(t, d, pos, c, u, size=16))
+        panels.append(alive_group(t, d, pos, c, u, size=14 if k == "obs" else 16))  # 14 cells in the obs row
     return panels
 
 
@@ -2649,7 +2650,8 @@ def fleet_overview():
     def label(text, y):
         return {"id": next(_ids), "type": "text", "title": "", "gridPos": {"x": 0, "y": y, "w": 1, "h": 3}, "transparent": True,
                 "options": {"mode": "markdown", "content": text}}
-    xa = [(1, 3), (4, 3), (7, 3), (10, 2), (12, 2), (14, 2), (16, 2), (18, 3), (21, 3)]  # 9 chips in both rows
+    # 9 chips in both rows. A w2 chip shows about 2 Hangul in its title, so w2 columns carry only titles of 2 characters.
+    xa = [(1, 2), (3, 3), (6, 3), (9, 3), (12, 2), (14, 3), (17, 2), (19, 3), (22, 2)]
 
     def chip(i, row_y, title, desc, state_, parts, tmpl, uid, layers, sa, **kw):
         x, w = xa[i]
@@ -2706,7 +2708,7 @@ def fleet_overview():
         chip(3, ya, "NATS", "Site A NATS 서버 정상 수 / 수집 중인 수. 하나라도 빠지면 빨강. 누르면 Infra Health.",
              f'(({nats("jammy-a", True)}) < bool ({nats("jammy-a", False)})) * 2', [("m", nats("jammy-a", True)), ("n", nats("jammy-a", False))],
              "${1}/${2}", INFRA_UID, ["nats"], SA),
-        chip(4, ya, "DB 동기", "primary 가동과 동기 standby(db-a1·db-a2) 스트리밍 수 / 2. primary가 없거나 동기 standby가 빠지면 빨강. 누르면 DR·HA.",
+        chip(4, ya, "DB", "primary 가동과 동기 standby(db-a1·db-a2) 스트리밍 수 / 2. primary가 없거나 동기 standby가 빠지면 빨강. 누르면 DR·HA.",
              f'(({prim}) < bool 1) * 2 + (({sync}) < bool 2) * 2', [("p", prim), ("s", sync)], "동기 ${2}/2", DR_UID, ["db"], SA,
              fixups=[("0~(.*)~~~", "primary 없음")]),
         chip(5, ya, "저장소", "Site A 저장소(vm-data·JetStream·디스크·Garage) 중 지금 추세로 가장 먼저 가득 찰 곳까지 남은 일수. 14일 미만 노랑, 3일 미만 빨강(Infra Health 기준), 가득 차지 않는 추세면 '증가 없음'. 누르면 Infra Health.",
@@ -2722,7 +2724,7 @@ def fleet_overview():
                  ("(.*)~(.*)~([1-9].*)~0~1~.*", "r1 꺼짐 · 전환 중"), ("(.*)~(.*)~0~0~1~.*", "r1 꺼짐"),
                  ("(.*)~(.*)~([1-9].*)~1~0~.*", "r2 꺼짐 · 전환 중"), ("(.*)~(.*)~0~1~0~.*", "r2 꺼짐"),
                  ("(.*)~(.*)~([1-9].*)~1~1~.*", "2/2 · 전환 중")]),
-        chip(8, ya, "수신 균형", "Site A ingest 두 노드(app-a1·app-a2)가 최근 3분간 받은 202 배치/분. 글자 = 'a1 : a2'. 적게 받는 쪽 ÷ 많이 받는 쪽이 50% 이상 = 초록, 미만 = 노랑, 한 노드가 0인데 다른 쪽은 받는 중 = 빨강 'a1 멈춤', 둘 다 분당 1 미만(부하 없음) = 회색 '유휴'.",
+        chip(8, ya, "균형", "Site A ingest 두 노드(app-a1·app-a2)가 최근 3분간 받은 202 배치/분. 글자 = 'a1 : a2'. 적게 받는 쪽 ÷ 많이 받는 쪽이 50% 이상 = 초록, 미만 = 노랑, 한 노드가 0인데 다른 쪽은 받는 중 = 빨강 'a1 멈춤', 둘 다 분당 1 미만(부하 없음) = 회색 '유휴'.",
              f'(clamp_max((({bl_lo}) / ({bl_hi}) < bool 0.5) + (({bl_lo}) < bool 0.5) * 2, 2)) and on () (({bl_hi}) >= 1)',
              [("x", bl_x), ("y", bl_y), ("i", f"({bl_hi}) < bool 1")], "${1} : ${2}", SV_UID, ["bal"], SA, fixups=[
                  ("(.*)~(.*)~1~.*", "유휴"), ("0~([1-9][0-9]*)~0~.*", "a1 멈춤"), ("([1-9][0-9]*)~0~0~.*", "a2 멈춤")]),
@@ -2741,7 +2743,7 @@ def fleet_overview():
     upb, totb = 'sum(up{site="jammy-b"})', 'count(up{site="jammy-b"})'
     nb = f'(count({ALL}{SB}}}) or vector(0))'
     panels += [
-        chip(0, yb, "수신 대기", "Site B ingest. 평상시 받는 배치가 없는 'DR 대기'는 오류가 아니라 초록이다. failover로 받기 시작하면 분당 배치 수와 5xx 비율(1% 노랑·5% 빨강)을 본다. 누르면 Service Health.",
+        chip(0, yb, "수신", "Site B ingest. 평상시 받는 배치가 없는 'DR 대기'는 오류가 아니라 초록이다. failover로 받기 시작하면 분당 배치 수와 5xx 비율(1% 노랑·5% 빨강)을 본다. 누르면 Service Health.",
              f'clamp_max({lvl(err("jammy-b"), 0.01, 0.05)}, 2) + ({rate("jammy-b")}) * 0', [("r", f"round({rate('jammy-b')})")], "${1}/분", SV_UID, ["in"], SB,
              fixups=[("0~~~", "DR 대기")]),
         chip(1, yb, "NATS 미러", "Site B JetStream 미러 4개(control-jammy-a, evt-instruction, evt-sequence, evt-status)가 A보다 뒤처진 메시지 수 중 최대. 100건 노랑·1000건 빨강(잠정, alert JetStreamConsumerLagRising 기준). 누르면 DR·HA.",
@@ -2756,7 +2758,7 @@ def fleet_overview():
              [("m", nodes("jammy-b", True)), ("n", nodes("jammy-b", False))], "${1}/${2}", DETAIL_UID, ["k8s"], SB),
         chip(5, yb, "백업", "마지막 성공 백업 이후 경과 시간(pgBackRest). 25시간 초과 노랑·26시간 초과 빨강(Infra Health 기준), 지표가 600초 넘게 멈추면 회색. 누르면 Infra Health.",
              lvl(bk, 25, 26), [("h", f"round(({bk}) * 10) / 10")], "${1}h", INFRA_UID, ["backup"], ""),
-        chip(6, yb, "감시 대상", "Site B 수집 대상(up) 정상 수 / 전체. 99% 미만 노랑, 95% 미만 빨강(Service Health 기준). 누르면 Service Health.",
+        chip(6, yb, "수집", "Site B 수집 대상(up) 정상 수 / 전체. 99% 미만 노랑, 95% 미만 빨강(Service Health 기준). 누르면 Service Health.",
              f'((({upb}) / ({totb})) < bool 0.99) + ((({upb}) / ({totb})) < bool 0.95)', [("m", upb), ("n", totb)], "${1}/${2}", SV_UID, ["targets"], SB),
         comp_chip((xa[7][0], yb, xa[7][1], 3)),
         chip(8, yb, "알람", "Site B에 울리는 알람 수(어느 부분이든). 없으면 초록, warning 노랑, critical 빨강. 누르면 아래 알람 표로 간다.",

@@ -1319,7 +1319,7 @@
             "uid": "prometheus"
           },
           "expr": "(1 - min(up{job=\"victoriametrics\"})) or vector(-1)",
-          "legendFormat": "VictoriaMetrics",
+          "legendFormat": "Victoria Metrics",
           "refId": "A",
           "range": false,
           "instant": true
@@ -1352,7 +1352,7 @@
             "uid": "prometheus"
           },
           "expr": "(1 - min(up{job=\"alertmanager\"})) or vector(-1)",
-          "legendFormat": "Alertmanager",
+          "legendFormat": "Alert manager",
           "refId": "D",
           "range": false,
           "instant": true
@@ -1374,7 +1374,7 @@
             "uid": "prometheus"
           },
           "expr": "(1 - min(up{job=\"victorialogs\"})) or vector(-1)",
-          "legendFormat": "VictoriaLogs",
+          "legendFormat": "Victoria Logs",
           "refId": "F",
           "range": false,
           "instant": true
@@ -1519,7 +1519,7 @@
         "wideLayout": true,
         "showPercentChange": false,
         "text": {
-          "valueSize": 16,
+          "valueSize": 14,
           "titleSize": 13
         }
       }
