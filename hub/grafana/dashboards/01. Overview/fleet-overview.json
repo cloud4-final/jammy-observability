@@ -81,7 +81,7 @@
             {
               "title": "지금 울리는 알람",
               "targetBlank": false,
-              "url": "/d/jammy-fleet-overview/?${__url_time_range}&viewPanel=panel-27"
+              "url": "/d/jammy-fleet-overview/?${__url_time_range}&viewPanel=panel-28"
             }
           ],
           "noValue": "No data"
@@ -126,10 +126,10 @@
       }
     },
     {
-      "id": 3,
+      "id": 4,
       "type": "stat",
       "title": "수신",
-      "description": "Site A ingest가 지금 받는 배치 수(분당)와 5xx 응답 비율. 5xx 1% 노랑·5% 빨강(Service Health 기준), 받는 배치가 없으면 '유휴'(오류 아님). 누르면 Service Health. 색: 초록 = 정상, 노랑 = 값이 주의선을 넘었거나 이 부분에 알람이 울림(글자가 알람 원인으로 바뀐다), 빨강 = 위험선을 넘었거나 critical 알람, 회색 = 데이터 없음(조회 결과가 없으면 절대 초록이 아니다).",
+      "description": "Site A ingest가 지금 받는 배치 수(분당)와 5xx 응답 비율. 5xx 1% 노랑·5% 빨강, 받는 배치가 없으면 '유휴'(오류 아님). 누르면 Service Health. 색: 초록 = 정상, 노랑 = 값이 주의선을 넘었거나 이 부분에 알람이 울림(글자가 알람 원인으로 바뀐다), 빨강 = 위험선을 넘었거나 critical 알람, 회색 = 데이터 없음(조회 결과가 없으면 절대 초록이 아니다).",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -214,7 +214,7 @@
       }
     },
     {
-      "id": 4,
+      "id": 5,
       "type": "stat",
       "title": "처리·보관",
       "description": "왼쪽 = Site A processor의 처리 지연(최근 1분 최대, 수신 후 DB 반영까지), 오른쪽 = archiver 대기열이 비는 데 걸리는 시간(대기 ÷ 처리 속도, S3 보관). 둘 다 42초 노랑·60초 빨강(alert ProcessorLagHigh, Service Health '적체 해소' 기준), 더 나쁜 쪽 색. 누르면 Service Health. 색: 초록 = 정상, 노랑 = 값이 주의선을 넘었거나 이 부분에 알람이 울림(글자가 알람 원인으로 바뀐다), 빨강 = 위험선을 넘었거나 critical 알람, 회색 = 데이터 없음(조회 결과가 없으면 절대 초록이 아니다).",
@@ -302,10 +302,10 @@
       }
     },
     {
-      "id": 5,
+      "id": 6,
       "type": "stat",
       "title": "신선도",
-      "description": "마지막 portal 분 집계 발행 후 경과(초). 180초 노랑·600초 빨강(Service Health '데이터 신선도' 기준), 지표가 300초 넘게 멈추면 회색. 누르면 Service Health. 색: 초록 = 정상, 노랑 = 값이 주의선을 넘었거나 이 부분에 알람이 울림(글자가 알람 원인으로 바뀐다), 빨강 = 위험선을 넘었거나 critical 알람, 회색 = 데이터 없음(조회 결과가 없으면 절대 초록이 아니다).",
+      "description": "마지막 portal 분 집계 발행 후 경과(초). 180초 노랑·600초 빨강, 지표가 300초 넘게 멈추면 회색. 누르면 Service Health. 색: 초록 = 정상, 노랑 = 값이 주의선을 넘었거나 이 부분에 알람이 울림(글자가 알람 원인으로 바뀐다), 빨강 = 위험선을 넘었거나 critical 알람, 회색 = 데이터 없음(조회 결과가 없으면 절대 초록이 아니다).",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -390,7 +390,7 @@
       }
     },
     {
-      "id": 6,
+      "id": 7,
       "type": "stat",
       "title": "NATS",
       "description": "Site A NATS 서버 정상 수 / 수집 중인 수. 하나라도 빠지면 빨강. 누르면 Infra Health. 색: 초록 = 정상, 노랑 = 값이 주의선을 넘었거나 이 부분에 알람이 울림(글자가 알람 원인으로 바뀐다), 빨강 = 위험선을 넘었거나 critical 알람, 회색 = 데이터 없음(조회 결과가 없으면 절대 초록이 아니다).",
@@ -401,7 +401,7 @@
       "gridPos": {
         "x": 9,
         "y": 3,
-        "w": 3,
+        "w": 2,
         "h": 3
       },
       "targets": [
@@ -478,7 +478,7 @@
       }
     },
     {
-      "id": 7,
+      "id": 8,
       "type": "stat",
       "title": "DB",
       "description": "primary 가동과 동기 standby(db-a1·db-a2) 스트리밍 수 / 2. primary가 없거나 동기 standby가 빠지면 빨강. 누르면 DR·HA. 색: 초록 = 정상, 노랑 = 값이 주의선을 넘었거나 이 부분에 알람이 울림(글자가 알람 원인으로 바뀐다), 빨강 = 위험선을 넘었거나 critical 알람, 회색 = 데이터 없음(조회 결과가 없으면 절대 초록이 아니다).",
@@ -487,7 +487,7 @@
         "uid": "prometheus"
       },
       "gridPos": {
-        "x": 12,
+        "x": 11,
         "y": 3,
         "w": 2,
         "h": 3
@@ -566,16 +566,16 @@
       }
     },
     {
-      "id": 8,
+      "id": 3,
       "type": "stat",
       "title": "저장소",
-      "description": "Site A 저장소(vm-data·JetStream·디스크·Garage) 중 지금 추세로 가장 먼저 가득 찰 곳까지 남은 일수. 14일 미만 노랑, 3일 미만 빨강(Infra Health 기준), 가득 차지 않는 추세면 '증가 없음'. 누르면 Infra Health. 색: 초록 = 정상, 노랑 = 값이 주의선을 넘었거나 이 부분에 알람이 울림(글자가 알람 원인으로 바뀐다), 빨강 = 위험선을 넘었거나 critical 알람, 회색 = 데이터 없음(조회 결과가 없으면 절대 초록이 아니다).",
+      "description": "Site A·B 저장소(vm-data·JetStream·디스크·Garage) 중 지금 추세로 가장 먼저 가득 찰 곳과 남은 일수(예: A vm-data 6일). 14일 미만 노랑, 3일 미만 빨강, 가득 차지 않는 추세면 '증가 없음'. vm-data PVC는 local-path 특성상 노드 전체 디스크 용량을 기준으로 보고한다. 누르면 아래 '저장소 용량 · 가득 참까지' 표로 간다. 색: 초록 = 정상, 노랑 = 값이 주의선을 넘었거나 이 부분에 알람이 울림(글자가 알람 원인으로 바뀐다), 빨강 = 위험선을 넘었거나 critical 알람, 회색 = 데이터 없음(조회 결과가 없으면 절대 초록이 아니다).",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
-        "x": 14,
+        "x": 13,
         "y": 3,
         "w": 3,
         "h": 3
@@ -586,7 +586,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_replace(label_replace(label_replace(label_replace(label_join(((clamp_max(round(clamp_max(max(label_replace(bottomk(1, label_match(max by (item) (label_replace(clamp_min(((max(node_filesystem_size_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"})) - (max(node_filesystem_size_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"} - node_filesystem_avail_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"}))) / ((-max(deriv(node_filesystem_avail_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"}[6h]))) > 0), 0) or ((max(node_filesystem_size_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"} - node_filesystem_avail_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"})) * 0 + 1e15), \"item\", \"Garage 객체 저장소 (s3-main)\", \"\", \"\")) or max by (item) (label_replace(clamp_min(((max(kubelet_volume_stats_capacity_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"})) - (max(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"}))) / ((max(label_replace(deriv(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"}[6h]), \"window\", \"6h\", \"\", \"\") or deriv(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"}[3d]))) > 0), 0) or ((max(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"})) * 0 + 1e15), \"item\", \"A 모니터링 데이터 (vm-data)\", \"\", \"\")) or max by (item) (label_replace(clamp_min(((max(kubelet_volume_stats_capacity_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"})) - (max(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"}))) / ((max(label_replace(deriv(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"}[6h]), \"window\", \"6h\", \"\", \"\") or deriv(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"}[3d]))) > 0), 0) or ((max(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"})) * 0 + 1e15), \"item\", \"B 모니터링 데이터 (vm-data)\", \"\", \"\")) or max by (item) (label_replace(clamp_min(((max(last_over_time(jetstream_server_max_storage{job=\"nats\",site=\"jammy-a\"}[1d]))) - (max(last_over_time(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-a\"}[1d])))) / ((max(deriv(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-a\"}[6h]))) > 0), 0) or ((max(last_over_time(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-a\"}[1d]))) * 0 + 1e15), \"item\", \"A JetStream 전체 저장소\", \"\", \"\")) or max by (item) (label_replace(clamp_min(((max(last_over_time(jetstream_server_max_storage{job=\"nats\",site=\"jammy-b\"}[1d]))) - (max(last_over_time(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-b\"}[1d])))) / ((max(deriv(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-b\"}[6h]))) > 0), 0) or ((max(last_over_time(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-b\"}[1d]))) * 0 + 1e15), \"item\", \"B JetStream 전체 저장소\", \"\", \"\")) or max by (item) (label_replace((clamp_min(((max by (stream_name) (last_over_time(jetstream_stream_limit_bytes{job=\"nats\",site=\"jammy-a\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0) - max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-a\",stream_name!~\".*test.*|.*bench.*\"}[1d]))) / (max by (stream_name) (deriv(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-a\",stream_name!~\".*test.*|.*bench.*\"}[6h])) > 0), 0) or on (stream_name) ((max by (stream_name) (last_over_time(jetstream_stream_limit_bytes{job=\"nats\",site=\"jammy-a\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0) * 0 + 1e15)) and on (stream_name) (max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-a\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0), \"item\", \"A 스트림 ${1}\", \"stream_name\", \"(.*)\")) or max by (item) (label_replace((clamp_min(((max by (stream_name) (last_over_time(jetstream_stream_limit_bytes{job=\"nats\",site=\"jammy-b\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0) - max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-b\",stream_name!~\".*test.*|.*bench.*\"}[1d]))) / (max by (stream_name) (deriv(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-b\",stream_name!~\".*test.*|.*bench.*\"}[6h])) > 0), 0) or on (stream_name) ((max by (stream_name) (last_over_time(jetstream_stream_limit_bytes{job=\"nats\",site=\"jammy-b\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0) * 0 + 1e15)) and on (stream_name) (max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-b\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0), \"item\", \"B 스트림 ${1}\", \"stream_name\", \"(.*)\")), \"item\", \"A .*|Garage.*\")), \"item\", \"$1 $2\", \"item\", \"([AB]) 모니터링 데이터 [(]([^)]*)[)]\")) / 86400, 365)), scalar(365 - 351.1 * clamp_max((((count(ALERTS{alertstate=\"firing\",alertname=~\"(JetStream(Storage|StreamStorage).*|DataVm(Disk|Inode)Low|Host(Disk|Inode)Low|HubDiskLow|K8s(Pvc|NodeFilesystem).*|Garage.*|VictoriaMetricsReadOnly)\",site!~\"jammy-b.*\",severity=\"critical\"}) or vector(0))) + ((count(ALERTS{alertstate=\"firing\",alertname=~\"(JetStream(Storage|StreamStorage).*|DataVm(Disk|Inode)Low|Host(Disk|Inode)Low|HubDiskLow|K8s(Pvc|NodeFilesystem).*|Garage.*|VictoriaMetricsReadOnly)\",site!~\"jammy-b.*\",severity!=\"critical\"}) or vector(0)))) > bool 0, 1) - 11 * (((count(ALERTS{alertstate=\"firing\",alertname=~\"(JetStream(Storage|StreamStorage).*|DataVm(Disk|Inode)Low|Host(Disk|Inode)Low|HubDiskLow|K8s(Pvc|NodeFilesystem).*|Garage.*|VictoriaMetricsReadOnly)\",site!~\"jammy-b.*\",severity=\"critical\"}) or vector(0))) > bool 0)))) or vector(-10)) + on () group_left (d) (count_values(\"d\", ((round(clamp_max(max(label_replace(bottomk(1, label_match(max by (item) (label_replace(clamp_min(((max(node_filesystem_size_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"})) - (max(node_filesystem_size_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"} - node_filesystem_avail_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"}))) / ((-max(deriv(node_filesystem_avail_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"}[6h]))) > 0), 0) or ((max(node_filesystem_size_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"} - node_filesystem_avail_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"})) * 0 + 1e15), \"item\", \"Garage 객체 저장소 (s3-main)\", \"\", \"\")) or max by (item) (label_replace(clamp_min(((max(kubelet_volume_stats_capacity_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"})) - (max(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"}))) / ((max(label_replace(deriv(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"}[6h]), \"window\", \"6h\", \"\", \"\") or deriv(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"}[3d]))) > 0), 0) or ((max(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"})) * 0 + 1e15), \"item\", \"A 모니터링 데이터 (vm-data)\", \"\", \"\")) or max by (item) (label_replace(clamp_min(((max(kubelet_volume_stats_capacity_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"})) - (max(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"}))) / ((max(label_replace(deriv(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"}[6h]), \"window\", \"6h\", \"\", \"\") or deriv(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"}[3d]))) > 0), 0) or ((max(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"})) * 0 + 1e15), \"item\", \"B 모니터링 데이터 (vm-data)\", \"\", \"\")) or max by (item) (label_replace(clamp_min(((max(last_over_time(jetstream_server_max_storage{job=\"nats\",site=\"jammy-a\"}[1d]))) - (max(last_over_time(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-a\"}[1d])))) / ((max(deriv(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-a\"}[6h]))) > 0), 0) or ((max(last_over_time(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-a\"}[1d]))) * 0 + 1e15), \"item\", \"A JetStream 전체 저장소\", \"\", \"\")) or max by (item) (label_replace(clamp_min(((max(last_over_time(jetstream_server_max_storage{job=\"nats\",site=\"jammy-b\"}[1d]))) - (max(last_over_time(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-b\"}[1d])))) / ((max(deriv(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-b\"}[6h]))) > 0), 0) or ((max(last_over_time(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-b\"}[1d]))) * 0 + 1e15), \"item\", \"B JetStream 전체 저장소\", \"\", \"\")) or max by (item) (label_replace((clamp_min(((max by (stream_name) (last_over_time(jetstream_stream_limit_bytes{job=\"nats\",site=\"jammy-a\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0) - max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-a\",stream_name!~\".*test.*|.*bench.*\"}[1d]))) / (max by (stream_name) (deriv(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-a\",stream_name!~\".*test.*|.*bench.*\"}[6h])) > 0), 0) or on (stream_name) ((max by (stream_name) (last_over_time(jetstream_stream_limit_bytes{job=\"nats\",site=\"jammy-a\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0) * 0 + 1e15)) and on (stream_name) (max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-a\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0), \"item\", \"A 스트림 ${1}\", \"stream_name\", \"(.*)\")) or max by (item) (label_replace((clamp_min(((max by (stream_name) (last_over_time(jetstream_stream_limit_bytes{job=\"nats\",site=\"jammy-b\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0) - max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-b\",stream_name!~\".*test.*|.*bench.*\"}[1d]))) / (max by (stream_name) (deriv(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-b\",stream_name!~\".*test.*|.*bench.*\"}[6h])) > 0), 0) or on (stream_name) ((max by (stream_name) (last_over_time(jetstream_stream_limit_bytes{job=\"nats\",site=\"jammy-b\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0) * 0 + 1e15)) and on (stream_name) (max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-b\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0), \"item\", \"B 스트림 ${1}\", \"stream_name\", \"(.*)\")), \"item\", \"A .*|Garage.*\")), \"item\", \"$1 $2\", \"item\", \"([AB]) 모니터링 데이터 [(]([^)]*)[)]\")) / 86400, 365))) or vector(-1))) * 0) + on () group_left (ac, ast, at) ((label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(topk(1, (ALERTS{alertstate=\"firing\",alertname=~\"(JetStream(Storage|StreamStorage).*|DataVm(Disk|Inode)Low|Host(Disk|Inode)Low|HubDiskLow|K8s(Pvc|NodeFilesystem).*|Garage.*|VictoriaMetricsReadOnly)\",site!~\"jammy-b.*\",severity=\"critical\"} * 2 or ALERTS{alertstate=\"firing\",alertname=~\"(JetStream(Storage|StreamStorage).*|DataVm(Disk|Inode)Low|Host(Disk|Inode)Low|HubDiskLow|K8s(Pvc|NodeFilesystem).*|Garage.*|VictoriaMetricsReadOnly)\",site!~\"jammy-b.*\",severity!=\"critical\"})), \"ac\", \"$1\", \"alertname\", \"(.*)\"), \"ac\", \"복제 슬롯 비활성\", \"alertname\", \"ReplicationSlotInactive\"), \"ac\", \"복제 슬롯 WAL 적체\", \"alertname\", \"ReplicationSlotWalRetained\"), \"ac\", \"복제 지연\", \"alertname\", \"ReplicationLagHigh\"), \"ac\", \"복제 끊김\", \"alertname\", \"ReplicaNotStreaming\"), \"ac\", \"B 복제 끊김\", \"alertname\", \"ReplicaBNotStreaming\"), \"ac\", \"B 반영 지연\", \"alertname\", \"ReplicaBReplayBacklogHigh\"), \"ac\", \"PG 중단\", \"alertname\", \"PostgresDown\"), \"ac\", \"primary 중복\", \"alertname\", \"MultiplePrimaries\"), \"ac\", \"PG 연결 많음\", \"alertname\", \"PostgresConnectionsHigh\"), \"ac\", \"복제 슬롯 WAL 위험\", \"alertname\", \"PostgresReplicationSlotWalCritical\"), \"ac\", \"NATS 노드 이탈\", \"alertname\", \"JetStreamNodesDegraded\"), \"ac\", \"NATS quorum 상실\", \"alertname\", \"JetStreamQuorumLost\"), \"ac\", \"NATS 적체 증가\", \"alertname\", \"JetStreamConsumerLagRising\"), \"ac\", \"NATS consumer 정지\", \"alertname\", \"JetStreamConsumerStalled\"), \"ac\", \"A→B 미러 지연\", \"alertname\", \"JetStreamSourceLagHigh\"), \"ac\", \"A→B 미러 정지\", \"alertname\", \"JetStreamSourceStalled\"), \"ac\", \"NATS 느린 consumer\", \"alertname\", \"NatsSlowConsumers\"), \"ac\", \"Garage 중단\", \"alertname\", \"GarageDown\"), \"ac\", \"디스크 부족\", \"alertname\", \"HostDiskLow\"), \"ac\", \"데이터 VM 디스크 부족\", \"alertname\", \"DataVmDiskLow\"), \"ac\", \"노드 NotReady\", \"alertname\", \"NodeNotReady\"), \"ac\", \"Pod CrashLoop\", \"alertname\", \"PodCrashLoopBackOff\"), \"ac\", \"Pod 미기동\", \"alertname\", \"PodNotStarted\"), \"ac\", \"Pod 준비 안 됨\", \"alertname\", \"PodRunningNotReady\"), \"ac\", \"Pod 재시작 많음\", \"alertname\", \"PodRestartsHigh\"), \"ac\", \"경로 probe 실패\", \"alertname\", \"PathProbeDown\"), \"ac\", \"wg2 → tailscale 우회\", \"alertname\", \"Wg2OnTailscale\"), \"ac\", \"router2 우회\", \"alertname\", \"GwOnRouter2\"), \"ac\", \"공유기 접속 불가\", \"alertname\", \"SiteRouterUnreachable\"), \"ac\", \"공유기 probe 없음\", \"alertname\", \"RouterProbeMissing\"), \"ac\", \"공유기 probe 멈춤\", \"alertname\", \"RouterProbeStale\"), \"ac\", \"failover 상태 오래됨\", \"alertname\", \"FailoverStale\"), \"ac\", \"수신 한쪽 급감\", \"alertname\", \"IngestIngressAcceptanceDrop\"), \"ac\", \"백업 오래됨\", \"alertname\", \"PgBackRestBackupStale\"), \"ac\", \"백업 실패\", \"alertname\", \"PgBackRestBackupFailed\"), \"ac\", \"ingest 응답 지연\", \"alertname\", \"IngestHighLatency\"), \"ac\", \"processor 지연\", \"alertname\", \"ProcessorLagHigh\"), \"ac\", \"portal 발행 정지\", \"alertname\", \"PortalPublishStalled\"), \"ac\", \"archiver dead letter\", \"alertname\", \"ArchiverDeadLetter\"), \"ast\", \"Site A\", \"site\", \"jammy-(a|main|a1|a2)\"), \"ast\", \"Site B\", \"site\", \"jammy-b.*\"), \"ast\", \"관측\", \"site\", \"jammy-obs\"), \"at\", \"$1\", \"instance\", \"(.*)\"), \"at\", \"$1\", \"node\", \"(.+)\"), \"at\", \"$1\", \"db_node\", \"(.+)\"), \"at\", \"$1\", \"stream_name\", \"(.+)\"), \"at\", \"$1\", \"pod\", \"(.+)\")) * 0 or (label_replace(label_replace(label_replace(vector(0), \"ac\", \"\", \"\", \"\"), \"ast\", \"\", \"\", \"\"), \"at\", \"\", \"\", \"\") unless on () ALERTS{alertstate=\"firing\",alertname=~\"(JetStream(Storage|StreamStorage).*|DataVm(Disk|Inode)Low|Host(Disk|Inode)Low|HubDiskLow|K8s(Pvc|NodeFilesystem).*|Garage.*|VictoriaMetricsReadOnly)\",site!~\"jammy-b.*\"})), \"t\", \"~\", \"d\", \"ac\", \"ast\", \"at\"), \"t\", \"No data\", \"t\", \"(.*~)?-1(~.*)?\"), \"t\", \"증가 없음\", \"t\", \"365~~~\"), \"t\", \"${2}\", \"t\", \"(.*)~(.+)~(.*)~(.*)\"), \"t\", \"${1}일\", \"t\", \"(.*)~~~\")",
+          "expr": "label_replace(label_replace(label_replace(label_replace(label_join(((clamp_max(round(clamp_max(label_replace(label_replace(label_replace(label_replace(bottomk(1, max by (item) (label_replace(clamp_min(((max(node_filesystem_size_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"})) - (max(node_filesystem_size_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"} - node_filesystem_avail_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"}))) / ((-max(deriv(node_filesystem_avail_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"}[6h]))) > 0), 0) or ((max(node_filesystem_size_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"} - node_filesystem_avail_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"})) * 0 + 1e15), \"item\", \"Garage 객체 저장소 (s3-main)\", \"\", \"\")) or max by (item) (label_replace(clamp_min(((max(kubelet_volume_stats_capacity_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"})) - (max(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"}))) / ((max(label_replace(deriv(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"}[6h]), \"window\", \"6h\", \"\", \"\") or deriv(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"}[3d]))) > 0), 0) or ((max(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"})) * 0 + 1e15), \"item\", \"A 모니터링 데이터 (vm-data)\", \"\", \"\")) or max by (item) (label_replace(clamp_min(((max(kubelet_volume_stats_capacity_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"})) - (max(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"}))) / ((max(label_replace(deriv(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"}[6h]), \"window\", \"6h\", \"\", \"\") or deriv(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"}[3d]))) > 0), 0) or ((max(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"})) * 0 + 1e15), \"item\", \"B 모니터링 데이터 (vm-data)\", \"\", \"\")) or max by (item) (label_replace(clamp_min(((max(last_over_time(jetstream_server_max_storage{job=\"nats\",site=\"jammy-a\"}[1d]))) - (max(last_over_time(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-a\"}[1d])))) / ((max(deriv(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-a\"}[6h]))) > 0), 0) or ((max(last_over_time(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-a\"}[1d]))) * 0 + 1e15), \"item\", \"A JetStream 전체 저장소\", \"\", \"\")) or max by (item) (label_replace(clamp_min(((max(last_over_time(jetstream_server_max_storage{job=\"nats\",site=\"jammy-b\"}[1d]))) - (max(last_over_time(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-b\"}[1d])))) / ((max(deriv(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-b\"}[6h]))) > 0), 0) or ((max(last_over_time(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-b\"}[1d]))) * 0 + 1e15), \"item\", \"B JetStream 전체 저장소\", \"\", \"\")) or max by (item) (label_replace((clamp_min(((max by (stream_name) (last_over_time(jetstream_stream_limit_bytes{job=\"nats\",site=\"jammy-a\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0) - max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-a\",stream_name!~\".*test.*|.*bench.*\"}[1d]))) / (max by (stream_name) (deriv(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-a\",stream_name!~\".*test.*|.*bench.*\"}[6h])) > 0), 0) or on (stream_name) ((max by (stream_name) (last_over_time(jetstream_stream_limit_bytes{job=\"nats\",site=\"jammy-a\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0) * 0 + 1e15)) and on (stream_name) (max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-a\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0), \"item\", \"A 스트림 ${1}\", \"stream_name\", \"(.*)\")) or max by (item) (label_replace((clamp_min(((max by (stream_name) (last_over_time(jetstream_stream_limit_bytes{job=\"nats\",site=\"jammy-b\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0) - max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-b\",stream_name!~\".*test.*|.*bench.*\"}[1d]))) / (max by (stream_name) (deriv(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-b\",stream_name!~\".*test.*|.*bench.*\"}[6h])) > 0), 0) or on (stream_name) ((max by (stream_name) (last_over_time(jetstream_stream_limit_bytes{job=\"nats\",site=\"jammy-b\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0) * 0 + 1e15)) and on (stream_name) (max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-b\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0), \"item\", \"B 스트림 ${1}\", \"stream_name\", \"(.*)\"))), \"item\", \"$1 $2\", \"item\", \"([AB]) 모니터링 데이터 [(]([^)]*)[)]\"), \"item\", \"A Garage\", \"item\", \"Garage 객체 저장소 [(]s3-main[)]\"), \"item\", \"$1 JetStream\", \"item\", \"([AB]) JetStream 전체 저장소\"), \"item\", \"$1 $2\", \"item\", \"([AB]) 스트림 (.*)\") / 86400, 365)), scalar(365 - 351.1 * clamp_max((((count(ALERTS{alertstate=\"firing\",alertname=~\"(JetStream(Storage|StreamStorage).*|DataVm(Disk|Inode)Low|Host(Disk|Inode)Low|HubDiskLow|K8s(Pvc|NodeFilesystem).*|Garage.*|VictoriaMetricsReadOnly)\",severity=\"critical\"}) or vector(0))) + ((count(ALERTS{alertstate=\"firing\",alertname=~\"(JetStream(Storage|StreamStorage).*|DataVm(Disk|Inode)Low|Host(Disk|Inode)Low|HubDiskLow|K8s(Pvc|NodeFilesystem).*|Garage.*|VictoriaMetricsReadOnly)\",severity!=\"critical\"}) or vector(0)))) > bool 0, 1) - 11 * (((count(ALERTS{alertstate=\"firing\",alertname=~\"(JetStream(Storage|StreamStorage).*|DataVm(Disk|Inode)Low|Host(Disk|Inode)Low|HubDiskLow|K8s(Pvc|NodeFilesystem).*|Garage.*|VictoriaMetricsReadOnly)\",severity=\"critical\"}) or vector(0))) > bool 0)))) or vector(-10)) + on () group_left (d) (count_values(\"d\", ((round(clamp_max(max(label_replace(label_replace(label_replace(label_replace(bottomk(1, max by (item) (label_replace(clamp_min(((max(node_filesystem_size_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"})) - (max(node_filesystem_size_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"} - node_filesystem_avail_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"}))) / ((-max(deriv(node_filesystem_avail_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"}[6h]))) > 0), 0) or ((max(node_filesystem_size_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"} - node_filesystem_avail_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"})) * 0 + 1e15), \"item\", \"Garage 객체 저장소 (s3-main)\", \"\", \"\")) or max by (item) (label_replace(clamp_min(((max(kubelet_volume_stats_capacity_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"})) - (max(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"}))) / ((max(label_replace(deriv(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"}[6h]), \"window\", \"6h\", \"\", \"\") or deriv(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"}[3d]))) > 0), 0) or ((max(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"})) * 0 + 1e15), \"item\", \"A 모니터링 데이터 (vm-data)\", \"\", \"\")) or max by (item) (label_replace(clamp_min(((max(kubelet_volume_stats_capacity_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"})) - (max(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"}))) / ((max(label_replace(deriv(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"}[6h]), \"window\", \"6h\", \"\", \"\") or deriv(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"}[3d]))) > 0), 0) or ((max(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"})) * 0 + 1e15), \"item\", \"B 모니터링 데이터 (vm-data)\", \"\", \"\")) or max by (item) (label_replace(clamp_min(((max(last_over_time(jetstream_server_max_storage{job=\"nats\",site=\"jammy-a\"}[1d]))) - (max(last_over_time(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-a\"}[1d])))) / ((max(deriv(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-a\"}[6h]))) > 0), 0) or ((max(last_over_time(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-a\"}[1d]))) * 0 + 1e15), \"item\", \"A JetStream 전체 저장소\", \"\", \"\")) or max by (item) (label_replace(clamp_min(((max(last_over_time(jetstream_server_max_storage{job=\"nats\",site=\"jammy-b\"}[1d]))) - (max(last_over_time(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-b\"}[1d])))) / ((max(deriv(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-b\"}[6h]))) > 0), 0) or ((max(last_over_time(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-b\"}[1d]))) * 0 + 1e15), \"item\", \"B JetStream 전체 저장소\", \"\", \"\")) or max by (item) (label_replace((clamp_min(((max by (stream_name) (last_over_time(jetstream_stream_limit_bytes{job=\"nats\",site=\"jammy-a\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0) - max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-a\",stream_name!~\".*test.*|.*bench.*\"}[1d]))) / (max by (stream_name) (deriv(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-a\",stream_name!~\".*test.*|.*bench.*\"}[6h])) > 0), 0) or on (stream_name) ((max by (stream_name) (last_over_time(jetstream_stream_limit_bytes{job=\"nats\",site=\"jammy-a\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0) * 0 + 1e15)) and on (stream_name) (max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-a\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0), \"item\", \"A 스트림 ${1}\", \"stream_name\", \"(.*)\")) or max by (item) (label_replace((clamp_min(((max by (stream_name) (last_over_time(jetstream_stream_limit_bytes{job=\"nats\",site=\"jammy-b\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0) - max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-b\",stream_name!~\".*test.*|.*bench.*\"}[1d]))) / (max by (stream_name) (deriv(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-b\",stream_name!~\".*test.*|.*bench.*\"}[6h])) > 0), 0) or on (stream_name) ((max by (stream_name) (last_over_time(jetstream_stream_limit_bytes{job=\"nats\",site=\"jammy-b\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0) * 0 + 1e15)) and on (stream_name) (max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-b\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0), \"item\", \"B 스트림 ${1}\", \"stream_name\", \"(.*)\"))), \"item\", \"$1 $2\", \"item\", \"([AB]) 모니터링 데이터 [(]([^)]*)[)]\"), \"item\", \"A Garage\", \"item\", \"Garage 객체 저장소 [(]s3-main[)]\"), \"item\", \"$1 JetStream\", \"item\", \"([AB]) JetStream 전체 저장소\"), \"item\", \"$1 $2\", \"item\", \"([AB]) 스트림 (.*)\")) / 86400, 365))) or vector(-1))) * 0) + on () group_left (ac, ast, at) ((label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(topk(1, (ALERTS{alertstate=\"firing\",alertname=~\"(JetStream(Storage|StreamStorage).*|DataVm(Disk|Inode)Low|Host(Disk|Inode)Low|HubDiskLow|K8s(Pvc|NodeFilesystem).*|Garage.*|VictoriaMetricsReadOnly)\",severity=\"critical\"} * 2 or ALERTS{alertstate=\"firing\",alertname=~\"(JetStream(Storage|StreamStorage).*|DataVm(Disk|Inode)Low|Host(Disk|Inode)Low|HubDiskLow|K8s(Pvc|NodeFilesystem).*|Garage.*|VictoriaMetricsReadOnly)\",severity!=\"critical\"})), \"ac\", \"$1\", \"alertname\", \"(.*)\"), \"ac\", \"복제 슬롯 비활성\", \"alertname\", \"ReplicationSlotInactive\"), \"ac\", \"복제 슬롯 WAL 적체\", \"alertname\", \"ReplicationSlotWalRetained\"), \"ac\", \"복제 지연\", \"alertname\", \"ReplicationLagHigh\"), \"ac\", \"복제 끊김\", \"alertname\", \"ReplicaNotStreaming\"), \"ac\", \"B 복제 끊김\", \"alertname\", \"ReplicaBNotStreaming\"), \"ac\", \"B 반영 지연\", \"alertname\", \"ReplicaBReplayBacklogHigh\"), \"ac\", \"PG 중단\", \"alertname\", \"PostgresDown\"), \"ac\", \"primary 중복\", \"alertname\", \"MultiplePrimaries\"), \"ac\", \"PG 연결 많음\", \"alertname\", \"PostgresConnectionsHigh\"), \"ac\", \"복제 슬롯 WAL 위험\", \"alertname\", \"PostgresReplicationSlotWalCritical\"), \"ac\", \"NATS 노드 이탈\", \"alertname\", \"JetStreamNodesDegraded\"), \"ac\", \"NATS quorum 상실\", \"alertname\", \"JetStreamQuorumLost\"), \"ac\", \"NATS 적체 증가\", \"alertname\", \"JetStreamConsumerLagRising\"), \"ac\", \"NATS consumer 정지\", \"alertname\", \"JetStreamConsumerStalled\"), \"ac\", \"A→B 미러 지연\", \"alertname\", \"JetStreamSourceLagHigh\"), \"ac\", \"A→B 미러 정지\", \"alertname\", \"JetStreamSourceStalled\"), \"ac\", \"NATS 느린 consumer\", \"alertname\", \"NatsSlowConsumers\"), \"ac\", \"Garage 중단\", \"alertname\", \"GarageDown\"), \"ac\", \"디스크 부족\", \"alertname\", \"HostDiskLow\"), \"ac\", \"데이터 VM 디스크 부족\", \"alertname\", \"DataVmDiskLow\"), \"ac\", \"노드 NotReady\", \"alertname\", \"NodeNotReady\"), \"ac\", \"Pod CrashLoop\", \"alertname\", \"PodCrashLoopBackOff\"), \"ac\", \"Pod 미기동\", \"alertname\", \"PodNotStarted\"), \"ac\", \"Pod 준비 안 됨\", \"alertname\", \"PodRunningNotReady\"), \"ac\", \"Pod 재시작 많음\", \"alertname\", \"PodRestartsHigh\"), \"ac\", \"경로 probe 실패\", \"alertname\", \"PathProbeDown\"), \"ac\", \"wg2 → tailscale 우회\", \"alertname\", \"Wg2OnTailscale\"), \"ac\", \"router2 우회\", \"alertname\", \"GwOnRouter2\"), \"ac\", \"공유기 접속 불가\", \"alertname\", \"SiteRouterUnreachable\"), \"ac\", \"공유기 probe 없음\", \"alertname\", \"RouterProbeMissing\"), \"ac\", \"공유기 probe 멈춤\", \"alertname\", \"RouterProbeStale\"), \"ac\", \"failover 상태 오래됨\", \"alertname\", \"FailoverStale\"), \"ac\", \"수신 한쪽 급감\", \"alertname\", \"IngestIngressAcceptanceDrop\"), \"ac\", \"백업 오래됨\", \"alertname\", \"PgBackRestBackupStale\"), \"ac\", \"백업 실패\", \"alertname\", \"PgBackRestBackupFailed\"), \"ac\", \"ingest 응답 지연\", \"alertname\", \"IngestHighLatency\"), \"ac\", \"processor 지연\", \"alertname\", \"ProcessorLagHigh\"), \"ac\", \"portal 발행 정지\", \"alertname\", \"PortalPublishStalled\"), \"ac\", \"archiver dead letter\", \"alertname\", \"ArchiverDeadLetter\"), \"ast\", \"Site A\", \"site\", \"jammy-(a|main|a1|a2)\"), \"ast\", \"Site B\", \"site\", \"jammy-b.*\"), \"ast\", \"관측\", \"site\", \"jammy-obs\"), \"at\", \"$1\", \"instance\", \"(.*)\"), \"at\", \"$1\", \"node\", \"(.+)\"), \"at\", \"$1\", \"db_node\", \"(.+)\"), \"at\", \"$1\", \"stream_name\", \"(.+)\"), \"at\", \"$1\", \"pod\", \"(.+)\")) * 0 or (label_replace(label_replace(label_replace(vector(0), \"ac\", \"\", \"\", \"\"), \"ast\", \"\", \"\", \"\"), \"at\", \"\", \"\", \"\") unless on () ALERTS{alertstate=\"firing\",alertname=~\"(JetStream(Storage|StreamStorage).*|DataVm(Disk|Inode)Low|Host(Disk|Inode)Low|HubDiskLow|K8s(Pvc|NodeFilesystem).*|Garage.*|VictoriaMetricsReadOnly)\"})), \"t\", \"~\", \"d\", \"item\", \"ac\", \"ast\", \"at\"), \"t\", \"No data\", \"t\", \"(.*~)?-1(~.*)?\"), \"t\", \"증가 없음\", \"t\", \"365~(.*)~~~\"), \"t\", \"${3}\", \"t\", \"(.*)~(.*)~(.+)~(.*)~(.*)\"), \"t\", \"${2} ${1}일\", \"t\", \"(.*)~(.*)~~~\")",
           "legendFormat": "{{t}}",
           "refId": "A",
           "range": false,
@@ -623,9 +623,9 @@
           "decimals": 0,
           "links": [
             {
-              "title": "저장소 상세",
+              "title": "저장소 용량 · 가득 참까지",
               "targetBlank": false,
-              "url": "/d/jammy-infra-optimal/?${__url_time_range}"
+              "url": "/d/jammy-fleet-overview/?${__url_time_range}&viewPanel=panel-29"
             }
           ],
           "noValue": "No data"
@@ -663,7 +663,7 @@
         "uid": "prometheus"
       },
       "gridPos": {
-        "x": 17,
+        "x": 16,
         "y": 3,
         "w": 2,
         "h": 3
@@ -744,6 +744,94 @@
     {
       "id": 10,
       "type": "stat",
+      "title": "수집",
+      "description": "Site A 수집 대상(up) 정상 수 / 전체. 99% 미만 노랑, 95% 미만 빨강. 누르면 Service Health. 색: 초록 = 정상, 노랑 = 값이 주의선을 넘었거나 이 부분에 알람이 울림(글자가 알람 원인으로 바뀐다), 빨강 = 위험선을 넘었거나 critical 알람, 회색 = 데이터 없음(조회 결과가 없으면 절대 초록이 아니다).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 3,
+        "w": 2,
+        "h": 3
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "label_replace(label_replace(label_replace(label_join(clamp_min(((((((sum(up{site=\"jammy-a\"})) / (count(up{site=\"jammy-a\"}))) < bool 0.99) + (((sum(up{site=\"jammy-a\"})) / (count(up{site=\"jammy-a\"}))) < bool 0.95)) or vector(-10))), scalar(clamp_max((((count(ALERTS{alertstate=\"firing\",alertname=~\"(InstanceDown|ClusterTargetDown|VMAgent.*|.*ExporterDown|.*MetricsMissing)\",site!~\"jammy-b.*\",severity=\"critical\"}) or vector(0))) > bool 0) * 2 + (((count(ALERTS{alertstate=\"firing\",alertname=~\"(InstanceDown|ClusterTargetDown|VMAgent.*|.*ExporterDown|.*MetricsMissing)\",site!~\"jammy-b.*\",severity!=\"critical\"}) or vector(0))) > bool 0), 2))) + on () group_left (m) (count_values(\"m\", ((sum(up{site=\"jammy-a\"})) or vector(-1))) * 0) + on () group_left (n) (count_values(\"n\", ((count(up{site=\"jammy-a\"})) or vector(-1))) * 0) + on () group_left (ac, ast, at) ((label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(topk(1, (ALERTS{alertstate=\"firing\",alertname=~\"(InstanceDown|ClusterTargetDown|VMAgent.*|.*ExporterDown|.*MetricsMissing)\",site!~\"jammy-b.*\",severity=\"critical\"} * 2 or ALERTS{alertstate=\"firing\",alertname=~\"(InstanceDown|ClusterTargetDown|VMAgent.*|.*ExporterDown|.*MetricsMissing)\",site!~\"jammy-b.*\",severity!=\"critical\"})), \"ac\", \"$1\", \"alertname\", \"(.*)\"), \"ac\", \"복제 슬롯 비활성\", \"alertname\", \"ReplicationSlotInactive\"), \"ac\", \"복제 슬롯 WAL 적체\", \"alertname\", \"ReplicationSlotWalRetained\"), \"ac\", \"복제 지연\", \"alertname\", \"ReplicationLagHigh\"), \"ac\", \"복제 끊김\", \"alertname\", \"ReplicaNotStreaming\"), \"ac\", \"B 복제 끊김\", \"alertname\", \"ReplicaBNotStreaming\"), \"ac\", \"B 반영 지연\", \"alertname\", \"ReplicaBReplayBacklogHigh\"), \"ac\", \"PG 중단\", \"alertname\", \"PostgresDown\"), \"ac\", \"primary 중복\", \"alertname\", \"MultiplePrimaries\"), \"ac\", \"PG 연결 많음\", \"alertname\", \"PostgresConnectionsHigh\"), \"ac\", \"복제 슬롯 WAL 위험\", \"alertname\", \"PostgresReplicationSlotWalCritical\"), \"ac\", \"NATS 노드 이탈\", \"alertname\", \"JetStreamNodesDegraded\"), \"ac\", \"NATS quorum 상실\", \"alertname\", \"JetStreamQuorumLost\"), \"ac\", \"NATS 적체 증가\", \"alertname\", \"JetStreamConsumerLagRising\"), \"ac\", \"NATS consumer 정지\", \"alertname\", \"JetStreamConsumerStalled\"), \"ac\", \"A→B 미러 지연\", \"alertname\", \"JetStreamSourceLagHigh\"), \"ac\", \"A→B 미러 정지\", \"alertname\", \"JetStreamSourceStalled\"), \"ac\", \"NATS 느린 consumer\", \"alertname\", \"NatsSlowConsumers\"), \"ac\", \"Garage 중단\", \"alertname\", \"GarageDown\"), \"ac\", \"디스크 부족\", \"alertname\", \"HostDiskLow\"), \"ac\", \"데이터 VM 디스크 부족\", \"alertname\", \"DataVmDiskLow\"), \"ac\", \"노드 NotReady\", \"alertname\", \"NodeNotReady\"), \"ac\", \"Pod CrashLoop\", \"alertname\", \"PodCrashLoopBackOff\"), \"ac\", \"Pod 미기동\", \"alertname\", \"PodNotStarted\"), \"ac\", \"Pod 준비 안 됨\", \"alertname\", \"PodRunningNotReady\"), \"ac\", \"Pod 재시작 많음\", \"alertname\", \"PodRestartsHigh\"), \"ac\", \"경로 probe 실패\", \"alertname\", \"PathProbeDown\"), \"ac\", \"wg2 → tailscale 우회\", \"alertname\", \"Wg2OnTailscale\"), \"ac\", \"router2 우회\", \"alertname\", \"GwOnRouter2\"), \"ac\", \"공유기 접속 불가\", \"alertname\", \"SiteRouterUnreachable\"), \"ac\", \"공유기 probe 없음\", \"alertname\", \"RouterProbeMissing\"), \"ac\", \"공유기 probe 멈춤\", \"alertname\", \"RouterProbeStale\"), \"ac\", \"failover 상태 오래됨\", \"alertname\", \"FailoverStale\"), \"ac\", \"수신 한쪽 급감\", \"alertname\", \"IngestIngressAcceptanceDrop\"), \"ac\", \"백업 오래됨\", \"alertname\", \"PgBackRestBackupStale\"), \"ac\", \"백업 실패\", \"alertname\", \"PgBackRestBackupFailed\"), \"ac\", \"ingest 응답 지연\", \"alertname\", \"IngestHighLatency\"), \"ac\", \"processor 지연\", \"alertname\", \"ProcessorLagHigh\"), \"ac\", \"portal 발행 정지\", \"alertname\", \"PortalPublishStalled\"), \"ac\", \"archiver dead letter\", \"alertname\", \"ArchiverDeadLetter\"), \"ast\", \"Site A\", \"site\", \"jammy-(a|main|a1|a2)\"), \"ast\", \"Site B\", \"site\", \"jammy-b.*\"), \"ast\", \"관측\", \"site\", \"jammy-obs\"), \"at\", \"$1\", \"instance\", \"(.*)\"), \"at\", \"$1\", \"node\", \"(.+)\"), \"at\", \"$1\", \"db_node\", \"(.+)\"), \"at\", \"$1\", \"stream_name\", \"(.+)\"), \"at\", \"$1\", \"pod\", \"(.+)\")) * 0 or (label_replace(label_replace(label_replace(vector(0), \"ac\", \"\", \"\", \"\"), \"ast\", \"\", \"\", \"\"), \"at\", \"\", \"\", \"\") unless on () ALERTS{alertstate=\"firing\",alertname=~\"(InstanceDown|ClusterTargetDown|VMAgent.*|.*ExporterDown|.*MetricsMissing)\",site!~\"jammy-b.*\"})), \"t\", \"~\", \"m\", \"n\", \"ac\", \"ast\", \"at\"), \"t\", \"No data\", \"t\", \"(.*~)?-1(~.*)?\"), \"t\", \"${3}\", \"t\", \"(.*)~(.*)~(.+)~(.*)~(.*)\"), \"t\", \"${1}/${2}\", \"t\", \"(.*)~(.*)~~~\")",
+          "legendFormat": "{{t}}",
+          "refId": "A",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#4A4A4A",
+                "value": null
+              },
+              {
+                "color": "#2F7D3A",
+                "value": 0
+              },
+              {
+                "color": "#E0B400",
+                "value": 1
+              },
+              {
+                "color": "#C4162A",
+                "value": 2
+              }
+            ]
+          },
+          "decimals": 0,
+          "links": [
+            {
+              "title": "수집 상세",
+              "targetBlank": false,
+              "url": "/d/jammy-service-health/?${__url_time_range}"
+            }
+          ],
+          "noValue": "No data"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background_solid",
+        "graphMode": "none",
+        "textMode": "name",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "text": {
+          "valueSize": 18,
+          "titleSize": 13
+        }
+      }
+    },
+    {
+      "id": 11,
+      "type": "stat",
       "title": "공유기",
       "description": "Site A 공유기 jammy-r1·jammy-r2 probe 응답 수 / 전체와 gateway의 router2 전환(jammy_gw_router2_active). 둘 다 응답하고 전환 없음 = 초록 '2/2 응답', 한 대가 꺼졌거나 gateway가 router2로 전환 중 = 노랑 'r1 꺼짐 · 전환 중', 둘 다 꺼짐 = 빨강. 누르면 DR·HA. 색: 초록 = 정상, 노랑 = 값이 주의선을 넘었거나 이 부분에 알람이 울림(글자가 알람 원인으로 바뀐다), 빨강 = 위험선을 넘었거나 critical 알람, 회색 = 데이터 없음(조회 결과가 없으면 절대 초록이 아니다).",
       "datasource": {
@@ -751,9 +839,9 @@
         "uid": "prometheus"
       },
       "gridPos": {
-        "x": 19,
+        "x": 20,
         "y": 3,
-        "w": 3,
+        "w": 2,
         "h": 3
       },
       "targets": [
@@ -830,7 +918,7 @@
       }
     },
     {
-      "id": 11,
+      "id": 12,
       "type": "stat",
       "title": "균형",
       "description": "Site A ingest 두 노드(app-a1·app-a2)가 최근 3분간 받은 202 배치/분. 글자 = 'a1 : a2'. 적게 받는 쪽 ÷ 많이 받는 쪽이 50% 이상 = 초록, 미만 = 노랑, 한 노드가 0인데 다른 쪽은 받는 중 = 빨강 'a1 멈춤', 둘 다 분당 1 미만(부하 없음) = 회색 '유휴'. 색: 초록 = 정상, 노랑 = 값이 주의선을 넘었거나 이 부분에 알람이 울림(글자가 알람 원인으로 바뀐다), 빨강 = 위험선을 넘었거나 critical 알람, 회색 = 데이터 없음(조회 결과가 없으면 절대 초록이 아니다).",
@@ -918,7 +1006,7 @@
       }
     },
     {
-      "id": 12,
+      "id": 13,
       "type": "text",
       "title": "",
       "gridPos": {
@@ -934,7 +1022,7 @@
       }
     },
     {
-      "id": 13,
+      "id": 14,
       "type": "stat",
       "title": "수신",
       "description": "Site B ingest. 평상시 받는 배치가 없는 'DR 대기'는 오류가 아니라 초록이다. failover로 받기 시작하면 분당 배치 수와 5xx 비율(1% 노랑·5% 빨강)을 본다. 누르면 Service Health. 색: 초록 = 정상, 노랑 = 값이 주의선을 넘었거나 이 부분에 알람이 울림(글자가 알람 원인으로 바뀐다), 빨강 = 위험선을 넘었거나 critical 알람, 회색 = 데이터 없음(조회 결과가 없으면 절대 초록이 아니다).",
@@ -1022,7 +1110,7 @@
       }
     },
     {
-      "id": 14,
+      "id": 15,
       "type": "stat",
       "title": "NATS 미러",
       "description": "Site B JetStream 미러 4개(control-jammy-a, evt-instruction, evt-sequence, evt-status)가 A보다 뒤처진 메시지 수 중 최대. 100건 노랑·1000건 빨강(잠정, alert JetStreamConsumerLagRising 기준). 누르면 DR·HA. 색: 초록 = 정상, 노랑 = 값이 주의선을 넘었거나 이 부분에 알람이 울림(글자가 알람 원인으로 바뀐다), 빨강 = 위험선을 넘었거나 critical 알람, 회색 = 데이터 없음(조회 결과가 없으면 절대 초록이 아니다).",
@@ -1110,7 +1198,7 @@
       }
     },
     {
-      "id": 15,
+      "id": 16,
       "type": "stat",
       "title": "DB 복제",
       "description": "Site B 비동기 replica(db-b2) 스트리밍 여부. 끊기면 노랑, 복제 슬롯 비활성 같은 DB 알람이 울려도 노랑이고 글자가 원인으로 바뀐다. 누르면 DR·HA. 색: 초록 = 정상, 노랑 = 값이 주의선을 넘었거나 이 부분에 알람이 울림(글자가 알람 원인으로 바뀐다), 빨강 = 위험선을 넘었거나 critical 알람, 회색 = 데이터 없음(조회 결과가 없으면 절대 초록이 아니다).",
@@ -1198,7 +1286,7 @@
       }
     },
     {
-      "id": 16,
+      "id": 17,
       "type": "stat",
       "title": "경로·VPN",
       "description": "Site B 호스트(b1·b2)로 가는 경로 probe 성공 수 / 전체, 우회(wg2 → tailscale, router2) 중이면 '우회'. probe 실패는 빨강, 우회는 노랑. 누르면 DR·HA. 색: 초록 = 정상, 노랑 = 값이 주의선을 넘었거나 이 부분에 알람이 울림(글자가 알람 원인으로 바뀐다), 빨강 = 위험선을 넘었거나 critical 알람, 회색 = 데이터 없음(조회 결과가 없으면 절대 초록이 아니다).",
@@ -1286,7 +1374,7 @@
       }
     },
     {
-      "id": 17,
+      "id": 18,
       "type": "stat",
       "title": "k8s",
       "description": "Site B k3s 노드 Ready 수 / 전체, 미준비 Deployment가 있으면 노랑(DR 대기 중 replica 0인 것은 제외). 노드가 빠지면 빨강. 누르면 Workload Detail. 색: 초록 = 정상, 노랑 = 값이 주의선을 넘었거나 이 부분에 알람이 울림(글자가 알람 원인으로 바뀐다), 빨강 = 위험선을 넘었거나 critical 알람, 회색 = 데이터 없음(조회 결과가 없으면 절대 초록이 아니다).",
@@ -1374,7 +1462,7 @@
       }
     },
     {
-      "id": 18,
+      "id": 19,
       "type": "stat",
       "title": "백업",
       "description": "마지막 성공 백업 이후 경과 시간(pgBackRest). 25시간 초과 노랑·26시간 초과 빨강(Infra Health 기준), 지표가 600초 넘게 멈추면 회색. 누르면 Infra Health. 색: 초록 = 정상, 노랑 = 값이 주의선을 넘었거나 이 부분에 알람이 울림(글자가 알람 원인으로 바뀐다), 빨강 = 위험선을 넘었거나 critical 알람, 회색 = 데이터 없음(조회 결과가 없으면 절대 초록이 아니다).",
@@ -1462,10 +1550,10 @@
       }
     },
     {
-      "id": 19,
+      "id": 20,
       "type": "stat",
       "title": "수집",
-      "description": "Site B 수집 대상(up) 정상 수 / 전체. 99% 미만 노랑, 95% 미만 빨강(Service Health 기준). 누르면 Service Health. 색: 초록 = 정상, 노랑 = 값이 주의선을 넘었거나 이 부분에 알람이 울림(글자가 알람 원인으로 바뀐다), 빨강 = 위험선을 넘었거나 critical 알람, 회색 = 데이터 없음(조회 결과가 없으면 절대 초록이 아니다).",
+      "description": "Site B 수집 대상(up) 정상 수 / 전체. 99% 미만 노랑, 95% 미만 빨강. 누르면 Service Health. 색: 초록 = 정상, 노랑 = 값이 주의선을 넘었거나 이 부분에 알람이 울림(글자가 알람 원인으로 바뀐다), 빨강 = 위험선을 넘었거나 critical 알람, 회색 = 데이터 없음(조회 결과가 없으면 절대 초록이 아니다).",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -1550,7 +1638,7 @@
       }
     },
     {
-      "id": 20,
+      "id": 21,
       "type": "stat",
       "title": "구성요소",
       "description": "구성요소 생존 칸 전체(관측 서버·사이트 수집기 포함)의 살아있는 수 / 확인하는 수. 모두 살아있으면 초록, 죽은 것이 있으면 빨강(첫 번째 이름과 개수), 죽은 것은 없는데 데이터가 없는 칸이 있으면 회색. 구성요소 생존 보드의 칸과 같은 규칙이다. replica 0 'DR 대기' 칸은 죽은 게 아니라서 합계에도 넣지 않는다. 누르면 Fleet Components(구성요소 생존) 대시보드.",
@@ -1661,7 +1749,7 @@
       }
     },
     {
-      "id": 21,
+      "id": 22,
       "type": "stat",
       "title": "알람",
       "description": "Site B에 울리는 알람 수(어느 부분이든). 없으면 초록, warning 노랑, critical 빨강. 누르면 아래 알람 표로 간다. 색: 초록 = 정상, 노랑 = 값이 주의선을 넘었거나 이 부분에 알람이 울림(글자가 알람 원인으로 바뀐다), 빨강 = 위험선을 넘었거나 critical 알람, 회색 = 데이터 없음(조회 결과가 없으면 절대 초록이 아니다).",
@@ -1749,7 +1837,7 @@
       }
     },
     {
-      "id": 22,
+      "id": 23,
       "type": "timeseries",
       "title": "수신 (배치/분, 노드별)",
       "description": "노드별 ingest가 수락(HTTP 202)한 배치 수(Service Health ①과 같은 식). 노드마다 선 하나(합계 선 없음), 같은 노드는 세 차트에서 같은 색. 한 노드가 멈추면 그 선이 0으로 떨어진다. 누르면 Service Health.",
@@ -1901,7 +1989,7 @@
       ]
     },
     {
-      "id": 23,
+      "id": 24,
       "type": "timeseries",
       "title": "처리 (배치/분, 노드별)",
       "description": "노드별 processor가 처리한 배치 수(정상+중복). 노드마다 선 하나(합계 선 없음), 같은 노드는 세 차트에서 같은 색. 한 노드가 멈추면 그 선이 0으로 떨어진다. 누르면 Service Health.",
@@ -2053,7 +2141,7 @@
       ]
     },
     {
-      "id": 24,
+      "id": 25,
       "type": "timeseries",
       "title": "보관 (배치/분, 노드별)",
       "description": "노드별 archiver가 보관한 메시지 수. 노드마다 선 하나(합계 선 없음), 같은 노드는 세 차트에서 같은 색. 한 노드가 멈추면 그 선이 0으로 떨어진다. 누르면 Service Health.",
@@ -2205,7 +2293,7 @@
       ]
     },
     {
-      "id": 25,
+      "id": 26,
       "type": "timeseries",
       "title": "처리 적체 (건)",
       "description": "processor(DB 반영 대기)와 archiver(S3 보관 대기) consumer의 대기 + 처리 중 메시지 수(Infra Health '메시지 적체'와 같은 식). 0 근처가 정상이고 계속 늘면 처리가 못 따라간다. 점선: 100건 주의(잠정), 1000건 위험(alert JetStreamConsumerLagRising). 누르면 Service Health.",
@@ -2216,7 +2304,7 @@
       "gridPos": {
         "x": 0,
         "y": 17,
-        "w": 6,
+        "w": 5,
         "h": 7
       },
       "targets": [
@@ -2304,7 +2392,7 @@
       ]
     },
     {
-      "id": 26,
+      "id": 27,
       "type": "timeseries",
       "title": "단계별 지연 p95·p99 (초)",
       "description": "단계별 처리 시간: ingest 배치 응답 p95(5xx 제외), processor DB 커밋 p99, archiver S3 업로드 p99. 오르면 그 단계가 병목이다. 경보선(응답 p95 0.35·0.5초)은 평소 값에 비해 멀어 축을 누르므로 그리지 않았다. 누르면 Service Health.",
@@ -2313,9 +2401,9 @@
         "uid": "prometheus"
       },
       "gridPos": {
-        "x": 6,
+        "x": 5,
         "y": 17,
-        "w": 6,
+        "w": 5,
         "h": 7
       },
       "targets": [
@@ -2417,7 +2505,7 @@
       ]
     },
     {
-      "id": 27,
+      "id": 28,
       "type": "table",
       "title": "지금 울리는 알람",
       "description": "지금 firing 중인 알람(vmalert ALERTS, Watchdog 제외). 위험(critical) 먼저, 알람 이름을 누르면 관련 대시보드로 간다(이름 앞부분으로 고름: Ingest·Processor·Archiver·Portal 등 → Service Health, Pod·Node·K8s 등 → Workload Detail, Postgres·Replica·Router·Site 등 → DR·HA, 그 밖 → Infra Health). 경과 = 알람이 켜진 뒤 시간. 대상 = pod·node·db_node 등 알람 라벨. 알람이 없으면 '울리는 알람 없음' 한 줄만 보인다.",
@@ -2426,9 +2514,9 @@
         "uid": "prometheus"
       },
       "gridPos": {
-        "x": 12,
+        "x": 10,
         "y": 17,
-        "w": 12,
+        "w": 6,
         "h": 7
       },
       "targets": [
@@ -2664,6 +2752,331 @@
               "Value": 4,
               "d": 5
             }
+          }
+        }
+      ]
+    },
+    {
+      "id": 29,
+      "type": "table",
+      "title": "저장소 용량 · 가득 참까지",
+      "description": "저장소별 사용률(한도 대비)과 하루 증가량, 지금 속도로 계속 늘면 가득 찰 때까지 남은 시간. 가득 찰 날이 가까운 순으로 정렬한다. 사용률 70% 노랑·85% 빨강, 가득 참까지 72시간 미만 노랑·24시간 미만 빨강(잠정, §16). '증가 없음' = 최근 6시간 늘지 않음, '1년+' = 1년 넘게 여유. 스트림 행은 한도가 있고 비어 있지 않은 JetStream 스트림만(A·B 사이트별), '-' = 해당 없음. vm-data PVC는 local-path 특성상 노드 전체 디스크 용량을 기준으로 보고한다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 17,
+        "w": 8,
+        "h": 7
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (item) (label_replace((max(node_filesystem_size_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"} - node_filesystem_avail_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"})) / (max(node_filesystem_size_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"})), \"item\", \"Garage 객체 저장소 (s3-main)\", \"\", \"\")) or max by (item) (label_replace((max(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"})) / (max(kubelet_volume_stats_capacity_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"})), \"item\", \"A 모니터링 데이터 (vm-data)\", \"\", \"\")) or max by (item) (label_replace((max(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"})) / (max(kubelet_volume_stats_capacity_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"})), \"item\", \"B 모니터링 데이터 (vm-data)\", \"\", \"\")) or max by (item) (label_replace((max(last_over_time(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-a\"}[1d]))) / (max(last_over_time(jetstream_server_max_storage{job=\"nats\",site=\"jammy-a\"}[1d]))), \"item\", \"A JetStream 전체 저장소\", \"\", \"\")) or max by (item) (label_replace((max(last_over_time(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-b\"}[1d]))) / (max(last_over_time(jetstream_server_max_storage{job=\"nats\",site=\"jammy-b\"}[1d]))), \"item\", \"B JetStream 전체 저장소\", \"\", \"\")) or max by (item) (label_replace((max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-a\",stream_name!~\".*test.*|.*bench.*\"}[1d])) / (max by (stream_name) (last_over_time(jetstream_stream_limit_bytes{job=\"nats\",site=\"jammy-a\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0)) and on (stream_name) (max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-a\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0), \"item\", \"A 스트림 ${1}\", \"stream_name\", \"(.*)\")) or max by (item) (label_replace((max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-b\",stream_name!~\".*test.*|.*bench.*\"}[1d])) / (max by (stream_name) (last_over_time(jetstream_stream_limit_bytes{job=\"nats\",site=\"jammy-b\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0)) and on (stream_name) (max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-b\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0), \"item\", \"B 스트림 ${1}\", \"stream_name\", \"(.*)\"))",
+          "legendFormat": "",
+          "refId": "A",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (item) (label_replace(clamp_min((-max(deriv(node_filesystem_avail_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"}[6h]))) * 86400, 0), \"item\", \"Garage 객체 저장소 (s3-main)\", \"\", \"\")) or max by (item) (label_replace(clamp_min((max(label_replace(deriv(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"}[6h]), \"window\", \"6h\", \"\", \"\") or deriv(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"}[3d]))) * 86400, 0), \"item\", \"A 모니터링 데이터 (vm-data)\", \"\", \"\")) or max by (item) (label_replace(clamp_min((max(label_replace(deriv(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"}[6h]), \"window\", \"6h\", \"\", \"\") or deriv(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"}[3d]))) * 86400, 0), \"item\", \"B 모니터링 데이터 (vm-data)\", \"\", \"\")) or max by (item) (label_replace(clamp_min((max(deriv(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-a\"}[6h]))) * 86400, 0), \"item\", \"A JetStream 전체 저장소\", \"\", \"\")) or max by (item) (label_replace(clamp_min((max(deriv(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-b\"}[6h]))) * 86400, 0), \"item\", \"B JetStream 전체 저장소\", \"\", \"\")) or max by (item) (label_replace((clamp_min(max by (stream_name) (deriv(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-a\",stream_name!~\".*test.*|.*bench.*\"}[6h])) * 86400, 0) and on (stream_name) (max by (stream_name) (last_over_time(jetstream_stream_limit_bytes{job=\"nats\",site=\"jammy-a\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0)) and on (stream_name) (max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-a\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0), \"item\", \"A 스트림 ${1}\", \"stream_name\", \"(.*)\")) or max by (item) (label_replace((clamp_min(max by (stream_name) (deriv(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-b\",stream_name!~\".*test.*|.*bench.*\"}[6h])) * 86400, 0) and on (stream_name) (max by (stream_name) (last_over_time(jetstream_stream_limit_bytes{job=\"nats\",site=\"jammy-b\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0)) and on (stream_name) (max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-b\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0), \"item\", \"B 스트림 ${1}\", \"stream_name\", \"(.*)\"))",
+          "legendFormat": "",
+          "refId": "B",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (item) (label_replace(clamp_min(((max(node_filesystem_size_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"})) - (max(node_filesystem_size_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"} - node_filesystem_avail_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"}))) / ((-max(deriv(node_filesystem_avail_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"}[6h]))) > 0), 0) or ((max(node_filesystem_size_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"} - node_filesystem_avail_bytes{job=\"node_datavm\",node=\"s3-main\",mountpoint=\"/data\"})) * 0 + 1e15), \"item\", \"Garage 객체 저장소 (s3-main)\", \"\", \"\")) or max by (item) (label_replace(clamp_min(((max(kubelet_volume_stats_capacity_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"})) - (max(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"}))) / ((max(label_replace(deriv(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"}[6h]), \"window\", \"6h\", \"\", \"\") or deriv(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"}[3d]))) > 0), 0) or ((max(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-a\"})) * 0 + 1e15), \"item\", \"A 모니터링 데이터 (vm-data)\", \"\", \"\")) or max by (item) (label_replace(clamp_min(((max(kubelet_volume_stats_capacity_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"})) - (max(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"}))) / ((max(label_replace(deriv(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"}[6h]), \"window\", \"6h\", \"\", \"\") or deriv(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"}[3d]))) > 0), 0) or ((max(kubelet_volume_stats_used_bytes{job=\"kubelet\",namespace=\"monitoring\",persistentvolumeclaim=\"vm-data\",site=\"jammy-b\"})) * 0 + 1e15), \"item\", \"B 모니터링 데이터 (vm-data)\", \"\", \"\")) or max by (item) (label_replace(clamp_min(((max(last_over_time(jetstream_server_max_storage{job=\"nats\",site=\"jammy-a\"}[1d]))) - (max(last_over_time(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-a\"}[1d])))) / ((max(deriv(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-a\"}[6h]))) > 0), 0) or ((max(last_over_time(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-a\"}[1d]))) * 0 + 1e15), \"item\", \"A JetStream 전체 저장소\", \"\", \"\")) or max by (item) (label_replace(clamp_min(((max(last_over_time(jetstream_server_max_storage{job=\"nats\",site=\"jammy-b\"}[1d]))) - (max(last_over_time(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-b\"}[1d])))) / ((max(deriv(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-b\"}[6h]))) > 0), 0) or ((max(last_over_time(jetstream_server_total_message_bytes{job=\"nats\",site=\"jammy-b\"}[1d]))) * 0 + 1e15), \"item\", \"B JetStream 전체 저장소\", \"\", \"\")) or max by (item) (label_replace((clamp_min(((max by (stream_name) (last_over_time(jetstream_stream_limit_bytes{job=\"nats\",site=\"jammy-a\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0) - max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-a\",stream_name!~\".*test.*|.*bench.*\"}[1d]))) / (max by (stream_name) (deriv(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-a\",stream_name!~\".*test.*|.*bench.*\"}[6h])) > 0), 0) or on (stream_name) ((max by (stream_name) (last_over_time(jetstream_stream_limit_bytes{job=\"nats\",site=\"jammy-a\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0) * 0 + 1e15)) and on (stream_name) (max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-a\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0), \"item\", \"A 스트림 ${1}\", \"stream_name\", \"(.*)\")) or max by (item) (label_replace((clamp_min(((max by (stream_name) (last_over_time(jetstream_stream_limit_bytes{job=\"nats\",site=\"jammy-b\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0) - max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-b\",stream_name!~\".*test.*|.*bench.*\"}[1d]))) / (max by (stream_name) (deriv(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-b\",stream_name!~\".*test.*|.*bench.*\"}[6h])) > 0), 0) or on (stream_name) ((max by (stream_name) (last_over_time(jetstream_stream_limit_bytes{job=\"nats\",site=\"jammy-b\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0) * 0 + 1e15)) and on (stream_name) (max by (stream_name) (last_over_time(jetstream_stream_total_bytes{job=\"nats\",site=\"jammy-b\",stream_name!~\".*test.*|.*bench.*\"}[1d])) > 0), \"item\", \"B 스트림 ${1}\", \"stream_name\", \"(.*)\"))",
+          "legendFormat": "",
+          "refId": "C",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#24452F",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "-",
+                  "color": "transparent",
+                  "index": 99
+                }
+              }
+            }
+          ],
+          "custom": {
+            "align": "center",
+            "cellOptions": {
+              "type": "color-background",
+              "mode": "basic"
+            },
+            "inspect": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "item"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "auto"
+                }
+              },
+              {
+                "id": "custom.align",
+                "value": "left"
+              },
+              {
+                "id": "custom.width",
+                "value": 270
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "사용률/한도 대비"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 120
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "증가 /일"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 90
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "가득 참까지"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 110
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "item"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "저장소"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "사용률/한도 대비"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#24452F",
+                      "value": null
+                    },
+                    {
+                      "color": "#E0B400",
+                      "value": 0.7
+                    },
+                    {
+                      "color": "#C4162A",
+                      "value": 0.85
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "증가 /일"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "auto"
+                }
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "가득 참까지"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#C4162A",
+                      "value": null
+                    },
+                    {
+                      "color": "#E0B400",
+                      "value": 86400
+                    },
+                    {
+                      "color": "#24452F",
+                      "value": 259200
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "range",
+                    "options": {
+                      "from": 1000000000000000.0,
+                      "to": 1e+18,
+                      "result": {
+                        "text": "증가 없음",
+                        "color": "#24452F",
+                        "index": 0
+                      }
+                    }
+                  },
+                  {
+                    "type": "range",
+                    "options": {
+                      "from": 31536000,
+                      "to": 1000000000000000.0,
+                      "result": {
+                        "text": "1년+",
+                        "color": "#24452F",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        },
+        "sortBy": [
+          {
+            "displayName": "가득 참까지",
+            "desc": false
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "joinByField",
+          "options": {
+            "byField": "item",
+            "mode": "outer"
+          }
+        },
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "exclude": {
+              "pattern": "^Time.*"
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "renameByName": {
+              "Value #A": "사용률/한도 대비",
+              "Value #B": "증가 /일",
+              "Value #C": "가득 참까지"
+            },
+            "indexByName": {},
+            "excludeByName": {}
           }
         }
       ]

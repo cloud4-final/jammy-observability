@@ -822,7 +822,7 @@ def pending_count(S):
 
 HISTORY = []  # node history and saturation trends, shown on Workload Detail
 INFRA_TILE_EXPR = {}  # queries of the removed Infra Health tiles that Fleet Overview chips still use
-MOVED_DETAIL, MOVED_DR, MOVED_INFRA = [], [], []  # #28/deployed Infra panels that now live on Workload Detail and DR·HA
+MOVED_DETAIL, MOVED_DR, MOVED_INFRA, MOVED_STORAGE = [], [], [], []  # #28/deployed Infra panels that now live on Workload Detail, DR·HA, and Fleet Overview
 
 
 # =================================================================== Infra Health '인프라 서비스 상태'
@@ -1498,7 +1498,8 @@ def infra_optimal():
         "저장소 용량 · 가득 참까지",
         "저장소별 사용률(한도 대비)과 하루 증가량, 지금 속도로 계속 늘면 가득 찰 때까지 남은 시간. 가득 찰 날이 가까운 순으로 정렬한다. "
         "사용률 70% 노랑·85% 빨강, 가득 참까지 72시간 미만 노랑·24시간 미만 빨강(잠정, §16). '증가 없음' = 최근 6시간 늘지 않음, '1년+' = 1년 넘게 여유. "
-        "스트림 행은 한도가 있고 비어 있지 않은 JetStream 스트림만(A·B 사이트별), '-' = 해당 없음.",
+        "스트림 행은 한도가 있고 비어 있지 않은 JetStream 스트림만(A·B 사이트별), '-' = 해당 없음. "
+        "vm-data PVC는 local-path 특성상 노드 전체 디스크 용량을 기준으로 보고한다.",
         (0, 13, 8, 8), [tgt(" or ".join(col_use)), tgt(" or ".join(col_day)), tgt(" or ".join(col_eta))],
         "item", {"A": "사용률/한도 대비", "B": "증가 /일", "C": "가득 참까지"}, unit="bytes",
         overrides=[ov("item", [{"id": "displayName", "value": "저장소"}], "byName"),
@@ -1525,7 +1526,7 @@ def infra_optimal():
         "백업 행(스탠자·repo별): 마지막 성공 이후 시간, 26시간 기한까지 남은 시간(0 미만이면 기한 초과), repo 상태. "
         "WAL 아카이브 행(DB 노드별): 마지막 아카이브 경과와 최근 24시간 실패 횟수. 색은 위험일 때만 칠한다: 마지막 성공 25시간 초과(기한까지 1시간 미만, 노랑)·26시간 초과(빨강), repo 이상, "
         "아카이브 경과 10분 초과, 실패 1회 이상(빨강). 아무 색이 없으면 할 일 없음. '-' = 해당 없음(복제 DB는 아카이브하지 않음).",
-        (8, 13, 9, 8),
+        (0, 13, 12, 8),
         [tgt(lab(f'(time() - {last_ok}) / 3600')), tgt(lab(f'(26 * 3600 - (time() - {last_ok})) / 3600')),
          tgt(lab(bkr("jammy_pgbackrest_repo_ok"))), tgt(wal_item(arch_age)), tgt(wal_item(arch_fail))],
         "item", {"A": "마지막 성공", "B": "26h 기한까지", "C": "repo", "D": "마지막 아카이브", "E": "24h 실패"},
@@ -1556,7 +1557,7 @@ def infra_optimal():
                       "primary가 보는 standby별 아직 반영하지 못한 WAL 양(현재 LSN - replay LSN, 바이트). 0이면 따라잡은 상태다. "
                       "알림 기준: ReplicaBReplayBacklogHigh는 16 MiB 초과(B 비동기), 64 MiB 넘으면 위험(잠정). 평소 값이 0에 가까워 기준선은 그리지 않았고, 값이 커지면 축이 함께 늘어난다(기본 축 1 MiB). "
                       "쓰기가 없어도 늘지 않아 유휴 때 오경보가 없다. standby가 streaming 상태가 아니면(행이 사라지면) 빨간 점 '끊김'이 찍히고 선은 끊긴다.",
-                      (17, 13, 7, 8), [tgt(repl, "{{n}}")] + gone_marks, "bytes")
+                      (12, 13, 12, 8), [tgt(repl, "{{n}}")] + gone_marks, "bytes")
     replay_infra["fieldConfig"]["defaults"]["custom"]["spanNulls"] = False
     replay_infra["fieldConfig"]["defaults"]["min"] = 0
     replay_infra["fieldConfig"]["defaults"]["custom"]["axisSoftMax"] = MIB  # normal values stay low, a spike grows the axis
@@ -1605,8 +1606,9 @@ def infra_optimal():
     INFRA_TILE_EXPR["백업 경과"] = 'max(time() - max by (stanza, repo) (jammy_pgbackrest_repo_last_success_timestamp_seconds)) / 3600'
 
 
-    # Moved panels go to Workload Detail '7. 인프라 상세' (never squashed on Infra Health).
+    # Moved panels go to Workload Detail '7. 인프라 상세' (never squashed on Infra Health); storage_all moves to Fleet Overview.
     MOVED_INFRA[:] = [copy.deepcopy(p) for p in (limit_panel, thr_panel, eff_infra, io, await_panel, memory, net, tcp_retrans, wg)]
+    MOVED_STORAGE[:] = [copy.deepcopy(storage_all)]
 
     # ---- 인프라 서비스 상태: one row per NATS / Garage / PostgreSQL instance, one coloured cell per health fact.
     in_ = lambda e: hc_inst(e, "nats_server")
@@ -1717,7 +1719,7 @@ def infra_optimal():
           {"thresholds": th(HC_OK, (1, HC_BAD)), "unit": "suffix:건", "decimals": 0, "mappings": hc_map((-1, "-", HC_NA))})],
         uid_link("Service Health", SV_UID), col_width=84, key_width=80)
 
-    panels = [by["머신 CPU"], by["머신 메모리"], disk, net_tp, nic_util, back, js, cpu_psi, storage_all, backup_wal, cpu_temp, replay_infra]
+    panels = [by["머신 CPU"], by["머신 메모리"], disk, net_tp, nic_util, back, js, cpu_psi, backup_wal, cpu_temp, replay_infra]
     for p in panels:
         p["gridPos"]["y"] += 8  # base chart rows start at y 0/7/13 -> 8/15/21
     # One screen (1920x1080): the 인프라 서비스 상태 tables take the top 7 rows (4 instances + header), the chart rows are 7/6/6.
@@ -2698,15 +2700,17 @@ def fleet_overview():
             ("0~.*", "전체 정상")])
     panels.append(banner)
 
-    # ---- rows 2-3: the board. label cell (w1) + nine chips per row
+    # ---- rows 2-3: the board. label cell (w1) + chips per row (Row A: 10 chips, Row B: 9 chips)
     def label(text, y):
         return {"id": next(_ids), "type": "text", "title": "", "gridPos": {"x": 0, "y": y, "w": 1, "h": 3}, "transparent": True,
                 "options": {"mode": "markdown", "content": text}}
-    # 9 chips in both rows. A w2 chip shows about 2 Hangul in its title, so w2 columns carry only titles of 2 characters.
-    xa = [(1, 2), (3, 3), (6, 3), (9, 3), (12, 2), (14, 3), (17, 2), (19, 3), (22, 2)]
+    # A w2 chip shows about 2 Hangul in its title, so w2 columns carry only short titles.
+    # Row A shrank NATS (3->2) and 공유기 (3->2) to make room for Site A 수집 (w=2).
+    xa = [(1, 2), (3, 3), (6, 3), (9, 2), (11, 2), (13, 3), (16, 2), (18, 2), (20, 2), (22, 2)]
+    xb = [(1, 2), (3, 3), (6, 3), (9, 3), (12, 2), (14, 3), (17, 2), (19, 3), (22, 2)]
 
     def chip(i, row_y, title, desc, state_, parts, tmpl, uid, layers, sa, **kw):
-        x, w = xa[i]
+        x, w = (xa if row_y == ya else xb)[i]
         return alert_tile(title, desc + RULE, (x, row_y, w, 3), state_, parts, tmpl, uid, a_sel(layers, sa), size=18, board=True, atmpl="{ac}", **kw)
 
     ing = lambda s: f'{http_}_count{{service="ingest",http_route="/v1/batches",http_request_method="POST",http_response_status_code="202",site="{s}"}}'
@@ -2740,22 +2744,39 @@ def fleet_overview():
     bl_n = lambda n: f'round(sum(rate({ing("jammy-a")[:-1]},node="{n}"}}[3m])) * 60 or (0 * {bl_hi}))'
     bl_x, bl_y = bl_n("app-a1"), bl_n("app-a2")
     ya = 3
+    yb = 6
     panels.append(label("**A**\n운영", ya))
     ttf = allsite(INFRA_TILE_EXPR["가장 빨리 차는 저장소"])
     assert ttf.startswith("bottomk(1, ") and ttf.endswith(")")
-    TT = f'label_replace(bottomk(1, label_match({ttf[len("bottomk(1, "):-1]}, "item", "A .*|Garage.*")), "item", "$1 $2", "item", "([AB]) 모니터링 데이터 [(]([^)]*)[)]")'
+    TT = ttf
+    for rx, rep in (
+        ("([AB]) 모니터링 데이터 [(]([^)]*)[)]", "$1 $2"),
+        ("Garage 객체 저장소 [(]s3-main[)]", "A Garage"),
+        ("([AB]) JetStream 전체 저장소", "$1 JetStream"),
+        ("([AB]) 스트림 (.*)", "$1 $2"),
+    ):
+        TT = f'label_replace({TT}, "item", "{rep}", "item", "{rx}")'
+    days_item = f'round(clamp_max({TT} / 86400, 365))'
     days = f'round(clamp_max(max({TT}) / 86400, 365))'
-    sel_st = a_sel(["store"], SA)
+    sel_st = a_sel(["store"], "")
     c_, w_ = f'(count({sel_st},severity="critical"}}) or vector(0))', f'(count({sel_st},severity!="critical"}}) or vector(0))'
     cap = f'scalar(365 - 351.1 * clamp_max((({c_}) + ({w_})) > bool 0, 1) - 11 * (({c_}) > bool 0))'
+    upa, tota = 'sum(up{site="jammy-a"})', 'count(up{site="jammy-a"})'
+    store_chip = chip(
+        5, ya, "저장소",
+        "Site A·B 저장소(vm-data·JetStream·디스크·Garage) 중 지금 추세로 가장 먼저 가득 찰 곳과 남은 일수(예: A vm-data 6일). "
+        "14일 미만 노랑, 3일 미만 빨강, 가득 차지 않는 추세면 '증가 없음'. "
+        "vm-data PVC는 local-path 특성상 노드 전체 디스크 용량을 기준으로 보고한다. 누르면 아래 '저장소 용량 · 가득 참까지' 표로 간다.",
+        f'clamp_max({days_item}, {cap})', [("d", days)], "${2} ${1}일", FLEET_UID, ["store"], "", keep=("item",), fold=True,
+        thresholds=th(GREY, (0, CRIT), (3, WARN), (14, GREEN_C)), fixups=[("365~(.*)~~~", "증가 없음")])
     panels += [
-        chip(0, ya, "수신", "Site A ingest가 지금 받는 배치 수(분당)와 5xx 응답 비율. 5xx 1% 노랑·5% 빨강(Service Health 기준), 받는 배치가 없으면 '유휴'(오류 아님). 누르면 Service Health.",
+        chip(0, ya, "수신", "Site A ingest가 지금 받는 배치 수(분당)와 5xx 응답 비율. 5xx 1% 노랑·5% 빨강, 받는 배치가 없으면 '유휴'(오류 아님). 누르면 Service Health.",
              f'clamp_max({lvl(err("jammy-a"), 0.01, 0.05)}, 2) + ({rate("jammy-a")}) * 0', [("r", f"round({rate('jammy-a')})")], "${1}/분", SV_UID, ["in"], SA,
              fixups=[("0~~~", "유휴")]),
         chip(1, ya, "처리·보관", "왼쪽 = Site A processor의 처리 지연(최근 1분 최대, 수신 후 DB 반영까지), 오른쪽 = archiver 대기열이 비는 데 걸리는 시간(대기 ÷ 처리 속도, S3 보관). 둘 다 42초 노랑·60초 빨강(alert ProcessorLagHigh, Service Health '적체 해소' 기준), 더 나쁜 쪽 색. 누르면 Service Health.",
              f'clamp_min({lvl(lag("jammy-a"), 42, 60)}, scalar({lvl(drain_a, 42, 60)})) + (({lvl(lag("jammy-a"), 42, 60)}) + ({lvl(drain_a, 42, 60)})) * 0',
              [("l", f"round({lag('jammy-a')})"), ("d", f"round({drain_a})")], "${1}초 · ${2}초", SV_UID, ["proc", "arch"], SA),
-        chip(2, ya, "신선도", "마지막 portal 분 집계 발행 후 경과(초). 180초 노랑·600초 빨강(Service Health '데이터 신선도' 기준), 지표가 300초 넘게 멈추면 회색. 누르면 Service Health.",
+        chip(2, ya, "신선도", "마지막 portal 분 집계 발행 후 경과(초). 180초 노랑·600초 빨강, 지표가 300초 넘게 멈추면 회색. 누르면 Service Health.",
              f'{lvl(fresh_g, 180, 600)} + ({fresh_g}) * 0', [("f", f"round({fresh_g})")], "신선 ${1}초", SV_UID, ["fresh"], SA),
         chip(3, ya, "NATS", "Site A NATS 서버 정상 수 / 수집 중인 수. 하나라도 빠지면 빨강. 누르면 Infra Health.",
              f'(({nats("jammy-a", True)}) < bool ({nats("jammy-a", False)})) * 2', [("m", nats("jammy-a", True)), ("n", nats("jammy-a", False))],
@@ -2763,26 +2784,25 @@ def fleet_overview():
         chip(4, ya, "DB", "primary 가동과 동기 standby(db-a1·db-a2) 스트리밍 수 / 2. primary가 없거나 동기 standby가 빠지면 빨강. 누르면 DR·HA.",
              f'(({prim}) < bool 1) * 2 + (({sync}) < bool 2) * 2', [("p", prim), ("s", sync)], "동기 ${2}/2", DR_UID, ["db"], SA,
              fixups=[("0~(.*)~~~", "primary 없음")]),
-        chip(5, ya, "저장소", "Site A 저장소(vm-data·JetStream·디스크·Garage) 중 지금 추세로 가장 먼저 가득 찰 곳까지 남은 일수. 14일 미만 노랑, 3일 미만 빨강(Infra Health 기준), 가득 차지 않는 추세면 '증가 없음'. 누르면 Infra Health.",
-             f'clamp_max({days}, {cap})', [("d", days)], "${1}일", INFRA_UID, ["store"], SA, fold=True,
-             thresholds=th(GREY, (0, CRIT), (3, WARN), (14, GREEN_C)), fixups=[("365~~~", "증가 없음")]),
+        store_chip,
         chip(6, ya, "k8s", "Site A k3s 노드 Ready 수 / 전체, 미준비 Deployment가 있으면 노랑. 노드가 빠지면 빨강. 누르면 Workload Detail.",
              f'(({nodes("jammy-a", True)}) < bool ({nodes("jammy-a", False)})) * 2 + (({unav("jammy-a")}) > bool 0)',
              [("m", nodes("jammy-a", True)), ("n", nodes("jammy-a", False))], "${1}/${2}", DETAIL_UID, ["k8s"], SA),
-        chip(7, ya, "공유기", "Site A 공유기 jammy-r1·jammy-r2 probe 응답 수 / 전체와 gateway의 router2 전환(jammy_gw_router2_active). 둘 다 응답하고 전환 없음 = 초록 '2/2 응답', 한 대가 꺼졌거나 gateway가 router2로 전환 중 = 노랑 'r1 꺼짐 · 전환 중', 둘 다 꺼짐 = 빨강. 누르면 DR·HA.",
+        chip(7, ya, "수집", "Site A 수집 대상(up) 정상 수 / 전체. 99% 미만 노랑, 95% 미만 빨강. 누르면 Service Health.",
+             f'((({upa}) / ({tota})) < bool 0.99) + ((({upa}) / ({tota})) < bool 0.95)', [("m", upa), ("n", tota)], "${1}/${2}", SV_UID, ["targets"], SA),
+        chip(8, ya, "공유기", "Site A 공유기 jammy-r1·jammy-r2 probe 응답 수 / 전체와 gateway의 router2 전환(jammy_gw_router2_active). 둘 다 응답하고 전환 없음 = 초록 '2/2 응답', 한 대가 꺼졌거나 gateway가 router2로 전환 중 = 노랑 'r1 꺼짐 · 전환 중', 둘 다 꺼짐 = 빨강. 누르면 DR·HA.",
              f'clamp_max(clamp_max((({rt_m}) < bool ({rt_n})) + (({gw2}) > bool 0), 1) + (({rt_m}) < bool 1) * 2, 2)',
              [("m", rt_m), ("n", rt_n), ("g", gw2), ("a", rt_one("jammy-r1")), ("b", rt_one("jammy-r2"))], "${1}/${2} 응답", DR_UID, ["router"], SA, fixups=[
                  ("(.*)~(.*)~(.*)~0~0~.*", "r1·r2 꺼짐"),
                  ("(.*)~(.*)~([1-9].*)~0~1~.*", "r1 꺼짐 · 전환 중"), ("(.*)~(.*)~0~0~1~.*", "r1 꺼짐"),
                  ("(.*)~(.*)~([1-9].*)~1~0~.*", "r2 꺼짐 · 전환 중"), ("(.*)~(.*)~0~1~0~.*", "r2 꺼짐"),
                  ("(.*)~(.*)~([1-9].*)~1~1~.*", "2/2 · 전환 중")]),
-        chip(8, ya, "균형", "Site A ingest 두 노드(app-a1·app-a2)가 최근 3분간 받은 202 배치/분. 글자 = 'a1 : a2'. 적게 받는 쪽 ÷ 많이 받는 쪽이 50% 이상 = 초록, 미만 = 노랑, 한 노드가 0인데 다른 쪽은 받는 중 = 빨강 'a1 멈춤', 둘 다 분당 1 미만(부하 없음) = 회색 '유휴'.",
+        chip(9, ya, "균형", "Site A ingest 두 노드(app-a1·app-a2)가 최근 3분간 받은 202 배치/분. 글자 = 'a1 : a2'. 적게 받는 쪽 ÷ 많이 받는 쪽이 50% 이상 = 초록, 미만 = 노랑, 한 노드가 0인데 다른 쪽은 받는 중 = 빨강 'a1 멈춤', 둘 다 분당 1 미만(부하 없음) = 회색 '유휴'.",
              f'(clamp_max((({bl_lo}) / ({bl_hi}) < bool 0.5) + (({bl_lo}) < bool 0.5) * 2, 2)) and on () (({bl_hi}) >= 1)',
              [("x", bl_x), ("y", bl_y), ("i", f"({bl_hi}) < bool 1")], "${1} : ${2}", SV_UID, ["bal"], SA, fixups=[
                  ("(.*)~(.*)~1~.*", "유휴"), ("0~([1-9][0-9]*)~0~.*", "a1 멈춤"), ("([1-9][0-9]*)~0~0~.*", "a2 멈춤")]),
     ]
 
-    yb = 6
     panels.append(label("**B**\nDR", yb))
     src = ('max by (source_name) (last_over_time(jetstream_stream_source_lag{site="jammy-b",is_stream_leader="true",'
            'source_name=~"control-jammy-a|evt-(instruction|sequence|status)"}[2m]))')
@@ -2810,9 +2830,9 @@ def fleet_overview():
              [("m", nodes("jammy-b", True)), ("n", nodes("jammy-b", False))], "${1}/${2}", DETAIL_UID, ["k8s"], SB),
         chip(5, yb, "백업", "마지막 성공 백업 이후 경과 시간(pgBackRest). 25시간 초과 노랑·26시간 초과 빨강(Infra Health 기준), 지표가 600초 넘게 멈추면 회색. 누르면 Infra Health.",
              lvl(bk, 25, 26), [("h", f"round(({bk}) * 10) / 10")], "${1}h", INFRA_UID, ["backup"], ""),
-        chip(6, yb, "수집", "Site B 수집 대상(up) 정상 수 / 전체. 99% 미만 노랑, 95% 미만 빨강(Service Health 기준). 누르면 Service Health.",
+        chip(6, yb, "수집", "Site B 수집 대상(up) 정상 수 / 전체. 99% 미만 노랑, 95% 미만 빨강. 누르면 Service Health.",
              f'((({upb}) / ({totb})) < bool 0.99) + ((({upb}) / ({totb})) < bool 0.95)', [("m", upb), ("n", totb)], "${1}/${2}", SV_UID, ["targets"], SB),
-        comp_chip((xa[7][0], yb, xa[7][1], 3)),
+        comp_chip((xb[7][0], yb, xb[7][1], 3)),
         chip(8, yb, "알람", "Site B에 울리는 알람 수(어느 부분이든). 없으면 초록, warning 노랑, critical 빨강. 누르면 아래 알람 표로 간다.",
              "vector(0)", [("n", nb)], "${1}건", FLEET_UID, ["db", "nats", "net", "k8s", "store", "backup", "in", "bal", "router", "proc", "arch", "fresh", "targets"], SB),
     ]
@@ -2838,12 +2858,12 @@ def fleet_overview():
           f'"b", "processor 대기열", "consumer_name", "processor"), "b", "archiver 대기열", "consumer_name", "archiver")')
     backlog = ts("처리 적체 (건)",
                  "processor(DB 반영 대기)와 archiver(S3 보관 대기) consumer의 대기 + 처리 중 메시지 수(Infra Health '메시지 적체'와 같은 식). 0 근처가 정상이고 계속 늘면 처리가 못 따라간다. 점선: 100건 주의(잠정), 1000건 위험(alert JetStreamConsumerLagRising). 누르면 Service Health.",
-                 (0, y2, 6, h5), [tgt(bl, "{{b}}")], "short")
+                 (0, y2, 5, h5), [tgt(bl, "{{b}}")], "short")
     lines(backlog, 100, 1000, softmax=False)
     lat = lambda q, b: f'histogram_quantile({q}, sum by (le) (rate({b}[{RI}])))'
     latency = ts("단계별 지연 p95·p99 (초)",
                  "단계별 처리 시간: ingest 배치 응답 p95(5xx 제외), processor DB 커밋 p99, archiver S3 업로드 p99. 오르면 그 단계가 병목이다. 경보선(응답 p95 0.35·0.5초)은 평소 값에 비해 멀어 축을 누르므로 그리지 않았다. 누르면 Service Health.",
-                 (6, y2, 6, h5), [tgt(lat(0.95, f'{http_}_bucket{{service="ingest",http_route="/v1/batches",http_response_status_code!~"5.."}}'), "ingest 응답 p95"),
+                 (5, y2, 5, h5), [tgt(lat(0.95, f'{http_}_bucket{{service="ingest",http_route="/v1/batches",http_response_status_code!~"5.."}}'), "ingest 응답 p95"),
                                   tgt(lat(0.99, "jammy_processor_commit_duration_seconds_bucket"), "processor DB 커밋 p99"),
                                   tgt(lat(0.99, "jammy_archiver_upload_duration_seconds_bucket"), "archiver 업로드 p99")], "s")
     for p in flows + [backlog, latency]:
@@ -2873,7 +2893,7 @@ def fleet_overview():
     alerts = base("table", "지금 울리는 알람",
                   "지금 firing 중인 알람(vmalert ALERTS, Watchdog 제외). 위험(critical) 먼저, 알람 이름을 누르면 관련 대시보드로 간다(이름 앞부분으로 고름: Ingest·Processor·Archiver·Portal 등 → Service Health, Pod·Node·K8s 등 → Workload Detail, Postgres·Replica·Router·Site 등 → DR·HA, 그 밖 → Infra Health). "
                   "경과 = 알람이 켜진 뒤 시간. 대상 = pod·node·db_node 등 알람 라벨. 알람이 없으면 '울리는 알람 없음' 한 줄만 보인다.",
-                  (12, y2, 12, h5), [tgt(f'{e} or {none}', "", table=True)], "s", [], thresholds=th("transparent"), mappings=[
+                  (10, y2, 6, h5), [tgt(f'{e} or {none}', "", table=True)], "s", [], thresholds=th("transparent"), mappings=[
                       {"type": "value", "options": {"-1": {"text": "-", "color": "transparent", "index": 0}}}])
     ad = alerts["fieldConfig"]["defaults"]
     ad["custom"] = {"align": "left", "cellOptions": {"type": "auto"}, "inspect": False}
@@ -2895,6 +2915,12 @@ def fleet_overview():
     alerts["options"] = {"showHeader": True, "cellHeight": "sm", "footer": {"show": False}, "sortBy": [{"displayName": "심각도", "desc": False}]}
     panels.append(alerts)
     banner["fieldConfig"]["defaults"]["links"] = [uid_link("지금 울리는 알람", FLEET_UID, f"&viewPanel=panel-{alerts['id']}")]
+
+    storage_all = copy.deepcopy(MOVED_STORAGE[0])
+    storage_all["id"] = next(_ids)
+    storage_all["gridPos"] = {"x": 16, "y": y2, "w": 8, "h": h5}
+    panels.append(storage_all)
+    store_chip["fieldConfig"]["defaults"]["links"] = [uid_link("저장소 용량 · 가득 참까지", FLEET_UID, f"&viewPanel=panel-{storage_all['id']}")]
 
     return panels
 
