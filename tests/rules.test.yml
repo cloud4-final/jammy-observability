@@ -2054,3 +2054,147 @@ tests:
             exp_annotations:
               summary: "pgBackRest repo 3 backup stale (stanza: jammy)"
               description: "No successful pgBackRest backup recorded in repo 3 in the last 26 hours."
+
+  - interval: 30s
+    input_series:
+      - series: 'container_cpu_cfs_throttled_periods_total{namespace="monitoring",site="jammy-a",pod="alloy-x",node="app-a1"}'
+        values: '0+30x60'
+      - series: 'container_cpu_cfs_periods_total{namespace="monitoring",site="jammy-a",pod="alloy-x",node="app-a1"}'
+        values: '0+100x60'
+      - series: 'container_cpu_cfs_throttled_periods_total{namespace="monitoring",site="jammy-a",pod="alloy-y",node="app-a2"}'
+        values: '0+10x60'
+      - series: 'container_cpu_cfs_periods_total{namespace="monitoring",site="jammy-a",pod="alloy-y",node="app-a2"}'
+        values: '0+100x60'
+    alert_rule_test:
+      - {eval_time: 5m, alertname: MonitoringAgentThrottled, exp_alerts: []}
+      - eval_time: 25m
+        alertname: MonitoringAgentThrottled
+        exp_alerts:
+          - exp_labels: {severity: warning, area: monitoring, site: jammy-a, pod: alloy-x, node: app-a1}
+            exp_annotations:
+              summary: "Monitoring agent CPU throttled / alloy-x"
+              description: "alloy-x on app-a1 was throttled in over 25% of CFS periods for 15 minutes."
+
+  - interval: 30s
+    input_series:
+      - series: 'node_vmstat_oom_kill{job="node_datavm",node="js-a2"}'
+        values: '0x20 1+0x20'
+      - series: 'node_vmstat_oom_kill{job="node_datavm",node="js-a1"}'
+        values: '0x40'
+    alert_rule_test:
+      - {eval_time: 5m, alertname: DataVmOomKill, exp_alerts: []}
+      - eval_time: 10m30s
+        alertname: DataVmOomKill
+        exp_alerts:
+          - exp_labels: {severity: critical, area: infra, job: node_datavm, node: js-a2}
+            exp_annotations:
+              summary: "OOM kill on data VM / js-a2"
+              description: "The kernel OOM killer ran on js-a2 in the last 10 minutes."
+
+  - interval: 30s
+    input_series:
+      - series: 'kube_pod_container_status_restarts_total{namespace="monitoring",pod="alloy-x",container="alloy"}'
+        values: '0x10 1+0x10'
+    alert_rule_test:
+      - {eval_time: 4m, alertname: MonitoringPodRestarted, exp_alerts: []}
+      - eval_time: 6m
+        alertname: MonitoringPodRestarted
+        exp_alerts:
+          - exp_labels: {severity: info, area: monitoring, namespace: monitoring, pod: alloy-x, container: alloy}
+            exp_annotations:
+              summary: "Monitoring pod restarted / alloy-x"
+              description: "alloy-x container alloy restarted in the last hour."
+
+  - interval: 30s
+    input_series:
+      - series: 'container_cpu_usage_seconds_total{namespace="monitoring",site="jammy-a",node="app-a1",container="vmagent",pod="vmagent-a1"}'
+        values: '0+15x200'
+      - series: 'container_cpu_usage_seconds_total{namespace="monitoring",site="jammy-a",node="app-a2",container="vmagent",pod="vmagent-a2"}'
+        values: '0+3x200'
+      - series: 'container_cpu_usage_seconds_total{namespace="monitoring",site="jammy-a",node="app-a1",container="x",pod="obs-bench-1"}'
+        values: '0+300x200'
+    alert_rule_test:
+      - {eval_time: 20m, alertname: MonitoringHotNodeCpuOverBudget, exp_alerts: []}
+      - eval_time: 45m
+        alertname: MonitoringHotNodeCpuOverBudget
+        exp_alerts:
+          - exp_labels: {severity: warning, area: monitoring, node: app-a1}
+            exp_annotations:
+              summary: "Monitoring CPU over budget on app-a1"
+              description: "The monitoring namespace used over 0.25 core on app-a1 for 30 minutes."
+      - {eval_time: 45m, alertname: MonitoringCpuOverBudget, exp_alerts: []}
+
+  - interval: 30s
+    input_series:
+      - series: 'gnatsd_varz_mem{job="nats",nats_server="js-a2"}'
+        values: '6000000000x30'
+      - series: 'gnatsd_varz_mem{job="nats",nats_server="js-a1"}'
+        values: '5000000000x30'
+      - series: 'gnatsd_varz_mem{job="nats",nats_server="js-main"}'
+        values: '8000000000x30'
+    alert_rule_test:
+      - {eval_time: 2m, alertname: NatsMemoryNearLimit, exp_alerts: []}
+      - eval_time: 10m
+        alertname: NatsMemoryNearLimit
+        exp_alerts:
+          - exp_labels: {severity: critical, area: jetstream, job: nats, nats_server: js-a2}
+            exp_annotations:
+              summary: "nats-server memory near MemoryMax / js-a2"
+              description: "nats-server RSS on js-a2 is above 80% of its MemoryMax."
+
+  - interval: 30s
+    input_series:
+      - series: 'node_network_receive_drop_total{job="node",device="bond0",site="jammy-a1"}'
+        values: '0+400x60'
+      - series: 'node_network_receive_errs_total{job="node",device="bond0",site="jammy-a1"}'
+        values: '0+0x60'
+      - series: 'node_network_receive_drop_total{job="node",device="bond0",site="jammy-a2"}'
+        values: '0+1x60'
+      - series: 'node_network_receive_errs_total{job="node",device="bond0",site="jammy-a2"}'
+        values: '0+0x60'
+      - series: 'node_netstat_Tcp_RetransSegs{job="node",site="jammy-a1"}'
+        values: '0+1200x60'
+      - series: 'node_netstat_Tcp_OutSegs{job="node",site="jammy-a1"}'
+        values: '0+60000x60'
+      - series: 'node_netstat_Tcp_RetransSegs{job="node",site="jammy-a2"}'
+        values: '0+300x60'
+      - series: 'node_netstat_Tcp_OutSegs{job="node",site="jammy-a2"}'
+        values: '0+60000x60'
+      - series: 'node_memory_Dirty_bytes{job="node_datavm",node="js-a1"}'
+        values: '700000000x60'
+      - series: 'node_memory_Dirty_bytes{job="node_datavm",node="js-a2"}'
+        values: '200000000x60'
+      - series: 'node_network_receive_bytes_total{job="node",device="bond0",site="jammy-a1"}'
+        values: '0+2400000000x60'
+      - series: 'node_network_receive_bytes_total{job="node",device="bond0",site="jammy-a2"}'
+        values: '0+1000000x60'
+    alert_rule_test:
+      - {eval_time: 2m, alertname: HostNicDropsHigh, exp_alerts: []}
+      - eval_time: 12m
+        alertname: HostNicDropsHigh
+        exp_alerts:
+          - exp_labels: {severity: warning, area: network, site: jammy-a1}
+            exp_annotations:
+              summary: "bond0 receive drops and errors / jammy-a1"
+              description: "bond0 receive drop plus error rate on jammy-a1 stayed above 10 per second for 5 minutes."
+      - eval_time: 20m
+        alertname: HostTcpRetransHigh
+        exp_alerts:
+          - exp_labels: {severity: warning, area: network, site: jammy-a1}
+            exp_annotations:
+              summary: "TCP retransmit ratio high / jammy-a1"
+              description: "Host TCP retransmits on jammy-a1 exceeded 1% of sent segments for 10 minutes."
+      - eval_time: 20m
+        alertname: JsDirtyPageHigh
+        exp_alerts:
+          - exp_labels: {severity: warning, area: jetstream, job: node_datavm, node: js-a1}
+            exp_annotations:
+              summary: "Dirty page cache high / js-a1"
+              description: "Dirty pages on js-a1 stayed above 512 MiB for 10 minutes."
+      - eval_time: 20m
+        alertname: HostBondSaturated
+        exp_alerts:
+          - exp_labels: {severity: warning, area: network, site: jammy-a1}
+            exp_annotations:
+              summary: "bond0 above 60% of link / jammy-a1"
+              description: "bond0 throughput on jammy-a1 stayed above 75 MB/s (60% of 125 MB/s) for 5 minutes."
