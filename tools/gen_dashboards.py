@@ -1347,7 +1347,7 @@ def infra_optimal():
     """
     disk = bars("머신 디스크", "DOWN 먼저, 72시간 이내 가득 찰 디스크와 서비스 볼륨을 우선한다. 막대는 사용률, "
                 "막대에 마우스를 올리면 가득 참 예상(현재 여유 ÷ 증가율)을 볼 수 있다. "
-                "A/B monitoring vm-data는 6시간·3일 선형 회귀 중 더 큰 양의 증가율을 사용하고, 나머지는 6시간을 사용한다. "
+                "A/B monitoring vm-data는 6시간·3일 선형 회귀 중 더 큰 양의 증가율을 사용하고(local-path 특성상 노드 전체 디스크 용량을 기준으로 보고), 나머지는 6시간을 사용한다. "
                 "72시간과 24시간은 §16 잠정 운영 대응 창이다.",
                 (8, 0, 4, 7), [tgt(usage, "{{h}}")],
                 "percentunit", th("green"), 1, vmax=1)
@@ -2466,8 +2466,8 @@ def alert_tile(title, desc, pos, state, parts, tmpl, uid, sel, fixups=(), keep=(
     """
     n = len(parts) + len(keep)
     if board:  # a missing metric becomes -10 / -1 (grey 'No data'), never a green 0
-        state = f'(({state}) or vector(-10))'
-        parts = [(lb, f'({pe}) or vector(-1)') for lb, pe in parts]
+        state = f'(({state}) or on () vector(-10))'
+        parts = [(lb, f'({pe}) or on () vector(-1)') for lb, pe in parts]
         fixups = [("(.*~)?-1(~.*)?", "No data")] + list(fixups)
     # worse of value state and alert state (a sum would turn value-yellow + alert-yellow into red)
     e = state if fold else f'clamp_min(({state}), scalar({alert_state(sel, cap)}))'
@@ -2976,7 +2976,10 @@ if __name__ == "__main__":
     for panel in infra:
         for target in panel["targets"]:
             target["expr"] = target["expr"].replace("$site", SITE_ALL_RE)
-    write("01. Overview/infra-optimal.json", infra, meta={"title": "01-5. Infra Health (인프라 상태)"}, links=nav_for(INFRA_UID))
+    write("01. Overview/infra-optimal.json", infra,
+          meta={"title": "01-5. Infra Health (인프라 상태)",
+                "description": "Site A·B 인프라 서비스 상태(NATS·Garage·DB·AWS), 호스트 CPU·메모리·디스크, 네트워크, JetStream 적체, 백업·WAL·복제 지연을 한 화면에서 본다. 저장소 용량·가득 참까지 표는 Fleet Overview로 옮겼다."},
+          links=nav_for(INFRA_UID))
     dr = dr_ha()
     write("01. Overview/dr-ha.json", dr,
           meta=new_meta("jammy-dr-ha", "01-3. Fleet DR·HA (재해복구 상태)",
@@ -2993,7 +2996,7 @@ if __name__ == "__main__":
           links=nav_for(DETAIL_UID))
     write("01. Overview/fleet-overview.json", fleet_overview(),
           meta=new_meta(FLEET_UID, "01-1. Fleet Overview (전체 현황)",
-                        "한눈에 보는 전체 상태: 정상인지, 아니면 어디가 문제인지. 칸을 누르면 해당 상세 대시보드로 간다.",
+                        "한눈에 보는 전체 상태: 정상인지, 아니면 어디가 문제인지. 아래에 흐름 차트, 지금 울리는 알람, 저장소 용량·가득 참까지 표가 있다. 칸을 누르면 해당 상세 대시보드로 간다.",
                         ["jammy", "overview", "sre"], time_from="now-1h"),
           links=nav_for(FLEET_UID))
     write("01. Overview/fleet-components.json", fleet_components(),
