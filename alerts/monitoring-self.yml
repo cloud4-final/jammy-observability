@@ -17,6 +17,12 @@ groups:
         annotations:
           summary: "Monitoring pod restarted / {{ $labels.pod }}"
           description: "{{ $labels.pod }} container {{ $labels.container }} restarted in the last hour."
+      - alert: AlloyLogDrop
+        expr: sum by (site, node, reason) (increase(loki_write_dropped_entries_total{job="alloy"}[10m])) > 0
+        labels: {severity: warning, area: monitoring}
+        annotations:
+          summary: "Alloy dropped log entries / {{ $labels.node }}"
+          description: "Alloy on {{ $labels.node }} dropped log entries (reason {{ $labels.reason }}) in the last 10 minutes."
       - alert: DataVmOomKill
         expr: increase(node_vmstat_oom_kill{job="node_datavm"}[10m]) > 0
         labels: {severity: critical, area: infra}

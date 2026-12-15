@@ -2463,3 +2463,19 @@ tests:
     alert_rule_test:
       - {eval_time: 15m, alertname: ReplicasStackedOnOneHost, exp_alerts: []}
       - {eval_time: 5m, alertname: PodNotStarted, exp_alerts: []}
+
+  - interval: 30s
+    input_series:
+      - series: 'loki_write_dropped_entries_total{job="alloy",site="jammy-a",node="app-a1",reason="ingester_error"}'
+        values: '0x10 5+0x20'
+      - series: 'loki_write_dropped_entries_total{job="alloy",site="jammy-a",node="app-a2",reason="ingester_error"}'
+        values: '0x30'
+    alert_rule_test:
+      - {eval_time: 4m, alertname: AlloyLogDrop, exp_alerts: []}
+      - eval_time: 6m
+        alertname: AlloyLogDrop
+        exp_alerts:
+          - exp_labels: {severity: warning, area: monitoring, site: jammy-a, node: app-a1, reason: ingester_error}
+            exp_annotations:
+              summary: "Alloy dropped log entries / app-a1"
+              description: "Alloy on app-a1 dropped log entries (reason ingester_error) in the last 10 minutes."
