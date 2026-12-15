@@ -2440,8 +2440,94 @@ def fleet_overview():
              "vector(0)", [("n", nb)], "${1}건", FLEET_UID, ["db", "nats", "net", "k8s", "store", "backup", "in", "bal", "router", "proc", "arch", "fresh", "targets"], SB),
     ]
 
+    # ---- 구성요소 생존: one cell per component instance (green alive, red down, grey no data)
+    ALIVE_RULE = (" 칸 하나 = 구성요소 하나(합계로 묶지 않는다). 초록 = 살아있음, 빨강 = 죽음(up 0 · 기대한 pod 수보다 적음 · DB/NATS 자체 점검 실패), "
+                  "회색 = 데이터 없음(조회 결과가 없으면 절대 초록이 아니다). 누르면 관련 대시보드로 간다.")
+    GREEN_OK = th(GREY, (0, GREEN_C), (1, CRIT))
+    upq = lambda sel: f"up{{{sel}}}"
+
+    def alive_state(sel, ok=None):
+        """-1 no series, 0 alive, 1 down. ok = an extra self-check (single value, 1 when healthy) that turns an up exporter red."""
+        mn = f"min({upq(sel)})"
+        e = f"(1 - {mn}) or vector(-1)"
+        if ok:
+            e = f"clamp_max(({e}) + ((({mn}) == bool 1) * (1 - ({ok} or vector(0))) or vector(0)), 1)"
+        return e
+
+    def c_one(name, sel, ok=None):
+        return tgt(alive_state(sel, ok), name, instant=True)
+
+    def c_db(node, st):
+        sel = f'job="postgres",db_node="{node}",site="{st}"'
+        ok = f'max(pg_up{{db_node="{node}",site="{st}"}} == bool 1)'
+        role = f'(max(pg_replication_is_replica{{db_node="{node}",site="{st}"}}) or vector(-1))'
+        e = f'({alive_state(sel, ok)}) + on () group_left (r) (count_values("r", {role}) * 0)'
+        for r, txt in (("0", "primary"), ("1", "standby"), ("-1", "")):
+            e = f'label_replace({e}, "t", "{(node + " " + txt).strip()}", "r", "{r}")'
+        return tgt(e, "{{t}}", instant=True)
+
+    def c_nats(node, st):
+        return c_one(node, f'job="nats",nats_server="{node}",site="{st}"', f'max(gnatsd_healthz_status{{nats_server="{node}",site="{st}"}} == bool 0)')
+
+    def c_svc(name, comp, st, counts=True, dr=False):
+        """App service: alive pods vs wanted replicas (kube-state spec). A pod that vanished is red, not hidden; replicas 0 = grey."""
+        L = f'up{{job="jammy",namespace="jammy",component="{comp}",site="{st}"}}'
+        spec = f'kube_deployment_spec_replicas{{namespace="jammy",deployment="jammy-platform-{comp}",site="{st}"}}'
+        T = f"(max({spec}) or count({L}))"
+        M = f"(count({L} == 1) or vector(0))"
+        S = f"((({M}) < bool ({T})) * (({T}) > bool 0) - (({T}) == bool 0))"
+        if not counts:
+            return tgt(f"({S}) or vector(-1)", name, instant=True)
+        full = f'({S}) + on () group_left (m) (count_values("m", {M}) * 0) + on () group_left (n) (count_values("n", {T}) * 0)'
+        full = f'label_join({full}, "t", "~", "m", "n")'
+        if dr:
+            full = f'label_replace({full}, "t", "{name} DR 대기", "t", "(.*)~0")'
+        full = f'label_replace({full}, "t", "{name} ${{1}}/${{2}}", "t", "(.*)~(.*)")'
+        grey = f'label_replace(vector(-1), "t", "{name}", "", "")'
+        return tgt(f"{full} or ({grey} unless on () {full})", "{{t}}", instant=True)
+
+    def alive_group(title, desc, pos, cells, uid):
+        return stat(title, desc + ALIVE_RULE, pos, cells, "none", GREEN_OK, 0, color_mode="background_solid", text_mode="name",
+                    value_size=14, title_size=13, no_value="No data", links=[uid_link(f"{title} 상세", uid)])
+
+    host_a = [c_one(h, f'job="node",site="{h}"') for h in ("jammy-main", "jammy-a1", "jammy-a2")]
+    vm_a = [c_one(v, f'job="node_datavm",node="{v}",site="jammy-a"') for v in ("js-main", "js-a1", "js-a2", "db-main", "db-a1", "db-a2", "s3-main")]
+    k3s = lambda nodes: [c_one(n, f'job=~"kubelet|cadvisor",node="{n}"') for n in nodes]
+    ksm = lambda st: c_one("kube-state-metrics", f'job="kube-state-metrics",site="{st}"')
+    yv = 9
+    panels.append({"id": next(_ids), "type": "text", "title": "", "gridPos": {"x": 0, "y": yv, "w": 24, "h": 2}, "transparent": True,
+                   "options": {"mode": "markdown", "content": "**구성요소 생존** · 칸 하나 = 구성요소 하나 · 초록 살아있음 / 빨강 죽음 / 회색 데이터 없음 · 앱 서비스 칸의 숫자 = 살아있는 pod / 있어야 할 pod"}})
+    panels += [
+        alive_group("A 앱 서비스", "Site A 앱 서비스. ingest·archiver는 노드마다 칸 하나, 나머지는 서비스마다 칸 하나에 '살아있는 pod/있어야 할 pod'(kube-state의 replica 수 기준)를 적는다. 한 pod라도 죽거나 사라지면 빨강.",
+                    (0, yv + 2, 12, 4),
+                    [c_svc(n, n, "jammy-a", counts=False) for n in ("ingest-a1", "ingest-a2", "archiver-a1", "archiver-a2")]
+                    + [c_svc(n, n, "jammy-a") for n in ("processor", "dispatcher", "instruction-api", "portal-web", "portal-publisher", "operator-dashboard")], SV_UID),
+        alive_group("A NATS", "Site A NATS JetStream 서버. exporter가 살아있고 서버 자체 점검(healthz)이 정상이어야 초록.", (12, yv + 2, 4, 4),
+                    [c_nats(n, "jammy-a") for n in ("js-main", "js-a1", "js-a2")], INFRA_UID),
+        alive_group("A DB", "Site A PostgreSQL. exporter가 살아있고 DB 접속(pg_up)이 되어야 초록. 글자의 primary·standby는 지금 역할.", (16, yv + 2, 4, 4),
+                    [c_db(n, "jammy-a") for n in ("db-main", "db-a1", "db-a2")], DR_UID),
+        alive_group("A 저장소·시험", "S3 저장소 Garage와 시험 설비 solarsim.", (20, yv + 2, 4, 4),
+                    [c_one("Garage", 'job="garage",site="jammy-a"'), c_one("solarsim", 'job="solarsim"')], INFRA_UID),
+        alive_group("A 서버·VM", "Site A 호스트(jammy-main·a1·a2)와 VM(js·db·s3).", (0, yv + 6, 12, 4), host_a + vm_a, INFRA_UID),
+        alive_group("A k3s", "Site A k3s 노드(kubelet·cadvisor 둘 다 살아있어야 초록)와 kube-state-metrics.", (12, yv + 6, 12, 4),
+                    k3s(("app-main", "app-a1", "app-a2", "cp-main", "cp-a1", "cp-a2")) + [ksm("jammy-a")], DETAIL_UID),
+        alive_group("B 앱 서비스", "Site B(DR 대기) 앱 서비스. replica 수가 0인 평상시 대기 상태는 오류가 아니라 회색 'DR 대기'다.", (0, yv + 10, 5, 5),
+                    [c_svc(n, n, "jammy-b", dr=True) for n in ("ingest-b", "instruction-api", "operator-dashboard")], SV_UID),
+        alive_group("B NATS·DB", "Site B NATS(js-b1)와 DB(db-b2).", (5, yv + 10, 3, 5), [c_nats("js-b1", "jammy-b"), c_db("db-b2", "jammy-b")], DR_UID),
+        alive_group("B 서버·VM", "Site B 호스트(jammy-b1·b2)와 VM(js-b1·db-b2).", (8, yv + 10, 3, 5),
+                    [c_one(h, f'job="node",site="{h}"') for h in ("jammy-b1", "jammy-b2")]
+                    + [c_one(v, f'job="node_datavm",node="{v}",site="jammy-b"') for v in ("js-b1", "db-b2")], INFRA_UID),
+        alive_group("B k3s", "Site B k3s 노드와 kube-state-metrics.", (11, yv + 10, 4, 5),
+                    k3s(("app-b1", "app-b2", "cp-b2")) + [ksm("jammy-b")], DETAIL_UID),
+        alive_group("관측 서버·사이트 수집기", "관측 서버(jammy-obs)의 수집·저장·알람·화면 구성요소와 호스트, 그리고 각 사이트의 수집기(job vm: vm, vmagent-a1·a2, 앞 글자는 사이트).", (15, yv + 10, 9, 5),
+                    [c_one(n, f'job="{j}"') for n, j in (("VictoriaMetrics", "victoriametrics"), ("vmagent", "vmagent"), ("vmalert", "vmalert"),
+                                                         ("Alertmanager", "alertmanager"), ("Grafana", "grafana"), ("VictoriaLogs", "victorialogs"), ("Tempo", "tempo"))]
+                    + [c_one("jammy-obs 호스트", 'job="node",site="jammy-obs"')]
+                    + [c_one(f"{s_} {n}", f'job="vm",target="{n}",site="jammy-{s_.lower()}"') for s_ in ("A", "B") for n in ("vm", "vmagent-a1", "vmagent-a2")], INFRA_UID),
+    ]
+
     # ---- row 4: per-node flow charts (a node that stops must show as a line at 0)
-    y = 9
+    y = yv + 15
     ch = 8
     y2 = y + ch
     h5 = 7
