@@ -1858,7 +1858,7 @@ tests:
               summary: "Instruction compliance not_met detected (site: jammy-a)"
               description: "The dispatcher recorded a not_met compliance verdict in the last 15 minutes."
 
-  # RouterProbeMissing: r2 disappears while r1 keeps reporting.
+  # RouterProbeMissing: 1 vantage (r2 disappears while r1 keeps reporting) + 2 vantages (a1 stops, a2 keeps reporting -> silent; both stop -> fires).
   - interval: 1m
     input_series:
       - series: 'jammy_router_probe_success{router="jammy-r1",vantage="jammy-a1",site="jammy-a1"}'
@@ -1870,13 +1870,32 @@ tests:
       - eval_time: 20m
         alertname: RouterProbeMissing
         exp_alerts:
-          - exp_labels: {severity: warning, router: jammy-r2, site: jammy-a1}
+          - exp_labels: {severity: warning, router: jammy-r2, site: jammy-a}
             exp_annotations:
               summary: "Router probe result for jammy-r2 is missing"
-              description: "jammy_router_probe_success for jammy-r2 has been absent for 1 minute. Check jammy-router-probe.service, its textfile and node_exporter on jammy-a1."
+              description: "jammy_router_probe_success for jammy-r2 has been absent from all vantages for 1 minute. Check jammy-router-probe.service, its textfile and node_exporter."
 
-  # RouterProbeStale: the textfile stops being rewritten at t=0 (test clock starts at 946684800),
-  # so it is stale after 5m and fires 1m later. Other textfiles (apt.prom) are ignored.
+  - interval: 1m
+    input_series:
+      - series: 'jammy_router_probe_success{router="jammy-r1",vantage="jammy-a1",site="jammy-a1"}'
+        values: '1x2'
+      - series: 'jammy_router_probe_success{router="jammy-r2",vantage="jammy-a1",site="jammy-a1"}'
+        values: '1x2'
+      - series: 'jammy_router_probe_success{router="jammy-r1",vantage="jammy-a2",site="jammy-a2"}'
+        values: '1x20'
+      - series: 'jammy_router_probe_success{router="jammy-r2",vantage="jammy-a2",site="jammy-a2"}'
+        values: '1x10'
+    alert_rule_test:
+      - {eval_time: 9m, alertname: RouterProbeMissing, exp_alerts: []}
+      - eval_time: 20m
+        alertname: RouterProbeMissing
+        exp_alerts:
+          - exp_labels: {severity: warning, router: jammy-r2, site: jammy-a}
+            exp_annotations:
+              summary: "Router probe result for jammy-r2 is missing"
+              description: "jammy_router_probe_success for jammy-r2 has been absent from all vantages for 1 minute. Check jammy-router-probe.service, its textfile and node_exporter."
+
+  # RouterProbeStale: 1 vantage stale after 5m -> fires 1m later. Other textfiles (apt.prom) are ignored.
   - interval: 1m
     input_series:
       - series: 'node_textfile_mtime_seconds{job="node",site="jammy-a1",file="/var/lib/prometheus/node-exporter/jammy-router-probe.prom"}'
@@ -1888,10 +1907,26 @@ tests:
       - eval_time: 12m
         alertname: RouterProbeStale
         exp_alerts:
-          - exp_labels: {severity: warning, job: node, site: jammy-a1, file: /var/lib/prometheus/node-exporter/jammy-router-probe.prom}
+          - exp_labels: {severity: warning, site: jammy-a}
             exp_annotations:
-              summary: "Router probe textfile is stale on jammy-a1"
-              description: "/var/lib/prometheus/node-exporter/jammy-router-probe.prom has not been rewritten for over 5 minutes, so jammy_router_probe_success is frozen. Check jammy-router-probe.timer on jammy-a1."
+              summary: "Router probe textfile is stale on jammy-a"
+              description: "jammy-router-probe.prom has not been rewritten on any vantage in jammy-a for over 5 minutes, so jammy_router_probe_success is frozen. Check jammy-router-probe.timer."
+
+  - interval: 1m
+    input_series:
+      - series: 'node_textfile_mtime_seconds{job="node",site="jammy-a1",file="/var/lib/prometheus/node-exporter/jammy-router-probe.prom"}'
+        values: '946684800x20'
+      - series: 'node_textfile_mtime_seconds{job="node",site="jammy-a2",file="/var/lib/prometheus/node-exporter/jammy-router-probe.prom"}'
+        values: '946684800+60x10 946685400x10'
+    alert_rule_test:
+      - {eval_time: 10m, alertname: RouterProbeStale, exp_alerts: []}
+      - eval_time: 17m
+        alertname: RouterProbeStale
+        exp_alerts:
+          - exp_labels: {severity: warning, site: jammy-a}
+            exp_annotations:
+              summary: "Router probe textfile is stale on jammy-a"
+              description: "jammy-router-probe.prom has not been rewritten on any vantage in jammy-a for over 5 minutes, so jammy_router_probe_success is frozen. Check jammy-router-probe.timer."
 
   # SchedulerPendingPods fires after 1m of unschedulable pods and ignores the gated queue.
   - interval: 1m

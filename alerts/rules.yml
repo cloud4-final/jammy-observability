@@ -236,23 +236,29 @@ groups:
       - alert: RouterProbeMissing
         expr: |
           (
-            label_replace(label_replace(vector(1), "router", "jammy-r1", "", ""), "site", "jammy-a1", "", "")
-            or label_replace(label_replace(vector(1), "router", "jammy-r2", "", ""), "site", "jammy-a1", "", "")
-          ) unless on (router) jammy_router_probe_success
+            label_replace(label_replace(vector(1), "router", "jammy-r1", "", ""), "site", "jammy-a", "", "")
+            or label_replace(label_replace(vector(1), "router", "jammy-r2", "", ""), "site", "jammy-a", "", "")
+          ) unless on (router) (jammy_router_probe_success >= 0)
         for: 1m
         labels:
           severity: warning
         annotations:
           summary: "Router probe result for {{ $labels.router }} is missing"
-          description: "jammy_router_probe_success for {{ $labels.router }} has been absent for 1 minute. Check jammy-router-probe.service, its textfile and node_exporter on jammy-a1."
+          description: "jammy_router_probe_success for {{ $labels.router }} has been absent from all vantages for 1 minute. Check jammy-router-probe.service, its textfile and node_exporter."
       - alert: RouterProbeStale
-        expr: time() - node_textfile_mtime_seconds{job="node",file=~".*/jammy-router-probe[.]prom"} > 300
+        expr: |
+          time() - max by (site) (
+            label_replace(
+              node_textfile_mtime_seconds{job="node",file=~".*/jammy-router-probe[.]prom"},
+              "site", "jammy-a", "site", "jammy-(a1|a2|main)"
+            )
+          ) > 300
         for: 1m
         labels:
           severity: warning
         annotations:
           summary: "Router probe textfile is stale on {{ $labels.site }}"
-          description: "{{ $labels.file }} has not been rewritten for over 5 minutes, so jammy_router_probe_success is frozen. Check jammy-router-probe.timer on {{ $labels.site }}."
+          description: "jammy-router-probe.prom has not been rewritten on any vantage in {{ $labels.site }} for over 5 minutes, so jammy_router_probe_success is frozen. Check jammy-router-probe.timer."
   - name: failover
     rules:
       - alert: Wg2OnTailscale
