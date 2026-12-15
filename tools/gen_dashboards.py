@@ -2758,8 +2758,8 @@ def fleet_overview():
         ("([AB]) 스트림 (.*)", "$1 $2"),
     ):
         TT = f'label_replace({TT}, "item", "{rep}", "item", "{rx}")'
-    days_item = f'round(clamp_max({TT} / 86400, 365))'
-    days = f'round(clamp_max(max({TT}) / 86400, 365))'
+    days_item = 'round(clamp_max(tt / 86400, 365))'
+    days = 'round(clamp_max(max(tt) / 86400, 365))'
     sel_st = a_sel(["store"], "")
     c_, w_ = f'(count({sel_st},severity="critical"}}) or vector(0))', f'(count({sel_st},severity!="critical"}}) or vector(0))'
     cap = f'scalar(365 - 351.1 * clamp_max((({c_}) + ({w_})) > bool 0, 1) - 11 * (({c_}) > bool 0))'
@@ -2771,6 +2771,7 @@ def fleet_overview():
         "vm-data PVC는 local-path 특성상 노드 전체 디스크 용량을 기준으로 보고한다. 누르면 아래 '저장소 용량 · 가득 참까지' 표로 간다.",
         f'clamp_max({days_item}, {cap})', [("d", days)], "${2} ${1}일", FLEET_UID, ["store"], "", keep=("item",), fold=True,
         thresholds=th(GREY, (0, CRIT), (3, WARN), (14, GREEN_C)), fixups=[("365~(.*)~~~", "증가 없음")])
+    store_chip["targets"][0]["expr"] = f'WITH (tt = {TT}) {store_chip["targets"][0]["expr"]}'
     panels += [
         chip(0, ya, "수신", "Site A ingest가 지금 받는 배치 수(분당)와 5xx 응답 비율. 5xx 1% 노랑·5% 빨강, 받는 배치가 없으면 '유휴'(오류 아님). 누르면 Service Health.",
              f'clamp_max({lvl(err("jammy-a"), 0.01, 0.05)}, 2) + ({rate("jammy-a")}) * 0', [("r", f"round({rate('jammy-a')})")], "${1}/분", SV_UID, ["in"], SA,
