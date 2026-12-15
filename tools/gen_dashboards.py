@@ -2126,24 +2126,22 @@ def dr_ha():
                      f'or label_replace(count(jetstream_stream_source_lag{{site="jammy-b"}}) >= bool 4, "c", "5", "", "") '
                      f'or label_replace({B_HEADROOM} >= bool 0, "c", "6", "", "")) == 1) == bool 6 or vector(0)')
     panels = [
-        kpi("활성 사이트", "dispatcher site lease를 가진 사이트(jammy_dispatcher_lease_active, 간접 지표). DynamoDB lease holder·epoch 직접 지표는 미수집. lease 보유자가 없으면 '보유자 없음'.", 0,
+        kpi("활성 사이트", "dispatcher site lease를 가진 사이트(jammy_dispatcher_lease_active, 간접 지표). DynamoDB lease holder·epoch 직접 지표는 미수집. lease 보유자가 없으면 '보유자 없음'.", 12,
             [tgt(site('max by (site) (jammy_dispatcher_lease_active == 1)'), "{{s}}", instant=True)], "none",
             th("text"), text_mode="name", no_value="보유자 없음", value_size=26),
-        kpi("Standby(B) 인계 준비", "Site B 필수 구성요소가 모두 준비됐는지: instruction-api·operator-dashboard ready, PostgreSQL(db-b2) up, NATS(js-b1) up, A→B 스트림 source 4개, B 수용 여력 0% 이상(A 서비스 요청을 B 워커가 다 받을 수 있음). 6개가 모두 수집되고 정상일 때만 준비, 하나라도 없거나 비정상이면 미준비(누락을 준비로 보지 않는다). dispatcher 등 DR 대기 서비스는 failover 때 기동하므로 포함하지 않는다.", 4,
+        kpi("Standby(B) 인계 준비", "Site B 필수 구성요소가 모두 준비됐는지: instruction-api·operator-dashboard ready, PostgreSQL(db-b2) up, NATS(js-b1) up, A→B 스트림 source 4개, B 수용 여력 0% 이상(A 서비스 요청을 B 워커가 다 받을 수 있음). 6개가 모두 수집되고 정상일 때만 준비, 하나라도 없거나 비정상이면 미준비(누락을 준비로 보지 않는다). dispatcher 등 DR 대기 서비스는 failover 때 기동하므로 포함하지 않는다.", 18,
             standby_ready, "none", th("red", (1, "green")), mappings=[
                 {"type": "value", "options": {"1": {"text": "준비", "color": "green", "index": 0},
                                               "0": {"text": "미준비", "color": "red", "index": 1}}}], no_value="No data"),
-        kpi("RPO · PG (A→B)", "Site B replica(db-b2)가 마지막 WAL을 반영한 뒤 경과(초). 사이트 간 비동기 복제라 이 값이 현재 PG 데이터 손실 상한에 가깝다. 42초 미만 정상, 60초 이상 위험(기존 DR 잠정값).", 8,
-            'max(pg_replication_last_replay_seconds{job="postgres",site="jammy-b"})', "s", TH_LOW(42, 60), 1, no_value="No data"),
-        kpi("RPO · JetStream (A→B)", "Site B js-b1 source 스트림 4개의 A 대비 밀린 메시지 수 최대값(건, 시간 단위 아님). 0 정상, 100 이상 노랑, 1000 이상 빨강(잠정, alert JetStreamConsumerLagRising 기준).", 12,
-            'max(jetstream_stream_source_lag{job="nats",site="jammy-b"})', "none", TH_LOW(100, 1000), 0, no_value="No data"),
-        kpi("백업 경과 (A)", "pgBackRest 마지막 성공 백업(diff/full) 이후 경과, Site A. 26시간 미만 정상, 50시간 이상 위험(잠정, 일일 diff·주간 full 주기 기준). 수집이 10분 넘게 멈추면 '수집 중단'(회색). Site B 백업 지표 없음.", 16,
-            'time() - max(jammy_pgbackrest_last_success_timestamp_seconds{job="node_datavm",type="all"}) and on () (time() - max(timestamp(jammy_pgbackrest_last_success_timestamp_seconds{job="node_datavm",type="all"})) < 600)',
-            "s", TH_LOW(26 * 3600, 50 * 3600), 1, no_value="수집 중단"),
-        kpi("WAL 아카이브 경과 (A)", "primary(db-main)가 마지막 WAL을 아카이브한 뒤 경과. 10분 미만 정상, 1시간 이상 위험(잠정, archive_timeout 기준). Site B는 지표 없음.", 20,
-            f'max(pg_stat_archiver_last_archive_age{{job="postgres"}} and on (db_node) pg_replication_is_replica{{job="postgres"}} == 0) {WAL_GUARD}',
-            "s", TH_LOW(600, 3600), 0, no_value="수집 중단"),
+        kpi("RPO · PG (A→B)", "Site A primary(db-main)의 db_b2 복제 슬롯에 쌓인 미전송 WAL(bytes). 유휴 상태에서도 0 B로 유지되며, db-b2 지연·단절 시 증가한다. 1 MiB 미만 정상, 1 MiB 이상 노랑, 64 MiB 이상 빨강(Infra Health DB 기준).", 12,
+            'max(pg_replication_slots_pg_wal_lsn_diff{job="postgres",db_node="db-main",slot_name="db_b2"})', "bytes", TH_LOW(1048576, 64 * 1048576), 0, no_value="No data"),
+        kpi("RPO · JetStream (A→B)", "Site B js-b1 source 스트림 4개의 A 대비 밀린 메시지 수 최대값(건, 시간 단위 아님). 0 정상, 100 이상 노랑, 1000 이상 빨강(잠정, alert JetStreamConsumerLagRising 기준).", 18,
+            'max(jetstream_stream_source_lag{job="nats",site="jammy-b"})', "suffix:건", TH_LOW(100, 1000), 0, no_value="No data"),
     ]
+    panels[0]["gridPos"] = {"x": 12, "y": 0, "w": 6, "h": 4}
+    panels[1]["gridPos"] = {"x": 18, "y": 0, "w": 6, "h": 4}
+    panels[2]["gridPos"] = {"x": 12, "y": 4, "w": 6, "h": 4}
+    panels[3]["gridPos"] = {"x": 18, "y": 4, "w": 6, "h": 4}
 
     # Site readiness matrix: rows site, columns component (C2 symbols, S-B1 expected states).
     def dep_state(d, label):
@@ -2179,7 +2177,7 @@ def dr_ha():
     ]
     mtx = table("사이트 준비 상태 (구성요소 × 사이트)",
                 "OK 동작(ready), DOWN 장애, DR 대기 = 지금 꺼져 있고 failover 때 Site B에서 기동, 없음 = 설계상 없음(Site B Garage). 평상시 Site B의 ingest·processor·archiver·publisher·portal-web·dispatcher는 DR 대기. failover 모드(Site B가 lease 보유 또는 B dispatcher replicas > 0)에서는 빠지거나 replicas 0인 칸이 DOWN. B 수용 여력 = Site B 워커 노드(app-b1·app-b2) 할당 가능 CPU·메모리에서 Site A jammy 요청 합(최근 1일 최대)을 뺀 남는 비율, CPU·메모리 중 작은 값. 0% 미만이면 B가 A 서비스를 다 못 올린다(빨강), 20% 미만 노랑. b1/b2의 jammy 밖 워크로드는 failover 때 내려가므로 계산·판정에서 제외. js-b2 VM은 설계상 꺼져 있어 표시하지 않는다. A N-1 점유 = CPU·메모리의 요청·사용 중 가장 큰 값. " + N1_DESC,
-                (0, 3, 24, 5), tg, "s", rename, mappings=dr_status_map,
+                (0, 8, 24, 5), tg, "s", rename, mappings=dr_status_map,
                 overrides=[ov("s", [{"id": "displayName", "value": "사이트"}], "byName"),
                            ov("Value #I", [{"id": "unit", "value": "percent"}, {"id": "decimals", "value": 0},
                                            {"id": "thresholds", "value": th(CRIT, (0, WARN), (20, OK_BG))}], "byName"),
@@ -2189,7 +2187,7 @@ def dr_ha():
     panels.append(mtx)
 
     tl = base("state-timeline", "리더·리스 위치", "dispatcher pod별 리더 여부(노드)와 Site B dispatcher. 파랑 = 리더(lease 보유), 회색 = 대기, 남색 = Site B dispatcher DR 대기(replicas 0, failover 때 기동). failover 후에는 Site B dispatcher pod가 리더 행으로 나타난다. 리더가 한 노드에서 계속 파랑이면 정상. lease epoch·holder 변경 이력은 미수집.",
-              (0, 8, 8, 9),
+              (0, 13, 8, 6),
               [tgt(site('max by (site, node) (jammy_dispatcher_is_leader)'), "{{s}} · {{node}}"),
                tgt('max(kube_deployment_spec_replicas{namespace="jammy",site="jammy-b",deployment="jammy-platform-dispatcher"} == 0) * 0 - 1', "Site B · dispatcher")],
               "short", thresholds=th(STANDBY, (0, "#4A4A4A"), (1, A_BLUE)),
@@ -2204,73 +2202,12 @@ def dr_ha():
                      "tooltip": {"mode": "single", "sort": "none"}}
     panels.append(tl)
 
-    lag = 'max by (db_node) (label_replace(max by (slot_name) (pg_stat_replication_pg_wal_lsn_diff{job="postgres",state="streaming"}), "db_node", "db-$1", "slot_name", "db_(.*)"))'
-    panels.append(table(
-        "PostgreSQL 복제", "역할, up, replay 지연(초: 42 노랑, 60 빨강), primary 기준 WAL 차이(bytes, 16MB 노랑). db-a1·db-a2는 사이트 내 동기, db-b2는 사이트 간 비동기.",
-        (8, 8, 8, 9),
-        [tgt('max by (db_node) (pg_replication_is_replica{job="postgres"})'),
-         tgt('max by (db_node) (pg_up{job="postgres"})'),
-         tgt('max by (db_node) (pg_replication_last_replay_seconds{job="postgres"} and on (db_node) pg_replication_is_replica{job="postgres"} == 1)'),
-         tgt(lag)],
-        "db_node", {"A": "역할", "B": "상태", "C": "replay 지연", "D": "WAL 차이"},
-        overrides=[ov("db_node", [{"id": "displayName", "value": "DB"}, {"id": "mappings", "value": DB_NAMES}], "byName"),
-                   ov("Value #A", [cell("auto"), {"id": "mappings", "value": [{"type": "value", "options": {
-                       "0": {"text": "primary (A)", "index": 0}, "1": {"text": "replica", "index": 1}}}]}], "byName"),
-                   ov("Value #B", [{"id": "mappings", "value": dr_status_map}], "byName"),
-                   ov("Value #C", [{"id": "unit", "value": "s"}, {"id": "decimals", "value": 1}, {"id": "thresholds", "value": TH_CELL_LOW(42, 60)}], "byName"),
-                   ov("Value #D", [{"id": "unit", "value": "bytes"}, {"id": "thresholds", "value": TH_CELL_LOW(16e6, 256e6)}], "byName")],
-        sort=("db_node", False), key_width=90, widths={"Value #A": 95, "Value #B": 55}))
-
-    bk = table(
-        "pgBackRest 백업 (Site A)", "노드별 repo 상태(info ok), 실패 유닛(현재 상태), 마지막 full·diff 성공 경과. full은 8일 노랑·15일 빨강, diff는 26시간 노랑·50시간 빨강. repo1에는 12-05 이후 full 백업이 없다(있는 그대로 표시). Site B(db-b2) 백업 지표 없음.",
-        (16, 8, 8, 9),
-        [tgt('min by (node) (jammy_pgbackrest_info_ok)'),
-         tgt('max by (node) (jammy_pgbackrest_backup_unit_failed)'),
-         tgt(f'time() - max by (node) (jammy_pgbackrest_last_success_timestamp_seconds{{type="full"}}) {BK_GUARD}'),
-         tgt(f'time() - max by (node) (jammy_pgbackrest_last_success_timestamp_seconds{{type="diff"}}) {BK_GUARD}')],
-        "node", {"A": "repo", "B": "실패", "C": "full 경과", "D": "diff 경과"},
-        overrides=[ov("node", [{"id": "displayName", "value": "노드"}], "byName"),
-                   ov("Value #A", [{"id": "mappings", "value": dr_status_map}], "byName"),
-                   ov("Value #B", [{"id": "thresholds", "value": th(OK_BG, (1, CRIT))}], "byName"),
-                   ov("Value #C", [{"id": "unit", "value": "s"}, {"id": "decimals", "value": 0}, {"id": "thresholds", "value": TH_CELL_LOW(8 * 86400, 15 * 86400)}], "byName"),
-                   ov("Value #D", [{"id": "unit", "value": "s"}, {"id": "decimals", "value": 0}, {"id": "thresholds", "value": TH_CELL_LOW(26 * 3600, 50 * 3600)}], "byName")],
-        sort=("node", False), key_width=75, widths={"Value #A": 55, "Value #B": 55})
-    panels.append(bk)
-
-    js = table(
-        "JetStream 미러 (A → B)", "Site B가 source로 복제하는 스트림 4개: A·B 메시지 수, A→B 지연(건, 0 정상), Site B consumer 대기. evt-* 스트림은 현재 비어 있다.",
-        (0, 17, 7, 9),
-        [tgt('max by (stream_name) (jetstream_stream_total_messages{job="nats",site="jammy-a",is_stream_leader="true"}) and on (stream_name) jetstream_stream_source_lag{site="jammy-b"}'),
-         tgt('max by (stream_name) (jetstream_stream_total_messages{job="nats",site="jammy-b"}) and on (stream_name) jetstream_stream_source_lag{site="jammy-b"}'),
-         tgt('max by (stream_name) (jetstream_stream_source_lag{job="nats",site="jammy-b"})'),
-         tgt('sum by (stream_name) (jetstream_consumer_num_pending{job="nats",site="jammy-b"})')],
-        "stream_name", {"A": "A 메시지", "B": "B 메시지", "C": "A→B 지연", "D": "B 대기"},
-        thresholds=TH_CELL_LOW(100, 1000), decimals=0,
-        overrides=[ov("stream_name", [{"id": "displayName", "value": "스트림"}], "byName"),
-                   ov("Value #A", [cell("auto")], "byName"), ov("Value #B", [cell("auto")], "byName")],
-        sort=("A→B 지연", True), key_width=140, widths={"Value #A": 85, "Value #B": 85, "Value #C": 90})
-    panels.append(js)
-
-    panels.append(stat(
-        "객체 저장 (S3 / Garage)", "Garage(s3-main, Site A) 상태와 /data 사용률, 사이트별 archiver 업로드 파일/min. Site B archiver는 평상시 꺼져 있어 'DR 대기'(failover 때 기동). 최신 객체 경과(S3 RPO)는 미수집.",
-        (7, 17, 4, 4),
-        [tgt('min(up{job="garage"})', "Garage A", instant=True),
-         tgt('max(1 - node_filesystem_avail_bytes{job="node_datavm",node="s3-main",mountpoint="/data"} / node_filesystem_size_bytes{job="node_datavm",node="s3-main",mountpoint="/data"})', "/data 사용률", instant=True),
-         tgt('sum(rate(jammy_archiver_files_total{result="ok",site="jammy-a"}[1m])) * 60', "A 업로드", instant=True),
-         tgt(f'sum(rate(jammy_archiver_files_total{{result="ok",site="jammy-b"}}[1m])) * 60 or {by_mode("vector(-1)", "vector(0)")}', "B 업로드", instant=True)],
-        "none", th("text"), 1, color_mode="value", text_mode="value_and_name", value_size=14, title_size=10,
-        orientation="vertical",
-        overrides=[ov("Garage A", [{"id": "mappings", "value": [{"type": "value", "options": {"1": {"text": "OK", "color": "green", "index": 0}, "0": {"text": "DOWN", "color": "red", "index": 1}}}]}], "byName"),
-                   ov("/data 사용률", [{"id": "unit", "value": "percentunit"}, {"id": "decimals", "value": 0}, {"id": "thresholds", "value": TH_LOW(0.7, 0.85)}, {"id": "color", "value": {"mode": "thresholds"}}], "byName"),
-                   ov("A 업로드", [{"id": "unit", "value": "suffix:/min"}, {"id": "decimals", "value": 1}], "byName"),
-                   ov("B 업로드", [{"id": "unit", "value": "suffix:/min"}, {"id": "mappings", "value": [{"type": "value", "options": {"-1": {"text": "DR 대기", "color": STANDBY, "index": 0}}}]}], "byName")]))
-
     panels.append(ts("WAN 경로 RTT", "관측 서버(jammy-obs)에서 각 사이트 호스트까지 ICMP RTT(ms). A↔B 직접 경로와 AWS SQS 도달성은 미수집.",
-                     (11, 17, 6, 4),
+                     (8, 13, 9, 11),
                      [tgt('max by (hostname, zone) (probe_icmp_duration_seconds{job="blackbox_path",phase="rtt"}) * 1000', "{{zone}}·{{hostname}}")],
                      "ms"))
 
-    path_tl = base("state-timeline", "경로 상태", "관측 서버(jammy-obs)에서 각 사이트 호스트까지 ICMP 도달 이력. 초록(정상), 빨강(장애).", (7, 21, 6, 5),
+    path_tl = base("state-timeline", "경로 상태", "관측 서버(jammy-obs)에서 각 사이트 호스트까지 ICMP 도달 이력. 초록(정상), 빨강(장애).", (0, 19, 8, 5),
                    [tgt('label_replace(label_replace(max by (path) (probe_success{job="blackbox_path",path=~"obs->(.*)"}), "dst", "A·$1", "path", "obs->jammy-(.*)"), "dst", "B·$1", "path", "obs->jammy-(b[12])")', "{{dst}}")],
                    "short", thresholds=th("red", (0.5, "yellow"), (1, "green")),
                    mappings=[{"type": "value", "options": {"1": {"text": "정상", "color": "green", "index": 0}, "0": {"text": "DOWN", "color": "red", "index": 1}}},
@@ -2286,18 +2223,12 @@ def dr_ha():
         "15분 유입 ÷ 처리. 100% 부근이 정상, 102% 넘게 지속되면 뒤처진다. 유휴 = 유입이 거의 없음, ∞ = 들어오는데 처리 0. "
         "A→B 스트림: A control·evt 게시 ÷ B 게시(source lag이 쌓인다). WAL 재생: db-main WAL 생성 bytes ÷ standby별 재생(lsn_diff가 쌓인다, "
         "failover 때 손실·지연). WAL 아카이브: WAL 생성 ÷ 아카이브 세그먼트×16 MiB(primary pg_wal이 쌓이고 복구 가능 시점이 늦어진다).",
-        (17, 17, 7, 9),
+        (17, 13, 7, 11),
         [tgt(f'label_replace({ratio15(i, o, f)}, "stage", "{n}", "", "")', "{{stage}}", instant=True)
          for n, (i, o, f, g) in stages("").items() if g == "dr"],
         "percentunit", th("green", (RATIO_CRIT, "red")), 1, vmax=1.5))
     panels[-1]["fieldConfig"]["defaults"]["mappings"] = RATIO_MAPPINGS
 
-    replay = ('max by (site, db_node) (pg_replication_last_replay_seconds{job="postgres"} '
-              'and on (site, db_node) pg_replication_is_replica{job="postgres"} == 1)')
-    replay = site(replay)
-    replay = f'label_replace({replay}, "s", "$1", "s", "Site (.)")'
-    replay_desc = ("standby별 마지막 WAL replay 지연. WAL이 계속 생성되는 동안 지연이 지속되면 미반영 WAL이 "
-                   "쌓여 승격 시 손실 가능 구간이 늘어난다. 기존 DR·HA RPO 잠정 위험선 60초, §16 주의선 42초.")
     slot_wal = ('max by (slot_name) (pg_replication_slots_pg_wal_lsn_diff{job="postgres",db_node="db-main",'
                 'slot_name=~"db_a1|db_a2|db_b2"})')
     slot_panel = ts("PG 복제 슬롯 미전송 WAL",
@@ -2310,10 +2241,6 @@ def dr_ha():
     slot_panel["fieldConfig"]["defaults"]["custom"]["thresholdsStyle"] = {"mode": "dashed"}
     slot_panel["fieldConfig"]["defaults"]["custom"]["axisSoftMax"] = 1048576
     MOVED_INFRA.append(slot_panel)
-    worst_replay = f'max({replay})'
-    panels.append(risk((13, 21, 4, 5),
-                       [("PG replay", f'({worst_replay} >= bool 42) + ({worst_replay} >= bool 60)',
-                         [worst_replay], "{0}초")], replay_desc))
     return panels
 
 
@@ -2905,7 +2832,7 @@ if __name__ == "__main__":
     dr = dr_ha()
     write("01. Overview/dr-ha.json", dr,
           meta=new_meta("jammy-dr-ha", "01-3. Fleet DR·HA (재해복구 상태)",
-                        "어느 사이트가 활성인지, Standby(Site B)가 인계 준비됐는지, 지금 잃을 수 있는 데이터(RPO)는 얼마인지 한 화면에서 본다.",
+                        "A가 죽으면 B가 넘겨받을 수 있는 상태인가 / 지금 A·B 중 누가 주인인가 / 장비 한 대·공유기 한 대가 빠져도 예비가 남았나를 한 화면에서 본다.",
                         ["jammy", "overview", "dr", "ha"]),
           variables=[dict(site_var(), hide=2)], links=nav_for(DR_UID))
     write("03. By Server & Service/workload-detail.json", workload_detail(),
