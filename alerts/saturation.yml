@@ -1,0 +1,43 @@
+groups:
+  - name: saturation
+    rules:
+      - alert: HostNicDropsHigh
+        expr: |
+          sum by (site) (
+            rate(node_network_receive_drop_total{job="node",device="bond0"}[5m])
+            + rate(node_network_receive_errs_total{job="node",device="bond0"}[5m])
+            + rate(node_network_transmit_drop_total{job="node",device="bond0"}[5m])
+            + rate(node_network_transmit_errs_total{job="node",device="bond0"}[5m])
+          ) > 10
+        for: 5m
+        labels: {severity: warning, area: network}
+        annotations:
+          summary: "bond0 drops and errors / {{ $labels.site }}"
+          description: "bond0 drop plus error rate on {{ $labels.site }} stayed above 10 per second for 5 minutes."
+      - alert: HostTcpRetransHigh
+        expr: |
+          sum by (site) (rate(node_netstat_Tcp_RetransSegs{job="node"}[5m]))
+          / sum by (site) (rate(node_netstat_Tcp_OutSegs{job="node"}[5m]))
+          > 0.01
+          and sum by (site) (rate(node_netstat_Tcp_OutSegs{job="node"}[5m])) > 1000
+        for: 10m
+        labels: {severity: warning, area: network}
+        annotations:
+          summary: "TCP retransmit ratio high / {{ $labels.site }}"
+          description: "Host TCP retransmits on {{ $labels.site }} exceeded 1% of sent segments for 10 minutes."
+      - alert: JsDirtyPageHigh
+        expr: node_memory_Dirty_bytes{job="node_datavm",node=~"js-.*"} > 512 * 1024 * 1024
+        for: 10m
+        labels: {severity: warning, area: jetstream}
+        annotations:
+          summary: "Dirty page cache high / {{ $labels.node }}"
+          description: "Dirty pages on {{ $labels.node }} stayed above 512 MiB for 10 minutes."
+      - alert: HostBondSaturated
+        expr: |
+          max by (site) (rate(node_network_receive_bytes_total{job="node",device="bond0"}[5m])) > 75e6
+          or max by (site) (rate(node_network_transmit_bytes_total{job="node",device="bond0"}[5m])) > 75e6
+        for: 5m
+        labels: {severity: warning, area: network}
+        annotations:
+          summary: "bond0 above 60% of link / {{ $labels.site }}"
+          description: "bond0 throughput on {{ $labels.site }} stayed above 75 MB/s (60% of 125 MB/s) for 5 minutes."
