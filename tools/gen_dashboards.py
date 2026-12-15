@@ -513,6 +513,8 @@ def sh_risk(sel, http):
     state, m = timed(err, 0.01, 0.05)
     items.append(("서버 오류", state, [m], "{0}/15분"))
     items.append(("의존성 오류", f'({dep} > bool 0) + ({dep} > bool 10)', [dep], "{0}건/15분"))
+    sqs_err = f'(sum(increase(jammy_dispatcher_sqs_total{{result="error",{s_}}}[15m])) or sum(increase(jammy_dispatcher_sqs_total{{{s_}}}[15m])) * 0)'
+    items.append(("명령 전송", f'({sqs_err} > bool 0) * 2', [sqs_err], "{0}건/15분"))
     near, soon = to_limit(86400), to_limit(259200)
     seal_bad = f'(sum(increase(jammy_archiver_seals_total{{result!="ok",{s_}}}[15m])) or vector(0))'
     seal_ok = f'(sum(increase(jammy_archiver_seals_total{{result="ok",{s_}}}[1h])) or vector(0))'
@@ -536,7 +538,7 @@ def sh_risk(sel, http):
     items.append(("Airflow", f'(({af_bad}) > bool 0) * 2', [af_bad], "{0}"))
     down = f'(count(max by (node) (kube_node_status_condition{{condition="Ready",status="true",{s_}}}) == 0) or max(kube_node_status_condition{{condition="Ready",{s_}}}) * 0)'
     items.insert(0, ("노드 NotReady", f'({down} > bool 0) * 2', [down], "{0}대"))
-    return risk((0, 3, 24, 2), items,
+    return risk((0, 0, 24, 2), items,
                 "지금 쌓이고 있는 위험. 분 = 최근 15분 중 선을 넘은 시간, 위험은 4분 넘게. "
                 "노드 NotReady: 1대 이상 위험(Pod가 옮겨 갈 곳이 줄어든다, alert NodeNotReady). "
                 "응답 지연: 성공 p95 0.35·0.5초 — 요청이 ingest에 쌓이고 발행자 대기·재시도가 는다(alert IngestHighLatency 값, knee 미측정). "
@@ -544,6 +546,7 @@ def sh_risk(sel, http):
                 "적체: processor·archiver 해소 시간 42·60초 — raw 스트림에 쌓이고 한도에서 오래된 원본이 사라진다(1분 창, §16). "
                 "서버 오류: 5xx 1%·5% — 실패 요청이 발행자 버퍼에 쌓여 재전송된다(잠정). "
                 "의존성 오류: Garage(정상 존재 확인인 HeadObject 404 제외, 5xx·기타 4xx·timeout만 집계)·processor·archiver·interest 오류 1건·10건 초과 — 업로드·커밋이 밀려 쌓인다(잠정). "
+                "명령 전송: 최근 15분 dispatcher SQS 전송 오류 1건 이상 위험(plant simulator 결과 제외) — 제어 명령이 현장에 전달되지 않는다. "
                 "유입>처리: 어느 단계든 유입÷처리(5분 rate)가 100%(측정 오차 5% 포함 105%, 최근 24시간 정상 구간의 pub÷ack p99 103.5% 실측 기반)를 넘은 분이 15분 중 3분 이상이면 주의, 10분 이상이면 위험 — 그 단계의 버퍼(JetStream pending, WAL)가 자란다. "
                 "재배치 불가: 놓을 노드가 없는 Pending Pod 1개 이상이면 위험 — 그 서비스의 일이 남은 Pod에 쌓인다. "
                 "Seal 실패: archiver seal conflict·error 15분에 1건 이상 주의. Seal 정지: 원본 행이 저장되는데 1시간 동안 성공 seal이 없으면 위험(ingest Pod가 바뀌면 이전 Pod의 마지막 시간대는 seal되지 않는다) — 봉인 안 된 구간이 쌓여 파일 확정이 밀린다(잠정). "
@@ -555,28 +558,7 @@ def service_health():
     _ids = iter(range(1, 200))
     http = "http_server_request_duration_seconds"
     sel = 'job="jammy",site=~"$site"'
-    up_a, up_b = 'up{site="jammy-a"}', 'up{site="jammy-b"}'
-    panels = [
-        kpi("감시 대상 정상 A · B", "사이트별 수집 대상 중 up=1 비율. 99% 이상 정상, 95% 미만 장애(빨강). 사이트 수집이 끊기면 그 사이트 값이 No data(회색)로 보인다(0이나 100%로 보이지 않음). $site 필터와 무관하게 두 사이트를 모두 표시.", 0,
-            [tgt(f"sum({up_a}) / count({up_a})", "Site A", instant=True),
-             tgt(f"sum({up_b}) / count({up_b})", "Site B", instant=True)],
-            "percentunit", TH_HIGH(0.95, 0.99), 1, no_value="수집 없음", text_mode="value_and_name", value_size=20),
-        kpi("Ingest 수락", "분당 수락(HTTP 202)된 ingest 배치 수('① Ingest 수락'과 같은 단위). 부하 발생기가 동작 중이면 수십/min(초록). 1/min 미만은 유휴(회색)이며 장애가 아니다. 수집 중단이면 No data.", 4,
-            f'sum(rate({http}_count{{service="ingest",http_route="/v1/batches",http_request_method="POST",http_response_status_code="202",site=~"$site"}}[{RI}])) * 60', "suffix:/min",
-            th(GREY, (1, "green")), 0, no_value="No data"),
-        kpi("ingest 5xx 비율", "ingest 서비스의 HTTP 5xx 응답 비율(portal-web 등 다른 서비스 트래픽은 섞지 않는다). 1% 미만 정상, 5% 이상 장애. 4xx(클라이언트 오류)는 포함하지 않는다. 5xx 시리즈가 아직 없으면 트래픽이 있을 때만 0으로 계산한다.", 8,
-            f'(sum(rate({http}_count{{{sel},service="ingest",http_response_status_code=~"5.."}}[{RI}])) or sum(rate({http}_count{{{sel},service="ingest"}}[{RI}])) * 0) / sum(rate({http}_count{{{sel},service="ingest"}}[{RI}]))',
-            "percentunit", TH_LOW(0.01, 0.05), 2, mappings=NODATA_GREY),
-        kpi("ingest 응답 p95", "ingest 배치 요청(/v1/batches, 5xx 제외) HTTP 응답 시간 95 백분위. 0.35초 이상 주의, 0.5초 이상 위험(alert IngestHighLatency 값).", 12,
-            f'histogram_quantile(0.95, sum by (le) (rate({http}_bucket{{{sel},service="ingest",http_route="/v1/batches",http_response_status_code!~"5.."}}[{RI}])))',
-            "s", TH_LOW(P95_WARN, P95_CRIT), mappings=NODATA_GREY),
-        kpi("데이터 신선도", "마지막 portal 분 집계 발행 이후 경과. 3분 미만 정상, 10분 이상 정체. instant 조회이며 지표가 5분 넘게 갱신되지 않으면 '수집 중단'(회색)으로 표시한다(마지막 값 유지 안 함).", 16,
-            'time() - max(jammy_portal_publish_last_minute_seconds) and on () (time() - max(timestamp(jammy_portal_publish_last_minute_seconds)) < 300)',
-            "s", TH_LOW(180, 600), 0, no_value="수집 중단"),
-        kpi("제어 명령 오류 (15분)", "최근 15분 dispatcher의 SQS 전송 오류 건수(plant simulator 결과는 포함하지 않는다). 0 정상. 카운터가 없으면 No data(회색). 카운터가 있으면 오류 결과 시리즈가 없을 때만 0.", 20,
-            'sum(increase(jammy_dispatcher_sqs_total{result="error"}[15m])) or sum(increase(jammy_dispatcher_sqs_total[15m])) * 0',
-            "none", th("green", (1, "red")), 0, mappings=NODATA_GREY, no_value="No data"),
-    ]
+    panels = []
 
     # Service status matrix (P3): rows = node (where), columns = service (what), cell = ready replicas.
     # Fallbacks when no ready pod series exists for a cell (mode-aware, see DR_STANDBY / B_ACTIVE).
@@ -627,7 +609,7 @@ def service_health():
         return {"id": "links", "value": [detail_link(tip, "${__data.fields.node}", svc)]}
     m = table("서비스 상태",
               "행 = 노드(app-main·app-a1·app-a2 = Site A, app-b1·app-b2 = Site B), 열 = 서비스(proc = processor, arch = archiver, pub = portal-publisher, web = portal-web, instr = instruction-api, disp = dispatcher, dash = operator-dashboard). 칸: UP(초록) = ready replica 있음, UP 2 = 2개, DOWN(빨강) = Pod가 있으나 ready 0(노드 NotReady 포함), DR(파랑) = DR 대기, 없음(회색) = 배치 없음, ?(회색) = 지표 미수집. 칸을 누르면 Workload Detail로 간다. 평상시(Site A 활성) Site B 행: DR = 지금 꺼져 있고 failover 때 기동(ingest·processor·archiver·publisher·portal-web·dispatcher). failover(Site B가 lease 보유 또는 B dispatcher replicas > 0) 때는 Site B에 모든 서비스가 있어야 해서 빠진 칸이 빨강, Site A 행은 빨강(중단)으로 바뀐다. 행은 kube_node_info의 app 노드 전부다(jammy pod가 없는 app-b1 포함). b1/b2의 jammy 밖 워크로드는 보지 않는다. 상세는 패널 제목 옆 링크(Workload Detail).",
-              (0, 5, 8, 7), tg, "node", dict(zip("ABCDEFGHI", names)), mappings=cells,
+              (0, 2, 8, 7), tg, "node", dict(zip("ABCDEFGHI", names)), mappings=cells,
               overrides=[ov("node", [{"id": "displayName", "value": "노드"}], "byName")]
               + [ov(n, [{"id": "custom.cellOptions", "value": {"type": "color-background", "mode": "gradient"}}, cell_link(n, c)], "byName")
                  for n, (c, _) in zip(names, svcs + [("api-server|dag-processor|scheduler|postgresql", "airflow")])],
@@ -654,7 +636,7 @@ def service_health():
 
     sh_lag_now = by_node(f'max by (site, node) (max_over_time(jammy_processor_lag_seconds{{site=~"$site"}}[5m]))')
     sh_dist = distance_bar(
-        (8, 5, 6, 7),
+        (8, 2, 6, 7),
         [dist_row(f'label_join({sh_lag_now}, "h", "·", "s", "node")', "처리 지연", LAG_CRIT, "60s", unit="s", prec=0.01),
          dist_row(f'label_join({short_site(drain_time(win="1m"))}, "h", "·", "s", "consumer_name")', "적체 해소", LAG_CRIT, "60s", unit="s", prec=0.01),
          dist_row(f'label_join({short_svc_label(short_site(p95_svc))}, "h", "·", "s", "service")', "응답 p95", P95_CRIT, "0.5s", unit="s", prec=0.001)],
@@ -671,23 +653,23 @@ def service_health():
         "적체 증가 속도 (건/분)",
         "버퍼별 대기+처리 중 메시지(pending + ack_pending)가 1분에 몇 건 늘거나 줄었는지(최근 구간 기울기). 0이면 들어오는 만큼 처리해 균형, 양수면 쌓이는 중, 음수면 해소 중. "
         "processor 대기열 = 수신 데이터 처리 대기, archiver 대기열 = S3 보관 대기. 포털 발행은 '데이터 신선도'에서 본다.",
-        (14, 5, 5, 7), [tgt(short_site(grow), "{{s}}·{{buf}}")], "suffix:/min")
+        (14, 2, 5, 7), [tgt(short_site(grow), "{{s}}·{{buf}}")], "suffix:/min")
     backlog["fieldConfig"]["defaults"]["thresholds"] = th("transparent", (0, "#808080"))
     backlog["fieldConfig"]["defaults"]["custom"].update({"thresholdsStyle": {"mode": "line"}, "fillOpacity": 0, "lineWidth": 2})
     backlog["options"]["legend"] = {"displayMode": "list", "placement": "bottom", "showLegend": True}
     panels.append(backlog)
 
     panels += [
-        ts("① Ingest 수락 (배치/분)", "노드별 분당 수락(HTTP 202)된 배치 수. 일정한 선이 정상이며 ①②③은 같은 단위(배치/분)라 한 줄에서 비교한다. 거부(4xx·503)는 '오류' 패널.", (0, 12, 6, 5),
+        ts("① Ingest 수락 (배치/분)", "노드별 분당 수락(HTTP 202)된 배치 수. 일정한 선이 정상이며 ①②③은 같은 단위(배치/분)라 한 줄에서 비교한다. 거부(4xx·503)는 '오류' 패널.", (0, 9, 6, 6),
            [tgt(by_node(f'rate(http_server_request_duration_seconds_count{{service="ingest",http_route="/v1/batches",http_request_method="POST",http_response_status_code="202",site=~"$site"}}[{RI}]) * 60'), "{{s}}·{{node}}")],
            "suffix:/min", site_node),
-        ts("② Processor 배치 (배치/분)", "노드별 분당 처리 배치(정상+중복). 일정한 선이 정상. 처리 실패는 '오류' 패널, 처리 지연은 Workload Detail.", (6, 12, 6, 5),
+        ts("② Processor 배치 (배치/분)", "노드별 분당 처리 배치(정상+중복). 일정한 선이 정상. 처리 실패는 '오류' 패널, 처리 지연은 Workload Detail.", (6, 9, 6, 6),
            [tgt(by_node(f'rate(jammy_processor_batches_total{{result=~"ok|duplicate",site=~"$site"}}[{RI}]) * 60'), "{{s}}·{{node}}")],
            "suffix:/min", site_node),
-        ts("③ Archiver 보관 (배치/분)", "노드별 분당 보관한 메시지(배치) 수. 일정한 선이 정상. 실패는 '오류' 패널, Seal 건수는 '제어 흐름'.", (12, 12, 6, 5),
+        ts("③ Archiver 보관 (배치/분)", "노드별 분당 보관한 메시지(배치) 수. 일정한 선이 정상. 실패는 '오류' 패널, Seal 건수는 '제어 흐름'.", (12, 9, 6, 6),
            [tgt(by_node(f'rate(jammy_archiver_messages_total{{site=~"$site"}}[{RI}]) * 60'), "{{s}}·{{node}}")],
            "suffix:/min", site_node),
-        ts("지시 수락 결과 (건/10분)", "최근 10분 동안 dispatcher가 지시를 받아들였는지 판정한 건수: met = 기준 충족, not_met = 기준 미충족, no_data = 판정할 데이터 없음. 알람 ComplianceNotMet의 근거가 되는 시리즈(jammy_dispatcher_compliance_total)이며, not_met이 0보다 크면 그 알람이 울릴 수 있다. 지시가 없으면 0이다.", (18, 12, 6, 5),
+        ts("지시 수락 결과 (건/10분)", "최근 10분 동안 dispatcher가 지시를 받아들였는지 판정한 건수: met = 기준 충족, not_met = 기준 미충족, no_data = 판정할 데이터 없음. 알람 ComplianceNotMet의 근거가 되는 시리즈(jammy_dispatcher_compliance_total)이며, not_met이 0보다 크면 그 알람이 울릴 수 있다. 지시가 없으면 0이다.", (18, 9, 6, 6),
            [tgt('sum by (result) (increase(jammy_dispatcher_compliance_total[10m]))', "{{result}}")], "short"),
     ]
     for p in panels[-4:-1]:
@@ -695,9 +677,9 @@ def service_health():
     panels[-1]["options"]["legend"] = {"displayMode": "list", "placement": "bottom", "showLegend": True}
 
     panels += [
-        lines(ts("Processor 처리 지연 (5분 최대)", "수신 후 DB 반영까지 걸린 시간, 노드별. 점선: 42초 주의, 60초 위험(1분 요약 창, alert ProcessorLagHigh). 로그 축(하한 0.01s, 0값 보정)으로 평상시 값과 기준선을 함께 본다. 계속 넘으면 raw 스트림에 쌓이고 portal 분 집계가 창 단위로 밀린다.", (0, 17, 8, 6),
+        lines(ts("Processor 처리 지연 (5분 최대)", "수신 후 DB 반영까지 걸린 시간, 노드별. 점선: 42초 주의, 60초 위험(1분 요약 창, alert ProcessorLagHigh). 로그 축(하한 0.01s, 0값 보정)으로 평상시 값과 기준선을 함께 본다. 계속 넘으면 raw 스트림에 쌓이고 portal 분 집계가 창 단위로 밀린다.", (0, 15, 8, 8),
                  [tgt(by_node(f'max by (site, node) (max_over_time(jammy_processor_lag_seconds{{site=~"$site"}}[5m]))'), "{{s}}·{{node}}")], "s"), LAG_WARN, LAG_CRIT, log_floor=0.01),
-        lines(ts("응답 지연 p95 (성공)", "성공 요청 p95 추이, 사이트·서비스별. 점선: 0.35초 주의, 0.5초 위험(alert IngestHighLatency 값, 용량 knee 미측정). 로그 축(하한 0.001s, 0값 보정)으로 평상시 값과 기준선을 함께 본다. 넘은 채 지속되면 요청이 서비스에 쌓이고 호출자 timeout·재시도로 이어진다.", (8, 17, 8, 6),
+        lines(ts("응답 지연 p95 (성공)", "성공 요청 p95 추이, 사이트·서비스별. 점선: 0.35초 주의, 0.5초 위험(alert IngestHighLatency 값, 용량 knee 미측정). 로그 축(하한 0.001s, 0값 보정)으로 평상시 값과 기준선을 함께 본다. 넘은 채 지속되면 요청이 서비스에 쌓이고 호출자 timeout·재시도로 이어진다.", (8, 15, 8, 8),
                  [tgt(short_svc_label(short_site(p95_svc_ts)), "{{s}}·{{service}}")], "s"), P95_WARN, P95_CRIT, log_floor=0.001),
     ]
 
@@ -708,7 +690,7 @@ def service_health():
               f'or (rate({http}_count{{{sel}}}[{RI}]) * 0)) * 60')
     panels.append(ts(
         "오류: 서버 vs 클라이언트 (/min)", "서버 측 실패(5xx, instruction 내부 오류, processor·archiver 실패)는 빨강. 클라이언트 측 404와 그 밖의 4xx·ingest 거부는 노랑 계열이며 장애가 아니다. 빨강이 0이면 정상.",
-        (16, 17, 8, 6),
+        (16, 15, 8, 8),
         [tgt(short_site(server), "{{s}}·서버"),
          tgt(short_site(f'sum by (site, service) ((rate({http}_count{{{sel},http_response_status_code=~"5.."}}[{RI}])) '
                         f'or label_replace(rate(jammy_instruction_requests_total{{result="error",site=~"$site"}}[{RI}]), "service", "instruction", "", "") '
@@ -722,7 +704,7 @@ def service_health():
     req = ts("지시 요청 결과 (건/분)",
              "instruction-api가 받은 지시 요청의 처리 결과, 결과별 분당 건수(데이터가 있는 결과만 선으로 그린다). accepted = 새 지시 수락, existing = 이미 받은 지시(중복), conflict = 다른 지시와 충돌, invalid = 형식·값 오류, unauthorized = 권한 없음, not_found = 대상을 찾지 못함, fenced = 이전 leader의 요청이라 거부, error = 서버 내부 오류. "
              "지금은 거의 모든 요청이 not_found로 들어오고 있다(관찰): not_found가 계속 대부분이면 요청을 보내는 쪽을 확인해 볼 만하다.",
-             (19, 5, 5, 7), [tgt(f'({req_e}) and on (result) (sum by (result) (increase(jammy_instruction_requests_total[$__range])) > 0)', "{{result}}")], "suffix:/min")
+             (19, 2, 5, 7), [tgt(f'({req_e}) and on (result) (sum by (result) (increase(jammy_instruction_requests_total[$__range])) > 0)', "{{result}}")], "suffix:/min")
     req["options"]["legend"] = {"displayMode": "list", "placement": "bottom", "showLegend": True}
     panels.append(req)
     deps = [("NATS 게시", "jammy_ingest_store_duration_seconds_bucket", 'jammy_dispatcher_control_events_total{result="error"}'),
