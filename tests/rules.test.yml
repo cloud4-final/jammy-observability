@@ -2402,3 +2402,64 @@ tests:
             exp_annotations:
               summary: "bond0 above 60% of link / jammy-a2"
               description: "bond0 throughput on jammy-a2 stayed above 75 MB/s (60% of 125 MB/s) for 5 minutes."
+  - interval: 1m
+    input_series:
+      - series: 'kube_pod_info{site="jammy-b",namespace="monitoring",pod="nats-exporter-rs1-p1",uid="u1",node="app-b2",created_by_kind="ReplicaSet",created_by_name="nats-exporter-rs1"}'
+        values: '1x20'
+      - series: 'kube_pod_info{site="jammy-b",namespace="monitoring",pod="nats-exporter-rs1-p2",uid="u2",node="app-b2",created_by_kind="ReplicaSet",created_by_name="nats-exporter-rs1"}'
+        values: '1x20'
+      - series: 'kube_pod_status_ready{site="jammy-b",namespace="monitoring",pod="nats-exporter-rs1-p1",uid="u1",condition="true"}'
+        values: '1x20'
+      - series: 'kube_pod_status_ready{site="jammy-b",namespace="monitoring",pod="nats-exporter-rs1-p2",uid="u2",condition="true"}'
+        values: '1x20'
+      - series: 'kube_replicaset_owner{site="jammy-b",namespace="monitoring",replicaset="nats-exporter-rs1",owner_kind="Deployment",owner_name="nats-exporter"}'
+        values: '1x20'
+      - series: 'kube_deployment_spec_replicas{site="jammy-b",namespace="monitoring",deployment="nats-exporter"}'
+        values: '2x20'
+      - series: 'kube_pod_info{site="jammy-a",namespace="jammy",pod="proc-rs1-p1",uid="u3",node="app-a1",created_by_kind="ReplicaSet",created_by_name="proc-rs1"}'
+        values: '1x20'
+      - series: 'kube_pod_info{site="jammy-a",namespace="jammy",pod="proc-rs1-p2",uid="u4",node="app-a2",created_by_kind="ReplicaSet",created_by_name="proc-rs1"}'
+        values: '1x20'
+      - series: 'kube_pod_status_ready{site="jammy-a",namespace="jammy",pod="proc-rs1-p1",uid="u3",condition="true"}'
+        values: '1x20'
+      - series: 'kube_pod_status_ready{site="jammy-a",namespace="jammy",pod="proc-rs1-p2",uid="u4",condition="true"}'
+        values: '1x20'
+      - series: 'kube_replicaset_owner{site="jammy-a",namespace="jammy",replicaset="proc-rs1",owner_kind="Deployment",owner_name="jammy-platform-processor"}'
+        values: '1x20'
+      - series: 'kube_deployment_spec_replicas{site="jammy-a",namespace="jammy",deployment="jammy-platform-processor"}'
+        values: '2x20'
+      - series: 'kube_pod_info{site="jammy-a",namespace="jammy",pod="ing-rs1-p1",uid="u5",node="app-a1",created_by_kind="ReplicaSet",created_by_name="ing-rs1"}'
+        values: '1x20'
+      - series: 'kube_pod_status_ready{site="jammy-a",namespace="jammy",pod="ing-rs1-p1",uid="u5",condition="true"}'
+        values: '1x20'
+      - series: 'kube_replicaset_owner{site="jammy-a",namespace="jammy",replicaset="ing-rs1",owner_kind="Deployment",owner_name="jammy-platform-ingest-a1"}'
+        values: '1x20'
+      - series: 'kube_deployment_spec_replicas{site="jammy-a",namespace="jammy",deployment="jammy-platform-ingest-a1"}'
+        values: '1x20'
+      - series: 'kube_pod_status_phase{site="jammy-a",namespace="flux-system",pod="kustomize-controller-1",phase="Pending"}'
+        values: '1x20'
+      - series: 'kube_pod_status_phase{site="jammy-a",namespace="flux-system",pod="helm-controller-1",phase="Running"}'
+        values: '1x20'
+    alert_rule_test:
+      - {eval_time: 5m, alertname: ReplicasStackedOnOneHost, exp_alerts: []}
+      - eval_time: 12m
+        alertname: ReplicasStackedOnOneHost
+        exp_alerts:
+          - exp_labels: {severity: warning, area: k8s, site: jammy-b, namespace: monitoring, deployment: nats-exporter}
+            exp_annotations:
+              summary: "Replicas stacked on one host / jammy-b monitoring/nats-exporter"
+              description: "All Ready pods of Deployment monitoring/nats-exporter (spec.replicas >= 2) have run on a single node for 10 minutes."
+      - eval_time: 5m
+        alertname: PodNotStarted
+        exp_alerts:
+          - exp_labels: {severity: warning, area: k8s, site: jammy-a, namespace: flux-system, pod: kustomize-controller-1}
+            exp_annotations:
+              summary: "Pod not started / jammy-a flux-system/kustomize-controller-1"
+              description: "Pod remained Pending, Unknown, or Failed for 1 minute."
+  - interval: 1m
+    input_series:
+      - series: 'kube_deployment_spec_replicas{site="jammy-a",namespace="jammy",deployment="jammy-platform-processor"}'
+        values: '2x20'
+    alert_rule_test:
+      - {eval_time: 15m, alertname: ReplicasStackedOnOneHost, exp_alerts: []}
+      - {eval_time: 5m, alertname: PodNotStarted, exp_alerts: []}

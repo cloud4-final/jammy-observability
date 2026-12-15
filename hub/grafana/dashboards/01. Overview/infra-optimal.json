@@ -4482,6 +4482,197 @@
           "sort": "desc"
         }
       }
+    },
+    {
+      "id": 131,
+      "type": "table",
+      "title": "복제본 분산 (호스트당 Pod 수)",
+      "description": "jammy·exporter 다중 복제본 Deployment의 호스트별 Ready Pod 수. 한 노드에 몰려 있으면 ReplicasStackedOnOneHost가 발생한다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 26,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "count by (sd) (label_join(label_replace((label_replace(kube_pod_info{namespace=~\"jammy|monitoring\",created_by_kind=\"ReplicaSet\",node=\"app-main\"} and on (site, namespace, pod, uid) (kube_pod_status_ready{namespace=~\"jammy|monitoring\",condition=\"true\"} == 1), \"replicaset\", \"$1\", \"created_by_name\", \"(.+)\") * on (site, namespace, replicaset) group_left (owner_name) max by (site, namespace, replicaset, owner_name) (kube_replicaset_owner{namespace=~\"jammy|monitoring\",owner_kind=\"Deployment\",owner_name=~\"jammy-platform-(dispatcher|instruction-api|operator-dashboard|portal-publisher|portal-web|processor)|nats-exporter|postgres-exporter\"})), \"d\", \"$1\", \"owner_name\", \"(?:jammy-platform-)?(.*)\"), \"sd\", \" · \", \"site\", \"d\"))",
+          "legendFormat": "",
+          "refId": "A",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "count by (sd) (label_join(label_replace((label_replace(kube_pod_info{namespace=~\"jammy|monitoring\",created_by_kind=\"ReplicaSet\",node=\"app-a1\"} and on (site, namespace, pod, uid) (kube_pod_status_ready{namespace=~\"jammy|monitoring\",condition=\"true\"} == 1), \"replicaset\", \"$1\", \"created_by_name\", \"(.+)\") * on (site, namespace, replicaset) group_left (owner_name) max by (site, namespace, replicaset, owner_name) (kube_replicaset_owner{namespace=~\"jammy|monitoring\",owner_kind=\"Deployment\",owner_name=~\"jammy-platform-(dispatcher|instruction-api|operator-dashboard|portal-publisher|portal-web|processor)|nats-exporter|postgres-exporter\"})), \"d\", \"$1\", \"owner_name\", \"(?:jammy-platform-)?(.*)\"), \"sd\", \" · \", \"site\", \"d\"))",
+          "legendFormat": "",
+          "refId": "B",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "count by (sd) (label_join(label_replace((label_replace(kube_pod_info{namespace=~\"jammy|monitoring\",created_by_kind=\"ReplicaSet\",node=\"app-a2\"} and on (site, namespace, pod, uid) (kube_pod_status_ready{namespace=~\"jammy|monitoring\",condition=\"true\"} == 1), \"replicaset\", \"$1\", \"created_by_name\", \"(.+)\") * on (site, namespace, replicaset) group_left (owner_name) max by (site, namespace, replicaset, owner_name) (kube_replicaset_owner{namespace=~\"jammy|monitoring\",owner_kind=\"Deployment\",owner_name=~\"jammy-platform-(dispatcher|instruction-api|operator-dashboard|portal-publisher|portal-web|processor)|nats-exporter|postgres-exporter\"})), \"d\", \"$1\", \"owner_name\", \"(?:jammy-platform-)?(.*)\"), \"sd\", \" · \", \"site\", \"d\"))",
+          "legendFormat": "",
+          "refId": "C",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "count by (sd) (label_join(label_replace((label_replace(kube_pod_info{namespace=~\"jammy|monitoring\",created_by_kind=\"ReplicaSet\",node=\"app-b1\"} and on (site, namespace, pod, uid) (kube_pod_status_ready{namespace=~\"jammy|monitoring\",condition=\"true\"} == 1), \"replicaset\", \"$1\", \"created_by_name\", \"(.+)\") * on (site, namespace, replicaset) group_left (owner_name) max by (site, namespace, replicaset, owner_name) (kube_replicaset_owner{namespace=~\"jammy|monitoring\",owner_kind=\"Deployment\",owner_name=~\"jammy-platform-(dispatcher|instruction-api|operator-dashboard|portal-publisher|portal-web|processor)|nats-exporter|postgres-exporter\"})), \"d\", \"$1\", \"owner_name\", \"(?:jammy-platform-)?(.*)\"), \"sd\", \" · \", \"site\", \"d\"))",
+          "legendFormat": "",
+          "refId": "D",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "count by (sd) (label_join(label_replace((label_replace(kube_pod_info{namespace=~\"jammy|monitoring\",created_by_kind=\"ReplicaSet\",node=\"app-b2\"} and on (site, namespace, pod, uid) (kube_pod_status_ready{namespace=~\"jammy|monitoring\",condition=\"true\"} == 1), \"replicaset\", \"$1\", \"created_by_name\", \"(.+)\") * on (site, namespace, replicaset) group_left (owner_name) max by (site, namespace, replicaset, owner_name) (kube_replicaset_owner{namespace=~\"jammy|monitoring\",owner_kind=\"Deployment\",owner_name=~\"jammy-platform-(dispatcher|instruction-api|operator-dashboard|portal-publisher|portal-web|processor)|nats-exporter|postgres-exporter\"})), \"d\", \"$1\", \"owner_name\", \"(?:jammy-platform-)?(.*)\"), \"sd\", \" · \", \"site\", \"d\"))",
+          "legendFormat": "",
+          "refId": "E",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 0,
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "-",
+                  "color": "transparent",
+                  "index": 99
+                }
+              }
+            }
+          ],
+          "custom": {
+            "align": "center",
+            "cellOptions": {
+              "type": "color-background",
+              "mode": "basic"
+            },
+            "inspect": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "sd"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "auto"
+                }
+              },
+              {
+                "id": "custom.align",
+                "value": "left"
+              },
+              {
+                "id": "custom.width",
+                "value": 240
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "sd"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "배포"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "transformations": [
+        {
+          "id": "joinByField",
+          "options": {
+            "byField": "sd",
+            "mode": "outer"
+          }
+        },
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "exclude": {
+              "pattern": "^Time.*"
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "renameByName": {
+              "Value #A": "app-main",
+              "Value #B": "app-a1",
+              "Value #C": "app-a2",
+              "Value #D": "app-b1",
+              "Value #E": "app-b2"
+            },
+            "indexByName": {},
+            "excludeByName": {}
+          }
+        }
+      ]
     }
   ],
   "links": [
