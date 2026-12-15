@@ -2786,9 +2786,9 @@
   ],
   "links": [
     {
-      "title": "Service Health",
+      "title": "Fleet Overview",
       "type": "link",
-      "url": "/d/jammy-service-health/?${__url_time_range}&${site:queryparam}",
+      "url": "/d/jammy-fleet-overview/?${__url_time_range}&${site:queryparam}",
       "targetBlank": false,
       "icon": "dashboard",
       "tooltip": "",
@@ -2810,9 +2810,9 @@
       "tags": []
     },
     {
-      "title": "Workload Detail",
+      "title": "Fleet Components",
       "type": "link",
-      "url": "/d/jammy-workload-detail/?${__url_time_range}&${site:queryparam}",
+      "url": "/d/jammy-fleet-components/?${__url_time_range}&${site:queryparam}",
       "targetBlank": false,
       "icon": "dashboard",
       "tooltip": "",
@@ -2825,6 +2825,18 @@
       "title": "DR·HA",
       "type": "link",
       "url": "/d/jammy-dr-ha/?${__url_time_range}&${site:queryparam}",
+      "targetBlank": false,
+      "icon": "dashboard",
+      "tooltip": "",
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": false,
+      "tags": []
+    },
+    {
+      "title": "K8s Workload Detail",
+      "type": "link",
+      "url": "/d/jammy-workload-detail/?${__url_time_range}&${site:queryparam}",
       "targetBlank": false,
       "icon": "dashboard",
       "tooltip": "",

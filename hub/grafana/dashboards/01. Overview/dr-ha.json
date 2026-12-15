@@ -1,7 +1,7 @@
 {
   "id": null,
   "uid": "jammy-dr-ha",
-  "title": "01-3. DR·HA 상태",
+  "title": "01-5. DR·HA (재해복구 상태)",
   "description": "어느 사이트가 활성인지, Standby(Site B)가 인계 준비됐는지, 지금 잃을 수 있는 데이터(RPO)는 얼마인지 한 화면에서 본다.",
   "tags": [
     "jammy",
@@ -2864,6 +2864,18 @@
   },
   "links": [
     {
+      "title": "Fleet Overview",
+      "type": "link",
+      "url": "/d/jammy-fleet-overview/?${__url_time_range}&${site:queryparam}",
+      "targetBlank": false,
+      "icon": "dashboard",
+      "tooltip": "",
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": false,
+      "tags": []
+    },
+    {
       "title": "Service Health",
       "type": "link",
       "url": "/d/jammy-service-health/?${__url_time_range}&${site:queryparam}",
@@ -2888,9 +2900,9 @@
       "tags": []
     },
     {
-      "title": "Workload Detail",
+      "title": "Fleet Components",
       "type": "link",
-      "url": "/d/jammy-workload-detail/?${__url_time_range}&${site:queryparam}",
+      "url": "/d/jammy-fleet-components/?${__url_time_range}&${site:queryparam}",
       "targetBlank": false,
       "icon": "dashboard",
       "tooltip": "",
@@ -2900,9 +2912,9 @@
       "tags": []
     },
     {
-      "title": "DR·HA",
+      "title": "K8s Workload Detail",
       "type": "link",
-      "url": "/d/jammy-dr-ha/?${__url_time_range}&${site:queryparam}",
+      "url": "/d/jammy-workload-detail/?${__url_time_range}&${site:queryparam}",
       "targetBlank": false,
       "icon": "dashboard",
       "tooltip": "",

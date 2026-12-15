@@ -75,3 +75,23 @@ def test_vmagent_blackbox_job_sets_target_site():
     scrape_config = yaml.safe_load(scrape_file.read_text(encoding="utf-8"))
     blackbox = next(job for job in scrape_config["scrape_configs"] if job["job_name"] == "blackbox_path")
     assert any(rule.get("target_label") == "target_site" for rule in blackbox.get("relabel_configs", []))
+
+
+OVERVIEW_TITLES = {
+    "jammy-fleet-overview": "01. JAMMY Fleet Overview (전체 현황)",
+    "jammy-service-health": "01-2. Service Health (서비스 상태)",
+    "jammy-infra-optimal": "01-3. Infra Health (인프라 상태)",
+    "jammy-fleet-components": "01-4. Fleet Components (구성요소 생존)",
+    "jammy-dr-ha": "01-5. DR·HA (재해복구 상태)",
+}
+NAV_ORDER = ["jammy-fleet-overview", "jammy-service-health", "jammy-infra-optimal", "jammy-fleet-components",
+             "jammy-dr-ha", "jammy-workload-detail"]
+
+
+def test_overview_titles_and_nav_order():
+    by_uid = {d["uid"]: d for _, d in _load_dashboards()}
+    for uid, title in OVERVIEW_TITLES.items():
+        assert by_uid[uid]["title"] == title
+    for uid in NAV_ORDER:
+        linked = [re.search(r"/d/([^/]+)/", link["url"]).group(1) for link in by_uid[uid]["links"]]
+        assert linked == [u for u in NAV_ORDER if u != uid], uid

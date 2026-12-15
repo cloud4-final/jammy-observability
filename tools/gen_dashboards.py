@@ -1667,7 +1667,7 @@ def infra_optimal():
     na = lambda e: f"{e} * 0 + {NA}"
     ok_bad = lambda ok_t, bad_t: [(1, ok_t, HC_OK), (0, bad_t, HC_BAD)]
     NOTE = (" 칸 색: 초록 = 정상, 노랑 = 일부만 이상, 빨강 = 실패, 회색 '-' = 지표가 없음(없으면 초록이 아니다), 투명 '-' = 이 서버에 해당 없음. "
-            "앱 pod 상태는 Service Health에서, 모든 구성요소의 가동·중단만 따로 보려면 구성요소 생존 대시보드에서 본다. 백업 경과는 맨 위 '백업 경과' 칸.")
+            "앱 pod 상태는 Service Health에서, 모든 구성요소의 가동·중단만 따로 보려면 Fleet Components(구성요소 생존) 대시보드에서 본다. 백업 경과는 맨 위 '백업 경과' 칸.")
     leader_v = in_('gnatsd_varz_jetstream_meta_leader{job="nats"}')
     leader_b1 = in_('jetstream_stream_source_lag{job="nats",is_meta_leader="true"}') + " * 0 + 1"
     size_na = na(in_('up{job="nats",nats_server="js-b1"}'))
@@ -2595,7 +2595,7 @@ def comp_chip(pos, size=18):
             (f"100{num}{num}{num}~", "${5}${6}/${3}${4} · 자료 없음 ${1}${2}")):
         e = f'label_replace({e}, "t", "{rep}", "t", "{rx_}")'
     desc = ("구성요소 생존 칸 전체(관측 서버·사이트 수집기 포함)의 살아있는 수 / 확인하는 수. 모두 살아있으면 초록, 죽은 것이 있으면 빨강(첫 번째 이름과 개수), "
-            "죽은 것은 없는데 데이터가 없는 칸이 있으면 회색. 구성요소 생존 보드의 칸과 같은 규칙이다. replica 0 'DR 대기' 칸은 죽은 게 아니라서 합계에도 넣지 않는다. 누르면 구성요소 생존 대시보드.")
+            "죽은 것은 없는데 데이터가 없는 칸이 있으면 회색. 구성요소 생존 보드의 칸과 같은 규칙이다. replica 0 'DR 대기' 칸은 죽은 게 아니라서 합계에도 넣지 않는다. 누르면 Fleet Components(구성요소 생존) 대시보드.")
     return stat("구성요소", desc, pos, [tgt(e, "{{t}}", instant=True)], "none", th(GREY, (0, GREEN_C)), 0,
                 color_mode="background_solid", text_mode="name", value_size=size, title_size=13, no_value="No data",
                 overrides=[color_ov(".*죽음.*", CRIT), color_ov(".*자료 없음.*", GREY)],
@@ -2603,7 +2603,7 @@ def comp_chip(pos, size=18):
 
 
 def fleet_components():
-    """01-2. 구성요소 생존: the whole board, one cell per component, larger cells than the old Fleet Overview strip."""
+    """01-4. Fleet Components (구성요소 생존): the whole board, one cell per component, larger cells than the old Fleet Overview strip."""
     global _ids
     _ids = iter(range(1, 100))
     panels = [{"id": next(_ids), "type": "text", "title": "", "gridPos": {"x": 0, "y": 0, "w": 24, "h": 2}, "transparent": True,
@@ -2878,8 +2878,11 @@ def dash_link(title, uid):
 
 
 if __name__ == "__main__":
-    nav = [dash_link("Service Health", "jammy-service-health"), dash_link("Infra Health", "jammy-infra-optimal"),
-           dash_link("Workload Detail", DETAIL_UID), dash_link("DR·HA", "jammy-dr-ha")]
+    # Same nav order on every dashboard; a dashboard does not link to itself.
+    nav_all = [("Fleet Overview", FLEET_UID), ("Service Health", SV_UID), ("Infra Health", INFRA_UID),
+               ("Fleet Components", COMP_UID), ("DR·HA", DR_UID), ("K8s Workload Detail", DETAIL_UID)]
+    nav_for = lambda uid: [dash_link(t, u) for t, u in nav_all if u != uid]
+    nav = nav_for(None)
     health = service_health()
     # Site B apps are replicas 0 in normal operation: say so instead of a bare "No data".
     app_only = ("Ingest 수락", "서버 오류율", "응답 p95", "ingest 5xx 비율", "ingest 응답 p95", "HTTP 요청", "파이프라인", "①", "②", "③", "④",
@@ -2888,18 +2891,18 @@ if __name__ == "__main__":
         if p["title"].startswith(app_only):
             # KPI tiles are narrow: short text there.
             p["fieldConfig"]["defaults"]["noValue"] = "- (B=DR 대기)" if p["type"] == "stat" else "데이터 없음 (Site B = DR 대기)"
-    write("01. Overview/service-health.json", health, variables=[site_var()], links=nav)
+    write("01. Overview/service-health.json", health, meta={"title": "01-2. Service Health (서비스 상태)"}, variables=[site_var()], links=nav_for(SV_UID))
     infra = infra_optimal()
     for panel in infra:
         for target in panel["targets"]:
             target["expr"] = target["expr"].replace("$site", SITE_ALL_RE)
-    write("01. Overview/infra-optimal.json", infra, meta={"title": "01-2. Infra Health (인프라 상태)"}, links=nav)
+    write("01. Overview/infra-optimal.json", infra, meta={"title": "01-3. Infra Health (인프라 상태)"}, links=nav_for(INFRA_UID))
     dr = dr_ha()
     write("01. Overview/dr-ha.json", dr,
-          meta=new_meta("jammy-dr-ha", "01-3. DR·HA 상태",
+          meta=new_meta("jammy-dr-ha", "01-5. DR·HA (재해복구 상태)",
                         "어느 사이트가 활성인지, Standby(Site B)가 인계 준비됐는지, 지금 잃을 수 있는 데이터(RPO)는 얼마인지 한 화면에서 본다.",
                         ["jammy", "overview", "dr", "ha"]),
-          variables=[dict(site_var(), hide=2)], links=nav)
+          variables=[dict(site_var(), hide=2)], links=nav_for(DR_UID))
     write("03. By Server & Service/workload-detail.json", workload_detail(),
           meta=new_meta(DETAIL_UID, "03-4. K8s 워크로드 현황",
                         "맨 위는 k8s 전체 현황(노드·Deployment·Pod·재시작·OOM·API server). 아래는 노드·서비스·Pod 단위 상세: Pod 표, Pod별 CPU·메모리·throttling, 앱 지표. 오버뷰 칸을 누르면 여기로 온다.",
@@ -2907,17 +2910,15 @@ if __name__ == "__main__":
           variables=[site_var(), query_var("node", "노드", 'label_values(kube_node_info{node=~"app-.*",site=~"$site"}, node)'),
                      query_var("service", "서비스", f'label_values(kube_pod_container_info{{{WD_NS},site=~"$site",container!="migrate"}}, container)'),
                      query_var("pod", "Pod", f'label_values(kube_pod_info{{{WD_NS},site=~"$site",node=~"$node"}}, pod)', hide=2)],
-          links=nav)
-    fleet_nav = [dash_link("Service Health", SV_UID), dash_link("Infra Health", INFRA_UID),
-                 dash_link("K8s (Workload Detail)", DETAIL_UID), dash_link("DR·HA", DR_UID)]
+          links=nav_for(DETAIL_UID))
     write("01. Overview/fleet-overview.json", fleet_overview(),
           meta=new_meta(FLEET_UID, "01. JAMMY Fleet Overview (전체 현황)",
                         "한눈에 보는 전체 상태: 정상인지, 아니면 어디가 문제인지. 칸을 누르면 해당 상세 대시보드로 간다.",
                         ["jammy", "overview", "sre"], time_from="now-1h"),
-          links=fleet_nav)
+          links=nav_for(FLEET_UID))
     write("01. Overview/fleet-components.json", fleet_components(),
-          meta=new_meta(COMP_UID, "01-2. 구성요소 생존",
+          meta=new_meta(COMP_UID, "01-4. Fleet Components (구성요소 생존)",
                         "구성요소(앱 서비스·NATS·DB·서버·VM·k3s·관측 서버·수집기)마다 칸 하나로 살아있는지 본다. 초록 = 살아있음, 빨강 = 죽음(up 0 · 기대한 pod 수보다 적음 · DB/NATS 자체 점검 실패), "
                         "회색 = 데이터 없음(조회 결과가 없으면 절대 초록이 아니다). 앱 서비스 칸의 숫자 = 살아있는 pod / 있어야 할 pod, replica 0인 Site B 'DR 대기'는 회색이고 죽은 것으로 세지 않는다. Fleet Overview의 '구성요소' 칸이 이 보드의 요약이다.",
                         ["jammy", "overview", "sre"], time_from="now-1h"),
-          links=[dash_link("← Fleet Overview", FLEET_UID)] + fleet_nav)
+          links=nav_for(COMP_UID))

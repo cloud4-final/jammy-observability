@@ -1553,7 +1553,7 @@
       "id": 20,
       "type": "stat",
       "title": "구성요소",
-      "description": "구성요소 생존 칸 전체(관측 서버·사이트 수집기 포함)의 살아있는 수 / 확인하는 수. 모두 살아있으면 초록, 죽은 것이 있으면 빨강(첫 번째 이름과 개수), 죽은 것은 없는데 데이터가 없는 칸이 있으면 회색. 구성요소 생존 보드의 칸과 같은 규칙이다. replica 0 'DR 대기' 칸은 죽은 게 아니라서 합계에도 넣지 않는다. 누르면 구성요소 생존 대시보드.",
+      "description": "구성요소 생존 칸 전체(관측 서버·사이트 수집기 포함)의 살아있는 수 / 확인하는 수. 모두 살아있으면 초록, 죽은 것이 있으면 빨강(첫 번째 이름과 개수), 죽은 것은 없는데 데이터가 없는 칸이 있으면 회색. 구성요소 생존 보드의 칸과 같은 규칙이다. replica 0 'DR 대기' 칸은 죽은 게 아니라서 합계에도 넣지 않는다. 누르면 Fleet Components(구성요소 생존) 대시보드.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -2700,9 +2700,9 @@
       "tags": []
     },
     {
-      "title": "K8s (Workload Detail)",
+      "title": "Fleet Components",
       "type": "link",
-      "url": "/d/jammy-workload-detail/?${__url_time_range}&${site:queryparam}",
+      "url": "/d/jammy-fleet-components/?${__url_time_range}&${site:queryparam}",
       "targetBlank": false,
       "icon": "dashboard",
       "tooltip": "",
@@ -2715,6 +2715,18 @@
       "title": "DR·HA",
       "type": "link",
       "url": "/d/jammy-dr-ha/?${__url_time_range}&${site:queryparam}",
+      "targetBlank": false,
+      "icon": "dashboard",
+      "tooltip": "",
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": false,
+      "tags": []
+    },
+    {
+      "title": "K8s Workload Detail",
+      "type": "link",
+      "url": "/d/jammy-workload-detail/?${__url_time_range}&${site:queryparam}",
       "targetBlank": false,
       "icon": "dashboard",
       "tooltip": "",
