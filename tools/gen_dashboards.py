@@ -2504,7 +2504,8 @@ SVC_B = ("ingest-b", "instruction-api", "operator-dashboard")
 # Names with a space wrap onto two lines inside a narrow cell instead of being cut.
 OBS = (("Victoria Metrics", "victoriametrics"), ("vmagent", "vmagent"), ("vmalert", "vmalert"), ("Alert manager", "alertmanager"),
        ("Grafana", "grafana"), ("Victoria Logs", "victorialogs"), ("Tempo", "tempo"))
-COLLECT = ("vm", "vmagent-a1", "vmagent-a2")
+COLLECT_SITE = {"A": ("vm", "vmagent-a1", "vmagent-a2"), "B": ("vm", "vmagent-b1", "vmagent-b2")}
+COLLECT = tuple(dict.fromkeys(n for names in COLLECT_SITE.values() for n in names))
 
 
 def alive_state(sel, ok=None):
@@ -2574,9 +2575,9 @@ def components():
         ("b-nd", "B NATS·DB", "Site B NATS(js-b1)와 DB(db-b2).", [c_nats(n, "jammy-b") for n in NATS_B] + [c_db(n, "jammy-b") for n in DB_B], DR_UID),
         ("b-host", "B 서버·VM", "Site B 호스트(jammy-b1·b2)와 VM(js-b1·db-b2).", host(HOST_B) + vm(VM_B, "jammy-b"), INFRA_UID),
         ("b-k3s", "B k3s", "Site B k3s 노드와 kube-state-metrics.", k3s(K3S_B) + [ksm("jammy-b")], DETAIL_UID),
-        ("obs", "관측 서버·사이트 수집기", "관측 서버(jammy-obs)의 수집·저장·알람·화면 구성요소와 호스트, 그리고 각 사이트의 수집기(job vm: vm, vmagent-a1·a2, 앞 글자는 사이트).",
+        ("obs", "관측 서버·사이트 수집기", "관측 서버(jammy-obs)의 수집·저장·알람·화면 구성요소와 호스트, 그리고 각 사이트의 수집기(job vm: vm, A는 vmagent-a1·a2, B는 vmagent-b1·b2, 앞 글자는 사이트).",
          [c_one(n, f'job="{j}"') for n, j in OBS] + [c_one("jammy-obs 호스트", 'job="node",site="jammy-obs"')]
-         + [c_one(f"{s_} {n}", f'job="vm",target="{n}",site="jammy-{s_.lower()}"') for s_ in ("A", "B") for n in COLLECT], INFRA_UID),
+         + [c_one(f"{s_} {n}", f'job="vm",target="{n}",site="jammy-{s_.lower()}"') for s_ in ("A", "B") for n in COLLECT_SITE[s_]], INFRA_UID),
     ]
 
 

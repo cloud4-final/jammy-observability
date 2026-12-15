@@ -1301,7 +1301,7 @@
       "id": 12,
       "type": "stat",
       "title": "관측 서버·사이트 수집기",
-      "description": "관측 서버(jammy-obs)의 수집·저장·알람·화면 구성요소와 호스트, 그리고 각 사이트의 수집기(job vm: vm, vmagent-a1·a2, 앞 글자는 사이트). 칸 하나 = 구성요소 하나(합계로 묶지 않는다). 초록 = 살아있음, 빨강 = 죽음(up 0 · 기대한 pod 수보다 적음 · DB/NATS 자체 점검 실패), 회색 = 데이터 없음(조회 결과가 없으면 절대 초록이 아니다). 누르면 관련 대시보드로 간다.",
+      "description": "관측 서버(jammy-obs)의 수집·저장·알람·화면 구성요소와 호스트, 그리고 각 사이트의 수집기(job vm: vm, A는 vmagent-a1·a2, B는 vmagent-b1·b2, 앞 글자는 사이트). 칸 하나 = 구성요소 하나(합계로 묶지 않는다). 초록 = 살아있음, 빨강 = 죽음(up 0 · 기대한 pod 수보다 적음 · DB/NATS 자체 점검 실패), 회색 = 데이터 없음(조회 결과가 없으면 절대 초록이 아니다). 누르면 관련 대시보드로 간다.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -1450,8 +1450,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "(1 - min(up{job=\"vm\",target=\"vmagent-a1\",site=\"jammy-b\"})) or vector(-1)",
-          "legendFormat": "B vmagent-a1",
+          "expr": "(1 - min(up{job=\"vm\",target=\"vmagent-b1\",site=\"jammy-b\"})) or vector(-1)",
+          "legendFormat": "B vmagent-b1",
           "refId": "M",
           "range": false,
           "instant": true
@@ -1461,8 +1461,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "(1 - min(up{job=\"vm\",target=\"vmagent-a2\",site=\"jammy-b\"})) or vector(-1)",
-          "legendFormat": "B vmagent-a2",
+          "expr": "(1 - min(up{job=\"vm\",target=\"vmagent-b2\",site=\"jammy-b\"})) or vector(-1)",
+          "legendFormat": "B vmagent-b2",
           "refId": "N",
           "range": false,
           "instant": true
