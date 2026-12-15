@@ -1682,30 +1682,45 @@ tests:
     alert_rule_test:
       - {eval_time: 11m, alertname: SolarsimDropping, exp_alerts: []}
 
-  # BondDegraded fires after 1m. A healthy bond or short link flap stays quiet.
+  # BondDegraded catches cable loss and a removed member under the same alert.
   - interval: 30s
     input_series:
       - series: 'node_bonding_active{site="jammy-main",master="bond0"}'
         values: '2x2 1x10'
       - series: 'node_bonding_slaves{site="jammy-main",master="bond0"}'
         values: '2x12'
-      - series: 'node_bonding_active{site="jammy-a1",master="bond0"}'
-        values: '2x12'
-      - series: 'node_bonding_slaves{site="jammy-a1",master="bond0"}'
-        values: '2x12'
+      - series: 'node_bonding_active{job="node",site="jammy-a1",master="bond0"}'
+        values: '2x2 1x2 2x6'
+      - series: 'node_bonding_slaves{job="node",site="jammy-a1",master="bond0"}'
+        values: '2x2 1x2 2x6'
       - series: 'node_bonding_active{site="jammy-a2",master="bond0"}'
         values: '2x2 1x1 2x8'
       - series: 'node_bonding_slaves{site="jammy-a2",master="bond0"}'
         values: '2x12'
+      - series: 'node_bonding_active{job="node",site="jammy-b2",master="bond0"}'
+        values: '1x12'
+      - series: 'node_bonding_slaves{job="node",site="jammy-b2",master="bond0"}'
+        values: '1x12'
     alert_rule_test:
       - {eval_time: 2m, alertname: BondDegraded, exp_alerts: []}
       - eval_time: 2m30s
         alertname: BondDegraded
         exp_alerts:
+          - exp_labels: {severity: warning, job: node, site: jammy-a1, master: bond0}
+            exp_annotations:
+              summary: "Bond degraded on jammy-a1 (bond0)"
+              description: "A bond link has been down or a required bond member has been missing for 1 minute. Check /proc/net/bonding/bond0, the NIC, the cable and the switch."
           - exp_labels: {severity: warning, site: jammy-main, master: bond0}
             exp_annotations:
               summary: "Bond degraded on jammy-main (bond0)"
-              description: "A bond slave has been down for 1 minute. Check /proc/net/bonding/bond0, the NIC, the cable and the switch on that path."
+              description: "A bond link has been down or a required bond member has been missing for 1 minute. Check /proc/net/bonding/bond0, the NIC, the cable and the switch."
+      - eval_time: 3m
+        alertname: BondDegraded
+        exp_alerts:
+          - exp_labels: {severity: warning, site: jammy-main, master: bond0}
+            exp_annotations:
+              summary: "Bond degraded on jammy-main (bond0)"
+              description: "A bond link has been down or a required bond member has been missing for 1 minute. Check /proc/net/bonding/bond0, the NIC, the cable and the switch."
 
   # SiteRouterUnreachable fires after 1m. Brief ICMP loss stays quiet.
   - interval: 30s

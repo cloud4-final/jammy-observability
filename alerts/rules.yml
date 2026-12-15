@@ -200,13 +200,15 @@ groups:
           description: "NVMe percentage used ratio exceeds 80% on {{ $labels.site }} {{ $labels.device }}."
       # 8. A-host bond slave loss (either switch) and site router reachability from A1
       - alert: BondDegraded
-        expr: node_bonding_active < node_bonding_slaves
+        expr: |
+          node_bonding_active < node_bonding_slaves
+          or node_bonding_slaves{job="node",site=~"jammy-(main|a1|a2)",master="bond0"} < 2
         for: 1m
         labels:
           severity: warning
         annotations:
           summary: "Bond degraded on {{ $labels.site }} ({{ $labels.master }})"
-          description: "A bond slave has been down for 1 minute. Check /proc/net/bonding/{{ $labels.master }}, the NIC, the cable and the switch on that path."
+          description: "A bond link has been down or a required bond member has been missing for 1 minute. Check /proc/net/bonding/{{ $labels.master }}, the NIC, the cable and the switch."
       - alert: SiteRouterUnreachable
         expr: jammy_router_probe_success == 0
         for: 1m
