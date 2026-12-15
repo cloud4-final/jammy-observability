@@ -2258,9 +2258,9 @@ def dr_ha():
                 {"type": "value", "options": {"1": {"text": "준비", "color": "green", "index": 0},
                                               "0": {"text": "미준비", "color": "red", "index": 1}}}], no_value="No data"),
         kpi("RPO · PG (A→B)", "Site A primary(db-main)의 db_b2 복제 슬롯에 쌓인 미전송 WAL(bytes). 유휴 상태에서도 0 B로 유지되며, db-b2 지연·단절 시 증가한다. 1 MiB 미만 정상, 1 MiB 이상 노랑, 64 MiB 이상 빨강(Infra Health DB 기준).", 12,
-            'max(pg_replication_slots_pg_wal_lsn_diff{job="postgres",db_node="db-main",slot_name="db_b2"})', "bytes", TH_LOW(1048576, 64 * 1048576), 0, no_value="No data"),
+            'max(pg_replication_slots_pg_wal_lsn_diff{job="postgres",db_node="db-main",slot_name="db_b2"})', "bytes", TH_LOW(1048576, 64 * 1048576), 0, no_value="No data", mappings=[{"type": "special", "options": {"match": "null", "result": {"text": "No data", "color": "#4A4A4A", "index": 0}}}]),
         kpi("RPO · JetStream (A→B)", "Site B js-b1 source 스트림 4개의 A 대비 밀린 메시지 수 최대값(건, 시간 단위 아님). 0 정상, 100 이상 노랑, 1000 이상 빨강(잠정, alert JetStreamConsumerLagRising 기준).", 18,
-            'max(jetstream_stream_source_lag{job="nats",site="jammy-b"})', "suffix:건", TH_LOW(100, 1000), 0, no_value="No data"),
+            'max(jetstream_stream_source_lag{job="nats",site="jammy-b"})', "suffix:건", TH_LOW(100, 1000), 0, no_value="No data", mappings=[{"type": "special", "options": {"match": "null", "result": {"text": "No data", "color": "#4A4A4A", "index": 0}}}]),
     ]
     panels[1]["gridPos"] = {"x": 12, "y": 0, "w": 6, "h": 4}
     panels[2]["gridPos"] = {"x": 18, "y": 0, "w": 6, "h": 4}
@@ -2716,7 +2716,7 @@ def fleet_overview():
     ing = lambda s: f'{http_}_count{{service="ingest",http_route="/v1/batches",http_request_method="POST",http_response_status_code="202",site="{s}"}}'
     http_ = "http_server_request_duration_seconds"
     rate = lambda s: f'sum(rate({ing(s)}[5m])) * 60'
-    rate_b = f'({rate("jammy-b")} or 0 * max(up{{job="jammy",site="jammy-b",pod=~"jammy-platform-ingest-b.*"}}))'
+    rate_b = f'({rate("jammy-b")} or 0 * max(up{{job="jammy",site="jammy-b",pod=~"jammy-platform-ingest-b.*"}} == 1))'
     err = lambda s: (f'((sum(rate({http_}_count{{service="ingest",site="{s}",http_response_status_code=~"5.."}}[5m])) or sum(rate({http_}_count{{service="ingest",site="{s}"}}[5m])) * 0) '
                      f'/ sum(rate({http_}_count{{service="ingest",site="{s}"}}[5m])) or vector(0))')
     lag = lambda s: f'max(max_over_time(jammy_processor_lag_seconds{{site="{s}"}}[1m]))'

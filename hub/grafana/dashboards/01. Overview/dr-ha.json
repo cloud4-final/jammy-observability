@@ -832,6 +832,19 @@
             ]
           },
           "decimals": 0,
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "No data",
+                  "color": "#4A4A4A",
+                  "index": 0
+                }
+              }
+            }
+          ],
           "noValue": "No data"
         },
         "overrides": []
@@ -909,6 +922,19 @@
             ]
           },
           "decimals": 0,
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "No data",
+                  "color": "#4A4A4A",
+                  "index": 0
+                }
+              }
+            }
+          ],
           "noValue": "No data"
         },
         "overrides": []
