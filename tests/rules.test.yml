@@ -117,53 +117,155 @@ tests:
               summary: "Unknown: 데이터 없음(다운 확정 아님) - site: jammy-b"
               description: "No recent scrape or remote_write metrics visible from jammy-b for 1 minute. Node might be isolated, down, or remote-write halted."
 
-  # Test Case (b): probe_success == 0 for 1m -> SiteProbeDown fires
   - interval: 1m
     input_series:
-      - series: 'probe_success{job="blackbox_path",vantage="jammy-obs",site="jammy-c",instance="jammy-c"}'
+      - series: 'up{job="node",site="jammy-main",instance="100.105.186.89:9100"}'
+        values: '1 1 1 1'
+      - series: 'up{job="node",site="jammy-a1",instance="100.79.12.79:9100"}'
         values: '0 0 0 0'
+      - series: 'up{job="node",site="jammy-a2",instance="100.111.251.123:9100"}'
+        values: '1 1 1 1'
+      - series: 'up{job="node",site="jammy-b1",instance="100.75.178.67:9100"}'
+        values: '1 1 1 1'
+      - series: 'up{job="node",site="jammy-b2",instance="100.66.19.28:9100"}'
+        values: '1 1 1 1'
+      - series: 'probe_success{job="blackbox_path",vantage="jammy-obs",site="jammy-main",hostname="jammy-main",path="obs->jammy-main",instance="100.105.186.89"}'
+        values: '1 1 1 1'
+      - series: 'probe_success{job="blackbox_path",vantage="jammy-obs",site="jammy-a1",hostname="jammy-a1",path="obs->jammy-a1",instance="100.79.12.79"}'
+        values: '0 0 0 0'
+      - series: 'probe_success{job="blackbox_path",vantage="jammy-obs",site="jammy-a2",hostname="jammy-a2",path="obs->jammy-a2",instance="100.111.251.123"}'
+        values: '1 1 1 1'
+      - series: 'probe_success{job="blackbox_path",vantage="jammy-obs",site="jammy-b1",hostname="jammy-b1",path="obs->jammy-b1",instance="100.75.178.67"}'
+        values: '1 1 1 1'
+      - series: 'probe_success{job="blackbox_path",vantage="jammy-obs",site="jammy-b2",hostname="jammy-b2",path="obs->jammy-b2",instance="100.66.19.28"}'
+        values: '1 1 1 1'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: SiteNetworkPartition
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: SiteProbeDown
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: InstanceDown
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: node
+              site: jammy-a1
+              instance: 100.79.12.79:9100
+            exp_annotations:
+              runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/InstanceDown.md"
+              summary: "Target 100.79.12.79:9100 down on jammy-a1"
+              description: "Target node on 100.79.12.79:9100 has been unreachable for more than 1 minute."
+      - eval_time: 3m
+        alertname: PathProbeDown
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              site: jammy-a1
+              cluster_site: jammy-a
+              hostname: jammy-a1
+              path: obs->jammy-a1
+            exp_annotations:
+              runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/PathProbeDown.md"
+              summary: "Path obs->jammy-a1 ICMP failing"
+              description: "ICMP from jammy-obs to jammy-a1 failed for 1 minute after being reachable within the last day."
+
+  - interval: 1m
+    input_series:
+      - series: 'up{job="node",site="jammy-main",instance="100.105.186.89:9100"}'
+        values: '0 0 0 0'
+      - series: 'up{job="node",site="jammy-a1",instance="100.79.12.79:9100"}'
+        values: '0 0 0 0'
+      - series: 'up{job="node",site="jammy-a2",instance="100.111.251.123:9100"}'
+        values: '0 0 0 0'
+      - series: 'up{job="node",site="jammy-b1",instance="100.75.178.67:9100"}'
+        values: '1 1 1 1'
+      - series: 'up{job="node",site="jammy-b2",instance="100.66.19.28:9100"}'
+        values: '1 1 1 1'
+      - series: 'probe_success{job="blackbox_path",vantage="jammy-obs",site="jammy-main",instance="100.105.186.89"}'
+        values: '0 0 0 0'
+      - series: 'probe_success{job="blackbox_path",vantage="jammy-obs",site="jammy-a1",instance="100.79.12.79"}'
+        values: '0 0 0 0'
+      - series: 'probe_success{job="blackbox_path",vantage="jammy-obs",site="jammy-a2",instance="100.111.251.123"}'
+        values: '0 0 0 0'
+      - series: 'probe_success{job="blackbox_path",vantage="jammy-obs",site="jammy-b1",instance="100.75.178.67"}'
+        values: '1 1 1 1'
+      - series: 'probe_success{job="blackbox_path",vantage="jammy-obs",site="jammy-b2",instance="100.66.19.28"}'
+        values: '1 1 1 1'
     alert_rule_test:
       - eval_time: 30s
         alertname: SiteProbeDown
         exp_alerts: []
       - eval_time: 3m
-        alertname: SiteProbeDown
+        alertname: SiteNetworkPartition
         exp_alerts:
           - exp_labels:
               severity: critical
-              site: jammy-c
-              job: blackbox_path
-              vantage: jammy-obs
-              instance: jammy-c
+              site: jammy-a
             exp_annotations:
-              runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/SiteProbeDown.md"
-              summary: "ICMP probe failed from jammy-obs to site: jammy-c"
-              description: "Blackbox ICMP probe to jammy-c (jammy-c) from jammy-obs has been failing for 1 minute."
-
-  # Test Case (b2): a B host probe fails -> SiteProbeDown fires with cluster_site=jammy-b (feeds the jammy-b inhibit)
-  - interval: 1m
-    input_series:
-      - series: 'probe_success{job="blackbox_path",vantage="jammy-obs",site="jammy-b1",zone="B",hostname="jammy-b1",path="obs->jammy-b1",layer="host",instance="100.75.178.67"}'
-        values: '0 0 0 0'
-    alert_rule_test:
+              runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/SiteNetworkPartition.md"
+              summary: "수집은 되지만 모든 타겟 up=0 (site: jammy-a)"
+              description: "All monitoring targets in jammy-a are completely unreachable. Likely VPN or ISP link failure."
       - eval_time: 3m
         alertname: SiteProbeDown
         exp_alerts:
           - exp_labels:
               severity: critical
-              site: jammy-b1
-              cluster_site: jammy-b
-              job: blackbox_path
+              site: jammy-a
+              cluster_site: jammy-a
               vantage: jammy-obs
-              zone: B
-              hostname: jammy-b1
-              path: obs->jammy-b1
-              layer: host
-              instance: 100.75.178.67
             exp_annotations:
               runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/SiteProbeDown.md"
-              summary: "ICMP probe failed from jammy-obs to site: jammy-b1"
-              description: "Blackbox ICMP probe to jammy-b1 (100.75.178.67) from jammy-obs has been failing for 1 minute."
+              summary: "ICMP probe failed from jammy-obs to site: jammy-a"
+              description: "All blackbox ICMP probes to jammy-a from jammy-obs have been failing for 1 minute."
+
+  - interval: 1m
+    input_series:
+      - series: 'up{job="node",site="jammy-main",instance="100.105.186.89:9100"}'
+        values: '1 1 1 1'
+      - series: 'up{job="node",site="jammy-a1",instance="100.79.12.79:9100"}'
+        values: '1 1 1 1'
+      - series: 'up{job="node",site="jammy-a2",instance="100.111.251.123:9100"}'
+        values: '1 1 1 1'
+      - series: 'up{job="node",site="jammy-b1",instance="100.75.178.67:9100"}'
+        values: '0 0 0 0'
+      - series: 'up{job="node",site="jammy-b2",instance="100.66.19.28:9100"}'
+        values: '0 0 0 0'
+      - series: 'probe_success{job="blackbox_path",vantage="jammy-obs",site="jammy-main",instance="100.105.186.89"}'
+        values: '1 1 1 1'
+      - series: 'probe_success{job="blackbox_path",vantage="jammy-obs",site="jammy-a1",instance="100.79.12.79"}'
+        values: '1 1 1 1'
+      - series: 'probe_success{job="blackbox_path",vantage="jammy-obs",site="jammy-a2",instance="100.111.251.123"}'
+        values: '1 1 1 1'
+      - series: 'probe_success{job="blackbox_path",vantage="jammy-obs",site="jammy-b1",instance="100.75.178.67"}'
+        values: '0 0 0 0'
+      - series: 'probe_success{job="blackbox_path",vantage="jammy-obs",site="jammy-b2",instance="100.66.19.28"}'
+        values: '0 0 0 0'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: SiteNetworkPartition
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              site: jammy-b
+            exp_annotations:
+              runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/SiteNetworkPartition.md"
+              summary: "수집은 되지만 모든 타겟 up=0 (site: jammy-b)"
+              description: "All monitoring targets in jammy-b are completely unreachable. Likely VPN or ISP link failure."
+      - eval_time: 3m
+        alertname: SiteProbeDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              site: jammy-b
+              cluster_site: jammy-b
+              vantage: jammy-obs
+            exp_annotations:
+              runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/SiteProbeDown.md"
+              summary: "ICMP probe failed from jammy-obs to site: jammy-b"
+              description: "All blackbox ICMP probes to jammy-b from jammy-obs have been failing for 1 minute."
 
   # Test Case (c): Both normal -> nothing fires
   - interval: 1m

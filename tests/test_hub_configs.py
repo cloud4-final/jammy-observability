@@ -175,7 +175,7 @@ def test_rules_use_vantage_filter():
     assert 'vantage=""' in alerts.get("InstanceDown", ""), (
         f"InstanceDown expr missing vantage=\"\": {alerts.get('InstanceDown')}"
     )
-    assert 'sum by (site) (up{vantage=""}) == 0' in alerts.get(
+    assert 'vantage=""' in alerts.get(
         "SiteNetworkPartition", ""
     ), f"SiteNetworkPartition expr missing vantage=\"\": {alerts.get('SiteNetworkPartition')}"
     assert (
