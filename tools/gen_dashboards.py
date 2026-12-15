@@ -839,6 +839,7 @@ def pending_count(S):
 
 
 HISTORY = []  # node history and saturation trends, shown on Workload Detail
+INFRA_TILE_EXPR = {}  # queries of the removed Infra Health tiles that Fleet Overview chips still use
 MOVED_DETAIL, MOVED_DR, MOVED_INFRA = [], [], []  # #28/deployed Infra panels that now live on Workload Detail and DR·HA
 
 
@@ -1614,48 +1615,11 @@ def infra_optimal():
     cpu_psi["options"]["legend"] = {"displayMode": "list", "placement": "bottom", "showLegend": True}
     cpu_psi["id"] = next(_ids)
 
-    # Status row: quiet when healthy (no fill), yellow/red only on a problem.
-    def mn_state(title, desc, x, M, N, red_at):
-        """Redundancy tile 'M/N': text is M/N, yellow when M < N, red when M <= red_at."""
-        m, n = f"(({M}) or vector(0))", f"({N})"
-        state = f"(({m} < bool {n}) + ({m} <= bool {red_at}))"
-        e = (f'label_join({state} + on () group_left (m) (count_values("m", {m}) * 0) '
-             f'+ on () group_left (n) (count_values("n", {n}) * 0), "t", "/", "m", "n")')
-        return stat(title, desc, (x, 0, 4, 3), [tgt(e, "{{t}}", instant=True)], "none", th("transparent", (1, WARN), (2, CRIT)), 0,
-                    color_mode="background", text_mode="name", value_size=22, title_size=12)
-    nats_ok = 'count(gnatsd_healthz_status{job="nats"} == 0)'
-    nats_all = 'count(last_over_time(gnatsd_healthz_status{job="nats"}[1d]))'  # a vanished server stays in the count
-    tile_nats = mn_state("NATS 노드", "health check가 정상인 NATS 서버 수 / 수집 중인 서버 수. 정상이면 색이 없고 하나라도 빠지면 빨강이다. health check는 raft quorum을 보증하지 않는다.",
-                         0, nats_ok, nats_all, f"({nats_all}) - 1")
-    pg_stream = lambda apps: f'count(max by (application_name) (pg_stat_replication_pg_wal_lsn_diff{{job="postgres",state="streaming",application_name=~"{apps}"}}))'
-    sync_n, async_n = f'(({pg_stream("db_a[12]")}) or vector(0))', f'(({pg_stream("db_b2")}) or vector(0))'
-    pg_state = f'(({sync_n} < bool 2) * 2 + ({async_n} < bool 1))'
-    pg_expr = (f'label_replace(label_join({pg_state} + on () group_left (s) (count_values("s", {sync_n}) * 0) '
-               f'+ on () group_left (a) (count_values("a", {async_n}) * 0), "t", " ", "s", "a"), "t", "동기 ${{1}}/2 · 비동기 ${{2}}/1", "t", "(.*) (.*)")')
-    tile_pg = stat("PG standby", "primary에 streaming으로 붙은 standby 수. 동기 = db-a1·db-a2(목표 2), 비동기 = B의 db-b2(목표 1). 동기가 빠지면 빨강(동기 커밋이 멈출 수 있다), B 비동기만 빠지면 노랑(DR 복제본 없음). 미반영 WAL 양은 아래 'PG 복제 지연'.",
-                   (4, 0, 4, 3), [tgt(pg_expr, "{{t}}", instant=True)], "none", th("transparent", (1, WARN), (2, CRIT)), 0,
-                   color_mode="background", text_mode="name", value_size=18, title_size=12)
-    tile_k3s = mn_state("k3s 노드 Ready", "Ready인 k3s 노드(cp·app 전체) / kube-state-metrics가 아는 노드 수. 하나라도 Ready가 아니면 빨강.", 8,
-                        'count(max by (node) (kube_node_status_condition{job="kube-state-metrics",condition="Ready",status="true"} == 1))',
-                        'count(max by (node) (kube_node_info{job="kube-state-metrics"}))', 'count(max by (node) (kube_node_info{job="kube-state-metrics"})) - 1')
-    path_m = ('(count(jammy_wg2_tailscale_active{job="node"} == 0 and on (site) (time() - jammy_wg2_heartbeat_seconds{job="node"} < 90)) or vector(0)) '
-              '+ (count(jammy_gw_router2_active{job="node"} == 0 and on (site) (time() - jammy_gw_heartbeat_seconds{job="node"} < 90)) or vector(0))')
-    path_n = 'count(jammy_wg2_tailscale_active{job="node"}) + count(jammy_gw_router2_active{job="node"})'
-    tile_path = mn_state("네트워크 경로", "기본 경로를 쓰고 있는 경로 수 / 전체 경로 수(wg2 터널은 Tailscale 아님, 게이트웨이는 router2 아님, heartbeat 90초 이내). 우회(failover) 중이거나 heartbeat가 끊긴 경로가 있으면 노랑.",
-                         12, path_m, path_n, "-1")
+    # The top status tiles were removed (the 인프라 서비스 상태 tables and the Fleet Overview chips cover them). Fleet Overview
+    # still reads two of their queries, so keep those here.
     soonest = f'bottomk(1, {" or ".join(col_eta)})'
-    tile_full = stat("가장 빨리 차는 저장소", "지금 증가 속도가 이어지면 가장 먼저 가득 차는 저장소와 남은 시간(test·bench 스트림 제외). 14일 미만 노랑, 3일 미만 빨강. 전체 목록은 아래 '저장소 용량 · 가득 참까지'.",
-                     (16, 0, 4, 3), [tgt(soonest, "{{item}}", instant=True)], "s", th(CRIT, (259200, WARN), (1209600, "transparent")), 0,
-                     color_mode="background", text_mode="value_and_name", value_size=18, title_size=12, no_value="저장소 없음",
-                     mappings=[{"type": "range", "options": {"from": 1e15, "to": 1e18, "result": {"text": "증가 없음", "color": "transparent", "index": 0}}},
-                               {"type": "range", "options": {"from": 31536000, "to": 1e15, "result": {"text": "1년+", "color": "transparent", "index": 1}}}])
-    tile_bk = stat("백업 경과", "가장 오래된 repo의 마지막 성공 백업 후 경과 시간(시간). 25시간 넘으면 노랑, 26시간 넘으면 빨강. 복구 시험·WAL 최신성은 보장하지 않는다. repo별 상태는 아래 '백업·WAL 보관 상태'.",
-                   (20, 0, 4, 3), [tgt('max(time() - max by (stanza, repo) (jammy_pgbackrest_repo_last_success_timestamp_seconds)) / 3600', "백업 경과", instant=True)],
-                   "h", th("transparent", (25, WARN), (26, CRIT)), 1, color_mode="background", text_mode="value", value_size=22, title_size=12,
-                   no_value="수집 없음")
-    status_row = [tile_nats, tile_pg, tile_k3s, tile_path, tile_full, tile_bk]
-    for t_ in status_row:
-        t_["id"] = next(_ids)
+    INFRA_TILE_EXPR["가장 빨리 차는 저장소"] = soonest
+    INFRA_TILE_EXPR["백업 경과"] = 'max(time() - max by (stanza, repo) (jammy_pgbackrest_repo_last_success_timestamp_seconds)) / 3600'
 
 
     # Moved panels go to Workload Detail '7. 인프라 상세' (never squashed on Infra Health).
@@ -1667,7 +1631,7 @@ def infra_optimal():
     na = lambda e: f"{e} * 0 + {NA}"
     ok_bad = lambda ok_t, bad_t: [(1, ok_t, HC_OK), (0, bad_t, HC_BAD)]
     NOTE = (" 칸 색: 초록 = 정상, 노랑 = 일부만 이상, 빨강 = 실패, 회색 '-' = 지표가 없음(없으면 초록이 아니다), 투명 '-' = 이 서버에 해당 없음. "
-            "앱 pod 상태는 Service Health에서, 모든 구성요소의 가동·중단만 따로 보려면 Fleet Components(구성요소 생존) 대시보드에서 본다. 백업 경과는 맨 위 '백업 경과' 칸.")
+            "앱 pod 상태는 Service Health에서, 모든 구성요소의 가동·중단만 따로 보려면 Fleet Components(구성요소 생존) 대시보드에서 본다. 백업 경과는 아래 '백업·WAL 보관 상태' 표.")
     leader_v = in_('gnatsd_varz_jetstream_meta_leader{job="nats"}')
     leader_b1 = in_('jetstream_stream_source_lag{job="nats",is_meta_leader="true"}') + " * 0 + 1"
     size_na = na(in_('up{job="nats",nats_server="js-b1"}'))
@@ -1734,15 +1698,15 @@ def infra_optimal():
 
     panels = [by["머신 CPU"], by["머신 메모리"], disk, net_tp, nic_util, back, js, cpu_psi, storage_all, backup_wal, cpu_temp, replay_infra]
     for p in panels:
-        p["gridPos"]["y"] += 8  # status row (y 0-3) and the 인프라 서비스 상태 tables (y 3-8)
-    # One screen (1920x1080): tables take 7 rows (4 instances + header), the chart rows shrink 7/6/8 -> 6/5/5.
+        p["gridPos"]["y"] += 8  # base chart rows start at y 0/7/13 -> 8/15/21
+    # One screen (1920x1080): the 인프라 서비스 상태 tables take the top 7 rows (4 instances + header), the chart rows are 7/6/6.
     for t_, (x_, w_) in zip((t_nats, t_garage, t_db), ((0, 8), (8, 7), (15, 9))):
-        t_["gridPos"] = {"x": x_, "y": 3, "w": w_, "h": 7}
+        t_["gridPos"] = {"x": x_, "y": 0, "w": w_, "h": 7}
     for p in panels:
         g = p["gridPos"]
-        g["y"] = {8: 10, 15: 16, 21: 21}[g["y"]]
-        g["h"] = 6 if g["y"] == 10 else 5
-    panels = status_row + [t_nats, t_garage, t_db] + panels
+        g["y"] = {8: 7, 15: 14, 21: 20}[g["y"]]
+        g["h"] = 7 if g["y"] == 7 else 6
+    panels = [t_nats, t_garage, t_db] + panels
     seen, next_pid = set(), 1000
     for p in panels:
         while p["id"] in seen:
@@ -2624,7 +2588,7 @@ def fleet_components():
 def fleet_overview():
     """Fleet Overview v3 (SPEC-fleet-v3-1214): traffic-light board (green/yellow/red/grey) first, trends second."""
     global _ids
-    infra = {p["title"]: p for p in infra_optimal()}
+    infra_optimal()  # fills INFRA_TILE_EXPR
     _ids = iter(range(1, 100))
     allsite = lambda e: e.replace("$site", SITE_ALL_RE)
     ALL = 'ALERTS{alertstate="firing",alertname!="Watchdog"'
@@ -2689,7 +2653,7 @@ def fleet_overview():
     bl_x, bl_y = bl_n("app-a1"), bl_n("app-a2")
     ya = 3
     panels.append(label("**A**\n운영", ya))
-    ttf = allsite(infra["가장 빨리 차는 저장소"]["targets"][0]["expr"])
+    ttf = allsite(INFRA_TILE_EXPR["가장 빨리 차는 저장소"])
     assert ttf.startswith("bottomk(1, ") and ttf.endswith(")")
     TT = f'label_replace(bottomk(1, label_match({ttf[len("bottomk(1, "):-1]}, "item", "A .*|Garage.*")), "item", "$1 $2", "item", "([AB]) 모니터링 데이터 [(]([^)]*)[)]")'
     days = f'round(clamp_max(max({TT}) / 86400, 365))'
@@ -2739,7 +2703,7 @@ def fleet_overview():
     pn = 'count(probe_success{job="blackbox_path",site=~"jammy-b[12]"})'
     pf = ('(count(jammy_wg2_tailscale_active{job="node",site=~"jammy-b[12]"} == 1) or vector(0)) '
           '+ (count(jammy_gw_router2_active{job="node",site=~"jammy-b[12]"} == 1) or vector(0))')
-    bk = allsite(infra["백업 경과"]["targets"][0]["expr"])
+    bk = allsite(INFRA_TILE_EXPR["백업 경과"])
     upb, totb = 'sum(up{site="jammy-b"})', 'count(up{site="jammy-b"})'
     nb = f'(count({ALL}{SB}}}) or vector(0))'
     panels += [
