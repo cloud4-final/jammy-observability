@@ -2125,7 +2125,147 @@ def dr_ha():
                      f'or label_replace(min(up{{job="nats",site="jammy-b",target="js-b1"}}), "c", "4", "", "") '
                      f'or label_replace(count(jetstream_stream_source_lag{{site="jammy-b"}}) >= bool 4, "c", "5", "", "") '
                      f'or label_replace({B_HEADROOM} >= bool 0, "c", "6", "", "")) == 1) == bool 6 or vector(0)')
+
+    # Redundancy spare table (top-left): reuses Fleet Overview chip queries/thresholds.
+    lbl_item = lambda i, e: f'label_replace({e}, "item", "{i}", "", "")'
+    rt = 'max by (router) (jammy_router_probe_success{vantage="jammy-a1"})'
+    rt_m, rt_n = f'count({rt} == 1) or vector(0)', f'count({rt})'
+    rt_r1 = 'max(jammy_router_probe_success{vantage="jammy-a1",router="jammy-r1"})'
+    rt_r2 = 'max(jammy_router_probe_success{vantage="jammy-a1",router="jammy-r2"})'
+    gw2_on = '((count(jammy_gw_router2_active == 1) or vector(0)) > bool 0)'
+    has_rt = f'and on () (({rt_n}) > 0)'
+
+    ing_a = 'http_server_request_duration_seconds_count{service="ingest",http_route="/v1/batches",http_request_method="POST",http_response_status_code="202",site="jammy-a"}'
+    bn = f'sum by (node) (rate({ing_a}[3m])) * 60'
+    bl_hi = f'max({bn})'
+    bl_lo = f'(min({bn}) and on () (count({bn}) == 2)) or (0 * max({bn}))'
+    bl_n = lambda n: f'sum(rate({ing_a[:-1]},node="{n}"}}[3m])) * 60 or (0 * {bl_hi})'
+    a1_up, a2_up = f'(({bl_n("app-a1")}) >= bool 0.5)', f'(({bl_n("app-a2")}) >= bool 0.5)'
+
+    nats_ok = 'count(gnatsd_healthz_status{job="nats",site="jammy-a"} == 0) or vector(0)'
+    nats_tot = 'count(last_over_time(gnatsd_healthz_status{job="nats",site="jammy-a"}[1d]))'
+    has_nats = f'and on () (({nats_tot}) > 0)'
+
+    prim = 'count(pg_up{job="postgres"} == 1 and on (db_node) (pg_replication_is_replica{job="postgres"} == 0)) or vector(0)'
+    sync = 'count(max by (application_name) (pg_stat_replication_pg_wal_lsn_diff{job="postgres",state="streaming",application_name=~"db_a[12]"})) or vector(0)'
+    has_pg = 'and on () (count(up{job="postgres",site="jammy-a"}) > 0)'
+
+    pm = 'count(probe_success{job="blackbox_path"} == 1) or vector(0)'
+    pn = 'count(probe_success{job="blackbox_path"})'
+    pf = ('(count(jammy_wg2_tailscale_active{job="node"} == 1) or vector(0)) '
+          '+ (count(jammy_gw_router2_active{job="node"} == 1) or vector(0))')
+    has_path = f'and on () (({pn}) > 0)'
+
+    holders = 'sum(jammy_dispatcher_lease_active)'
+    b_holds = 'sum(jammy_dispatcher_lease_active{site="jammy-b"}) or vector(0)'
+    has_lease = 'and on () (count(jammy_dispatcher_lease_active) > 0)'
+
+    red_rows = [
+        ("1",
+         f'(clamp_max(clamp_max((({rt_m}) < bool ({rt_n})) + ({gw2_on}), 1) + (({rt_m}) < bool 1) * 2, 2)) {has_rt}',
+         f'(100 + ({rt_m})) {has_rt}',
+         f'(100 + ({rt_r1}) * 4 + ({rt_r2}) * 2 + ({gw2_on})) {has_rt}'),
+        ("2",
+         f'((clamp_max((({bl_lo}) / ({bl_hi}) < bool 0.5) + (({bl_lo}) < bool 0.5) * 2, 2)) and on () (({bl_hi}) >= 1)) or (vector(-2) and on () (({bl_hi}) < 1))',
+         f'((200 + ({a1_up}) + ({a2_up})) and on () (({bl_hi}) >= 1)) or (vector(-2) and on () (({bl_hi}) < 1))',
+         f'((200 + ({a1_up}) * 4 + ({a2_up}) * 2 + (({bl_lo}) / ({bl_hi}) < bool 0.5)) and on () (({bl_hi}) >= 1)) or (vector(208) and on () (({bl_hi}) < 1))'),
+        ("3",
+         f'((({nats_ok}) < bool 3) + (({nats_ok}) < bool 2)) {has_nats}',
+         f'(300 + clamp_max({nats_ok}, 3)) {has_nats}',
+         f'(300 + clamp_max({nats_ok}, 3)) {has_nats}'),
+        ("4",
+         f'clamp_max((({prim}) < bool 1) * 2 + (({sync}) < bool 2) + (({sync}) < bool 1), 2) {has_pg}',
+         f'(400 + ({prim}) * 10 + clamp_max({sync}, 2)) {has_pg}',
+         f'(400 + ({prim}) * 10 + clamp_max({sync}, 2)) {has_pg}'),
+        ("5",
+         f'clamp_max(clamp_max((({pm}) < bool ({pn})) + (({pf}) > bool 0), 1) + (({pm}) < bool 1) * 2, 2) {has_path}',
+         f'(500 + clamp_max({pm}, 5)) {has_path}',
+         f'(500 + clamp_max({pm}, 5) * 2 + (({pf}) > bool 0)) {has_path}'),
+        ("6",
+         f'((({holders}) != bool 1) * 2) {has_lease}',
+         f'(600 + clamp_max({holders}, 2)) {has_lease}',
+         f'(600 + (({holders}) == bool 1) * (1 + (({b_holds}) > bool 0)) + (({holders}) > bool 1) * 3) {has_lease}'),
+    ]
+    st_expr = " or ".join(f'({lbl_item(i, s)} or {lbl_item(i, "vector(-1)")})' for i, s, _, _ in red_rows)
+    sp_expr = " or ".join(lbl_item(i, sp) for i, _, sp, _ in red_rows)
+    ds_expr = " or ".join(lbl_item(i, ds) for i, _, _, ds in red_rows)
+
+    item_map = [{"type": "value", "options": {
+        "1": {"text": "공유기", "index": 0}, "2": {"text": "앱 노드 수신", "index": 1},
+        "3": {"text": "NATS 클러스터", "index": 2}, "4": {"text": "DB 동기 standby", "index": 3},
+        "5": {"text": "경로", "index": 4}, "6": {"text": "lease 보유 사이트", "index": 5},
+    }}]
+    red_state_map = [{"type": "value", "options": {
+        "0": {"text": "정상", "color": OK_BG, "index": 0},
+        "1": {"text": "예비 감소", "color": WARN, "index": 1},
+        "2": {"text": "예비 없음", "color": CRIT, "index": 2},
+        "-1": {"text": "데이터 없음", "color": GREY, "index": 3},
+        "-2": {"text": "유휴", "color": GREY, "index": 4},
+    }}]
+    spare_map = [{"type": "value", "options": {
+        "102": {"text": "2/2", "index": 0}, "101": {"text": "1/2", "index": 1}, "100": {"text": "0/2", "index": 2},
+        "202": {"text": "2/2", "index": 3}, "201": {"text": "1/2", "index": 4}, "200": {"text": "0/2", "index": 5},
+        "-2": {"text": "유휴", "index": 6},
+        "303": {"text": "3/3", "index": 7}, "302": {"text": "2/3", "index": 8}, "301": {"text": "1/3", "index": 9}, "300": {"text": "0/3", "index": 10},
+        "412": {"text": "2/2", "index": 11}, "411": {"text": "1/2", "index": 12}, "410": {"text": "0/2", "index": 13},
+        "402": {"text": "0/2", "index": 14}, "401": {"text": "0/2", "index": 15}, "400": {"text": "0/2", "index": 16},
+        "505": {"text": "5/5", "index": 17}, "504": {"text": "4/5", "index": 18}, "503": {"text": "3/5", "index": 19},
+        "502": {"text": "2/5", "index": 20}, "501": {"text": "1/5", "index": 21}, "500": {"text": "0/5", "index": 22},
+        "601": {"text": "1개 사이트", "index": 23}, "600": {"text": "0개", "index": 24}, "602": {"text": "2개+", "index": 25},
+    }}]
+    desc_map = [{"type": "value", "options": {
+        "106": {"text": "공유기 2/2 · r1·r2 정상 · router1 사용 중", "index": 0},
+        "107": {"text": "공유기 2/2 · r1·r2 응답 · gateway가 router2 사용 중", "index": 1},
+        "102": {"text": "공유기 1/2 · r1 꺼짐 · router1 사용 중", "index": 2},
+        "103": {"text": "공유기 1/2 · r1 꺼짐 · gateway가 router2 사용 중", "index": 3},
+        "104": {"text": "공유기 1/2 · r2 꺼짐 · router1 사용 중", "index": 4},
+        "105": {"text": "공유기 1/2 · r2 꺼짐 · gateway가 router2 사용 중", "index": 5},
+        "100": {"text": "공유기 0/2 · r1·r2 모두 꺼짐", "index": 6},
+        "101": {"text": "공유기 0/2 · r1·r2 모두 꺼짐 · router2 전환", "index": 7},
+        "206": {"text": "앱 수신 2/2 · app-a1·app-a2 균형 수신", "index": 8},
+        "207": {"text": "앱 수신 2/2 · 수신 편중 (한쪽 50% 미만)", "index": 9},
+        "202": {"text": "앱 수신 1/2 · app-a1 수신 멈춤", "index": 10}, "203": {"text": "앱 수신 1/2 · app-a1 수신 멈춤", "index": 11},
+        "204": {"text": "앱 수신 1/2 · app-a2 수신 멈춤", "index": 12}, "205": {"text": "앱 수신 1/2 · app-a2 수신 멈춤", "index": 13},
+        "200": {"text": "앱 수신 0/2 · 수신 없음", "index": 14}, "201": {"text": "앱 수신 0/2 · 수신 없음", "index": 15},
+        "208": {"text": "유휴 (수신 부하 < 1/분)", "index": 16},
+        "303": {"text": "NATS 3/3 · js-main·a1·a2 정상 (quorum 여유)", "index": 17},
+        "302": {"text": "NATS 2/3 · 1대 중단 (quorum 유지, 예비 없음)", "index": 18},
+        "301": {"text": "NATS 1/3 · quorum 상실", "index": 19},
+        "300": {"text": "NATS 0/3 · 전체 중단", "index": 20},
+        "412": {"text": "DB 2/2 · primary 정상 · 동기 standby db-a1·a2", "index": 21},
+        "411": {"text": "DB 1/2 · primary 정상 · 동기 standby 1대 끊김", "index": 22},
+        "410": {"text": "DB 0/2 · primary 정상 · 동기 standby 없음", "index": 23},
+        "400": {"text": "DB 0/2 · primary 없음 (쓰기 불가)", "index": 24},
+        "401": {"text": "DB 0/2 · primary 없음 (쓰기 불가)", "index": 25},
+        "402": {"text": "DB 0/2 · primary 없음 (쓰기 불가)", "index": 26},
+        "510": {"text": "경로 5/5 · A·B 전체 정상", "index": 27},
+        "511": {"text": "경로 5/5 · 우회 경로(tailscale/router2) 사용 중", "index": 28},
+        "508": {"text": "경로 일부 실패 (남은 경로 있음)", "index": 29}, "509": {"text": "경로 일부 실패 · 우회 경로 사용 중", "index": 30},
+        "506": {"text": "경로 일부 실패 (남은 경로 있음)", "index": 31}, "507": {"text": "경로 일부 실패 · 우회 경로 사용 중", "index": 32},
+        "504": {"text": "경로 일부 실패 (남은 경로 있음)", "index": 33}, "505": {"text": "경로 일부 실패 · 우회 경로 사용 중", "index": 34},
+        "502": {"text": "경로 일부 실패 (남은 경로 있음)", "index": 35}, "503": {"text": "경로 일부 실패 · 우회 경로 사용 중", "index": 36},
+        "500": {"text": "경로 0/5 · 전체 도달 불가", "index": 37}, "501": {"text": "경로 0/5 · 전체 도달 불가", "index": 38},
+        "601": {"text": "Site A 단독 보유 (정상)", "index": 39},
+        "602": {"text": "Site B 단독 보유 (failover)", "index": 40},
+        "600": {"text": "lease 보유자 없음 (쓰기 중단)", "index": 41},
+        "603": {"text": "중복 보유 (split-brain 위험)", "index": 42},
+    }}]
+    red_tbl = table(
+        "이중화 예비",
+        "장비 한 대·공유기 한 대가 빠져도 예비가 남았는지 한눈에 본다. 초록 = 예비 충분, 노랑 = 예비 감소(한 대 빠짐 또는 우회/전환 중), 빨강 = 예비 없음(단일 장애점/중단), 회색 = 데이터 없음(또는 유휴). Fleet Overview 칩(공유기·수신 균형·NATS·DB)과 같은 식·기준을 쓴다.",
+        (0, 0, 12, 8),
+        [tgt(st_expr), tgt(sp_expr), tgt(ds_expr)],
+        "item", {"A": "상태", "B": "남은 예비", "C": "설명"},
+        overrides=[
+            ov("item", [{"id": "displayName", "value": "항목"}, {"id": "mappings", "value": item_map}], "byName"),
+            ov("Value #A", [{"id": "mappings", "value": red_state_map}], "byName"),
+            ov("Value #B", [cell("auto"), {"id": "mappings", "value": spare_map}], "byName"),
+            ov("Value #C", [cell("auto"), {"id": "custom.align", "value": "left"}, {"id": "mappings", "value": desc_map}], "byName"),
+        ],
+        sort=("item", False), key_width=130, widths={"Value #A": 90, "Value #B": 90})
+
     panels = [
+        red_tbl,
         kpi("활성 사이트", "dispatcher site lease를 가진 사이트(jammy_dispatcher_lease_active, 간접 지표). DynamoDB lease holder·epoch 직접 지표는 미수집. lease 보유자가 없으면 '보유자 없음'.", 12,
             [tgt(site('max by (site) (jammy_dispatcher_lease_active == 1)'), "{{s}}", instant=True)], "none",
             th("text"), text_mode="name", no_value="보유자 없음", value_size=26),
@@ -2138,10 +2278,10 @@ def dr_ha():
         kpi("RPO · JetStream (A→B)", "Site B js-b1 source 스트림 4개의 A 대비 밀린 메시지 수 최대값(건, 시간 단위 아님). 0 정상, 100 이상 노랑, 1000 이상 빨강(잠정, alert JetStreamConsumerLagRising 기준).", 18,
             'max(jetstream_stream_source_lag{job="nats",site="jammy-b"})', "suffix:건", TH_LOW(100, 1000), 0, no_value="No data"),
     ]
-    panels[0]["gridPos"] = {"x": 12, "y": 0, "w": 6, "h": 4}
-    panels[1]["gridPos"] = {"x": 18, "y": 0, "w": 6, "h": 4}
-    panels[2]["gridPos"] = {"x": 12, "y": 4, "w": 6, "h": 4}
-    panels[3]["gridPos"] = {"x": 18, "y": 4, "w": 6, "h": 4}
+    panels[1]["gridPos"] = {"x": 12, "y": 0, "w": 6, "h": 4}
+    panels[2]["gridPos"] = {"x": 18, "y": 0, "w": 6, "h": 4}
+    panels[3]["gridPos"] = {"x": 12, "y": 4, "w": 6, "h": 4}
+    panels[4]["gridPos"] = {"x": 18, "y": 4, "w": 6, "h": 4}
 
     # Site readiness matrix: rows site, columns component (C2 symbols, S-B1 expected states).
     def dep_state(d, label):

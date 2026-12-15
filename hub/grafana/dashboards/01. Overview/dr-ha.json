@@ -26,6 +26,605 @@
   "panels": [
     {
       "id": 1,
+      "type": "table",
+      "title": "이중화 예비",
+      "description": "장비 한 대·공유기 한 대가 빠져도 예비가 남았는지 한눈에 본다. 초록 = 예비 충분, 노랑 = 예비 감소(한 대 빠짐 또는 우회/전환 중), 빨강 = 예비 없음(단일 장애점/중단), 회색 = 데이터 없음(또는 유휴). Fleet Overview 칩(공유기·수신 균형·NATS·DB)과 같은 식·기준을 쓴다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(label_replace((clamp_max(clamp_max(((count(max by (router) (jammy_router_probe_success{vantage=\"jammy-a1\"}) == 1) or vector(0)) < bool (count(max by (router) (jammy_router_probe_success{vantage=\"jammy-a1\"})))) + (((count(jammy_gw_router2_active == 1) or vector(0)) > bool 0)), 1) + ((count(max by (router) (jammy_router_probe_success{vantage=\"jammy-a1\"}) == 1) or vector(0)) < bool 1) * 2, 2)) and on () ((count(max by (router) (jammy_router_probe_success{vantage=\"jammy-a1\"}))) > 0), \"item\", \"1\", \"\", \"\") or label_replace(vector(-1), \"item\", \"1\", \"\", \"\")) or (label_replace(((clamp_max((((min(sum by (node) (rate(http_server_request_duration_seconds_count{service=\"ingest\",http_route=\"/v1/batches\",http_request_method=\"POST\",http_response_status_code=\"202\",site=\"jammy-a\"}[3m])) * 60) and on () (count(sum by (node) (rate(http_server_request_duration_seconds_count{service=\"ingest\",http_route=\"/v1/batches\",http_request_method=\"POST\",http_response_status_code=\"202\",site=\"jammy-a\"}[3m])) * 60) == 2)) or (0 * max(sum by (node) (rate(http_server_request_duration_seconds_count{service=\"ingest\",http_route=\"/v1/batches\",http_request_method=\"POST\",http_response_status_code=\"202\",site=\"jammy-a\"}[3m])) * 60))) / (max(sum by (node) (rate(http_server_request_duration_seconds_count{service=\"ingest\",http_route=\"/v1/batches\",http_request_method=\"POST\",http_response_status_code=\"202\",site=\"jammy-a\"}[3m])) * 60)) < bool 0.5) + (((min(sum by (node) (rate(http_server_request_duration_seconds_count{service=\"ingest\",http_route=\"/v1/batches\",http_request_method=\"POST\",http_response_status_code=\"202\",site=\"jammy-a\"}[3m])) * 60) and on () (count(sum by (node) (rate(http_server_request_duration_seconds_count{service=\"ingest\",http_route=\"/v1/batches\",http_request_method=\"POST\",http_response_status_code=\"202\",site=\"jammy-a\"}[3m])) * 60) == 2)) or (0 * max(sum by (node) (rate(http_server_request_duration_seconds_count{service=\"ingest\",http_route=\"/v1/batches\",http_request_method=\"POST\",http_response_status_code=\"202\",site=\"jammy-a\"}[3m])) * 60))) < bool 0.5) * 2, 2)) and on () ((max(sum by (node) (rate(http_server_request_duration_seconds_count{service=\"ingest\",http_route=\"/v1/batches\",http_request_method=\"POST\",http_response_status_code=\"202\",site=\"jammy-a\"}[3m])) * 60)) >= 1)) or (vector(-2) and on () ((max(sum by (node) (rate(http_server_request_duration_seconds_count{service=\"ingest\",http_route=\"/v1/batches\",http_request_method=\"POST\",http_response_status_code=\"202\",site=\"jammy-a\"}[3m])) * 60)) < 1)), \"item\", \"2\", \"\", \"\") or label_replace(vector(-1), \"item\", \"2\", \"\", \"\")) or (label_replace((((count(gnatsd_healthz_status{job=\"nats\",site=\"jammy-a\"} == 0) or vector(0)) < bool 3) + ((count(gnatsd_healthz_status{job=\"nats\",site=\"jammy-a\"} == 0) or vector(0)) < bool 2)) and on () ((count(last_over_time(gnatsd_healthz_status{job=\"nats\",site=\"jammy-a\"}[1d]))) > 0), \"item\", \"3\", \"\", \"\") or label_replace(vector(-1), \"item\", \"3\", \"\", \"\")) or (label_replace(clamp_max(((count(pg_up{job=\"postgres\"} == 1 and on (db_node) (pg_replication_is_replica{job=\"postgres\"} == 0)) or vector(0)) < bool 1) * 2 + ((count(max by (application_name) (pg_stat_replication_pg_wal_lsn_diff{job=\"postgres\",state=\"streaming\",application_name=~\"db_a[12]\"})) or vector(0)) < bool 2) + ((count(max by (application_name) (pg_stat_replication_pg_wal_lsn_diff{job=\"postgres\",state=\"streaming\",application_name=~\"db_a[12]\"})) or vector(0)) < bool 1), 2) and on () (count(up{job=\"postgres\",site=\"jammy-a\"}) > 0), \"item\", \"4\", \"\", \"\") or label_replace(vector(-1), \"item\", \"4\", \"\", \"\")) or (label_replace(clamp_max(clamp_max(((count(probe_success{job=\"blackbox_path\"} == 1) or vector(0)) < bool (count(probe_success{job=\"blackbox_path\"}))) + (((count(jammy_wg2_tailscale_active{job=\"node\"} == 1) or vector(0)) + (count(jammy_gw_router2_active{job=\"node\"} == 1) or vector(0))) > bool 0), 1) + ((count(probe_success{job=\"blackbox_path\"} == 1) or vector(0)) < bool 1) * 2, 2) and on () ((count(probe_success{job=\"blackbox_path\"})) > 0), \"item\", \"5\", \"\", \"\") or label_replace(vector(-1), \"item\", \"5\", \"\", \"\")) or (label_replace((((sum(jammy_dispatcher_lease_active)) != bool 1) * 2) and on () (count(jammy_dispatcher_lease_active) > 0), \"item\", \"6\", \"\", \"\") or label_replace(vector(-1), \"item\", \"6\", \"\", \"\"))",
+          "legendFormat": "",
+          "refId": "A",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "label_replace((100 + (count(max by (router) (jammy_router_probe_success{vantage=\"jammy-a1\"}) == 1) or vector(0))) and on () ((count(max by (router) (jammy_router_probe_success{vantage=\"jammy-a1\"}))) > 0), \"item\", \"1\", \"\", \"\") or label_replace(((200 + (((sum(rate(http_server_request_duration_seconds_count{service=\"ingest\",http_route=\"/v1/batches\",http_request_method=\"POST\",http_response_status_code=\"202\",site=\"jammy-a\",node=\"app-a1\"}[3m])) * 60 or (0 * max(sum by (node) (rate(http_server_request_duration_seconds_count{service=\"ingest\",http_route=\"/v1/batches\",http_request_method=\"POST\",http_response_status_code=\"202\",site=\"jammy-a\"}[3m])) * 60))) >= bool 0.5)) + (((sum(rate(http_server_request_duration_seconds_count{service=\"ingest\",http_route=\"/v1/batches\",http_request_method=\"POST\",http_response_status_code=\"202\",site=\"jammy-a\",node=\"app-a2\"}[3m])) * 60 or (0 * max(sum by (node) (rate(http_server_request_duration_seconds_count{service=\"ingest\",http_route=\"/v1/batches\",http_request_method=\"POST\",http_response_status_code=\"202\",site=\"jammy-a\"}[3m])) * 60))) >= bool 0.5))) and on () ((max(sum by (node) (rate(http_server_request_duration_seconds_count{service=\"ingest\",http_route=\"/v1/batches\",http_request_method=\"POST\",http_response_status_code=\"202\",site=\"jammy-a\"}[3m])) * 60)) >= 1)) or (vector(-2) and on () ((max(sum by (node) (rate(http_server_request_duration_seconds_count{service=\"ingest\",http_route=\"/v1/batches\",http_request_method=\"POST\",http_response_status_code=\"202\",site=\"jammy-a\"}[3m])) * 60)) < 1)), \"item\", \"2\", \"\", \"\") or label_replace((300 + clamp_max(count(gnatsd_healthz_status{job=\"nats\",site=\"jammy-a\"} == 0) or vector(0), 3)) and on () ((count(last_over_time(gnatsd_healthz_status{job=\"nats\",site=\"jammy-a\"}[1d]))) > 0), \"item\", \"3\", \"\", \"\") or label_replace((400 + (count(pg_up{job=\"postgres\"} == 1 and on (db_node) (pg_replication_is_replica{job=\"postgres\"} == 0)) or vector(0)) * 10 + clamp_max(count(max by (application_name) (pg_stat_replication_pg_wal_lsn_diff{job=\"postgres\",state=\"streaming\",application_name=~\"db_a[12]\"})) or vector(0), 2)) and on () (count(up{job=\"postgres\",site=\"jammy-a\"}) > 0), \"item\", \"4\", \"\", \"\") or label_replace((500 + clamp_max(count(probe_success{job=\"blackbox_path\"} == 1) or vector(0), 5)) and on () ((count(probe_success{job=\"blackbox_path\"})) > 0), \"item\", \"5\", \"\", \"\") or label_replace((600 + clamp_max(sum(jammy_dispatcher_lease_active), 2)) and on () (count(jammy_dispatcher_lease_active) > 0), \"item\", \"6\", \"\", \"\")",
+          "legendFormat": "",
+          "refId": "B",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "label_replace((100 + (max(jammy_router_probe_success{vantage=\"jammy-a1\",router=\"jammy-r1\"})) * 4 + (max(jammy_router_probe_success{vantage=\"jammy-a1\",router=\"jammy-r2\"})) * 2 + (((count(jammy_gw_router2_active == 1) or vector(0)) > bool 0))) and on () ((count(max by (router) (jammy_router_probe_success{vantage=\"jammy-a1\"}))) > 0), \"item\", \"1\", \"\", \"\") or label_replace(((200 + (((sum(rate(http_server_request_duration_seconds_count{service=\"ingest\",http_route=\"/v1/batches\",http_request_method=\"POST\",http_response_status_code=\"202\",site=\"jammy-a\",node=\"app-a1\"}[3m])) * 60 or (0 * max(sum by (node) (rate(http_server_request_duration_seconds_count{service=\"ingest\",http_route=\"/v1/batches\",http_request_method=\"POST\",http_response_status_code=\"202\",site=\"jammy-a\"}[3m])) * 60))) >= bool 0.5)) * 4 + (((sum(rate(http_server_request_duration_seconds_count{service=\"ingest\",http_route=\"/v1/batches\",http_request_method=\"POST\",http_response_status_code=\"202\",site=\"jammy-a\",node=\"app-a2\"}[3m])) * 60 or (0 * max(sum by (node) (rate(http_server_request_duration_seconds_count{service=\"ingest\",http_route=\"/v1/batches\",http_request_method=\"POST\",http_response_status_code=\"202\",site=\"jammy-a\"}[3m])) * 60))) >= bool 0.5)) * 2 + (((min(sum by (node) (rate(http_server_request_duration_seconds_count{service=\"ingest\",http_route=\"/v1/batches\",http_request_method=\"POST\",http_response_status_code=\"202\",site=\"jammy-a\"}[3m])) * 60) and on () (count(sum by (node) (rate(http_server_request_duration_seconds_count{service=\"ingest\",http_route=\"/v1/batches\",http_request_method=\"POST\",http_response_status_code=\"202\",site=\"jammy-a\"}[3m])) * 60) == 2)) or (0 * max(sum by (node) (rate(http_server_request_duration_seconds_count{service=\"ingest\",http_route=\"/v1/batches\",http_request_method=\"POST\",http_response_status_code=\"202\",site=\"jammy-a\"}[3m])) * 60))) / (max(sum by (node) (rate(http_server_request_duration_seconds_count{service=\"ingest\",http_route=\"/v1/batches\",http_request_method=\"POST\",http_response_status_code=\"202\",site=\"jammy-a\"}[3m])) * 60)) < bool 0.5)) and on () ((max(sum by (node) (rate(http_server_request_duration_seconds_count{service=\"ingest\",http_route=\"/v1/batches\",http_request_method=\"POST\",http_response_status_code=\"202\",site=\"jammy-a\"}[3m])) * 60)) >= 1)) or (vector(208) and on () ((max(sum by (node) (rate(http_server_request_duration_seconds_count{service=\"ingest\",http_route=\"/v1/batches\",http_request_method=\"POST\",http_response_status_code=\"202\",site=\"jammy-a\"}[3m])) * 60)) < 1)), \"item\", \"2\", \"\", \"\") or label_replace((300 + clamp_max(count(gnatsd_healthz_status{job=\"nats\",site=\"jammy-a\"} == 0) or vector(0), 3)) and on () ((count(last_over_time(gnatsd_healthz_status{job=\"nats\",site=\"jammy-a\"}[1d]))) > 0), \"item\", \"3\", \"\", \"\") or label_replace((400 + (count(pg_up{job=\"postgres\"} == 1 and on (db_node) (pg_replication_is_replica{job=\"postgres\"} == 0)) or vector(0)) * 10 + clamp_max(count(max by (application_name) (pg_stat_replication_pg_wal_lsn_diff{job=\"postgres\",state=\"streaming\",application_name=~\"db_a[12]\"})) or vector(0), 2)) and on () (count(up{job=\"postgres\",site=\"jammy-a\"}) > 0), \"item\", \"4\", \"\", \"\") or label_replace((500 + clamp_max(count(probe_success{job=\"blackbox_path\"} == 1) or vector(0), 5) * 2 + (((count(jammy_wg2_tailscale_active{job=\"node\"} == 1) or vector(0)) + (count(jammy_gw_router2_active{job=\"node\"} == 1) or vector(0))) > bool 0)) and on () ((count(probe_success{job=\"blackbox_path\"})) > 0), \"item\", \"5\", \"\", \"\") or label_replace((600 + ((sum(jammy_dispatcher_lease_active)) == bool 1) * (1 + ((sum(jammy_dispatcher_lease_active{site=\"jammy-b\"}) or vector(0)) > bool 0)) + ((sum(jammy_dispatcher_lease_active)) > bool 1) * 3) and on () (count(jammy_dispatcher_lease_active) > 0), \"item\", \"6\", \"\", \"\")",
+          "legendFormat": "",
+          "refId": "C",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#24452F",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "-",
+                  "color": "transparent",
+                  "index": 99
+                }
+              }
+            }
+          ],
+          "custom": {
+            "align": "center",
+            "cellOptions": {
+              "type": "color-background",
+              "mode": "basic"
+            },
+            "inspect": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "item"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "auto"
+                }
+              },
+              {
+                "id": "custom.align",
+                "value": "left"
+              },
+              {
+                "id": "custom.width",
+                "value": 130
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #A"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 90
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #B"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 90
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "item"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "항목"
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "1": {
+                        "text": "공유기",
+                        "index": 0
+                      },
+                      "2": {
+                        "text": "앱 노드 수신",
+                        "index": 1
+                      },
+                      "3": {
+                        "text": "NATS 클러스터",
+                        "index": 2
+                      },
+                      "4": {
+                        "text": "DB 동기 standby",
+                        "index": 3
+                      },
+                      "5": {
+                        "text": "경로",
+                        "index": 4
+                      },
+                      "6": {
+                        "text": "lease 보유 사이트",
+                        "index": 5
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #A"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "0": {
+                        "text": "정상",
+                        "color": "#24452F",
+                        "index": 0
+                      },
+                      "1": {
+                        "text": "예비 감소",
+                        "color": "#E0B400",
+                        "index": 1
+                      },
+                      "2": {
+                        "text": "예비 없음",
+                        "color": "#C4162A",
+                        "index": 2
+                      },
+                      "-1": {
+                        "text": "데이터 없음",
+                        "color": "#4A4A4A",
+                        "index": 3
+                      },
+                      "-2": {
+                        "text": "유휴",
+                        "color": "#4A4A4A",
+                        "index": 4
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #B"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "auto"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "102": {
+                        "text": "2/2",
+                        "index": 0
+                      },
+                      "101": {
+                        "text": "1/2",
+                        "index": 1
+                      },
+                      "100": {
+                        "text": "0/2",
+                        "index": 2
+                      },
+                      "202": {
+                        "text": "2/2",
+                        "index": 3
+                      },
+                      "201": {
+                        "text": "1/2",
+                        "index": 4
+                      },
+                      "200": {
+                        "text": "0/2",
+                        "index": 5
+                      },
+                      "-2": {
+                        "text": "유휴",
+                        "index": 6
+                      },
+                      "303": {
+                        "text": "3/3",
+                        "index": 7
+                      },
+                      "302": {
+                        "text": "2/3",
+                        "index": 8
+                      },
+                      "301": {
+                        "text": "1/3",
+                        "index": 9
+                      },
+                      "300": {
+                        "text": "0/3",
+                        "index": 10
+                      },
+                      "412": {
+                        "text": "2/2",
+                        "index": 11
+                      },
+                      "411": {
+                        "text": "1/2",
+                        "index": 12
+                      },
+                      "410": {
+                        "text": "0/2",
+                        "index": 13
+                      },
+                      "402": {
+                        "text": "0/2",
+                        "index": 14
+                      },
+                      "401": {
+                        "text": "0/2",
+                        "index": 15
+                      },
+                      "400": {
+                        "text": "0/2",
+                        "index": 16
+                      },
+                      "505": {
+                        "text": "5/5",
+                        "index": 17
+                      },
+                      "504": {
+                        "text": "4/5",
+                        "index": 18
+                      },
+                      "503": {
+                        "text": "3/5",
+                        "index": 19
+                      },
+                      "502": {
+                        "text": "2/5",
+                        "index": 20
+                      },
+                      "501": {
+                        "text": "1/5",
+                        "index": 21
+                      },
+                      "500": {
+                        "text": "0/5",
+                        "index": 22
+                      },
+                      "601": {
+                        "text": "1개 사이트",
+                        "index": 23
+                      },
+                      "600": {
+                        "text": "0개",
+                        "index": 24
+                      },
+                      "602": {
+                        "text": "2개+",
+                        "index": 25
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #C"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "auto"
+                }
+              },
+              {
+                "id": "custom.align",
+                "value": "left"
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "106": {
+                        "text": "공유기 2/2 · r1·r2 정상 · router1 사용 중",
+                        "index": 0
+                      },
+                      "107": {
+                        "text": "공유기 2/2 · r1·r2 응답 · gateway가 router2 사용 중",
+                        "index": 1
+                      },
+                      "102": {
+                        "text": "공유기 1/2 · r1 꺼짐 · router1 사용 중",
+                        "index": 2
+                      },
+                      "103": {
+                        "text": "공유기 1/2 · r1 꺼짐 · gateway가 router2 사용 중",
+                        "index": 3
+                      },
+                      "104": {
+                        "text": "공유기 1/2 · r2 꺼짐 · router1 사용 중",
+                        "index": 4
+                      },
+                      "105": {
+                        "text": "공유기 1/2 · r2 꺼짐 · gateway가 router2 사용 중",
+                        "index": 5
+                      },
+                      "100": {
+                        "text": "공유기 0/2 · r1·r2 모두 꺼짐",
+                        "index": 6
+                      },
+                      "101": {
+                        "text": "공유기 0/2 · r1·r2 모두 꺼짐 · router2 전환",
+                        "index": 7
+                      },
+                      "206": {
+                        "text": "앱 수신 2/2 · app-a1·app-a2 균형 수신",
+                        "index": 8
+                      },
+                      "207": {
+                        "text": "앱 수신 2/2 · 수신 편중 (한쪽 50% 미만)",
+                        "index": 9
+                      },
+                      "202": {
+                        "text": "앱 수신 1/2 · app-a1 수신 멈춤",
+                        "index": 10
+                      },
+                      "203": {
+                        "text": "앱 수신 1/2 · app-a1 수신 멈춤",
+                        "index": 11
+                      },
+                      "204": {
+                        "text": "앱 수신 1/2 · app-a2 수신 멈춤",
+                        "index": 12
+                      },
+                      "205": {
+                        "text": "앱 수신 1/2 · app-a2 수신 멈춤",
+                        "index": 13
+                      },
+                      "200": {
+                        "text": "앱 수신 0/2 · 수신 없음",
+                        "index": 14
+                      },
+                      "201": {
+                        "text": "앱 수신 0/2 · 수신 없음",
+                        "index": 15
+                      },
+                      "208": {
+                        "text": "유휴 (수신 부하 < 1/분)",
+                        "index": 16
+                      },
+                      "303": {
+                        "text": "NATS 3/3 · js-main·a1·a2 정상 (quorum 여유)",
+                        "index": 17
+                      },
+                      "302": {
+                        "text": "NATS 2/3 · 1대 중단 (quorum 유지, 예비 없음)",
+                        "index": 18
+                      },
+                      "301": {
+                        "text": "NATS 1/3 · quorum 상실",
+                        "index": 19
+                      },
+                      "300": {
+                        "text": "NATS 0/3 · 전체 중단",
+                        "index": 20
+                      },
+                      "412": {
+                        "text": "DB 2/2 · primary 정상 · 동기 standby db-a1·a2",
+                        "index": 21
+                      },
+                      "411": {
+                        "text": "DB 1/2 · primary 정상 · 동기 standby 1대 끊김",
+                        "index": 22
+                      },
+                      "410": {
+                        "text": "DB 0/2 · primary 정상 · 동기 standby 없음",
+                        "index": 23
+                      },
+                      "400": {
+                        "text": "DB 0/2 · primary 없음 (쓰기 불가)",
+                        "index": 24
+                      },
+                      "401": {
+                        "text": "DB 0/2 · primary 없음 (쓰기 불가)",
+                        "index": 25
+                      },
+                      "402": {
+                        "text": "DB 0/2 · primary 없음 (쓰기 불가)",
+                        "index": 26
+                      },
+                      "510": {
+                        "text": "경로 5/5 · A·B 전체 정상",
+                        "index": 27
+                      },
+                      "511": {
+                        "text": "경로 5/5 · 우회 경로(tailscale/router2) 사용 중",
+                        "index": 28
+                      },
+                      "508": {
+                        "text": "경로 일부 실패 (남은 경로 있음)",
+                        "index": 29
+                      },
+                      "509": {
+                        "text": "경로 일부 실패 · 우회 경로 사용 중",
+                        "index": 30
+                      },
+                      "506": {
+                        "text": "경로 일부 실패 (남은 경로 있음)",
+                        "index": 31
+                      },
+                      "507": {
+                        "text": "경로 일부 실패 · 우회 경로 사용 중",
+                        "index": 32
+                      },
+                      "504": {
+                        "text": "경로 일부 실패 (남은 경로 있음)",
+                        "index": 33
+                      },
+                      "505": {
+                        "text": "경로 일부 실패 · 우회 경로 사용 중",
+                        "index": 34
+                      },
+                      "502": {
+                        "text": "경로 일부 실패 (남은 경로 있음)",
+                        "index": 35
+                      },
+                      "503": {
+                        "text": "경로 일부 실패 · 우회 경로 사용 중",
+                        "index": 36
+                      },
+                      "500": {
+                        "text": "경로 0/5 · 전체 도달 불가",
+                        "index": 37
+                      },
+                      "501": {
+                        "text": "경로 0/5 · 전체 도달 불가",
+                        "index": 38
+                      },
+                      "601": {
+                        "text": "Site A 단독 보유 (정상)",
+                        "index": 39
+                      },
+                      "602": {
+                        "text": "Site B 단독 보유 (failover)",
+                        "index": 40
+                      },
+                      "600": {
+                        "text": "lease 보유자 없음 (쓰기 중단)",
+                        "index": 41
+                      },
+                      "603": {
+                        "text": "중복 보유 (split-brain 위험)",
+                        "index": 42
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        },
+        "sortBy": [
+          {
+            "displayName": "item",
+            "desc": false
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "joinByField",
+          "options": {
+            "byField": "item",
+            "mode": "outer"
+          }
+        },
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "exclude": {
+              "pattern": "^Time.*"
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "renameByName": {
+              "Value #A": "상태",
+              "Value #B": "남은 예비",
+              "Value #C": "설명"
+            },
+            "indexByName": {},
+            "excludeByName": {}
+          }
+        }
+      ]
+    },
+    {
+      "id": 2,
       "type": "stat",
       "title": "활성 사이트",
       "description": "dispatcher site lease를 가진 사이트(jammy_dispatcher_lease_active, 간접 지표). DynamoDB lease holder·epoch 직접 지표는 미수집. lease 보유자가 없으면 '보유자 없음'.",
@@ -93,7 +692,7 @@
       }
     },
     {
-      "id": 2,
+      "id": 3,
       "type": "stat",
       "title": "Standby(B) 인계 준비",
       "description": "Site B 필수 구성요소가 모두 준비됐는지: instruction-api·operator-dashboard ready, PostgreSQL(db-b2) up, NATS(js-b1) up, A→B 스트림 source 4개, B 수용 여력 0% 이상(A 서비스 요청을 B 워커가 다 받을 수 있음). 6개가 모두 수집되고 정상일 때만 준비, 하나라도 없거나 비정상이면 미준비(누락을 준비로 보지 않는다). dispatcher 등 DR 대기 서비스는 failover 때 기동하므로 포함하지 않는다.",
@@ -182,7 +781,7 @@
       }
     },
     {
-      "id": 3,
+      "id": 4,
       "type": "stat",
       "title": "RPO · PG (A→B)",
       "description": "Site A primary(db-main)의 db_b2 복제 슬롯에 쌓인 미전송 WAL(bytes). 유휴 상태에서도 0 B로 유지되며, db-b2 지연·단절 시 증가한다. 1 MiB 미만 정상, 1 MiB 이상 노랑, 64 MiB 이상 빨강(Infra Health DB 기준).",
@@ -259,7 +858,7 @@
       }
     },
     {
-      "id": 4,
+      "id": 5,
       "type": "stat",
       "title": "RPO · JetStream (A→B)",
       "description": "Site B js-b1 source 스트림 4개의 A 대비 밀린 메시지 수 최대값(건, 시간 단위 아님). 0 정상, 100 이상 노랑, 1000 이상 빨강(잠정, alert JetStreamConsumerLagRising 기준).",
@@ -336,7 +935,7 @@
       }
     },
     {
-      "id": 5,
+      "id": 6,
       "type": "table",
       "title": "사이트 준비 상태 (구성요소 × 사이트)",
       "description": "OK 동작(ready), DOWN 장애, DR 대기 = 지금 꺼져 있고 failover 때 Site B에서 기동, 없음 = 설계상 없음(Site B Garage). 평상시 Site B의 ingest·processor·archiver·publisher·portal-web·dispatcher는 DR 대기. failover 모드(Site B가 lease 보유 또는 B dispatcher replicas > 0)에서는 빠지거나 replicas 0인 칸이 DOWN. B 수용 여력 = Site B 워커 노드(app-b1·app-b2) 할당 가능 CPU·메모리에서 Site A jammy 요청 합(최근 1일 최대)을 뺀 남는 비율, CPU·메모리 중 작은 값. 0% 미만이면 B가 A 서비스를 다 못 올린다(빨강), 20% 미만 노랑. b1/b2의 jammy 밖 워크로드는 failover 때 내려가므로 계산·판정에서 제외. js-b2 VM은 설계상 꺼져 있어 표시하지 않는다. A N-1 점유 = CPU·메모리의 요청·사용 중 가장 큰 값. N-1 = Site A jammy의 요청·사용 ÷ 가장 큰 app 노드를 뺀 나머지 할당 가능량. 80% 노랑, 100% 빨강: 넘은 상태에서 노드 1대를 잃으면 Pod가 Pending으로 쌓이거나 CPU 대기·OOM이 난다.",
@@ -926,7 +1525,7 @@
       ]
     },
     {
-      "id": 6,
+      "id": 7,
       "type": "state-timeline",
       "title": "리더·리스 위치",
       "description": "dispatcher pod별 리더 여부(노드)와 Site B dispatcher. 파랑 = 리더(lease 보유), 회색 = 대기, 남색 = Site B dispatcher DR 대기(replicas 0, failover 때 기동). failover 후에는 Site B dispatcher pod가 리더 행으로 나타난다. 리더가 한 노드에서 계속 파랑이면 정상. lease epoch·holder 변경 이력은 미수집.",
@@ -1034,7 +1633,7 @@
       }
     },
     {
-      "id": 7,
+      "id": 8,
       "type": "timeseries",
       "title": "WAN 경로 RTT",
       "description": "관측 서버(jammy-obs)에서 각 사이트 호스트까지 ICMP RTT(ms). A↔B 직접 경로와 AWS SQS 도달성은 미수집.",
@@ -1111,7 +1710,7 @@
       }
     },
     {
-      "id": 8,
+      "id": 9,
       "type": "state-timeline",
       "title": "경로 상태",
       "description": "관측 서버(jammy-obs)에서 각 사이트 호스트까지 ICMP 도달 이력. 초록(정상), 빨강(장애).",
@@ -1214,7 +1813,7 @@
       }
     },
     {
-      "id": 9,
+      "id": 10,
       "type": "bargauge",
       "title": "복제·백업 유입/처리 비율 (15분)",
       "description": "15분 유입 ÷ 처리. 100% 부근이 정상, 102% 넘게 지속되면 뒤처진다. 유휴 = 유입이 거의 없음, ∞ = 들어오는데 처리 0. A→B 스트림: A control·evt 게시 ÷ B 게시(source lag이 쌓인다). WAL 재생: db-main WAL 생성 bytes ÷ standby별 재생(lsn_diff가 쌓인다, failover 때 손실·지연). WAL 아카이브: WAL 생성 ÷ 아카이브 세그먼트×16 MiB(primary pg_wal이 쌓이고 복구 가능 시점이 늦어진다).",
