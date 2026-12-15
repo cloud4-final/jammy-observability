@@ -833,7 +833,7 @@
       "id": 11,
       "type": "stat",
       "title": "공유기",
-      "description": "Site A 공유기 jammy-r1·jammy-r2 probe 응답 수 / 전체와 gateway의 router2 전환(jammy_gw_router2_active). 둘 다 응답하고 전환 없음 = 초록 '2/2 응답', 한 대가 꺼졌거나 gateway가 router2로 전환 중 = 노랑 'r1 꺼짐 · 전환 중', 둘 다 꺼짐 = 빨강. 누르면 DR·HA. 색: 초록 = 정상, 노랑 = 값이 주의선을 넘었거나 이 부분에 알람이 울림(글자가 알람 원인으로 바뀐다), 빨강 = 위험선을 넘었거나 critical 알람, 회색 = 데이터 없음(조회 결과가 없으면 절대 초록이 아니다).",
+      "description": "Site A 공유기 jammy-r1·jammy-r2 probe 응답 수 / 전체와 gateway의 router2 전환(jammy_gw_router2_active). 둘 다 응답하고 전환 없음 = 초록 '2/2 응답', 한 대가 꺼졌거나 gateway가 router2로 전환 중 = 노랑 'r1 꺼짐 · 전환 중', 둘 다 꺼짐 = 빨강. probe는 vantage(jammy-a1, 나중에 a2) 중 하나라도 응답하면 확인된 것으로 본다. 누르면 DR·HA. 색: 초록 = 정상, 노랑 = 값이 주의선을 넘었거나 이 부분에 알람이 울림(글자가 알람 원인으로 바뀐다), 빨강 = 위험선을 넘었거나 critical 알람, 회색 = 데이터 없음(조회 결과가 없으면 절대 초록이 아니다).",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"

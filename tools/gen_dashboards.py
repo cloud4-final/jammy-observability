@@ -2112,10 +2112,10 @@ def dr_ha():
 
     # Redundancy spare table (top-left): reuses Fleet Overview chip queries/thresholds.
     lbl_item = lambda i, e: f'label_replace({e}, "item", "{i}", "", "")'
-    rt = 'max by (router) (jammy_router_probe_success{vantage="jammy-a1"})'
+    rt = 'max by (router) (jammy_router_probe_success)'
     rt_m, rt_n = f'count({rt} == 1) or vector(0)', f'count({rt})'
-    rt_r1 = 'max(jammy_router_probe_success{vantage="jammy-a1",router="jammy-r1"})'
-    rt_r2 = 'max(jammy_router_probe_success{vantage="jammy-a1",router="jammy-r2"})'
+    rt_r1 = 'max(jammy_router_probe_success{router="jammy-r1"})'
+    rt_r2 = 'max(jammy_router_probe_success{router="jammy-r2"})'
     gw2_on = '((count(jammy_gw_router2_active == 1) or vector(0)) > bool 0)'
     has_rt = f'and on () (({rt_n}) > 0)'
 
@@ -2236,7 +2236,7 @@ def dr_ha():
     }}]
     red_tbl = table(
         "이중화 예비",
-        "장비 한 대·공유기 한 대가 빠져도 예비가 남았는지 한눈에 본다. 초록 = 예비 충분, 노랑 = 예비 감소(한 대 빠짐 또는 우회/전환 중), 빨강 = 예비 없음(단일 장애점/중단), 회색 = 데이터 없음(또는 유휴). Fleet Overview 칩(공유기·수신 균형·NATS·DB)과 같은 식·기준을 쓴다.",
+        "장비 한 대·공유기 한 대가 빠져도 예비가 남았는지 한눈에 본다. 초록 = 예비 충분, 노랑 = 예비 감소(한 대 빠짐 또는 우회/전환 중), 빨강 = 예비 없음(단일 장애점/중단), 회색 = 데이터 없음(또는 유휴). Fleet Overview 칩(공유기·수신 균형·NATS·DB)과 같은 식·기준을 쓴다. probe는 vantage(jammy-a1, 나중에 a2) 중 하나라도 응답하면 확인된 것으로 본다.",
         (0, 0, 12, 8),
         [tgt(st_expr), tgt(sp_expr), tgt(ds_expr)],
         "item", {"A": "상태", "B": "남은 예비", "C": "설명"},
@@ -2792,7 +2792,7 @@ def fleet_overview():
              [("m", nodes("jammy-a", True)), ("n", nodes("jammy-a", False))], "${1}/${2}", DETAIL_UID, ["k8s"], SA),
         chip(7, ya, "수집", "Site A 수집 대상(up) 정상 수 / 전체. 99% 미만 노랑, 95% 미만 빨강. 누르면 Service Health.",
              f'((({upa}) / ({tota})) < bool 0.99) + ((({upa}) / ({tota})) < bool 0.95)', [("m", upa), ("n", tota)], "${1}/${2}", SV_UID, ["targets"], SA),
-        chip(8, ya, "공유기", "Site A 공유기 jammy-r1·jammy-r2 probe 응답 수 / 전체와 gateway의 router2 전환(jammy_gw_router2_active). 둘 다 응답하고 전환 없음 = 초록 '2/2 응답', 한 대가 꺼졌거나 gateway가 router2로 전환 중 = 노랑 'r1 꺼짐 · 전환 중', 둘 다 꺼짐 = 빨강. 누르면 DR·HA.",
+        chip(8, ya, "공유기", "Site A 공유기 jammy-r1·jammy-r2 probe 응답 수 / 전체와 gateway의 router2 전환(jammy_gw_router2_active). 둘 다 응답하고 전환 없음 = 초록 '2/2 응답', 한 대가 꺼졌거나 gateway가 router2로 전환 중 = 노랑 'r1 꺼짐 · 전환 중', 둘 다 꺼짐 = 빨강. probe는 vantage(jammy-a1, 나중에 a2) 중 하나라도 응답하면 확인된 것으로 본다. 누르면 DR·HA.",
              f'clamp_max(clamp_max((({rt_m}) < bool ({rt_n})) + (({gw2}) > bool 0), 1) + (({rt_m}) < bool 1) * 2, 2)',
              [("m", rt_m), ("n", rt_n), ("g", gw2), ("a", rt_one("jammy-r1")), ("b", rt_one("jammy-r2"))], "${1}/${2} 응답", DR_UID, ["router"], SA, fixups=[
                  ("(.*)~(.*)~(.*)~0~0~.*", "r1·r2 꺼짐"),
