@@ -1721,18 +1721,19 @@ tests:
     alert_rule_test:
       - {eval_time: 5m, alertname: SolarsimNotDelivering, exp_alerts: []}
 
-  # SolarsimTargetStale: firing for stale primary target when primary active, silent when fallback active or unused fallback is 0
+  # SolarsimTargetStale (for: 20m) and SolarsimPrimaryStale (all primary stale for 5m + 1m):
   - interval: 30s
     input_series:
       - series: 'jammy_solarsim_last_success_timestamp_seconds{target="a1:8080",set="primary"}'
-        values: '946684800+30x25'
+        values: '946684800+30x60'
       - series: 'jammy_solarsim_last_success_timestamp_seconds{target="a2:8080",set="primary"}'
-        values: '946684800+0x25'
+        values: '946684800+0x60'
       - series: 'jammy_solarsim_active_set{set="primary"}'
-        values: '1+0x25'
+        values: '1+0x60'
     alert_rule_test:
-      - {eval_time: 5m30s, alertname: SolarsimTargetStale, exp_alerts: []}
-      - eval_time: 10m30s
+      - {eval_time: 15m, alertname: SolarsimPrimaryStale, exp_alerts: []}
+      - {eval_time: 15m, alertname: SolarsimTargetStale, exp_alerts: []}
+      - eval_time: 26m
         alertname: SolarsimTargetStale
         exp_alerts:
           - exp_labels: {severity: warning, target: "a2:8080", set: primary}
@@ -1743,12 +1744,31 @@ tests:
   - interval: 30s
     input_series:
       - series: 'jammy_solarsim_last_success_timestamp_seconds{target="a1:8080",set="primary"}'
+        values: '946684800+0x25'
+      - series: 'jammy_solarsim_last_success_timestamp_seconds{target="a2:8080",set="primary"}'
+        values: '946684800+0x25'
+      - series: 'jammy_solarsim_active_set{set="primary"}'
+        values: '1+0x25'
+    alert_rule_test:
+      - {eval_time: 5m30s, alertname: SolarsimPrimaryStale, exp_alerts: []}
+      - eval_time: 7m
+        alertname: SolarsimPrimaryStale
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: "jammy-solarsim primary targets stale"
+              description: "Data from the generator has stopped: all primary solarsim targets have not succeeded for more than 5 minutes while primary set is active."
+
+  - interval: 30s
+    input_series:
+      - series: 'jammy_solarsim_last_success_timestamp_seconds{target="a1:8080",set="primary"}'
         values: '946684800+30x30'
       - series: 'jammy_solarsim_last_success_timestamp_seconds{target="b1:8080",set="fallback"}'
         values: '0+0x30'
       - series: 'jammy_solarsim_active_set{set="primary"}'
         values: '1+0x30'
     alert_rule_test:
+      - {eval_time: 15m, alertname: SolarsimPrimaryStale, exp_alerts: []}
       - {eval_time: 15m, alertname: SolarsimTargetStale, exp_alerts: []}
 
   - interval: 30s
@@ -1760,6 +1780,7 @@ tests:
       - series: 'jammy_solarsim_active_set{set="fallback"}'
         values: '1+0x30'
     alert_rule_test:
+      - {eval_time: 15m, alertname: SolarsimPrimaryStale, exp_alerts: []}
       - {eval_time: 15m, alertname: SolarsimTargetStale, exp_alerts: []}
 
   # SolarsimDropping: firing when dropped counter increases, silent when flat
