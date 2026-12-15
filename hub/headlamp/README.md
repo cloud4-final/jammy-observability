@@ -1,0 +1,73 @@
+# Headlamp
+
+Headlamp에서 Site A와 Site B의 Kubernetes 리소스, Pod 로그, Flux 상태를 조회한다. Headlamp를 사용하는 팀원은 사이트별 `headlamp-viewer` ServiceAccount를 공유한다. 변경은 Git을 통해 적용한다.
+
+## 사이트별 RBAC 적용 및 확인
+
+`hub/`에서 실행한다. 각 변수에는 해당 사이트의 admin kubeconfig 경로를 지정한다.
+
+```bash
+for config in "$SITE_A_ADMIN_KUBECONFIG" "$SITE_B_ADMIN_KUBECONFIG"; do
+  kubectl --kubeconfig "$config" apply -f headlamp/rbac.yaml
+done
+```
+
+두 사이트에서 각각 확인한다.
+
+```bash
+viewer=system:serviceaccount:headlamp-access:headlamp-viewer
+kubectl --kubeconfig "$config" auth can-i --as="$viewer" get secrets -A
+kubectl --kubeconfig "$config" auth can-i --as="$viewer" get pods --subresource=log -n jammy
+kubectl --kubeconfig "$config" auth can-i --as="$viewer" patch deployments -n jammy
+kubectl --kubeconfig "$config" auth can-i --as="$viewer" get helmreleases.helm.toolkit.fluxcd.io -A
+```
+
+기대 결과는 순서대로 `no`, `yes`, `no`, `yes`다. Secret 읽기는 정책상 제한된다. Helm release Secret을 조회할 수 없어 HelmRelease의 Inventory 탭과 Helm release 목록은 비어 보인다.
+
+## Kubeconfig 생성
+
+jammy-obs에서 각 사이트 control plane의 TCP 6443에 접근할 수 있도록 Tailscale subnet route와 ACL을 먼저 설정한다. API URL에는 기존 k3s 인증서 SAN에 있는 VM 주소를 사용한다. 예를 들어 형식은 `https://<VM_ADDRESS>:6443`이다.
+
+두 admin kubeconfig에 접근할 수 있는 관리 환경에서 API URL을 지정하고 실행한다. Secret controller가 token과 CA를 채운 뒤 생성할 수 있다.
+
+```bash
+output="${OBS_ROOT:-/opt/jammy-obs}/secrets/headlamp/kubeconfig"
+install -d -m 700 "$(dirname "$output")"
+./headlamp/make-kubeconfig.sh "$SITE_A_ADMIN_KUBECONFIG" "$SITE_A_API_URL" \
+  "$SITE_B_ADMIN_KUBECONFIG" "$SITE_B_API_URL" "$output"
+```
+
+생성한 kubeconfig를 jammy-obs의 위 경로에 두고 파일 소유자를 `OBS_UID:OBS_GID`와 맞춘다. 파일 모드는 `600`으로 유지한다. 이 파일은 장기 ServiceAccount token을 포함하므로 Git과 rsync 대상인 `hub/` 밖에 보관한다. context는 vmagent와 alert의 `site` 값인 `jammy-a`, `jammy-b`를 사용한다.
+
+## 시작과 접속
+
+jammy-obs의 `hub/`에서 실행한다.
+
+```bash
+docker compose -f compose.yaml --profile headlamp up -d headlamp-plugins headlamp
+```
+
+로컬에서 SSH 터널을 연 뒤 브라우저에서 http://127.0.0.1:4466 을 연다.
+
+```bash
+ssh -L 4466:127.0.0.1:4466 yang@jammy-obs
+```
+
+## 제거
+
+jammy-obs의 `hub/`에서 컨테이너와 플러그인 volume, kubeconfig를 제거한다.
+
+```bash
+docker compose -f compose.yaml --profile headlamp stop headlamp headlamp-plugins
+docker compose -f compose.yaml --profile headlamp rm -f headlamp headlamp-plugins
+docker volume rm "$(docker compose -f compose.yaml config --format json | jq -r '.volumes["headlamp-plugins"].name')"
+rm -f -- "${OBS_ROOT:-/opt/jammy-obs}/secrets/headlamp/kubeconfig"
+```
+
+관리 환경에서 두 사이트의 RBAC 리소스를 제거한다.
+
+```bash
+for config in "$SITE_A_ADMIN_KUBECONFIG" "$SITE_B_ADMIN_KUBECONFIG"; do
+  kubectl --kubeconfig "$config" delete -f headlamp/rbac.yaml
+done
+```

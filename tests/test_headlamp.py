@@ -1,0 +1,73 @@
+from pathlib import Path
+
+import yaml
+
+HUB_DIR = Path(__file__).resolve().parent.parent / "hub"
+
+
+def test_headlamp_compose():
+    compose = yaml.safe_load((HUB_DIR / "compose.yaml").read_text())
+    headlamp = compose["services"]["headlamp"]
+    init = compose["services"]["headlamp-plugins"]
+    for service in (headlamp, init):
+        _, separator, tag = service["image"].rpartition(":")
+        assert separator and tag and tag != "latest" and "/" not in tag
+        assert service["profiles"] == ["headlamp"]
+
+    assert headlamp["network_mode"] == "host"
+    assert [arg for arg in headlamp["command"] if arg.startswith("-listen-addr")] == [
+        "-listen-addr=127.0.0.1"
+    ]
+    assert "-port=4466" in headlamp["command"]
+    assert "-watch-plugins-changes=false" in headlamp["command"]
+    assert headlamp["depends_on"]["headlamp-plugins"]["condition"] == (
+        "service_completed_successfully"
+    )
+    kubeconfig = next(
+        volume for volume in headlamp["volumes"]
+        if isinstance(volume, dict) and volume["target"] == "/headlamp/kubeconfig"
+    )
+    assert kubeconfig["type"] == "bind"
+    assert kubeconfig["read_only"] is True
+    assert kubeconfig["source"] == "${OBS_ROOT:-/opt/jammy-obs}/secrets/headlamp/kubeconfig"
+
+
+def test_headlamp_rbac():
+    manifests = list(yaml.safe_load_all((HUB_DIR / "headlamp/rbac.yaml").read_text()))
+    objects = {obj["kind"]: obj for obj in manifests}
+    assert len(manifests) == len(objects) == 5
+    namespace = "headlamp-access"
+    viewer = "headlamp-viewer"
+    assert objects["Namespace"]["metadata"]["name"] == namespace
+    assert objects["ServiceAccount"]["metadata"] == {"name": viewer, "namespace": namespace}
+    assert objects["ClusterRole"]["metadata"]["name"] == viewer
+    binding = objects["ClusterRoleBinding"]
+    assert binding["metadata"]["name"] == viewer
+    assert binding["roleRef"] == {
+        "apiGroup": "rbac.authorization.k8s.io", "kind": "ClusterRole", "name": viewer
+    }
+    assert binding["subjects"] == [
+        {"kind": "ServiceAccount", "name": viewer, "namespace": namespace}
+    ]
+    secret = objects["Secret"]
+    assert secret["metadata"] == {
+        "name": "headlamp-viewer-token",
+        "namespace": namespace,
+        "annotations": {"kubernetes.io/service-account.name": viewer},
+    }
+    assert secret["type"] == "kubernetes.io/service-account-token"
+    assert "data" not in secret and "stringData" not in secret
+
+    forbidden = {"configmaps", "secrets", "pods/exec", "pods/attach", "pods/portforward", "nodes/proxy"}
+    grants = set()
+    for rule in objects["ClusterRole"]["rules"]:
+        assert set(rule) == {"apiGroups", "resources", "verbs"}
+        assert not forbidden.intersection(rule["resources"])
+        assert all("*" not in field for values in rule.values() for field in values)
+        for group in rule["apiGroups"]:
+            expected = {"get", "list"} if group == "metrics.k8s.io" else {"get", "list", "watch"}
+            assert set(rule["verbs"]) == expected
+            grants.update((group, resource) for resource in rule["resources"])
+
+    assert ("", "pods/log") in grants
+    assert ("helm.toolkit.fluxcd.io", "helmreleases") in grants
