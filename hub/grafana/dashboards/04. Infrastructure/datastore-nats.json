@@ -926,7 +926,7 @@
     {
       "type": "timeseries",
       "title": "JetStream meta leader",
-      "description": "gnatsd_varz_jetstream_meta_leader 서버별 값(2026-12-15 idle: 3대 모두 1). leader 쏠림 재발 확인용이며 값의 의미는 exporter 문서 기준으로 해석한다.",
+      "description": "각 서버가 보고한 JetStream meta leader 이름(label value)별 서버 수. 한 이름으로 모이면 합의, 쏠림이나 분열은 leader 이름이 여러 개로 보인다. 2026-12-15 idle: js-a2 3대.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -937,9 +937,9 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "gnatsd_varz_jetstream_meta_leader{nats_server=~\"${nats_server:regex}\"}",
+          "expr": "count by (value) (gnatsd_varz_jetstream_meta_leader{nats_server=~\"${nats_server:regex}\"})",
           "refId": "A",
-          "legendFormat": "{{nats_server}} leader"
+          "legendFormat": "leader {{value}} (보고한 서버 수)"
         }
       ],
       "fieldConfig": {
