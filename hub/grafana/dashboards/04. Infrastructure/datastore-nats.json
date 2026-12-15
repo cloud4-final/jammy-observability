@@ -926,7 +926,7 @@
     {
       "type": "timeseries",
       "title": "JetStream meta leader",
-      "description": "1이면 해당 서버가 meta leader. 12-07 leader 쏠림 재발 확인용.",
+      "description": "gnatsd_varz_jetstream_meta_leader 서버별 값(2026-12-15 idle: 3대 모두 1). leader 쏠림 재발 확인용이며 값의 의미는 exporter 문서 기준으로 해석한다.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
