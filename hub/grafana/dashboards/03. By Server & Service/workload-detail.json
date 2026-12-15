@@ -3642,8 +3642,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sort_desc(label_replace(label_replace(label_replace(sum by (container) (rate(container_cpu_usage_seconds_total{namespace=~\"jammy|airflow-test\",container=~\"$service\",container!=\"\",site=~\"${site:raw}\"}[1m])) / sum by (container) (kube_pod_container_resource_requests{namespace=~\"jammy|airflow-test\",resource=\"cpu\",container=~\"$service\",site=~\"${site:raw}\"}), \"s\", \"$1\", \"s\", \"Site (.)\"), \"service\", \"instr-api\", \"service\", \"instruction-api\"), \"service\", \"op-dash\", \"service\", \"operator-dashboard\"))",
-          "legendFormat": "{{container}}",
+          "expr": "sort_desc(label_replace(label_replace(label_replace(sum by (site, container) (rate(container_cpu_usage_seconds_total{namespace=~\"jammy|airflow-test\",container=~\"$service\",container!=\"\",site=~\"${site:raw}\"}[1m])) / sum by (site, container) (kube_pod_container_resource_requests{namespace=~\"jammy|airflow-test\",resource=\"cpu\",container=~\"$service\",site=~\"${site:raw}\"}), \"s\", \"$1\", \"s\", \"Site (.)\"), \"service\", \"instr-api\", \"service\", \"instruction-api\"), \"service\", \"op-dash\", \"service\", \"operator-dashboard\"))",
+          "legendFormat": "{{container}} · {{site}}",
           "refId": "A",
           "range": false,
           "instant": true
@@ -3740,8 +3740,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sort_desc(label_replace(label_replace(label_replace(sum by (container) (container_memory_working_set_bytes{namespace=~\"jammy|airflow-test\",container=~\"$service\",container!=\"\",site=~\"${site:raw}\"}) / sum by (container) (kube_pod_container_resource_requests{namespace=~\"jammy|airflow-test\",resource=\"memory\",container=~\"$service\",site=~\"${site:raw}\"}), \"s\", \"$1\", \"s\", \"Site (.)\"), \"service\", \"instr-api\", \"service\", \"instruction-api\"), \"service\", \"op-dash\", \"service\", \"operator-dashboard\"))",
-          "legendFormat": "{{container}}",
+          "expr": "sort_desc(label_replace(label_replace(label_replace(sum by (site, container) (container_memory_working_set_bytes{namespace=~\"jammy|airflow-test\",container=~\"$service\",container!=\"\",site=~\"${site:raw}\"}) / sum by (site, container) (kube_pod_container_resource_requests{namespace=~\"jammy|airflow-test\",resource=\"memory\",container=~\"$service\",site=~\"${site:raw}\"}), \"s\", \"$1\", \"s\", \"Site (.)\"), \"service\", \"instr-api\", \"service\", \"instruction-api\"), \"service\", \"op-dash\", \"service\", \"operator-dashboard\"))",
+          "legendFormat": "{{container}} · {{site}}",
           "refId": "A",
           "range": false,
           "instant": true
