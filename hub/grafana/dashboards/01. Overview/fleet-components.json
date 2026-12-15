@@ -1,7 +1,7 @@
 {
   "id": null,
   "uid": "jammy-fleet-components",
-  "title": "01-4. Fleet Components (구성요소 생존)",
+  "title": "01-2. Fleet Components (구성요소 생존)",
   "description": "구성요소(앱 서비스·NATS·DB·서버·VM·k3s·관측 서버·수집기)마다 칸 하나로 살아있는지 본다. 초록 = 살아있음, 빨강 = 죽음(up 0 · 기대한 pod 수보다 적음 · DB/NATS 자체 점검 실패), 회색 = 데이터 없음(조회 결과가 없으면 절대 초록이 아니다). 앱 서비스 칸의 숫자 = 살아있는 pod / 있어야 할 pod, replica 0인 Site B 'DR 대기'는 회색이고 죽은 것으로 세지 않는다. Fleet Overview의 '구성요소' 칸이 이 보드의 요약이다.",
   "tags": [
     "jammy",
@@ -1542,6 +1542,18 @@
       "tags": []
     },
     {
+      "title": "Fleet DR·HA",
+      "type": "link",
+      "url": "/d/jammy-dr-ha/?${__url_time_range}&${site:queryparam}",
+      "targetBlank": false,
+      "icon": "dashboard",
+      "tooltip": "",
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": false,
+      "tags": []
+    },
+    {
       "title": "Service Health",
       "type": "link",
       "url": "/d/jammy-service-health/?${__url_time_range}&${site:queryparam}",
@@ -1557,18 +1569,6 @@
       "title": "Infra Health",
       "type": "link",
       "url": "/d/jammy-infra-optimal/?${__url_time_range}&${site:queryparam}",
-      "targetBlank": false,
-      "icon": "dashboard",
-      "tooltip": "",
-      "asDropdown": false,
-      "includeVars": false,
-      "keepTime": false,
-      "tags": []
-    },
-    {
-      "title": "DR·HA",
-      "type": "link",
-      "url": "/d/jammy-dr-ha/?${__url_time_range}&${site:queryparam}",
       "targetBlank": false,
       "icon": "dashboard",
       "tooltip": "",

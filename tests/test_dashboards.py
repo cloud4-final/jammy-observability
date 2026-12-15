@@ -79,13 +79,13 @@ def test_vmagent_blackbox_job_sets_target_site():
 
 OVERVIEW_TITLES = {
     "jammy-fleet-overview": "01. JAMMY Fleet Overview (전체 현황)",
-    "jammy-service-health": "01-2. Service Health (서비스 상태)",
-    "jammy-infra-optimal": "01-3. Infra Health (인프라 상태)",
-    "jammy-fleet-components": "01-4. Fleet Components (구성요소 생존)",
-    "jammy-dr-ha": "01-5. DR·HA (재해복구 상태)",
+    "jammy-fleet-components": "01-2. Fleet Components (구성요소 생존)",
+    "jammy-dr-ha": "01-3. Fleet DR·HA (재해복구 상태)",
+    "jammy-service-health": "01-4. Service Health (서비스 상태)",
+    "jammy-infra-optimal": "01-5. Infra Health (인프라 상태)",
 }
-NAV_ORDER = ["jammy-fleet-overview", "jammy-service-health", "jammy-infra-optimal", "jammy-fleet-components",
-             "jammy-dr-ha", "jammy-workload-detail"]
+NAV_ORDER = ["jammy-fleet-overview", "jammy-fleet-components", "jammy-dr-ha", "jammy-service-health",
+             "jammy-infra-optimal", "jammy-workload-detail"]
 
 
 def test_overview_titles_and_nav_order():

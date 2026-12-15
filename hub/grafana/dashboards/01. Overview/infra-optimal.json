@@ -1,6 +1,6 @@
 {
   "uid": "jammy-infra-optimal",
-  "title": "01-3. Infra Health (인프라 상태)",
+  "title": "01-5. Infra Health (인프라 상태)",
   "description": "Site A·B 인프라의 CPU·메모리·저장소·네트워크·DB·큐 사용률과 요청 대비 효율을 한 화면에서 보고 최적화 여지를 판단합니다.",
   "tags": [
     "jammy",
@@ -4823,18 +4823,6 @@
       "tags": []
     },
     {
-      "title": "Service Health",
-      "type": "link",
-      "url": "/d/jammy-service-health/?${__url_time_range}&${site:queryparam}",
-      "targetBlank": false,
-      "icon": "dashboard",
-      "tooltip": "",
-      "asDropdown": false,
-      "includeVars": false,
-      "keepTime": false,
-      "tags": []
-    },
-    {
       "title": "Fleet Components",
       "type": "link",
       "url": "/d/jammy-fleet-components/?${__url_time_range}&${site:queryparam}",
@@ -4847,9 +4835,21 @@
       "tags": []
     },
     {
-      "title": "DR·HA",
+      "title": "Fleet DR·HA",
       "type": "link",
       "url": "/d/jammy-dr-ha/?${__url_time_range}&${site:queryparam}",
+      "targetBlank": false,
+      "icon": "dashboard",
+      "tooltip": "",
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": false,
+      "tags": []
+    },
+    {
+      "title": "Service Health",
+      "type": "link",
+      "url": "/d/jammy-service-health/?${__url_time_range}&${site:queryparam}",
       "targetBlank": false,
       "icon": "dashboard",
       "tooltip": "",

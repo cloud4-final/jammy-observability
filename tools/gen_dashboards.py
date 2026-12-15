@@ -2607,7 +2607,7 @@ def comp_chip(pos, size=18):
 
 
 def fleet_components():
-    """01-4. Fleet Components (구성요소 생존): the whole board, one cell per component, larger cells than the old Fleet Overview strip."""
+    """01-2. Fleet Components (구성요소 생존): the whole board, one cell per component, larger cells than the old Fleet Overview strip."""
     global _ids
     _ids = iter(range(1, 100))
     panels = [{"id": next(_ids), "type": "text", "title": "", "gridPos": {"x": 0, "y": 0, "w": 24, "h": 2}, "transparent": True,
@@ -2884,8 +2884,8 @@ def dash_link(title, uid):
 
 if __name__ == "__main__":
     # Same nav order on every dashboard; a dashboard does not link to itself.
-    nav_all = [("Fleet Overview", FLEET_UID), ("Service Health", SV_UID), ("Infra Health", INFRA_UID),
-               ("Fleet Components", COMP_UID), ("DR·HA", DR_UID), ("K8s Workload Detail", DETAIL_UID)]
+    nav_all = [("Fleet Overview", FLEET_UID), ("Fleet Components", COMP_UID), ("Fleet DR·HA", DR_UID),
+               ("Service Health", SV_UID), ("Infra Health", INFRA_UID), ("K8s Workload Detail", DETAIL_UID)]
     nav_for = lambda uid: [dash_link(t, u) for t, u in nav_all if u != uid]
     nav = nav_for(None)
     health = service_health()
@@ -2896,15 +2896,15 @@ if __name__ == "__main__":
         if p["title"].startswith(app_only):
             # KPI tiles are narrow: short text there.
             p["fieldConfig"]["defaults"]["noValue"] = "- (B=DR 대기)" if p["type"] == "stat" else "데이터 없음 (Site B = DR 대기)"
-    write("01. Overview/service-health.json", health, meta={"title": "01-2. Service Health (서비스 상태)"}, variables=[site_var()], links=nav_for(SV_UID))
+    write("01. Overview/service-health.json", health, meta={"title": "01-4. Service Health (서비스 상태)"}, variables=[site_var()], links=nav_for(SV_UID))
     infra = infra_optimal()
     for panel in infra:
         for target in panel["targets"]:
             target["expr"] = target["expr"].replace("$site", SITE_ALL_RE)
-    write("01. Overview/infra-optimal.json", infra, meta={"title": "01-3. Infra Health (인프라 상태)"}, links=nav_for(INFRA_UID))
+    write("01. Overview/infra-optimal.json", infra, meta={"title": "01-5. Infra Health (인프라 상태)"}, links=nav_for(INFRA_UID))
     dr = dr_ha()
     write("01. Overview/dr-ha.json", dr,
-          meta=new_meta("jammy-dr-ha", "01-5. DR·HA (재해복구 상태)",
+          meta=new_meta("jammy-dr-ha", "01-3. Fleet DR·HA (재해복구 상태)",
                         "어느 사이트가 활성인지, Standby(Site B)가 인계 준비됐는지, 지금 잃을 수 있는 데이터(RPO)는 얼마인지 한 화면에서 본다.",
                         ["jammy", "overview", "dr", "ha"]),
           variables=[dict(site_var(), hide=2)], links=nav_for(DR_UID))
@@ -2922,7 +2922,7 @@ if __name__ == "__main__":
                         ["jammy", "overview", "sre"], time_from="now-1h"),
           links=nav_for(FLEET_UID))
     write("01. Overview/fleet-components.json", fleet_components(),
-          meta=new_meta(COMP_UID, "01-4. Fleet Components (구성요소 생존)",
+          meta=new_meta(COMP_UID, "01-2. Fleet Components (구성요소 생존)",
                         "구성요소(앱 서비스·NATS·DB·서버·VM·k3s·관측 서버·수집기)마다 칸 하나로 살아있는지 본다. 초록 = 살아있음, 빨강 = 죽음(up 0 · 기대한 pod 수보다 적음 · DB/NATS 자체 점검 실패), "
                         "회색 = 데이터 없음(조회 결과가 없으면 절대 초록이 아니다). 앱 서비스 칸의 숫자 = 살아있는 pod / 있어야 할 pod, replica 0인 Site B 'DR 대기'는 회색이고 죽은 것으로 세지 않는다. Fleet Overview의 '구성요소' 칸이 이 보드의 요약이다.",
                         ["jammy", "overview", "sre"], time_from="now-1h"),

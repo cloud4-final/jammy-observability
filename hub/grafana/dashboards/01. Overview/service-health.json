@@ -1,7 +1,7 @@
 {
   "id": null,
   "uid": "jammy-service-health",
-  "title": "01-2. Service Health (서비스 상태)",
+  "title": "01-4. Service Health (서비스 상태)",
   "description": "Site A/B 서비스 진행 상태: 가용성, 업무 흐름, 지연·오류, 의존성",
   "tags": [
     "jammy",
@@ -2798,18 +2798,6 @@
       "tags": []
     },
     {
-      "title": "Infra Health",
-      "type": "link",
-      "url": "/d/jammy-infra-optimal/?${__url_time_range}&${site:queryparam}",
-      "targetBlank": false,
-      "icon": "dashboard",
-      "tooltip": "",
-      "asDropdown": false,
-      "includeVars": false,
-      "keepTime": false,
-      "tags": []
-    },
-    {
       "title": "Fleet Components",
       "type": "link",
       "url": "/d/jammy-fleet-components/?${__url_time_range}&${site:queryparam}",
@@ -2822,9 +2810,21 @@
       "tags": []
     },
     {
-      "title": "DR·HA",
+      "title": "Fleet DR·HA",
       "type": "link",
       "url": "/d/jammy-dr-ha/?${__url_time_range}&${site:queryparam}",
+      "targetBlank": false,
+      "icon": "dashboard",
+      "tooltip": "",
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": false,
+      "tags": []
+    },
+    {
+      "title": "Infra Health",
+      "type": "link",
+      "url": "/d/jammy-infra-optimal/?${__url_time_range}&${site:queryparam}",
       "targetBlank": false,
       "icon": "dashboard",
       "tooltip": "",
