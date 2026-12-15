@@ -95,3 +95,12 @@ def test_overview_titles_and_nav_order():
     for uid in NAV_ORDER:
         linked = [re.search(r"/d/([^/]+)/", link["url"]).group(1) for link in by_uid[uid]["links"]]
         assert linked == [u for u in NAV_ORDER if u != uid], uid
+
+
+def test_dashboard_panel_queries_within_size_limit():
+    for path, dashboard in _load_dashboards():
+        for panel in _panels(dashboard.get("panels", [])):
+            for target in panel.get("targets", []):
+                expr = target.get("expr", "")
+                size = len(expr.encode("utf-8"))
+                assert size <= 15000, (path, panel.get("title"), target.get("refId"), size)

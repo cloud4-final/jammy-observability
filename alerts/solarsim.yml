@@ -19,9 +19,18 @@ groups:
           summary: "jammy-solarsim not delivering to any target"
           description: "No solarsim target has recorded a successful delivery for more than 2 minutes."
 
+      - alert: SolarsimPrimaryStale
+        expr: time() - max(jammy_solarsim_last_success_timestamp_seconds{set="primary"}) > 300 and on() max(jammy_solarsim_active_set{set="primary"}) == 1
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "jammy-solarsim primary targets stale"
+          description: "Data from the generator has stopped: all primary solarsim targets have not succeeded for more than 5 minutes while primary set is active."
+
       - alert: SolarsimTargetStale
         expr: time() - jammy_solarsim_last_success_timestamp_seconds{set="primary"} > 300 and on() max(jammy_solarsim_active_set{set="primary"}) == 1
-        for: 1m
+        for: 20m
         labels:
           severity: warning
         annotations:
