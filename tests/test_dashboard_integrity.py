@@ -73,3 +73,17 @@ def test_usage_over_request_groups_by_site():
             assert 'sum by (container)' not in target['expr']
             assert target['expr'].count('sum by (site, container)') == 2
             assert 'site' in target['legendFormat']
+
+
+def test_nats_memory_panels():
+    dashboard = json.loads((DASHBOARDS / '04. Infrastructure/datastore-nats.json').read_text(encoding='utf-8'))
+    panels = {panel.get('title'): panel for panel in dashboard['panels']}
+    expected = {
+        'nats-server 메모리 구성 (anon vs varz_mem vs GOMEMLIMIT)': ('node_memory_AnonPages_bytes', 'gnatsd_varz_mem', 'gnatsd_varz_gomemlimit'),
+        'stream 저장량 증가 vs js 디스크 쓰기': ('deriv(jetstream_stream_total_bytes', 'node_disk_written_bytes_total'),
+        'JetStream meta leader': ('gnatsd_varz_jetstream_meta_leader',),
+    }
+    for title, needles in expected.items():
+        exprs = ' '.join(target['expr'] for target in panels[title]['targets'])
+        for needle in needles:
+            assert needle in exprs, (title, needle)

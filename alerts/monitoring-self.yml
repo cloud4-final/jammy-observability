@@ -41,8 +41,8 @@ groups:
           description: "The monitoring namespace used over 0.25 core on {{ $labels.node }} for 30 minutes."
       - alert: NatsMemoryNearLimit
         expr: |
-          gnatsd_varz_mem{job="nats",nats_server=~"js-a1|js-a2"} > 0.8 * 7e9
-          or gnatsd_varz_mem{job="nats",nats_server="js-main"} > 0.8 * 10.5e9
+          gnatsd_varz_mem{job="nats",nats_server=~"js-a1|js-a2"} > 0.8 * 7516192768
+          or gnatsd_varz_mem{job="nats",nats_server="js-main"} > 0.8 * 11274289152
         for: 5m
         labels: {severity: critical, area: jetstream}
         annotations:

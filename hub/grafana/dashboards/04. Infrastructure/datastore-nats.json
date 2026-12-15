@@ -753,6 +753,240 @@
         "w": 12,
         "h": 8
       }
+    },
+    {
+      "id": 14,
+      "type": "row",
+      "title": "4. NATS 메모리 구성·디스크 쓰기",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 23,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "nats-server 메모리 구성 (anon vs varz_mem vs GOMEMLIMIT)",
+      "description": "VM 전체 anon 메모리와 nats-server가 보고한 RSS(varz_mem), Go 메모리 한도를 비교한다. 두 값의 차이가 nats-server 밖 anon 사용량이다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "node_memory_AnonPages_bytes{job=\"node_datavm\",node=~\"${nats_server:regex}\"}",
+          "refId": "A",
+          "legendFormat": "{{node}} VM anon"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (nats_server) (gnatsd_varz_mem{nats_server=~\"${nats_server:regex}\"})",
+          "refId": "B",
+          "legendFormat": "{{nats_server}} varz_mem"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (nats_server) (gnatsd_varz_gomemlimit{nats_server=~\"${nats_server:regex}\"})",
+          "refId": "C",
+          "legendFormat": "{{nats_server}} GOMEMLIMIT"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          },
+          "decimals": 1,
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 15,
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "stream 저장량 증가 vs js 디스크 쓰기",
+      "description": "stream 저장량 증가율과 js VM 데이터 디스크(vdb) 쓰기율. 12-11 vdb 쓰기 약 2 MB/s와 NATS 수신 차이 확인용.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (nats_server) (deriv(jetstream_stream_total_bytes{nats_server=~\"${nats_server:regex}\"}[5m]))",
+          "refId": "A",
+          "legendFormat": "{{nats_server}} stream 증가"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (node) (rate(node_disk_written_bytes_total{job=\"node_datavm\",node=~\"${nats_server:regex}\",device=\"vdb\"}[5m]))",
+          "refId": "B",
+          "legendFormat": "{{node}} vdb 쓰기"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps",
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          },
+          "decimals": 1,
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 16,
+      "gridPos": {
+        "x": 12,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "JetStream meta leader",
+      "description": "1이면 해당 서버가 meta leader. 12-07 leader 쏠림 재발 확인용.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "gnatsd_varz_jetstream_meta_leader{nats_server=~\"${nats_server:regex}\"}",
+          "refId": "A",
+          "legendFormat": "{{nats_server}} leader"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          },
+          "decimals": 1,
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 17,
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 12,
+        "h": 8
+      }
     }
   ]
 }
