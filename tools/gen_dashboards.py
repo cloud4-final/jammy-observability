@@ -842,6 +842,65 @@ HISTORY = []  # node history and saturation trends, shown on Workload Detail
 MOVED_DETAIL, MOVED_DR, MOVED_INFRA = [], [], []  # #28/deployed Infra panels that now live on Workload Detail and DR·HA
 
 
+# =================================================================== Infra Health '인프라 서비스 상태'
+HC_OK, HC_WARN, HC_BAD, HC_NA = "#4E9A47", "#E0B400", "#C4162A", "#3A3D44"   # same fills as Service Health '서비스 상태'
+NA = -9   # cell that does not apply to this instance (transparent '-'); a missing series is grey instead
+
+
+def hc_map(*items):
+    """Value mappings for one health column. items: (value | (from, to), text, colour). No data = grey '-' (never green)."""
+    out = []
+    for i, (v, text, color) in enumerate(items):
+        if isinstance(v, tuple):
+            out.append({"type": "range", "options": {"from": v[0], "to": v[1], "result": {"text": text, "color": color, "index": i}}})
+        else:
+            out.append({"type": "value", "options": {str(v): {"text": text, "color": color, "index": i}}})
+    out.append({"type": "value", "options": {str(NA): {"text": "-", "color": "transparent", "index": len(items)}}})
+    out.append({"type": "special", "options": {"match": "null", "result": {"text": "-", "color": HC_NA, "index": len(items) + 1}}})
+    return out
+
+
+def hc_col(name, mappings=None, thresholds=None, unit=None, decimals=None, width=None):
+    props = [{"id": "custom.cellOptions", "value": {"type": "color-background", "mode": "gradient"}}]
+    if mappings:
+        props.append({"id": "mappings", "value": mappings})
+    if thresholds or mappings:  # a value no mapping covers is yellow, never healthy green
+        props.append({"id": "thresholds", "value": thresholds or th(HC_WARN)})
+    if unit:
+        props.append({"id": "unit", "value": unit})
+    if decimals is not None:
+        props.append({"id": "decimals", "value": decimals})
+    if width:
+        props.append({"id": "custom.width", "value": width})
+    return ov(name, props, "byName")
+
+
+def hc_inst(e, label, pat="(.*)", repl="$1"):
+    """Row key: copy `label` into inst and keep one series per instance."""
+    return f'max by (inst) (label_replace({e}, "inst", "{repl}", "{label}", "{pat}"))'
+
+
+def hc_table(title, desc, pos, cols, link, col_width=None):
+    """cols: [(header, expr, hc_col kwargs)]. One instant query per column, outer-joined on inst."""
+    refs_ = "ABCDEFGH"
+    p = table(title, desc, pos, [tgt(e, "") for _, e, _ in cols], "inst", {refs_[i]: h for i, (h, _, _) in enumerate(cols)},
+              overrides=[ov("inst", [{"id": "displayName", "value": "서버"}], "byName")]
+              + [hc_col(h, **dict({"width": col_width}, **kw)) for h, _, kw in cols], key_width=64)
+    p["links"] = [link]
+    return p
+
+
+def hc_pair(total):
+    """Count 'c/k' encoded as c*10+k: green when all k are there, yellow when one is missing, red otherwise."""
+    items = []
+    for k in range(1, total + 1):
+        for c in range(0, k + 1):
+            color = HC_OK if c == k else HC_WARN if c == k - 1 and c >= 1 else HC_BAD
+            items.append((c * 10 + k, f"{c}/{k}", color))
+    return items
+
+
+
 def infra_optimal():
     """PR #28 Infra Optimal (user ruling 12-10 15:4x, design §23) with the machine bars covering every host."""
     global _ids
@@ -1601,10 +1660,89 @@ def infra_optimal():
 
     # Moved panels go to Workload Detail '7. 인프라 상세' (never squashed on Infra Health).
     MOVED_INFRA[:] = [copy.deepcopy(p) for p in (limit_panel, thr_panel, eff_infra, io, await_panel, memory, net, tcp_retrans, wg)]
+
+    # ---- 인프라 서비스 상태: one row per NATS / Garage / PostgreSQL instance, one coloured cell per health fact.
+    in_ = lambda e: hc_inst(e, "nats_server")
+    id_ = lambda e: hc_inst(e, "db_node")
+    na = lambda e: f"{e} * 0 + {NA}"
+    ok_bad = lambda ok_t, bad_t: [(1, ok_t, HC_OK), (0, bad_t, HC_BAD)]
+    NOTE = (" 칸 색: 초록 = 정상, 노랑 = 일부만 이상, 빨강 = 실패, 회색 '-' = 지표가 없음(없으면 초록이 아니다), 투명 '-' = 이 서버에 해당 없음. "
+            "앱 pod 상태는 Service Health에서, 모든 구성요소의 가동·중단만 따로 보려면 구성요소 생존 대시보드에서 본다. 백업 경과는 맨 위 '백업 경과' 칸.")
+    leader_v = in_('gnatsd_varz_jetstream_meta_leader{job="nats"}')
+    leader_b1 = in_('jetstream_stream_source_lag{job="nats",is_meta_leader="true"}') + " * 0 + 1"
+    size_na = na(in_('up{job="nats",nats_server="js-b1"}'))
+    mirror_na = na(in_('up{job="nats",nats_server!="js-b1"}'))
+    nats_cluster = in_('gnatsd_varz_jetstream_meta_cluster_size{job="nats"}')
+    mirror = ('max by (source_name) (last_over_time(jetstream_stream_source_lag{site="jammy-b",is_stream_leader="true",'
+              'source_name=~"control-jammy-a|evt-(instruction|sequence|status)"}[2m]))')
+    t_nats = hc_table(
+        "인프라 서비스 상태 · NATS",
+        "행 = NATS JetStream 서버(js-main·js-a1·js-a2 = Site A, js-b1 = Site B). 가동 = 수집 대상이 응답함. 서버 점검 = NATS 자체 점검(healthz) 통과, 실패는 빨강. "
+        "메타 리더 = JetStream 클러스터가 리더를 알고 있음, 없으면 빨강(js-b1은 자기 domain의 리더). 클러스터 = 클러스터 크기, Site A는 3대가 정상이고 2대면 노랑, 1대 이하 빨강(js-b1은 별도 domain이라 해당 없음). "
+        "미러 지연 = js-b1이 A보다 뒤처진 메시지 수(4개 미러 중 최대), 100건 노랑·1000건 빨강(Fleet Overview 'NATS 미러'와 같은 기준), 4개가 다 안 보이면 회색." + NOTE,
+        (0, 3, 8, 6),
+        [("가동", in_('up{job="nats"}'), {"mappings": hc_map(*ok_bad("정상", "중단"))}),
+         ("서버 점검", in_('gnatsd_healthz_status{job="nats"}'), {"mappings": hc_map((0, "정상", HC_OK), ((1, 1e9), "실패", HC_BAD))}),
+         ("메타 리더", f'{leader_v} or {leader_b1}',
+          {"mappings": hc_map((1, "있음", HC_OK), (0, "없음", HC_BAD))}),
+         ("클러스터", f'{nats_cluster} or {size_na}',
+          {"mappings": hc_map((3, "3/3", HC_OK), (2, "2/3", HC_WARN), ((0, 1), "1/3 이하", HC_BAD), ((4, 99), "3대 초과", HC_WARN))}),
+         ("미러 지연", f'label_replace(max({mirror}) and on () (count({mirror}) == 4), "inst", "js-b1", "", "") or {mirror_na}',
+          {"thresholds": th(HC_OK, (100, HC_WARN), (1000, HC_BAD)), "unit": "suffix:건", "decimals": 0, "mappings": hc_map()})],
+        uid_link("NATS JetStream 상세", "jammy-nats"), col_width=98)
+    g_ = lambda e: hc_inst(e, "target")
+    t_garage = hc_table(
+        "인프라 서비스 상태 · Garage",
+        "행 = S3 저장소 Garage(s3-main). 가동 = 수집 대상이 응답함. 클러스터 = Garage 자체 클러스터 정상 여부(이상이면 빨강). 연결 노드 = 연결된 노드 / 알려진 노드, 하나 빠지면 노랑·둘 이상 빠지면 빨강. "
+        "quorum = 모든 파티션이 quorum을 가짐, 모자란 파티션이 있으면 빨강(그 데이터를 못 읽거나 못 쓴다). 재동기화 오류 = 재동기화에 실패한 블록 수, 1개 이상이면 노랑." + NOTE,
+        (8, 3, 7, 6),
+        [("가동", g_('up{job="garage"}'), {"mappings": hc_map(*ok_bad("정상", "중단"))}),
+         ("클러스터", g_('cluster_healthy{job="garage"}'), {"mappings": hc_map((1, "정상", HC_OK), (0, "이상", HC_BAD))}),
+         ("연결 노드", g_('cluster_connected_nodes{job="garage"} * 10 + cluster_known_nodes{job="garage"}'), {"mappings": hc_map(*hc_pair(9))}),
+         ("quorum", g_('cluster_partitions_quorum{job="garage"} / cluster_partitions{job="garage"}'),
+          {"mappings": hc_map((1, "정상", HC_OK), ((0, 0.9999), "부족", HC_BAD))}),
+         ("재동기화 오류", g_('block_resync_errored_blocks{job="garage"}'),
+          {"thresholds": th(HC_OK, (1, HC_WARN)), "decimals": 0, "mappings": hc_map(), "width": 104})],
+        uid_link("Observability Hub", "jammy-obs-hub"), col_width=78)
+    role_pri = id_('pg_replication_is_replica{job="postgres",db_node="db-main"}')
+    role_stby = id_('pg_replication_is_replica{job="postgres",db_node!="db-main"}')
+    slot_row = lambda e: hc_inst(e, "slot_name", "db_(.*)", "db-$1")
+    pri_na = na(id_('up{job="postgres",db_node="db-main"}'))
+    lag = hc_inst('max by (application_name) (pg_stat_replication_pg_wal_lsn_diff{job="postgres",state="streaming"})', "application_name", "db_(.*)", "db-$1")
+    stby_up = id_('up{job="postgres",db_node=~"db-a1|db-a2|db-b2"}')
+    gone = (f'({stby_up} * 0 - 1) unless on (inst) {lag} '
+            f'and on () (max(pg_up{{job="postgres",db_node="db-main"}}) == 1)')
+    slot_b2 = 'pg_replication_slots_slot_is_active{job="postgres",slot_name="db_b2"}'
+    slots = (f'{slot_row(slot_b2 + " + 2 * (" + slot_b2 + " == bool 0)")} or '
+             + slot_row('pg_replication_slots_slot_is_active{job="postgres",slot_name!="db_b2"}'))
+    wal = lambda st, extra="": slot_row(f'pg_replication_slots_wal_status{{job="postgres",wal_status{st}}} == 1') + extra
+    wal_expr = (wal('="reserved"') + " or " + wal('="extended"', " * 0 + 2") + " or " + wal('=~"unreserved|lost"', " * 0"))
+    t_db = hc_table(
+        "인프라 서비스 상태 · DB",
+        "행 = PostgreSQL(db-main = primary, db-a1·db-a2 = Site A 동기 standby, db-b2 = Site B 비동기 standby). 가동 = DB 접속 가능(pg_up). "
+        "역할 = primary / standby, 평소 역할과 다르면(승격·강등) 노랑. 복제 지연 = primary가 보는 standby의 미반영 WAL 양, 1 MiB 넘으면 노랑·64 MiB 넘으면 빨강, "
+        "standby가 streaming이 아니면 빨강 '끊김'(primary 지표가 없으면 회색). 슬롯 활성 = primary의 복제 슬롯이 standby에 붙어 있음, 끊기면 빨강(db-b2는 DR 복제본이라 노랑, alert ReplicationSlotInactive와 같은 대상). "
+        "WAL = 슬롯이 붙잡는 WAL 상태, reserved·extended는 정상이고 unreserved·lost는 빨강(WAL이 지워져 standby를 다시 만들어야 할 수 있다). primary 행의 복제 지연·슬롯·WAL은 해당 없음." + NOTE,
+        (15, 3, 9, 6),
+        [("가동", id_('pg_up{job="postgres"}') + " or " + id_('up{job="postgres"}') + " * 0", {"mappings": hc_map(*ok_bad("정상", "중단"))}),
+         ("역할", f'11 * {role_pri} or 10 - 9 * {role_stby}',
+          {"mappings": hc_map((0, "primary", HC_OK), (1, "standby", HC_OK), (10, "primary", HC_WARN), (11, "standby", HC_WARN))}),
+         ("복제 지연", f'{lag} or {gone} or {pri_na}', {"thresholds": th(HC_OK, (MIB, HC_WARN), (64 * MIB, HC_BAD)), "unit": "bytes", "mappings": hc_map((-1, "끊김", HC_BAD))}),
+         ("슬롯 활성", f'{slots} or {pri_na}', {"mappings": hc_map((1, "활성", HC_OK), (0, "끊김", HC_BAD), (2, "끊김", HC_WARN))}),
+         ("WAL", f'{wal_expr} or {pri_na}', {"mappings": hc_map((1, "reserved", HC_OK), (2, "extended", HC_OK), (0, "위험", HC_BAD))})],
+        uid_link("PostgreSQL 상세", "jammy-postgres"))
+
     panels = [by["머신 CPU"], by["머신 메모리"], disk, net_tp, nic_util, back, js, cpu_psi, storage_all, backup_wal, cpu_temp, replay_infra]
     for p in panels:
-        p["gridPos"]["y"] += 3  # the status row takes y 0-3
-    panels = status_row + panels
+        p["gridPos"]["y"] += 8  # status row (y 0-3) and the 인프라 서비스 상태 tables (y 3-8)
+    # One screen (1920x1080): tables take 7 rows (4 instances + header), the chart rows shrink 7/6/8 -> 6/5/5.
+    for t_, (x_, w_) in zip((t_nats, t_garage, t_db), ((0, 8), (8, 7), (15, 9))):
+        t_["gridPos"] = {"x": x_, "y": 3, "w": w_, "h": 7}
+    for p in panels:
+        g = p["gridPos"]
+        g["y"] = {8: 10, 15: 16, 21: 21}[g["y"]]
+        g["h"] = 6 if g["y"] == 10 else 5
+    panels = status_row + [t_nats, t_garage, t_db] + panels
     seen, next_pid = set(), 1000
     for p in panels:
         while p["id"] in seen:
