@@ -1729,7 +1729,28 @@ def infra_optimal():
         g = p["gridPos"]
         g["y"] = {8: 7, 15: 14, 21: 20}[g["y"]]
         g["h"] = 7 if g["y"] == 7 else 6
-    panels = [t_nats, t_garage, t_db, t_aws] + panels
+    spread_nodes = ("app-main", "app-a1", "app-a2", "app-b1", "app-b2")
+    spread_deps = "jammy-platform-(dispatcher|instruction-api|operator-dashboard|portal-publisher|portal-web|processor)|nats-exporter|postgres-exporter"
+    spread_targets = [
+        tgt(
+            f'count by (sd) (label_join(label_replace((label_replace(kube_pod_info{{namespace=~"jammy|monitoring",created_by_kind="ReplicaSet",node="{n}"}} and on (site, namespace, pod, uid) (kube_pod_status_ready{{namespace=~"jammy|monitoring",condition="true"}} == 1), "replicaset", "$1", "created_by_name", "(.+)") * on (site, namespace, replicaset) group_left (owner_name) max by (site, namespace, replicaset, owner_name) (kube_replicaset_owner{{namespace=~"jammy|monitoring",owner_kind="Deployment",owner_name=~"{spread_deps}"}})), "d", "$1", "owner_name", "(?:jammy-platform-)?(.*)"), "sd", " · ", "site", "d"))'
+        )
+        for n in spread_nodes
+    ]
+    spread_tbl = table(
+        "복제본 분산 (호스트당 Pod 수)",
+        "jammy·exporter 다중 복제본 Deployment의 호스트별 Ready Pod 수. 한 노드에 몰려 있으면 ReplicasStackedOnOneHost가 발생한다.",
+        (0, 26, 24, 8),
+        spread_targets,
+        "sd",
+        {chr(65 + i): n for i, n in enumerate(spread_nodes)},
+        unit="none",
+        thresholds=th("transparent"),
+        decimals=0,
+        overrides=[ov("sd", [{"id": "displayName", "value": "배포"}], "byName")],
+        key_width=240,
+    )
+    panels = [t_nats, t_garage, t_db, t_aws] + panels + [spread_tbl]
     seen, next_pid = set(), 1000
     for p in panels:
         while p["id"] in seen:
