@@ -71,3 +71,4 @@ def test_headlamp_rbac():
 
     assert ("", "pods/log") in grants
     assert ("helm.toolkit.fluxcd.io", "helmreleases") in grants
+    assert ("source.toolkit.fluxcd.io", "externalartifacts") in grants

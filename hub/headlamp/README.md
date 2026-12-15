@@ -22,7 +22,7 @@ kubectl --kubeconfig "$config" auth can-i --as="$viewer" patch deployments -n ja
 kubectl --kubeconfig "$config" auth can-i --as="$viewer" get helmreleases.helm.toolkit.fluxcd.io -A
 ```
 
-기대 결과는 순서대로 `no`, `yes`, `no`, `yes`다. Secret 읽기는 정책상 제한된다. Helm release Secret을 조회할 수 없어 HelmRelease의 Inventory 탭과 Helm release 목록은 비어 보인다.
+기대 결과는 순서대로 `no`, `yes`, `no`, `yes`다. Secret과 ConfigMap 읽기는 정책상 제한된다. ConfigMap 화면과 Kustomization Inventory의 ConfigMap 조회는 `403 Forbidden`을 반환한다. Headlamp의 built-in Helm 화면은 기본적으로 꺼져 있으며, 이 Compose 설정은 `-enable-helm=true`로 활성화한다. Helm release Secret을 조회할 수 없어 built-in Helm release 목록과 Flux HelmRelease의 Inventory 탭은 비어 보인다.
 
 ## Kubeconfig 생성
 
@@ -52,6 +52,10 @@ docker compose -f compose.yaml --profile headlamp up -d headlamp-plugins headlam
 ```bash
 ssh -L 4466:127.0.0.1:4466 yang@jammy-obs
 ```
+
+## 업데이트
+
+배포 전에 저장소 루트에서 `./hub/deploy.sh --check`로 함께 동기화될 변경을 확인한다. 일반 배포는 Headlamp profile을 활성화하지 않으므로, 동기화 후 jammy-obs의 `hub/`에서 `docker compose --profile headlamp up -d`를 수동으로 실행해 변경을 반영한다.
 
 ## 제거
 

@@ -130,6 +130,7 @@ rules:
   - helmcharts
   - ocirepositories
   - buckets
+  - externalartifacts
   verbs:
   - get
   - list

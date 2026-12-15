@@ -21,13 +21,19 @@ if [[ "$output_dir/" == "$hub_dir/"* || -d $5 ]]; then
 fi
 
 read_credentials() {
-  local credentials
+  local credentials encoded_token
   credentials=$(kubectl --kubeconfig "$1" -n headlamp-access get secret headlamp-viewer-token \
     -o 'jsonpath={.data.token}{"\n"}{.data.ca\.crt}')
+  encoded_token=${credentials%%$'\n'*}
   ca=${credentials#*$'\n'}
-  token=$(printf '%s' "${credentials%%$'\n'*}" | base64 -d)
-  if [[ $credentials != *$'\n'* || ! $token =~ ^[A-Za-z0-9._-]+$ || ! $ca =~ ^[A-Za-z0-9+/=]+$ ]]; then
-    printf 'The service-account token Secret has missing or invalid data.\n' >&2
+  if [[ $credentials != *$'\n'* || -z $encoded_token || -z $ca ]]; then
+    printf 'The service-account token Secret is missing data.token or data.ca.crt.\n' >&2
+    return 1
+  fi
+
+  if ! token=$(printf '%s' "$encoded_token" | base64 -d) ||
+    [[ ! $token =~ ^[A-Za-z0-9._-]+$ || ! $ca =~ ^[A-Za-z0-9+/=]+$ ]]; then
+    printf 'The service-account token Secret has invalid data.\n' >&2
     return 1
   fi
 }
