@@ -54,3 +54,22 @@ def test_host_node_queries_exclude_data_vm():
                         assert re.search(r'(?:^|,)\s*job="node"\s*(?:,|$)', selector), (name, panel.get('title'), expr)
                 check(panel.get('panels', []))
         check(dashboard['panels'])
+
+
+def test_usage_over_request_groups_by_site():
+    dashboard = json.loads((DASHBOARDS / '03. By Server & Service/workload-detail.json').read_text(encoding='utf-8'))
+    found = []
+
+    def walk(panels):
+        for panel in panels:
+            if panel.get('title') in ('서비스별 CPU 사용 ÷ 요청', '서비스별 메모리 사용 ÷ 요청'):
+                found.append(panel)
+            walk(panel.get('panels', []))
+
+    walk(dashboard['panels'])
+    assert len(found) == 2
+    for panel in found:
+        for target in panel['targets']:
+            assert 'sum by (container)' not in target['expr']
+            assert target['expr'].count('sum by (site, container)') == 2
+            assert 'site' in target['legendFormat']
