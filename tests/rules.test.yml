@@ -2057,13 +2057,13 @@ tests:
 
   - interval: 30s
     input_series:
-      - series: 'container_cpu_cfs_throttled_periods_total{namespace="monitoring",site="jammy-a",pod="alloy-x",node="app-a1"}'
+      - series: 'container_cpu_cfs_throttled_periods_total{namespace="monitoring",site="jammy-a",pod="alloy-x",node="app-a1",container="alloy"}'
         values: '0+30x60'
-      - series: 'container_cpu_cfs_periods_total{namespace="monitoring",site="jammy-a",pod="alloy-x",node="app-a1"}'
+      - series: 'container_cpu_cfs_periods_total{namespace="monitoring",site="jammy-a",pod="alloy-x",node="app-a1",container="alloy"}'
         values: '0+100x60'
-      - series: 'container_cpu_cfs_throttled_periods_total{namespace="monitoring",site="jammy-a",pod="alloy-y",node="app-a2"}'
-        values: '0+10x60'
-      - series: 'container_cpu_cfs_periods_total{namespace="monitoring",site="jammy-a",pod="alloy-y",node="app-a2"}'
+      - series: 'container_cpu_cfs_throttled_periods_total{namespace="monitoring",site="jammy-a",pod="obs-bench-z",node="app-a2",container="alloy"}'
+        values: '0+90x60'
+      - series: 'container_cpu_cfs_periods_total{namespace="monitoring",site="jammy-a",pod="obs-bench-z",node="app-a2",container="alloy"}'
         values: '0+100x60'
     alert_rule_test:
       - {eval_time: 5m, alertname: MonitoringAgentThrottled, exp_alerts: []}
@@ -2126,12 +2126,26 @@ tests:
 
   - interval: 30s
     input_series:
+      - series: 'container_cpu_usage_seconds_total{namespace="monitoring",site="jammy-a",node="app-main",container="vm",pod="vm-a"}'
+        values: '0+30x200'
+    alert_rule_test:
+      - {eval_time: 20m, alertname: MonitoringCpuOverBudget, exp_alerts: []}
+      - eval_time: 45m
+        alertname: MonitoringCpuOverBudget
+        exp_alerts:
+          - exp_labels: {severity: warning, area: monitoring}
+            exp_annotations:
+              summary: "Monitoring CPU over budget / Site A"
+              description: "The monitoring namespace on Site A used over 0.8 core for 30 minutes."
+
+  - interval: 30s
+    input_series:
       - series: 'gnatsd_varz_mem{job="nats",nats_server="js-a2"}'
         values: '6000000000x30'
       - series: 'gnatsd_varz_mem{job="nats",nats_server="js-a1"}'
         values: '5000000000x30'
       - series: 'gnatsd_varz_mem{job="nats",nats_server="js-main"}'
-        values: '8000000000x30'
+        values: '8000000000x10 9000000000x20'
     alert_rule_test:
       - {eval_time: 2m, alertname: NatsMemoryNearLimit, exp_alerts: []}
       - eval_time: 10m
@@ -2141,12 +2155,38 @@ tests:
             exp_annotations:
               summary: "nats-server memory near MemoryMax / js-a2"
               description: "nats-server RSS on js-a2 is above 80% of its MemoryMax."
+      - eval_time: 10m
+        alertname: NatsMemoryNearLimit
+        exp_alerts:
+          - exp_labels: {severity: critical, area: jetstream, job: nats, nats_server: js-a2}
+            exp_annotations:
+              summary: "nats-server memory near MemoryMax / js-a2"
+              description: "nats-server RSS on js-a2 is above 80% of its MemoryMax."
+      - eval_time: 14m
+        alertname: NatsMemoryNearLimit
+        exp_alerts:
+          - exp_labels: {severity: critical, area: jetstream, job: nats, nats_server: js-a2}
+            exp_annotations:
+              summary: "nats-server memory near MemoryMax / js-a2"
+              description: "nats-server RSS on js-a2 is above 80% of its MemoryMax."
+          - exp_labels: {severity: critical, area: jetstream, job: nats, nats_server: js-main}
+            exp_annotations:
+              summary: "nats-server memory near MemoryMax / js-main"
+              description: "nats-server RSS on js-main is above 80% of its MemoryMax."
 
   - interval: 30s
     input_series:
       - series: 'node_network_receive_drop_total{job="node",device="bond0",site="jammy-a1"}'
         values: '0+400x60'
       - series: 'node_network_receive_errs_total{job="node",device="bond0",site="jammy-a1"}'
+        values: '0+0x60'
+      - series: 'node_network_transmit_drop_total{job="node",device="bond0",site="jammy-a1"}'
+        values: '0+0x60'
+      - series: 'node_network_transmit_errs_total{job="node",device="bond0",site="jammy-a1"}'
+        values: '0+0x60'
+      - series: 'node_network_transmit_drop_total{job="node",device="bond0",site="jammy-a2"}'
+        values: '0+0x60'
+      - series: 'node_network_transmit_errs_total{job="node",device="bond0",site="jammy-a2"}'
         values: '0+0x60'
       - series: 'node_network_receive_drop_total{job="node",device="bond0",site="jammy-a2"}'
         values: '0+1x60'
@@ -2168,6 +2208,8 @@ tests:
         values: '0+2400000000x60'
       - series: 'node_network_receive_bytes_total{job="node",device="bond0",site="jammy-a2"}'
         values: '0+1000000x60'
+      - series: 'node_network_transmit_bytes_total{job="node",device="bond0",site="jammy-a2"}'
+        values: '0+2400000000x60'
     alert_rule_test:
       - {eval_time: 2m, alertname: HostNicDropsHigh, exp_alerts: []}
       - eval_time: 12m
@@ -2175,8 +2217,8 @@ tests:
         exp_alerts:
           - exp_labels: {severity: warning, area: network, site: jammy-a1}
             exp_annotations:
-              summary: "bond0 receive drops and errors / jammy-a1"
-              description: "bond0 receive drop plus error rate on jammy-a1 stayed above 10 per second for 5 minutes."
+              summary: "bond0 drops and errors / jammy-a1"
+              description: "bond0 drop plus error rate on jammy-a1 stayed above 10 per second for 5 minutes."
       - eval_time: 20m
         alertname: HostTcpRetransHigh
         exp_alerts:
@@ -2198,3 +2240,7 @@ tests:
             exp_annotations:
               summary: "bond0 above 60% of link / jammy-a1"
               description: "bond0 throughput on jammy-a1 stayed above 75 MB/s (60% of 125 MB/s) for 5 minutes."
+          - exp_labels: {severity: warning, area: network, site: jammy-a2}
+            exp_annotations:
+              summary: "bond0 above 60% of link / jammy-a2"
+              description: "bond0 throughput on jammy-a2 stayed above 75 MB/s (60% of 125 MB/s) for 5 minutes."

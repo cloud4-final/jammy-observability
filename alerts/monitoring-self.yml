@@ -3,8 +3,8 @@ groups:
     rules:
       - alert: MonitoringAgentThrottled
         expr: |
-          sum by (site, pod, node) (rate(container_cpu_cfs_throttled_periods_total{namespace="monitoring"}[10m]))
-          / sum by (site, pod, node) (rate(container_cpu_cfs_periods_total{namespace="monitoring"}[10m]))
+          sum by (site, pod, node) (rate(container_cpu_cfs_throttled_periods_total{namespace="monitoring",container!="",pod!~"obs-bench.*"}[10m]))
+          / sum by (site, pod, node) (rate(container_cpu_cfs_periods_total{namespace="monitoring",container!="",pod!~"obs-bench.*"}[10m]))
           > 0.25
         for: 15m
         labels: {severity: warning, area: monitoring}
