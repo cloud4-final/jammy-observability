@@ -2479,3 +2479,39 @@ tests:
             exp_annotations:
               summary: "Alloy dropped log entries / app-a1"
               description: "Alloy on app-a1 dropped log entries (reason ingester_error) in the last 10 minutes."
+
+  - interval: 30s
+    input_series:
+      - series: 'otelcol_exporter_send_failed_spans_total{job="alloy",site="jammy-a",node="app-a1"}'
+        values: '0x10 5+0x20'
+      - series: 'otelcol_exporter_send_failed_spans_total{job="alloy",site="jammy-a",node="app-a2"}'
+        values: '0x30'
+    alert_rule_test:
+      - {eval_time: 4m, alertname: AlloySpanExportFailing, exp_alerts: []}
+      - eval_time: 6m
+        alertname: AlloySpanExportFailing
+        exp_alerts:
+          - exp_labels: {severity: warning, area: monitoring, site: jammy-a, node: app-a1}
+            exp_annotations:
+              summary: "Alloy span export failing / app-a1"
+              description: "Alloy on app-a1 failed to export spans in the last 10 minutes."
+
+  - interval: 30s
+    input_series:
+      - series: 'prometheus_remote_storage_samples_failed_total{job="alloy",site="jammy-a",node="app-a1"}'
+        values: '0x10 5+0x20'
+      - series: 'prometheus_remote_storage_samples_dropped_total{job="alloy",site="jammy-a",node="app-a1"}'
+        values: '0x30'
+      - series: 'prometheus_remote_storage_samples_failed_total{job="alloy",site="jammy-a",node="app-a2"}'
+        values: '0x30'
+      - series: 'prometheus_remote_storage_samples_dropped_total{job="alloy",site="jammy-a",node="app-a2"}'
+        values: '0x30'
+    alert_rule_test:
+      - {eval_time: 4m, alertname: AlloyRemoteWriteFailing, exp_alerts: []}
+      - eval_time: 6m
+        alertname: AlloyRemoteWriteFailing
+        exp_alerts:
+          - exp_labels: {severity: warning, area: monitoring, site: jammy-a, node: app-a1}
+            exp_annotations:
+              summary: "Alloy remote write failing / app-a1"
+              description: "Alloy on app-a1 failed or dropped remote write samples in the last 10 minutes."
