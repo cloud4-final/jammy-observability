@@ -23,6 +23,18 @@ groups:
         annotations:
           summary: "Alloy dropped log entries / {{ $labels.node }}"
           description: "Alloy on {{ $labels.node }} dropped log entries (reason {{ $labels.reason }}) in the last 10 minutes."
+      - alert: AlloySpanExportFailing
+        expr: sum by (site, node) (increase(otelcol_exporter_send_failed_spans_total{job="alloy"}[10m])) > 0
+        labels: {severity: warning, area: monitoring}
+        annotations:
+          summary: "Alloy span export failing / {{ $labels.node }}"
+          description: "Alloy on {{ $labels.node }} failed to export spans in the last 10 minutes."
+      - alert: AlloyRemoteWriteFailing
+        expr: sum by (site, node) (increase(prometheus_remote_storage_samples_failed_total{job="alloy"}[10m]) + increase(prometheus_remote_storage_samples_dropped_total{job="alloy"}[10m])) > 0
+        labels: {severity: warning, area: monitoring}
+        annotations:
+          summary: "Alloy remote write failing / {{ $labels.node }}"
+          description: "Alloy on {{ $labels.node }} failed or dropped remote write samples in the last 10 minutes."
       - alert: DataVmOomKill
         expr: increase(node_vmstat_oom_kill{job="node_datavm"}[10m]) > 0
         labels: {severity: critical, area: infra}
