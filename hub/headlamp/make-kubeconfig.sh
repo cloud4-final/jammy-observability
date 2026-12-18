@@ -54,10 +54,12 @@ clusters:
   cluster:
     server: "$2"
     certificate-authority-data: "$ca_a"
+    tls-server-name: kubernetes
 - name: jammy-b
   cluster:
     server: "$4"
     certificate-authority-data: "$ca"
+    tls-server-name: kubernetes
 users:
 - name: jammy-a
   user:
