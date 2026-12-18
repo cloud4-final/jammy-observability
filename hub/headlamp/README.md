@@ -26,7 +26,9 @@ kubectl --kubeconfig "$config" auth can-i --as="$viewer" get helmreleases.helm.t
 
 ## Kubeconfig 생성
 
-jammy-obs에서 각 사이트 control plane의 TCP 6443에 접근할 수 있도록 Tailscale subnet route와 ACL을 먼저 설정한다. API URL에는 기존 k3s 인증서 SAN에 있는 VM 주소를 사용한다. 예를 들어 형식은 `https://<VM_ADDRESS>:6443`이다.
+jammy-obs에서 각 사이트 control plane의 TCP 6443에 접근할 수 있도록 Tailscale subnet route와 ACL을 먼저 설정한다.
+
+Site A는 control plane 3대를 `headlamp-apiproxy`(HAProxy)로 묶는다. HAProxy는 `127.0.0.1:16443`에서 받아 살아 있는 control plane으로 연결한다. jammy-obs에 `${OBS_ROOT:-/opt/jammy-obs}/secrets/headlamp/apiproxy.env`를 만들고 `SITE_A_CP_MAIN`, `SITE_A_CP_A1`, `SITE_A_CP_A2`에 각 control plane의 VM 주소를 적는다. 파일 모드는 `600`이다. Site A API URL은 `https://127.0.0.1:16443`이다. Site B는 control plane이 1대이므로 `https://<VM_ADDRESS>:6443`을 직접 쓴다. kubeconfig는 `tls-server-name: kubernetes`로 인증서를 검증한다. k3s 서버 인증서 SAN에 `kubernetes`가 있으므로 어느 control plane에 연결되어도 검증이 통과한다.
 
 두 admin kubeconfig에 접근할 수 있는 관리 환경에서 API URL을 지정하고 실행한다. Secret controller가 token과 CA를 채운 뒤 생성할 수 있다.
 
@@ -44,7 +46,7 @@ install -d -m 700 "$(dirname "$output")"
 jammy-obs의 `hub/`에서 실행한다.
 
 ```bash
-docker compose -f compose.yaml --profile headlamp up -d headlamp-plugins headlamp
+docker compose -f compose.yaml --profile headlamp up -d headlamp-plugins headlamp-apiproxy headlamp
 ```
 
 로컬에서 SSH 터널을 연 뒤 브라우저에서 http://127.0.0.1:4466 을 연다.
@@ -62,10 +64,10 @@ ssh -L 4466:127.0.0.1:4466 yang@jammy-obs
 jammy-obs의 `hub/`에서 컨테이너와 플러그인 volume, kubeconfig를 제거한다.
 
 ```bash
-docker compose -f compose.yaml --profile headlamp stop headlamp headlamp-plugins
-docker compose -f compose.yaml --profile headlamp rm -f headlamp headlamp-plugins
+docker compose -f compose.yaml --profile headlamp stop headlamp headlamp-apiproxy headlamp-plugins
+docker compose -f compose.yaml --profile headlamp rm -f headlamp headlamp-apiproxy headlamp-plugins
 docker volume rm "$(docker compose -f compose.yaml config --format json | jq -r '.volumes["headlamp-plugins"].name')"
-rm -f -- "${OBS_ROOT:-/opt/jammy-obs}/secrets/headlamp/kubeconfig"
+rm -f -- "${OBS_ROOT:-/opt/jammy-obs}/secrets/headlamp/kubeconfig" "${OBS_ROOT:-/opt/jammy-obs}/secrets/headlamp/apiproxy.env"
 ```
 
 관리 환경에서 두 사이트의 RBAC 리소스를 제거한다.

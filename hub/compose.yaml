@@ -167,6 +167,17 @@ services:
     volumes:
       - headlamp-plugins:/headlamp-plugins
 
+  headlamp-apiproxy:
+    image: haproxy:3.2.29-alpine
+    profiles: [headlamp]
+    container_name: jammy-obs-headlamp-apiproxy
+    restart: unless-stopped
+    network_mode: host
+    env_file:
+      - ${OBS_ROOT:-/opt/jammy-obs}/secrets/headlamp/apiproxy.env
+    volumes:
+      - ./headlamp/apiproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+
   headlamp:
     image: ghcr.io/headlamp-k8s/headlamp:v0.46.0
     profiles: [headlamp]
@@ -187,6 +198,8 @@ services:
     depends_on:
       headlamp-plugins:
         condition: service_completed_successfully
+      headlamp-apiproxy:
+        condition: service_started
     volumes:
       - type: bind
         source: ${OBS_ROOT:-/opt/jammy-obs}/secrets/headlamp/kubeconfig
