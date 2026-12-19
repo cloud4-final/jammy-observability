@@ -1180,7 +1180,12 @@ tests:
       - eval_time: 2m
         alertname: MultiplePrimaries
         exp_alerts:
-          - exp_labels: {severity: critical, area: db, db_cluster: jammy}
+          - exp_labels: {severity: critical, area: db, site: jammy-a, db_node: db-main}
+            exp_annotations:
+              runbook_url: 'https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/MultiplePrimaries.md'
+              summary: 'MultiplePrimaries'
+              description: 'Check the Data VM, replication connections and disk. 잠정값, k6 시험 후 조정'
+          - exp_labels: {severity: critical, area: db, site: jammy-b, db_node: db-b2}
             exp_annotations:
               runbook_url: 'https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/MultiplePrimaries.md'
               summary: 'MultiplePrimaries'
@@ -2727,4 +2732,46 @@ tests:
     alert_rule_test:
       - eval_time: 5m
         alertname: SiteIngestFailedOver
+        exp_alerts: []
+
+  # MultiplePrimaries: two primaries on the same site (db-main and db-a1) fire per node with that site.
+  - interval: 1m
+    input_series:
+      - series: 'pg_replication_is_replica{job="postgres",site="jammy-a",db_node="db-main",instance="r1"}'
+        values: '0+0x6'
+      - series: 'pg_replication_is_replica{job="postgres",site="jammy-a",db_node="db-a1",instance="r1"}'
+        values: '0+0x6'
+      - series: 'pg_up{job="postgres",site="jammy-a",db_node="db-main",instance="r1"}'
+        values: '1+0x6'
+      - series: 'pg_up{job="postgres",site="jammy-a",db_node="db-a1",instance="r1"}'
+        values: '1+0x6'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: MultiplePrimaries
+        exp_alerts:
+          - exp_labels: {severity: critical, area: db, site: jammy-a, db_node: db-main}
+            exp_annotations:
+              runbook_url: 'https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/MultiplePrimaries.md'
+              summary: 'MultiplePrimaries'
+              description: 'Check the Data VM, replication connections and disk. 잠정값, k6 시험 후 조정'
+          - exp_labels: {severity: critical, area: db, site: jammy-a, db_node: db-a1}
+            exp_annotations:
+              runbook_url: 'https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/MultiplePrimaries.md'
+              summary: 'MultiplePrimaries'
+              description: 'Check the Data VM, replication connections and disk. 잠정값, k6 시험 후 조정'
+
+  # MultiplePrimaries: a second primary with pg_up == 0 does not count.
+  - interval: 1m
+    input_series:
+      - series: 'pg_replication_is_replica{job="postgres",site="jammy-a",db_node="db-main",instance="r1"}'
+        values: '0+0x6'
+      - series: 'pg_replication_is_replica{job="postgres",site="jammy-b",db_node="db-b2",instance="r1"}'
+        values: '0+0x6'
+      - series: 'pg_up{job="postgres",site="jammy-a",db_node="db-main",instance="r1"}'
+        values: '1+0x6'
+      - series: 'pg_up{job="postgres",site="jammy-b",db_node="db-b2",instance="r1"}'
+        values: '0+0x6'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: MultiplePrimaries
         exp_alerts: []
