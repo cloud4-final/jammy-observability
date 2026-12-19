@@ -1,0 +1,1391 @@
+{
+  "title": "01-6. 운영자 상황판 · 수신과 저장",
+  "uid": "jammy-operator-overview",
+  "editable": false,
+  "schemaVersion": 41,
+  "version": 1,
+  "timezone": "Asia/Seoul",
+  "time": {
+    "from": "now-30m",
+    "to": "now"
+  },
+  "tags": [
+    "jammy",
+    "dr",
+    "operations"
+  ],
+  "refresh": "30s",
+  "links": [
+    {
+      "type": "link",
+      "title": "Fleet DR·HA",
+      "url": "/d/jammy-dr-ha/"
+    },
+    {
+      "type": "link",
+      "title": "PostgreSQL",
+      "url": "/d/jammy-postgres/"
+    },
+    {
+      "type": "link",
+      "title": "JetStream",
+      "url": "/d/jammy-nats/"
+    },
+    {
+      "type": "link",
+      "title": "A2 배치·마감 검증 결과",
+      "url": "https://teamjammyjammy.atlassian.net/browse/MWGL-3?focusedCommentId=10321"
+    }
+  ],
+  "panels": [
+    {
+      "id": 1,
+      "type": "canvas",
+      "title": "거점·입구·큐 운영 요약",
+      "description": "최근 120초 이내 수집 표본을 사용합니다. 쓰기 역할은 PostgreSQL 주 역할 관측값이며 실제 쓰기 성공과는 별도로 확인합니다. 큐는 입구별 processor·archiver 중 최대입니다. 0 수락은 미수집과 구분되며 장애 판정에는 송신량을 함께 봅니다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 11
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "(clamp_max(sum(max by (db_node) (((pg_replication_is_replica{job=\"postgres\",site=\"jammy-a\"} and (time() - timestamp(pg_replication_is_replica{job=\"postgres\",site=\"jammy-a\"}) < 120)) and on (site, db_node) ((pg_up{job=\"postgres\",site=\"jammy-a\"} and (time() - timestamp(pg_up{job=\"postgres\",site=\"jammy-a\"}) < 120)) == 1)) == bool 0)), 2)) or vector(-1)",
+          "legendFormat": "A DB 쓰기 역할",
+          "range": false,
+          "instant": true
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "(clamp_max(sum(max by (db_node) (((pg_replication_is_replica{job=\"postgres\",site=\"jammy-b\"} and (time() - timestamp(pg_replication_is_replica{job=\"postgres\",site=\"jammy-b\"}) < 120)) and on (site, db_node) ((pg_up{job=\"postgres\",site=\"jammy-b\"} and (time() - timestamp(pg_up{job=\"postgres\",site=\"jammy-b\"}) < 120)) == 1)) == bool 0)), 2)) or vector(-1)",
+          "legendFormat": "B DB 쓰기 역할",
+          "range": false,
+          "instant": true
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "((sum(max by (site, pod) ((jammy_dispatcher_lease_active{site=~\"jammy-a|jammy-b\"} and (time() - timestamp(jammy_dispatcher_lease_active{site=~\"jammy-a|jammy-b\"}) < 120)))) == bool 1) * (1 + ((sum(max by (pod) ((jammy_dispatcher_lease_active{site=\"jammy-b\"} and (time() - timestamp(jammy_dispatcher_lease_active{site=\"jammy-b\"}) < 120)))) or vector(0)) > bool 0)) + (sum(max by (site, pod) ((jammy_dispatcher_lease_active{site=~\"jammy-a|jammy-b\"} and (time() - timestamp(jammy_dispatcher_lease_active{site=~\"jammy-a|jammy-b\"}) < 120)))) > bool 1) * 3) or vector(-1)",
+          "legendFormat": "제어 지시 발송 lease",
+          "range": false,
+          "instant": true
+        },
+        {
+          "refId": "D",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "(60 * sum(rate(jammy_ingest_events_total{site=~\"jammy-a|jammy-b\",component=\"ingest-a1\",result=\"accepted\"}[2m]) and (jammy_ingest_events_total{site=~\"jammy-a|jammy-b\",component=\"ingest-a1\",result=\"accepted\"} and (time() - timestamp(jammy_ingest_events_total{site=~\"jammy-a|jammy-b\",component=\"ingest-a1\",result=\"accepted\"}) < 120)))) or vector(-1)",
+          "legendFormat": "A1 계량 수락 · 행/분",
+          "range": false,
+          "instant": true
+        },
+        {
+          "refId": "E",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "(60 * sum(rate(jammy_ingest_events_total{site=~\"jammy-a|jammy-b\",component=\"ingest-a2\",result=\"accepted\"}[2m]) and (jammy_ingest_events_total{site=~\"jammy-a|jammy-b\",component=\"ingest-a2\",result=\"accepted\"} and (time() - timestamp(jammy_ingest_events_total{site=~\"jammy-a|jammy-b\",component=\"ingest-a2\",result=\"accepted\"}) < 120)))) or vector(-1)",
+          "legendFormat": "A2 계량 수락 · 행/분",
+          "range": false,
+          "instant": true
+        },
+        {
+          "refId": "F",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "(60 * sum(rate(jammy_ingest_events_total{site=~\"jammy-a|jammy-b\",component=\"ingest-b\",result=\"accepted\"}[2m]) and (jammy_ingest_events_total{site=~\"jammy-a|jammy-b\",component=\"ingest-b\",result=\"accepted\"} and (time() - timestamp(jammy_ingest_events_total{site=~\"jammy-a|jammy-b\",component=\"ingest-b\",result=\"accepted\"}) < 120)))) or vector(-1)",
+          "legendFormat": "B 계량 수락 · 행/분",
+          "range": false,
+          "instant": true
+        },
+        {
+          "refId": "G",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "(max((jetstream_consumer_num_pending{stream_name=~\"raw-a1|raw-a2|raw-b\",consumer_name=~\"processor|archiver\",site=~\"jammy-a|jammy-b\"} and (time() - timestamp(jetstream_consumer_num_pending{stream_name=~\"raw-a1|raw-a2|raw-b\",consumer_name=~\"processor|archiver\",site=~\"jammy-a|jammy-b\"}) < 120)))) or vector(-1)",
+          "legendFormat": "JetStream 전달 대기 · 최대",
+          "range": false,
+          "instant": true
+        },
+        {
+          "refId": "H",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "(max((jetstream_consumer_num_ack_pending{stream_name=~\"raw-a1|raw-a2|raw-b\",consumer_name=~\"processor|archiver\",site=~\"jammy-a|jammy-b\"} and (time() - timestamp(jetstream_consumer_num_ack_pending{stream_name=~\"raw-a1|raw-a2|raw-b\",consumer_name=~\"processor|archiver\",site=~\"jammy-a|jammy-b\"}) < 120)))) or vector(-1)",
+          "legendFormat": "JetStream 미ACK · 최대",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "noValue": "미수집",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#225990",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "A"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "-1": {
+                        "text": "미수집",
+                        "color": "#68768c"
+                      },
+                      "0": {
+                        "text": "주 DB 0개 관측",
+                        "color": "#225990"
+                      },
+                      "1": {
+                        "text": "주 DB 1개 관측",
+                        "color": "#16765b"
+                      },
+                      "2": {
+                        "text": "주 DB 2개 이상 관측",
+                        "color": "#a43235"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "B"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "-1": {
+                        "text": "미수집",
+                        "color": "#68768c"
+                      },
+                      "0": {
+                        "text": "주 DB 0개 관측",
+                        "color": "#225990"
+                      },
+                      "1": {
+                        "text": "주 DB 1개 관측",
+                        "color": "#16765b"
+                      },
+                      "2": {
+                        "text": "주 DB 2개 이상 관측",
+                        "color": "#a43235"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "C"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "-1": {
+                        "text": "미수집",
+                        "color": "#68768c"
+                      },
+                      "0": {
+                        "text": "활성 0개 관측",
+                        "color": "#225990"
+                      },
+                      "1": {
+                        "text": "A 활성 관측",
+                        "color": "#16765b"
+                      },
+                      "2": {
+                        "text": "B 활성 관측",
+                        "color": "#16765b"
+                      },
+                      "3": {
+                        "text": "복수 활성 관측",
+                        "color": "#a43235"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "D"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "-1": {
+                        "text": "미수집",
+                        "color": "#68768c"
+                      },
+                      "0": {
+                        "text": "수락 0",
+                        "color": "#225990"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "E"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "-1": {
+                        "text": "미수집",
+                        "color": "#68768c"
+                      },
+                      "0": {
+                        "text": "수락 0",
+                        "color": "#225990"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "F"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "-1": {
+                        "text": "미수집",
+                        "color": "#68768c"
+                      },
+                      "0": {
+                        "text": "수락 0",
+                        "color": "#225990"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "G"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "-1": {
+                        "text": "미수집",
+                        "color": "#68768c"
+                      },
+                      "0": {
+                        "text": "0",
+                        "color": "#16765b"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "H"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "-1": {
+                        "text": "미수집",
+                        "color": "#68768c"
+                      },
+                      "0": {
+                        "text": "0",
+                        "color": "#16765b"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "inlineEditing": false,
+        "zoomToContent": true,
+        "panZoom": false,
+        "root": {
+          "name": "운영자 상황판",
+          "type": "frame",
+          "elements": [
+            {
+              "name": "A DB 쓰기 역할",
+              "type": "rectangle",
+              "placement": {
+                "left": 10,
+                "top": 8,
+                "width": 270,
+                "height": 27
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#243855"
+                }
+              },
+              "border": {
+                "radius": 8,
+                "width": 0
+              },
+              "config": {
+                "text": {
+                  "fixed": "A DB 쓰기 역할"
+                },
+                "align": "center",
+                "valign": "middle",
+                "size": 15,
+                "color": {
+                  "fixed": "#ffffff"
+                }
+              },
+              "links": [
+                {
+                  "title": "근거 화면 열기",
+                  "url": "/d/jammy-postgres/",
+                  "oneClick": true
+                }
+              ]
+            },
+            {
+              "name": "A DB 쓰기 역할 현재값",
+              "type": "metric-value",
+              "placement": {
+                "left": 10,
+                "top": 37,
+                "width": 270,
+                "height": 39
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#225990",
+                  "field": "A DB 쓰기 역할"
+                }
+              },
+              "border": {
+                "radius": 8,
+                "width": 0
+              },
+              "config": {
+                "text": {
+                  "mode": "field",
+                  "field": "A DB 쓰기 역할"
+                },
+                "align": "center",
+                "valign": "middle",
+                "size": 18,
+                "color": {
+                  "fixed": "#ffffff"
+                }
+              },
+              "links": [
+                {
+                  "title": "근거 화면 열기",
+                  "url": "/d/jammy-postgres/",
+                  "oneClick": true
+                }
+              ]
+            },
+            {
+              "name": "B DB 쓰기 역할",
+              "type": "rectangle",
+              "placement": {
+                "left": 295,
+                "top": 8,
+                "width": 270,
+                "height": 27
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#243855"
+                }
+              },
+              "border": {
+                "radius": 8,
+                "width": 0
+              },
+              "config": {
+                "text": {
+                  "fixed": "B DB 쓰기 역할"
+                },
+                "align": "center",
+                "valign": "middle",
+                "size": 15,
+                "color": {
+                  "fixed": "#ffffff"
+                }
+              },
+              "links": [
+                {
+                  "title": "근거 화면 열기",
+                  "url": "/d/jammy-postgres/",
+                  "oneClick": true
+                }
+              ]
+            },
+            {
+              "name": "B DB 쓰기 역할 현재값",
+              "type": "metric-value",
+              "placement": {
+                "left": 295,
+                "top": 37,
+                "width": 270,
+                "height": 39
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#225990",
+                  "field": "B DB 쓰기 역할"
+                }
+              },
+              "border": {
+                "radius": 8,
+                "width": 0
+              },
+              "config": {
+                "text": {
+                  "mode": "field",
+                  "field": "B DB 쓰기 역할"
+                },
+                "align": "center",
+                "valign": "middle",
+                "size": 18,
+                "color": {
+                  "fixed": "#ffffff"
+                }
+              },
+              "links": [
+                {
+                  "title": "근거 화면 열기",
+                  "url": "/d/jammy-postgres/",
+                  "oneClick": true
+                }
+              ]
+            },
+            {
+              "name": "제어 지시 발송 lease",
+              "type": "rectangle",
+              "placement": {
+                "left": 580,
+                "top": 8,
+                "width": 270,
+                "height": 27
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#243855"
+                }
+              },
+              "border": {
+                "radius": 8,
+                "width": 0
+              },
+              "config": {
+                "text": {
+                  "fixed": "제어 지시 발송 lease"
+                },
+                "align": "center",
+                "valign": "middle",
+                "size": 15,
+                "color": {
+                  "fixed": "#ffffff"
+                }
+              },
+              "links": [
+                {
+                  "title": "근거 화면 열기",
+                  "url": "/d/jammy-dr-ha/",
+                  "oneClick": true
+                }
+              ]
+            },
+            {
+              "name": "제어 지시 발송 lease 현재값",
+              "type": "metric-value",
+              "placement": {
+                "left": 580,
+                "top": 37,
+                "width": 270,
+                "height": 39
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#225990",
+                  "field": "제어 지시 발송 lease"
+                }
+              },
+              "border": {
+                "radius": 8,
+                "width": 0
+              },
+              "config": {
+                "text": {
+                  "mode": "field",
+                  "field": "제어 지시 발송 lease"
+                },
+                "align": "center",
+                "valign": "middle",
+                "size": 18,
+                "color": {
+                  "fixed": "#ffffff"
+                }
+              },
+              "links": [
+                {
+                  "title": "근거 화면 열기",
+                  "url": "/d/jammy-dr-ha/",
+                  "oneClick": true
+                }
+              ]
+            },
+            {
+              "name": "A1 계량 수락 · 행/분",
+              "type": "rectangle",
+              "placement": {
+                "left": 10,
+                "top": 84,
+                "width": 270,
+                "height": 27
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#243855"
+                }
+              },
+              "border": {
+                "radius": 8,
+                "width": 0
+              },
+              "config": {
+                "text": {
+                  "fixed": "A1 계량 수락 · 행/분"
+                },
+                "align": "center",
+                "valign": "middle",
+                "size": 15,
+                "color": {
+                  "fixed": "#ffffff"
+                }
+              },
+              "links": [
+                {
+                  "title": "근거 화면 열기",
+                  "url": "/d/jammy-service-detail/",
+                  "oneClick": true
+                }
+              ]
+            },
+            {
+              "name": "A1 계량 수락 · 행/분 현재값",
+              "type": "metric-value",
+              "placement": {
+                "left": 10,
+                "top": 113,
+                "width": 270,
+                "height": 39
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#225990",
+                  "field": "A1 계량 수락 · 행/분"
+                }
+              },
+              "border": {
+                "radius": 8,
+                "width": 0
+              },
+              "config": {
+                "text": {
+                  "mode": "field",
+                  "field": "A1 계량 수락 · 행/분"
+                },
+                "align": "center",
+                "valign": "middle",
+                "size": 18,
+                "color": {
+                  "fixed": "#ffffff"
+                }
+              },
+              "links": [
+                {
+                  "title": "근거 화면 열기",
+                  "url": "/d/jammy-service-detail/",
+                  "oneClick": true
+                }
+              ]
+            },
+            {
+              "name": "A2 계량 수락 · 행/분",
+              "type": "rectangle",
+              "placement": {
+                "left": 295,
+                "top": 84,
+                "width": 270,
+                "height": 27
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#243855"
+                }
+              },
+              "border": {
+                "radius": 8,
+                "width": 0
+              },
+              "config": {
+                "text": {
+                  "fixed": "A2 계량 수락 · 행/분"
+                },
+                "align": "center",
+                "valign": "middle",
+                "size": 15,
+                "color": {
+                  "fixed": "#ffffff"
+                }
+              },
+              "links": [
+                {
+                  "title": "근거 화면 열기",
+                  "url": "/d/jammy-service-detail/",
+                  "oneClick": true
+                }
+              ]
+            },
+            {
+              "name": "A2 계량 수락 · 행/분 현재값",
+              "type": "metric-value",
+              "placement": {
+                "left": 295,
+                "top": 113,
+                "width": 270,
+                "height": 39
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#225990",
+                  "field": "A2 계량 수락 · 행/분"
+                }
+              },
+              "border": {
+                "radius": 8,
+                "width": 0
+              },
+              "config": {
+                "text": {
+                  "mode": "field",
+                  "field": "A2 계량 수락 · 행/분"
+                },
+                "align": "center",
+                "valign": "middle",
+                "size": 18,
+                "color": {
+                  "fixed": "#ffffff"
+                }
+              },
+              "links": [
+                {
+                  "title": "근거 화면 열기",
+                  "url": "/d/jammy-service-detail/",
+                  "oneClick": true
+                }
+              ]
+            },
+            {
+              "name": "B 계량 수락 · 행/분",
+              "type": "rectangle",
+              "placement": {
+                "left": 580,
+                "top": 84,
+                "width": 270,
+                "height": 27
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#243855"
+                }
+              },
+              "border": {
+                "radius": 8,
+                "width": 0
+              },
+              "config": {
+                "text": {
+                  "fixed": "B 계량 수락 · 행/분"
+                },
+                "align": "center",
+                "valign": "middle",
+                "size": 15,
+                "color": {
+                  "fixed": "#ffffff"
+                }
+              },
+              "links": [
+                {
+                  "title": "근거 화면 열기",
+                  "url": "/d/jammy-service-detail/",
+                  "oneClick": true
+                }
+              ]
+            },
+            {
+              "name": "B 계량 수락 · 행/분 현재값",
+              "type": "metric-value",
+              "placement": {
+                "left": 580,
+                "top": 113,
+                "width": 270,
+                "height": 39
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#225990",
+                  "field": "B 계량 수락 · 행/분"
+                }
+              },
+              "border": {
+                "radius": 8,
+                "width": 0
+              },
+              "config": {
+                "text": {
+                  "mode": "field",
+                  "field": "B 계량 수락 · 행/분"
+                },
+                "align": "center",
+                "valign": "middle",
+                "size": 18,
+                "color": {
+                  "fixed": "#ffffff"
+                }
+              },
+              "links": [
+                {
+                  "title": "근거 화면 열기",
+                  "url": "/d/jammy-service-detail/",
+                  "oneClick": true
+                }
+              ]
+            },
+            {
+              "name": "JetStream 전달 대기 · 최대",
+              "type": "rectangle",
+              "placement": {
+                "left": 10,
+                "top": 160,
+                "width": 270,
+                "height": 27
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#243855"
+                }
+              },
+              "border": {
+                "radius": 8,
+                "width": 0
+              },
+              "config": {
+                "text": {
+                  "fixed": "JetStream 전달 대기 · 최대"
+                },
+                "align": "center",
+                "valign": "middle",
+                "size": 15,
+                "color": {
+                  "fixed": "#ffffff"
+                }
+              },
+              "links": [
+                {
+                  "title": "근거 화면 열기",
+                  "url": "/d/jammy-nats/",
+                  "oneClick": true
+                }
+              ]
+            },
+            {
+              "name": "JetStream 전달 대기 · 최대 현재값",
+              "type": "metric-value",
+              "placement": {
+                "left": 10,
+                "top": 189,
+                "width": 270,
+                "height": 39
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#225990",
+                  "field": "JetStream 전달 대기 · 최대"
+                }
+              },
+              "border": {
+                "radius": 8,
+                "width": 0
+              },
+              "config": {
+                "text": {
+                  "mode": "field",
+                  "field": "JetStream 전달 대기 · 최대"
+                },
+                "align": "center",
+                "valign": "middle",
+                "size": 18,
+                "color": {
+                  "fixed": "#ffffff"
+                }
+              },
+              "links": [
+                {
+                  "title": "근거 화면 열기",
+                  "url": "/d/jammy-nats/",
+                  "oneClick": true
+                }
+              ]
+            },
+            {
+              "name": "JetStream 미ACK · 최대",
+              "type": "rectangle",
+              "placement": {
+                "left": 295,
+                "top": 160,
+                "width": 270,
+                "height": 27
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#243855"
+                }
+              },
+              "border": {
+                "radius": 8,
+                "width": 0
+              },
+              "config": {
+                "text": {
+                  "fixed": "JetStream 미ACK · 최대"
+                },
+                "align": "center",
+                "valign": "middle",
+                "size": 15,
+                "color": {
+                  "fixed": "#ffffff"
+                }
+              },
+              "links": [
+                {
+                  "title": "근거 화면 열기",
+                  "url": "/d/jammy-nats/",
+                  "oneClick": true
+                }
+              ]
+            },
+            {
+              "name": "JetStream 미ACK · 최대 현재값",
+              "type": "metric-value",
+              "placement": {
+                "left": 295,
+                "top": 189,
+                "width": 270,
+                "height": 39
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#225990",
+                  "field": "JetStream 미ACK · 최대"
+                }
+              },
+              "border": {
+                "radius": 8,
+                "width": 0
+              },
+              "config": {
+                "text": {
+                  "mode": "field",
+                  "field": "JetStream 미ACK · 최대"
+                },
+                "align": "center",
+                "valign": "middle",
+                "size": 18,
+                "color": {
+                  "fixed": "#ffffff"
+                }
+              },
+              "links": [
+                {
+                  "title": "근거 화면 열기",
+                  "url": "/d/jammy-nats/",
+                  "oneClick": true
+                }
+              ]
+            },
+            {
+              "name": "Garage 마지막 검증 봉인",
+              "type": "rectangle",
+              "placement": {
+                "left": 580,
+                "top": 160,
+                "width": 270,
+                "height": 27
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#243855"
+                }
+              },
+              "border": {
+                "radius": 8,
+                "width": 0
+              },
+              "config": {
+                "text": {
+                  "fixed": "Garage 마지막 검증 봉인"
+                },
+                "align": "center",
+                "valign": "middle",
+                "size": 15,
+                "color": {
+                  "fixed": "#ffffff"
+                }
+              },
+              "links": [
+                {
+                  "title": "근거 화면 열기",
+                  "url": "https://teamjammyjammy.atlassian.net/browse/MWGL-3?focusedCommentId=10321",
+                  "oneClick": true
+                }
+              ]
+            },
+            {
+              "name": "Garage 마지막 검증 봉인 확인 상태",
+              "type": "rectangle",
+              "placement": {
+                "left": 580,
+                "top": 189,
+                "width": 270,
+                "height": 39
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#68768c"
+                }
+              },
+              "border": {
+                "radius": 8,
+                "width": 0
+              },
+              "config": {
+                "text": {
+                  "fixed": "미확인 · 봉인 근거 열기"
+                },
+                "align": "center",
+                "valign": "middle",
+                "size": 16,
+                "color": {
+                  "fixed": "#ffffff"
+                }
+              },
+              "links": [
+                {
+                  "title": "근거 화면 열기",
+                  "url": "https://teamjammyjammy.atlassian.net/browse/MWGL-3?focusedCommentId=10321",
+                  "oneClick": true
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 2,
+      "type": "state-timeline",
+      "title": "A2 장애 진단 · 노드 → 수신 → JetStream",
+      "description": "스크랩 시계열입니다. 첫 HTTP 202의 정확한 초와 Garage 마지막 봉인은 송신 로그·봉인 검증 증거에서 확인합니다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 11,
+        "w": 24,
+        "h": 11
+      },
+      "links": [
+        {
+          "title": "12/16 A2 배치 단위의 첫 202·봉인 결과",
+          "url": "https://teamjammyjammy.atlassian.net/browse/MWGL-3?focusedCommentId=10321"
+        }
+      ],
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "(max((kube_node_status_condition{site=\"jammy-a\",node=\"app-a2\",condition=\"Ready\",status=\"true\"} and (time() - timestamp(kube_node_status_condition{site=\"jammy-a\",node=\"app-a2\",condition=\"Ready\",status=\"true\"}) < 120))) > bool 0) or vector(-1)",
+          "legendFormat": "A2 노드 Ready",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "(max((kube_deployment_status_replicas_ready{site=\"jammy-a\",namespace=\"jammy\",deployment=\"jammy-platform-ingest-a2\"} and (time() - timestamp(kube_deployment_status_replicas_ready{site=\"jammy-a\",namespace=\"jammy\",deployment=\"jammy-platform-ingest-a2\"}) < 120))) > bool 0) or vector(-1)",
+          "legendFormat": "A2 수신 Deployment Ready",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "(sum(increase(http_server_request_duration_seconds_count{site=\"jammy-a\",component=\"ingest-a2\",http_route=\"/v1/batches\",http_response_status_code=\"202\"}[2m]) and (http_server_request_duration_seconds_count{site=\"jammy-a\",component=\"ingest-a2\",http_route=\"/v1/batches\",http_response_status_code=\"202\"} and (time() - timestamp(http_server_request_duration_seconds_count{site=\"jammy-a\",component=\"ingest-a2\",http_route=\"/v1/batches\",http_response_status_code=\"202\"}) < 120))) > bool 0) or vector(-1)",
+          "legendFormat": "A2 HTTP 202 관측 · 2분 창",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "D",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "(max((jetstream_consumer_num_pending{stream_name=~\"raw-a2\",consumer_name=~\"processor|archiver\",site=~\"jammy-a|jammy-b\"} and (time() - timestamp(jetstream_consumer_num_pending{stream_name=~\"raw-a2\",consumer_name=~\"processor|archiver\",site=~\"jammy-a|jammy-b\"}) < 120))) == bool 0) or vector(-1)",
+          "legendFormat": "raw-a2 전달 대기",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "미수집",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#68768c"
+          },
+          "custom": {
+            "spanNulls": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "A"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "-1": {
+                        "text": "미수집",
+                        "color": "#68768c"
+                      },
+                      "0": {
+                        "text": "NotReady",
+                        "color": "#a65c00"
+                      },
+                      "1": {
+                        "text": "Ready",
+                        "color": "#16765b"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "B"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "-1": {
+                        "text": "미수집",
+                        "color": "#68768c"
+                      },
+                      "0": {
+                        "text": "Ready 0",
+                        "color": "#a65c00"
+                      },
+                      "1": {
+                        "text": "Ready 1+",
+                        "color": "#16765b"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "C"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "-1": {
+                        "text": "미수집",
+                        "color": "#68768c"
+                      },
+                      "0": {
+                        "text": "202 증가 없음",
+                        "color": "#225990"
+                      },
+                      "1": {
+                        "text": "202 관측",
+                        "color": "#16765b"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "D"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "-1": {
+                        "text": "미수집",
+                        "color": "#68768c"
+                      },
+                      "0": {
+                        "text": "대기 있음",
+                        "color": "#a65c00"
+                      },
+                      "1": {
+                        "text": "대기 0",
+                        "color": "#16765b"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "mergeValues": true,
+        "rowHeight": 0.82,
+        "showValue": "auto",
+        "tooltip": {
+          "mode": "single"
+        },
+        "legend": {
+          "showLegend": false
+        }
+      }
+    }
+  ]
+}

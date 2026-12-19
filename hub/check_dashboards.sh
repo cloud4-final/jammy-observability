@@ -55,6 +55,7 @@ FOLDER_BY_UID = {
     "jammy-fleet-overview": "01. Overview",
     "jammy-service-health": "01. Overview",
     "jammy-dr-ha": "01. Overview",
+    "jammy-operator-overview": "01. Overview",
     "jammy-signal-traffic": "02. By Signal",
     "jammy-signal-latency": "02. By Signal",
     "jammy-signal-errors": "02. By Signal",
