@@ -29,13 +29,13 @@ groups:
           description: "Data from the generator has stopped: all primary solarsim targets have not succeeded for more than 5 minutes while primary set is active."
 
       - alert: SolarsimTargetStale
-        expr: time() - jammy_solarsim_last_success_timestamp_seconds{set="primary"} > 300 and on() max(jammy_solarsim_active_set{set="primary"}) == 1
+        expr: min by (port) (label_replace(time() - jammy_solarsim_last_success_timestamp_seconds{set="primary"}, "port", "$1", "target", ".*:([0-9]+)")) > 300 and on() max(jammy_solarsim_active_set{set="primary"}) == 1
         for: 20m
         labels:
           severity: warning
         annotations:
-          summary: "jammy-solarsim target stale ({{ $labels.target }})"
-          description: "solarsim target {{ $labels.target }} has not succeeded for more than 5 minutes while primary set is active."
+          summary: "jammy-solarsim port {{ $labels.port }} stale on all entrances"
+          description: "No primary entrance accepted data for ingest port {{ $labels.port }} for more than 5 minutes while primary set is active."
 
       - alert: SolarsimDropping
         expr: sum(increase(jammy_solarsim_batches_dropped_total[10m])) > 0

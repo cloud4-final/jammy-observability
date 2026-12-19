@@ -1745,7 +1745,7 @@ tests:
     input_series:
       - series: 'jammy_solarsim_last_success_timestamp_seconds{target="a1:8080",set="primary"}'
         values: '946684800+30x60'
-      - series: 'jammy_solarsim_last_success_timestamp_seconds{target="a2:8080",set="primary"}'
+      - series: 'jammy_solarsim_last_success_timestamp_seconds{target="a2:8081",set="primary"}'
         values: '946684800+0x60'
       - series: 'jammy_solarsim_active_set{set="primary"}'
         values: '1+0x60'
@@ -1755,10 +1755,22 @@ tests:
       - eval_time: 26m
         alertname: SolarsimTargetStale
         exp_alerts:
-          - exp_labels: {severity: warning, target: "a2:8080", set: primary}
+          - exp_labels: {severity: warning, port: "8081"}
             exp_annotations:
-              summary: "jammy-solarsim target stale (a2:8080)"
-              description: "solarsim target a2:8080 has not succeeded for more than 5 minutes while primary set is active."
+              summary: "jammy-solarsim port 8081 stale on all entrances"
+              description: "No primary entrance accepted data for ingest port 8081 for more than 5 minutes while primary set is active."
+
+  # SolarsimTargetStale: one fresh entrance keeps its ingest port silent.
+  - interval: 30s
+    input_series:
+      - series: 'jammy_solarsim_last_success_timestamp_seconds{target="a1:8080",set="primary"}'
+        values: '946684800+30x60'
+      - series: 'jammy_solarsim_last_success_timestamp_seconds{target="a2:8080",set="primary"}'
+        values: '946684800+0x60'
+      - series: 'jammy_solarsim_active_set{set="primary"}'
+        values: '1+0x60'
+    alert_rule_test:
+      - {eval_time: 26m, alertname: SolarsimTargetStale, exp_alerts: []}
 
   - interval: 30s
     input_series:
