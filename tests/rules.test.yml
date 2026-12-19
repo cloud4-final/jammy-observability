@@ -390,6 +390,20 @@ tests:
     - eval_time: 15s
       alertname: ReplicaNotStreaming
       exp_alerts: []
+    - eval_time: 1m
+      alertname: ReplicaNotStreaming
+      exp_alerts:
+      - exp_labels:
+          area: db
+          severity: critical
+          job: postgres
+          site: jammy-a
+          instance: a
+        exp_annotations:
+          runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/ReplicaNotStreaming.md"
+          summary: ReplicaNotStreaming
+          description: Check the Data VM, replication connections and disk. 잠정값, k6
+            시험 후 조정
     - eval_time: 2m
       alertname: ReplicaNotStreaming
       exp_alerts:
@@ -2682,6 +2696,34 @@ tests:
         values: '0+0x40'
       - series: 'jammy_ingest_events_total{site="jammy-b",result="accepted",component="ingest-b"}'
         values: '0+0x40'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: SiteIngestFailedOver
+        exp_alerts: []
+
+  # SiteIngestFailedOver: A series disappears (A cut off) while B accepts: fires with the same labels as the zero-rate case.
+  - interval: 15s
+    input_series:
+      - series: 'jammy_ingest_events_total{site="jammy-a",result="accepted",component="ingest-a1"}'
+        values: '0+90x8 _x40'
+      - series: 'jammy_ingest_events_total{site="jammy-b",result="accepted",component="ingest-b"}'
+        values: '0+0x8 0+60x40'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: SiteIngestFailedOver
+        exp_alerts:
+          - exp_labels: {severity: critical, area: pipeline, site: jammy-a}
+            exp_annotations:
+              summary: "Site A ingest stopped, traffic moved to Site B"
+              description: "Site A accepts no events while Site B accepts events for 30 seconds. A service is stopped or cut off, or failover happened."
+
+  # SiteIngestFailedOver stays quiet while A accepts events even if B also accepts.
+  - interval: 15s
+    input_series:
+      - series: 'jammy_ingest_events_total{site="jammy-a",result="accepted",component="ingest-a1"}'
+        values: '0+90x40'
+      - series: 'jammy_ingest_events_total{site="jammy-b",result="accepted",component="ingest-b"}'
+        values: '0+60x40'
     alert_rule_test:
       - eval_time: 5m
         alertname: SiteIngestFailedOver
