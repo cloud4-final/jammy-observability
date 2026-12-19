@@ -2515,3 +2515,91 @@ tests:
             exp_annotations:
               summary: "Alloy remote write failing / app-a1"
               description: "Alloy on app-a1 failed or dropped remote write samples in the last 10 minutes."
+
+  - interval: 1m
+    input_series:
+      - series: 'node_hwmon_temp_celsius{job="node",site="jammy-a1",chip="platform_coretemp_0",sensor="temp1"}'
+        values: '96x20'
+      - series: 'node_hwmon_temp_celsius{job="node",site="jammy-a2",chip="platform_coretemp_0",sensor="temp1"}'
+        values: '80x20'
+      - series: 'node_hwmon_temp_celsius{job="node",site="jammy-b1",chip="nvme_nvme0",sensor="temp1"}'
+        values: '99x20'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: HostCpuTemperatureHigh
+        exp_alerts:
+          - exp_labels: {severity: warning, area: infra, site: jammy-a1}
+            exp_annotations:
+              summary: "CPU temperature high / jammy-a1"
+              description: "CPU temperature on jammy-a1 stayed above 85C for 5 minutes."
+      - eval_time: 10m
+        alertname: HostCpuTemperatureCritical
+        exp_alerts:
+          - exp_labels: {severity: critical, area: infra, site: jammy-a1}
+            exp_annotations:
+              summary: "CPU temperature critical / jammy-a1"
+              description: "CPU temperature on jammy-a1 stayed above 95C for 1 minute."
+
+  - interval: 1m
+    input_series:
+      - series: 'node_cpu_seconds_total{job="node_datavm",site="jammy-a",node="db-main",cpu="0",mode="idle"}'
+        values: '0+6x30'
+      - series: 'node_cpu_seconds_total{job="node_datavm",site="jammy-a",node="js-main",cpu="0",mode="idle"}'
+        values: '0+30x30'
+    alert_rule_test:
+      - {eval_time: 9m, alertname: NodeCpuUsageHigh, exp_alerts: []}
+      - eval_time: 20m
+        alertname: NodeCpuUsageHigh
+        exp_alerts:
+          - exp_labels: {severity: warning, area: infra, site: jammy-a, job: node_datavm, node: db-main}
+            exp_annotations:
+              summary: "CPU usage high / jammy-a db-main"
+              description: "CPU usage on jammy-a db-main (node_datavm) stayed above 85% for 10 minutes."
+
+  - interval: 1m
+    input_series:
+      - series: 'node_disk_read_time_seconds_total{job="node_datavm",site="jammy-a",node="db-main",device="vda"}'
+        values: '0+60x30'
+      - series: 'node_disk_reads_completed_total{job="node_datavm",site="jammy-a",node="db-main",device="vda"}'
+        values: '0+600x30'
+      - series: 'node_disk_read_time_seconds_total{job="node_datavm",site="jammy-a",node="js-main",device="vda"}'
+        values: '0+6x30'
+      - series: 'node_disk_reads_completed_total{job="node_datavm",site="jammy-a",node="js-main",device="vda"}'
+        values: '0+600x30'
+      - series: 'node_disk_read_time_seconds_total{job="node_datavm",site="jammy-a",node="db-a1",device="vda"}'
+        values: '0+60x30'
+      - series: 'node_disk_reads_completed_total{job="node_datavm",site="jammy-a",node="db-a1",device="vda"}'
+        values: '0+60x30'
+    alert_rule_test:
+      - {eval_time: 9m, alertname: NodeDiskReadLatencyHigh, exp_alerts: []}
+      - eval_time: 20m
+        alertname: NodeDiskReadLatencyHigh
+        exp_alerts:
+          - exp_labels: {severity: warning, area: infra, site: jammy-a, job: node_datavm, node: db-main, device: vda}
+            exp_annotations:
+              summary: "Disk read latency high / jammy-a db-main vda"
+              description: "Average read latency on vda stayed above 50ms for 10 minutes."
+
+  - interval: 1m
+    input_series:
+      - series: 'node_disk_write_time_seconds_total{job="node_datavm",site="jammy-a",node="db-main",device="vda"}'
+        values: '0+60x30'
+      - series: 'node_disk_writes_completed_total{job="node_datavm",site="jammy-a",node="db-main",device="vda"}'
+        values: '0+600x30'
+      - series: 'node_disk_write_time_seconds_total{job="node_datavm",site="jammy-a",node="js-main",device="vda"}'
+        values: '0+6x30'
+      - series: 'node_disk_writes_completed_total{job="node_datavm",site="jammy-a",node="js-main",device="vda"}'
+        values: '0+600x30'
+      - series: 'node_disk_write_time_seconds_total{job="node_datavm",site="jammy-a",node="db-a1",device="vda"}'
+        values: '0+60x30'
+      - series: 'node_disk_writes_completed_total{job="node_datavm",site="jammy-a",node="db-a1",device="vda"}'
+        values: '0+60x30'
+    alert_rule_test:
+      - {eval_time: 9m, alertname: NodeDiskWriteLatencyHigh, exp_alerts: []}
+      - eval_time: 20m
+        alertname: NodeDiskWriteLatencyHigh
+        exp_alerts:
+          - exp_labels: {severity: warning, area: infra, site: jammy-a, job: node_datavm, node: db-main, device: vda}
+            exp_annotations:
+              summary: "Disk write latency high / jammy-a db-main vda"
+              description: "Average write latency on vda stayed above 50ms for 10 minutes."
