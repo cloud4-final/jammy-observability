@@ -42,12 +42,12 @@ groups:
           summary: "bond0 above 60% of link / {{ $labels.site }}"
           description: "bond0 throughput on {{ $labels.site }} stayed above 75 MB/s (60% of 125 MB/s) for 5 minutes."
       - alert: HostCpuTemperatureHigh
-        expr: max by (site) (node_hwmon_temp_celsius{job="node",chip=~"platform_coretemp.*|thermal_thermal_zone.*"}) > 85
+        expr: max by (site) (node_hwmon_temp_celsius{job="node",chip=~"platform_coretemp.*|thermal_thermal_zone.*"}) > 90
         for: 5m
         labels: {severity: warning, area: infra}
         annotations:
           summary: "CPU temperature high / {{ $labels.site }}"
-          description: "CPU temperature on {{ $labels.site }} stayed above 85C for 5 minutes."
+          description: "CPU temperature on {{ $labels.site }} stayed above 90C for 5 minutes."
       - alert: HostCpuTemperatureCritical
         expr: max by (site) (node_hwmon_temp_celsius{job="node",chip=~"platform_coretemp.*|thermal_thermal_zone.*"}) > 95
         for: 1m
