@@ -83,6 +83,7 @@ OVERVIEW_TITLES = {
     "jammy-dr-ha": "01-3. Fleet DR·HA (재해복구 상태)",
     "jammy-service-health": "01-4. Service Health (서비스 상태)",
     "jammy-infra-optimal": "01-5. Infra Health (인프라 상태)",
+    "jammy-operator-overview": "01-6. 운영자 상황판 · 수신과 저장",
 }
 NAV_ORDER = ["jammy-fleet-overview", "jammy-fleet-components", "jammy-dr-ha", "jammy-service-health",
              "jammy-infra-optimal", "jammy-workload-detail"]
