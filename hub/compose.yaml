@@ -171,6 +171,11 @@ services:
     image: haproxy:3.2.29-alpine
     profiles: [headlamp]
     container_name: jammy-obs-headlamp-apiproxy
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     restart: unless-stopped
     network_mode: host
     env_file:
@@ -182,6 +187,11 @@ services:
     image: ghcr.io/headlamp-k8s/headlamp:v0.46.0
     profiles: [headlamp]
     container_name: jammy-obs-headlamp
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     restart: unless-stopped
     network_mode: host
     user: "${OBS_UID:-1000}:${OBS_GID:-1000}"
