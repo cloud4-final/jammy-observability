@@ -2603,3 +2603,45 @@ tests:
             exp_annotations:
               summary: "Disk write latency high / jammy-a db-main vda"
               description: "Average write latency on vda stayed above 50ms for 10 minutes."
+
+  - interval: 1m
+    input_series:
+      - series: 'jammy_vm_autostart{host="jammy-a1",vm="app-a1"}'
+        values: '0+0x30'
+      - series: 'jammy_vm_autostart_expected{host="jammy-a1",vm="app-a1"}'
+        values: '1+0x30'
+      - series: 'jammy_vm_autostart{host="jammy-a1",vm="cp-a1"}'
+        values: '0+0x30'
+      - series: 'jammy_vm_autostart_expected{host="jammy-a1",vm="cp-a1"}'
+        values: '0+0x30'
+      - series: 'jammy_vm_autostart{host="jammy-a1",vm="db-a1"}'
+        values: '1+0x30'
+      - series: 'jammy_vm_autostart_expected{host="jammy-a1",vm="db-a1"}'
+        values: '1+0x30'
+      - series: 'jammy_vm_autostart{host="jammy-a1",vm="js-a1"}'
+        values: '0+0x30'
+    alert_rule_test:
+      - {eval_time: 9m, alertname: VMAutostartOff, exp_alerts: []}
+      - eval_time: 20m
+        alertname: VMAutostartOff
+        exp_alerts:
+          - exp_labels: {severity: warning, host: jammy-a1, vm: app-a1}
+            exp_annotations:
+              summary: "jammy-a1의 VM app-a1 자동 시작 꺼짐"
+              description: "정전·재부팅 뒤 이 VM이 자동으로 켜지지 않음. 의도한 것이면 vm-autostart 플레이북의 vma_expect_off에 추가."
+
+  - interval: 1m
+    input_series:
+      - series: 'jammy_vm_autostart_check_timestamp_seconds{host="jammy-a1"}'
+        values: '946684800+0x30'
+      - series: 'jammy_vm_autostart_check_timestamp_seconds{host="jammy-a2"}'
+        values: '946684800+60x30'
+    alert_rule_test:
+      - {eval_time: 14m, alertname: VMAutostartCheckStale, exp_alerts: []}
+      - eval_time: 25m
+        alertname: VMAutostartCheckStale
+        exp_alerts:
+          - exp_labels: {severity: warning, host: jammy-a1}
+            exp_annotations:
+              summary: "jammy-a1 VM 자동 시작 점검이 15분 넘게 멈춤"
+              description: "jammy-vm-autostart.timer 또는 node-exporter 확인."
