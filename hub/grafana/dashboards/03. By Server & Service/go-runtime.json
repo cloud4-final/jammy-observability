@@ -78,7 +78,7 @@
       "id": 2,
       "type": "timeseries",
       "title": "메모리 내부 구성 (MiB, 쌓기, 선택한 Pod 합계)",
-      "description": "heap 사용 + heap 빈 공간(OS 미반환) + stack + 런타임 메타데이터. 합이 컨테이너 working set보다 작으면 나머지는 Go 밖(cgo, 파일 cache 등).",
+      "description": "heap 사용 + heap 빈 공간(OS 미반환) + stack + 런타임 메타데이터의 쌓기. Go가 OS에서 받아 둔 메모리의 내부 구성이다.",
       "datasource": {
         "type": "prometheus",
         "uid": "jammy-metrics"
@@ -104,7 +104,7 @@
             "type": "prometheus",
             "uid": "jammy-metrics"
           },
-          "expr": "(sum(go_memstats_heap_idle_bytes{job=\"jammy\",component=~\"$component\",site=~\"${site:raw}\"} - go_memstats_heap_released_bytes{job=\"jammy\",component=~\"$component\",site=~\"${site:raw}\"})) / 1048576",
+          "expr": "(sum(go_memstats_heap_idle_bytes{job=\"jammy\",component=~\"$component\",site=~\"${site:raw}\"}) - sum(go_memstats_heap_released_bytes{job=\"jammy\",component=~\"$component\",site=~\"${site:raw}\"})) / 1048576",
           "legendFormat": "heap 빈 공간(OS 미반환)",
           "refId": "B"
         },
@@ -140,7 +140,7 @@
             "type": "prometheus",
             "uid": "jammy-metrics"
           },
-          "expr": "(sum(go_memstats_other_sys_bytes{job=\"jammy\",component=~\"$component\",site=~\"${site:raw}\"})) / 1048576",
+          "expr": "sum(go_memstats_other_sys_bytes{job=\"jammy\",component=~\"$component\",site=~\"${site:raw}\"} + go_memstats_buck_hash_sys_bytes{job=\"jammy\",component=~\"$component\",site=~\"${site:raw}\"}) / 1048576",
           "legendFormat": "기타 런타임",
           "refId": "F"
         }
@@ -179,7 +179,7 @@
       "id": 3,
       "type": "timeseries",
       "title": "Go 런타임 합계 vs 컨테이너 working set (MiB)",
-      "description": "working set − Go 런타임 합계 = Go가 모르는 메모리. 차이가 크면 heap 밖을 의심.",
+      "description": "Pod별로 Go 런타임이 OS에서 받아 둔 메모리(sys − released)와 컨테이너 working set을 나란히 본다. 차이에는 가상 예약분, 파일 page cache, Go 밖 메모리가 섞이므로 값이 아니라 추세와 격차 변화를 본다.",
       "datasource": {
         "type": "prometheus",
         "uid": "jammy-metrics"
@@ -196,7 +196,7 @@
             "type": "prometheus",
             "uid": "jammy-metrics"
           },
-          "expr": "(sum by (pod) (go_memstats_sys_bytes{job=\"jammy\",component=~\"$component\",site=~\"${site:raw}\"} - go_memstats_heap_released_bytes{job=\"jammy\",component=~\"$component\",site=~\"${site:raw}\"})) / 1048576",
+          "expr": "(sum by (pod) (go_memstats_sys_bytes{job=\"jammy\",component=~\"$component\",site=~\"${site:raw}\"}) - sum by (pod) (go_memstats_heap_released_bytes{job=\"jammy\",component=~\"$component\",site=~\"${site:raw}\"})) / 1048576",
           "legendFormat": "Go 런타임 {{pod}}",
           "refId": "A"
         },
@@ -205,7 +205,7 @@
             "type": "prometheus",
             "uid": "jammy-metrics"
           },
-          "expr": "sum by (pod) (container_memory_working_set_bytes{namespace=\"jammy\",container=~\"ingest|processor|archiver|dispatcher|instruction-api|operator-dashboard|portal-publisher|portal-web\",pod=~\"jammy-platform-.*\"}) / 1048576",
+          "expr": "sum by (pod) (container_memory_working_set_bytes{namespace=\"jammy\",container!=\"\",site=~\"${site:raw}\",pod=~\"jammy-platform-($component)-.*\"}) / 1048576",
           "legendFormat": "working set {{pod}}",
           "refId": "B"
         }
@@ -330,7 +330,7 @@
             "type": "prometheus",
             "uid": "jammy-metrics"
           },
-          "expr": "1000 * sum by (pod) (rate(go_gc_duration_seconds_sum{job=\"jammy\",component=~\"$component\",site=~\"${site:raw}\"}[1m])) / sum by (pod) (rate(go_gc_duration_seconds_count{job=\"jammy\",component=~\"$component\",site=~\"${site:raw}\"}[1m]))",
+          "expr": "1000 * sum by (pod) (rate(go_gc_duration_seconds_sum{job=\"jammy\",component=~\"$component\",site=~\"${site:raw}\"}[1m])) / (sum by (pod) (rate(go_gc_duration_seconds_count{job=\"jammy\",component=~\"$component\",site=~\"${site:raw}\"}[1m])) > 0)",
           "legendFormat": "{{pod}}",
           "refId": "A"
         }
@@ -437,8 +437,8 @@
     {
       "id": 9,
       "type": "timeseries",
-      "title": "heap 사용 ÷ GOMEMLIMIT",
-      "description": "1에 가까우면 GC가 한도 때문에 잦아지고, live heap가 넘으면 OOM.",
+      "title": "Go 런타임 메모리 ÷ GOMEMLIMIT",
+      "description": "(sys − released) ÷ GOMEMLIMIT. 100%에 가까우면 GC가 한도 때문에 잦아지고, live heap가 넘으면 OOM. GOMEMLIMIT이 없는 Pod는 표시하지 않는다.",
       "datasource": {
         "type": "prometheus",
         "uid": "jammy-metrics"
@@ -455,7 +455,7 @@
             "type": "prometheus",
             "uid": "jammy-metrics"
           },
-          "expr": "sum by (pod) (go_memstats_heap_inuse_bytes{job=\"jammy\",component=~\"$component\",site=~\"${site:raw}\"}) / sum by (pod) (go_gc_gomemlimit_bytes{job=\"jammy\",component=~\"$component\",site=~\"${site:raw}\"})",
+          "expr": "(sum by (pod) (go_memstats_sys_bytes{job=\"jammy\",component=~\"$component\",site=~\"${site:raw}\"}) - sum by (pod) (go_memstats_heap_released_bytes{job=\"jammy\",component=~\"$component\",site=~\"${site:raw}\"})) / (sum by (pod) (go_gc_gomemlimit_bytes{job=\"jammy\",component=~\"$component\",site=~\"${site:raw}\"}) < 1e18)",
           "legendFormat": "{{pod}}",
           "refId": "A"
         }
@@ -493,8 +493,8 @@
     {
       "id": 10,
       "type": "timeseries",
-      "title": "heap 사용 vs 다음 GC 목표 (MiB)",
-      "description": "heap이 목표(next_gc)에 닿으면 GC가 돈다. GOGC를 올리면 목표가 커진다.",
+      "title": "live heap vs 다음 GC 목표 (MiB)",
+      "description": "live heap(heap_alloc)이 목표(next_gc)에 닿으면 GC가 돈다. GOGC를 올리면 목표가 커진다.",
       "datasource": {
         "type": "prometheus",
         "uid": "jammy-metrics"
@@ -511,8 +511,8 @@
             "type": "prometheus",
             "uid": "jammy-metrics"
           },
-          "expr": "sum by (pod) (go_memstats_heap_inuse_bytes{job=\"jammy\",component=~\"$component\",site=~\"${site:raw}\"}) / 1048576",
-          "legendFormat": "사용 {{pod}}",
+          "expr": "sum by (pod) (go_memstats_heap_alloc_bytes{job=\"jammy\",component=~\"$component\",site=~\"${site:raw}\"}) / 1048576",
+          "legendFormat": "live heap {{pod}}",
           "refId": "A"
         },
         {
@@ -558,7 +558,7 @@
     {
       "id": 11,
       "type": "timeseries",
-      "title": "goroutine · GOGC",
+      "title": "goroutine 수",
       "description": "goroutine 수 증가는 누수 신호.",
       "datasource": {
         "type": "prometheus",
