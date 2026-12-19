@@ -33,7 +33,7 @@ jobs:
 
       - name: Validate alert rules (vmalert)
         run: |
-          docker run --rm -v "$PWD:/work" -w /work victoriametrics/vmalert-tool:v1.157.0 unittest --files=tests/rules.test.yml --disableAlertgroupLabel
+          docker run --rm -v "$PWD:/work" -w /work victoriametrics/vmalert-tool:v1.157.0 unittest --files='tests/*.test.yml' --disableAlertgroupLabel
           docker run --rm -v "$PWD:/work" -w /work victoriametrics/vmalert:v1.157.0 -dryRun -rule='alerts/*.yml' -datasource.url=http://x
 
       - name: Validate Alertmanager config
