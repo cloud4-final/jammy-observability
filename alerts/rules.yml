@@ -382,19 +382,36 @@ groups:
           summary: ReplicationSlotWalRetained
           description: "Check the Data VM, replication connections and disk. 잠정값, k6 시험 후 조정"
       - alert: MultiplePrimaries
+        # Legacy series without db_node: more than one primary at a site.
+        # Node series: each live primary node fires with its own site and db_node while two or more distinct nodes are primary.
         expr: |
           (count by (site) (pg_replication_is_replica{job="postgres",db_node=""} == 0) > 1)
-          or label_replace(
-            count(group by (db_node) (
+          or (
+            group by (site, db_node) (
               (
-                pg_replication_is_replica{job="postgres",site="jammy-a",db_node=~"db-main|db-a1|db-a2"} == 0
-                or pg_replication_is_replica{job="postgres",site="jammy-b",db_node="db-b2"} == 0
+                (
+                  pg_replication_is_replica{job="postgres",site="jammy-a",db_node=~"db-main|db-a1|db-a2"} == 0
+                  or pg_replication_is_replica{job="postgres",site="jammy-b",db_node="db-b2"} == 0
+                )
+                and on (site, instance, db_node) (pg_up{job="postgres"} == 1)
+                and on (site, instance, db_node)
+                  (time() - timestamp(pg_replication_is_replica{job="postgres",db_node!=""}) <= 90)
               )
-              and on (site, instance, db_node) (pg_up{job="postgres"} == 1)
-              and on (site, instance, db_node)
-                (time() - timestamp(pg_replication_is_replica{job="postgres",db_node!=""}) <= 90)
-            )) > 1,
-            "db_cluster", "jammy", "", ""
+            )
+            and on ()
+            (
+              count(group by (db_node) (
+                (
+                  (
+                    pg_replication_is_replica{job="postgres",site="jammy-a",db_node=~"db-main|db-a1|db-a2"} == 0
+                    or pg_replication_is_replica{job="postgres",site="jammy-b",db_node="db-b2"} == 0
+                  )
+                  and on (site, instance, db_node) (pg_up{job="postgres"} == 1)
+                  and on (site, instance, db_node)
+                    (time() - timestamp(pg_replication_is_replica{job="postgres",db_node!=""}) <= 90)
+                )
+              )) > 1
+            )
           )
         for: 30s
         labels: {severity: critical, area: db}
