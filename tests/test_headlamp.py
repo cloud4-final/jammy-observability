@@ -15,6 +15,9 @@ def test_headlamp_compose():
         assert separator and tag and tag != "latest" and "/" not in tag
         assert service["profiles"] == ["headlamp"]
 
+    for service in (headlamp, apiproxy):
+        assert service["logging"]["options"] == {"max-size": "10m", "max-file": "3"}
+
     assert headlamp["network_mode"] == "host"
     assert [arg for arg in headlamp["command"] if arg.startswith("-listen-addr")] == [
         "-listen-addr=127.0.0.1"
