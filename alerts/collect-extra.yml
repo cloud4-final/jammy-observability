@@ -63,7 +63,6 @@ groups:
     rules:
       - alert: TlsCertExpiringSoon
         expr: (jammy_tls_cert_expiry_timestamp_seconds - time()) / 86400 < 30
-        for: 1h
         for: 1m
         labels:
           severity: warning
@@ -73,7 +72,6 @@ groups:
 
       - alert: TlsCertExpiringCritical
         expr: (jammy_tls_cert_expiry_timestamp_seconds - time()) / 86400 < 7
-        for: 1h
         for: 1m
         labels:
           severity: critical

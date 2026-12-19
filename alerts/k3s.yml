@@ -122,7 +122,6 @@ groups:
           description: "PVC available space is below 20% for 1 minute."
       - alert: K3sCertificateExpiringSoon
         expr: min by (site, node) (k3s_certificate_expiration_seconds) / 86400 < 90
-        for: 1h
         for: 1m
         labels: {severity: warning, area: k8s}
         annotations:
@@ -130,7 +129,6 @@ groups:
           description: "k3s certificate on {{ $labels.node }} expires in less than 90 days."
       - alert: K3sCertificateExpiringSoon
         expr: min by (site, node) (k3s_certificate_expiration_seconds) / 86400 < 30
-        for: 1h
         for: 1m
         labels: {severity: critical, area: k8s}
         annotations:
