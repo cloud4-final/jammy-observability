@@ -34,7 +34,7 @@ groups:
            )
            or sum by (site) (task15_expected_jetstream_node) * 0)
           < on (site) task15_expected_jetstream_quorum
-        for: 1m
+        for: 30s
         labels: {severity: critical, area: jetstream}
         annotations:
           summary: "JetStream quorum lost / {{ $labels.site }}"
@@ -109,7 +109,7 @@ groups:
           description: "Quarantine stream has retained messages."
       - alert: JetStreamLeafnodeDisconnected
         expr: gnatsd_varz_leafnodes{nats_server="js-b1"} == 0
-        for: 1m
+        for: 30s
         labels: {severity: critical, area: jetstream}
         annotations:
           summary: "JetStream leafnode disconnected / {{ $labels.site }} {{ $labels.nats_server }}"
