@@ -15,6 +15,9 @@ def test_headlamp_compose():
         assert separator and tag and tag != "latest" and "/" not in tag
         assert service["profiles"] == ["headlamp"]
 
+    for service in (headlamp, apiproxy):
+        assert service["logging"]["options"] == {"max-size": "10m", "max-file": "3"}
+
     assert headlamp["network_mode"] == "host"
     assert [arg for arg in headlamp["command"] if arg.startswith("-listen-addr")] == [
         "-listen-addr=127.0.0.1"
@@ -80,6 +83,16 @@ def test_headlamp_rbac():
     assert ("source.toolkit.fluxcd.io", "externalartifacts") in grants
     assert ("discovery.k8s.io", "endpointslices") in grants
     assert ("gateway.networking.k8s.io", "httproutes") in grants
+    for resource in ("canaries", "metrictemplates"):
+        assert ("flagger.app", resource) in grants
+    assert ("flagger.app", "alertproviders") not in grants
+    for resource in (
+        "envoyproxies", "envoypatchpolicies", "envoyextensionpolicies", "clienttrafficpolicies",
+        "backendtrafficpolicies", "securitypolicies", "backends", "httproutefilters",
+    ):
+        assert ("gateway.envoyproxy.io", resource) in grants
+    for resource in ("tcproutes", "tlsroutes", "udproutes", "listenersets"):
+        assert ("gateway.networking.k8s.io", resource) in grants
 
 
 def test_headlamp_apiproxy_config():

@@ -65,7 +65,7 @@ inhibit_rules:
       - alertname =~ "SiteNetworkPartition|SiteProbeDown"
     target_matchers:
       - severity =~ "warning|critical"
-      - alertname !~ "SiteNetworkPartition|SiteProbeDown"
+      - alertname !~ "SiteNetworkPartition|SiteProbeDown|MultiplePrimaries"
     equal:
       - site
   # Host-level down (with cluster_site label) suppresses cluster-level alerts of that cluster site.
@@ -74,14 +74,14 @@ inhibit_rules:
       - cluster_site = jammy-a
     target_matchers:
       - severity =~ "warning|critical"
-      - alertname !~ "SiteNetworkPartition|SiteProbeDown"
+      - alertname !~ "SiteNetworkPartition|SiteProbeDown|MultiplePrimaries"
       - site = jammy-a
   - source_matchers:
       - alertname =~ "SiteNetworkPartition|SiteProbeDown"
       - cluster_site = jammy-b
     target_matchers:
       - severity =~ "warning|critical"
-      - alertname !~ "SiteNetworkPartition|SiteProbeDown"
+      - alertname !~ "SiteNetworkPartition|SiteProbeDown|MultiplePrimaries"
       - site = jammy-b
   # P6 (b): critical suppresses warning for the same alert and instance at the same site.
   - source_matchers:

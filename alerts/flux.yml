@@ -1,0 +1,56 @@
+groups:
+  - name: flux
+    rules:
+      # Expected Flux sites are explicit so one healthy site cannot mask a missing site.
+      - alert: FluxControllerAbsent
+        expr: |
+          (
+            label_replace(vector(1), "site", "jammy-a", "", "")
+            or label_replace(vector(1), "site", "jammy-b", "", "")
+          )
+          unless on (site) (count by (site) (up{job="flux"} == 1) > 0)
+        for: 10m
+        labels:
+          severity: warning
+          area: k8s
+        annotations:
+          summary: "Flux controller metrics absent / {{ $labels.site }}"
+          description: "No healthy Flux controller scrape target (job=\"flux\") has reported for {{ $labels.site }} for 10 minutes."
+      - alert: FluxResourceNotReady
+        expr: |
+          max by (site, customresource_group, customresource_kind, namespace, name) (
+            gotk_resource_info{customresource_kind=~"HelmRelease|Kustomization", ready!="True", suspended!="true"}
+          )
+        for: 5m
+        labels:
+          severity: warning
+          area: k8s
+        annotations:
+          summary: "Flux deploy failing / {{ $labels.site }} {{ $labels.customresource_kind }} {{ $labels.namespace }}/{{ $labels.name }}"
+          description: "Not Ready for 5 minutes. Git is not applied; the previous release may still be running. On a {{ $labels.site }} server node run: sudo k3s kubectl -n {{ $labels.namespace }} describe {{ $labels.customresource_kind }}.{{ $labels.customresource_group }} {{ $labels.name }} . If a recent merge in jammy-k8s caused it, open a revert PR. Do not run helm upgrade or rollback by hand while Flux is active."
+      - alert: FluxSourceNotReady
+        expr: |
+          max by (site, customresource_group, customresource_kind, namespace, name) (
+            gotk_resource_info{customresource_kind=~"GitRepository|HelmChart", ready!="True", suspended!="true"}
+          )
+        for: 10m
+        labels:
+          severity: warning
+          area: k8s
+        annotations:
+          summary: "Flux source failing / {{ $labels.site }} {{ $labels.customresource_kind }} {{ $labels.namespace }}/{{ $labels.name }}"
+          description: "Not Ready for 10 minutes, so new merges do not reach {{ $labels.site }}. On a {{ $labels.site }} server node run: sudo k3s kubectl -n {{ $labels.namespace }} describe {{ $labels.customresource_kind }}.{{ $labels.customresource_group }} {{ $labels.name }} . Check GitHub status and the ref. If a recent jammy-k8s change to the ref caused it, open a revert PR."
+      - alert: FluxStatusMetricsMissing
+        expr: |
+          (
+            label_replace(vector(1), "site", "jammy-a", "", "")
+            or label_replace(vector(1), "site", "jammy-b", "", "")
+          )
+          unless on (site) count by (site) (gotk_resource_info)
+        for: 10m
+        labels:
+          severity: warning
+          area: k8s
+        annotations:
+          summary: "Flux resource status metrics absent / {{ $labels.site }}"
+          description: "No gotk_resource_info from {{ $labels.site }} for 10 minutes, so Flux failure alerts cannot fire. Check the monitoring/kube-state-metrics Pod and its logs on that site."

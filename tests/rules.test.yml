@@ -195,7 +195,7 @@ tests:
       - series: 'probe_success{job="blackbox_path",vantage="jammy-obs",site="jammy-b2",instance="100.66.19.28"}'
         values: '1 1 1 1'
     alert_rule_test:
-      - eval_time: 30s
+      - eval_time: 15s
         alertname: SiteProbeDown
         exp_alerts: []
       - eval_time: 3m
@@ -387,9 +387,23 @@ tests:
     - series: pg_replication_is_replica{job="postgres",site="jammy-a",instance="a"}
       values: 0+0x12
     alert_rule_test:
-    - eval_time: 30s
+    - eval_time: 15s
       alertname: ReplicaNotStreaming
       exp_alerts: []
+    - eval_time: 1m
+      alertname: ReplicaNotStreaming
+      exp_alerts:
+      - exp_labels:
+          area: db
+          severity: critical
+          job: postgres
+          site: jammy-a
+          instance: a
+        exp_annotations:
+          runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/ReplicaNotStreaming.md"
+          summary: ReplicaNotStreaming
+          description: Check the Data VM, replication connections and disk. 잠정값, k6
+            시험 후 조정
     - eval_time: 2m
       alertname: ReplicaNotStreaming
       exp_alerts:
@@ -1166,7 +1180,12 @@ tests:
       - eval_time: 2m
         alertname: MultiplePrimaries
         exp_alerts:
-          - exp_labels: {severity: critical, area: db, db_cluster: jammy}
+          - exp_labels: {severity: critical, area: db, site: jammy-a, db_node: db-main}
+            exp_annotations:
+              runbook_url: 'https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/MultiplePrimaries.md'
+              summary: 'MultiplePrimaries'
+              description: 'Check the Data VM, replication connections and disk. 잠정값, k6 시험 후 조정'
+          - exp_labels: {severity: critical, area: db, site: jammy-b, db_node: db-b2}
             exp_annotations:
               runbook_url: 'https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/MultiplePrimaries.md'
               summary: 'MultiplePrimaries'
@@ -1726,7 +1745,7 @@ tests:
     input_series:
       - series: 'jammy_solarsim_last_success_timestamp_seconds{target="a1:8080",set="primary"}'
         values: '946684800+30x60'
-      - series: 'jammy_solarsim_last_success_timestamp_seconds{target="a2:8080",set="primary"}'
+      - series: 'jammy_solarsim_last_success_timestamp_seconds{target="a2:8081",set="primary"}'
         values: '946684800+0x60'
       - series: 'jammy_solarsim_active_set{set="primary"}'
         values: '1+0x60'
@@ -1736,10 +1755,22 @@ tests:
       - eval_time: 26m
         alertname: SolarsimTargetStale
         exp_alerts:
-          - exp_labels: {severity: warning, target: "a2:8080", set: primary}
+          - exp_labels: {severity: warning, port: "8081"}
             exp_annotations:
-              summary: "jammy-solarsim target stale (a2:8080)"
-              description: "solarsim target a2:8080 has not succeeded for more than 5 minutes while primary set is active."
+              summary: "jammy-solarsim port 8081 stale on all entrances"
+              description: "No primary entrance accepted data for ingest port 8081 for more than 5 minutes while primary set is active."
+
+  # SolarsimTargetStale: one fresh entrance keeps its ingest port silent.
+  - interval: 30s
+    input_series:
+      - series: 'jammy_solarsim_last_success_timestamp_seconds{target="a1:8080",set="primary"}'
+        values: '946684800+30x60'
+      - series: 'jammy_solarsim_last_success_timestamp_seconds{target="a2:8080",set="primary"}'
+        values: '946684800+0x60'
+      - series: 'jammy_solarsim_active_set{set="primary"}'
+        values: '1+0x60'
+    alert_rule_test:
+      - {eval_time: 26m, alertname: SolarsimTargetStale, exp_alerts: []}
 
   - interval: 30s
     input_series:
@@ -2515,3 +2546,244 @@ tests:
             exp_annotations:
               summary: "Alloy remote write failing / app-a1"
               description: "Alloy on app-a1 failed or dropped remote write samples in the last 10 minutes."
+
+  - interval: 1m
+    input_series:
+      - series: 'node_hwmon_temp_celsius{job="node",site="jammy-a1",chip="platform_coretemp_0",sensor="temp1"}'
+        values: '96x20'
+      - series: 'node_hwmon_temp_celsius{job="node",site="jammy-a2",chip="platform_coretemp_0",sensor="temp1"}'
+        values: '89x20'
+      - series: 'node_hwmon_temp_celsius{job="node",site="jammy-b1",chip="nvme_nvme0",sensor="temp1"}'
+        values: '99x20'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: HostCpuTemperatureHigh
+        exp_alerts:
+          - exp_labels: {severity: warning, area: infra, site: jammy-a1}
+            exp_annotations:
+              summary: "CPU temperature high / jammy-a1"
+              description: "CPU temperature on jammy-a1 stayed above 90C for 5 minutes."
+      - eval_time: 10m
+        alertname: HostCpuTemperatureCritical
+        exp_alerts:
+          - exp_labels: {severity: critical, area: infra, site: jammy-a1}
+            exp_annotations:
+              summary: "CPU temperature critical / jammy-a1"
+              description: "CPU temperature on jammy-a1 stayed above 95C for 1 minute."
+
+  - interval: 1m
+    input_series:
+      - series: 'node_cpu_seconds_total{job="node_datavm",site="jammy-a",node="db-main",cpu="0",mode="idle"}'
+        values: '0+6x30'
+      - series: 'node_cpu_seconds_total{job="node_datavm",site="jammy-a",node="js-main",cpu="0",mode="idle"}'
+        values: '0+30x30'
+    alert_rule_test:
+      - {eval_time: 9m, alertname: NodeCpuUsageHigh, exp_alerts: []}
+      - eval_time: 20m
+        alertname: NodeCpuUsageHigh
+        exp_alerts:
+          - exp_labels: {severity: warning, area: infra, site: jammy-a, job: node_datavm, node: db-main}
+            exp_annotations:
+              summary: "CPU usage high / jammy-a db-main"
+              description: "CPU usage on jammy-a db-main (node_datavm) stayed above 85% for 10 minutes."
+
+  - interval: 1m
+    input_series:
+      - series: 'node_disk_read_time_seconds_total{job="node_datavm",site="jammy-a",node="db-main",device="vda"}'
+        values: '0+60x30'
+      - series: 'node_disk_reads_completed_total{job="node_datavm",site="jammy-a",node="db-main",device="vda"}'
+        values: '0+600x30'
+      - series: 'node_disk_read_time_seconds_total{job="node_datavm",site="jammy-a",node="js-main",device="vda"}'
+        values: '0+6x30'
+      - series: 'node_disk_reads_completed_total{job="node_datavm",site="jammy-a",node="js-main",device="vda"}'
+        values: '0+600x30'
+      - series: 'node_disk_read_time_seconds_total{job="node_datavm",site="jammy-a",node="db-a1",device="vda"}'
+        values: '0+60x30'
+      - series: 'node_disk_reads_completed_total{job="node_datavm",site="jammy-a",node="db-a1",device="vda"}'
+        values: '0+60x30'
+    alert_rule_test:
+      - {eval_time: 9m, alertname: NodeDiskReadLatencyHigh, exp_alerts: []}
+      - eval_time: 20m
+        alertname: NodeDiskReadLatencyHigh
+        exp_alerts:
+          - exp_labels: {severity: warning, area: infra, site: jammy-a, job: node_datavm, node: db-main, device: vda}
+            exp_annotations:
+              summary: "Disk read latency high / jammy-a db-main vda"
+              description: "Average read latency on vda stayed above 50ms for 10 minutes."
+
+  - interval: 1m
+    input_series:
+      - series: 'node_disk_write_time_seconds_total{job="node_datavm",site="jammy-a",node="db-main",device="vda"}'
+        values: '0+60x30'
+      - series: 'node_disk_writes_completed_total{job="node_datavm",site="jammy-a",node="db-main",device="vda"}'
+        values: '0+600x30'
+      - series: 'node_disk_write_time_seconds_total{job="node_datavm",site="jammy-a",node="js-main",device="vda"}'
+        values: '0+6x30'
+      - series: 'node_disk_writes_completed_total{job="node_datavm",site="jammy-a",node="js-main",device="vda"}'
+        values: '0+600x30'
+      - series: 'node_disk_write_time_seconds_total{job="node_datavm",site="jammy-a",node="db-a1",device="vda"}'
+        values: '0+60x30'
+      - series: 'node_disk_writes_completed_total{job="node_datavm",site="jammy-a",node="db-a1",device="vda"}'
+        values: '0+60x30'
+    alert_rule_test:
+      - {eval_time: 9m, alertname: NodeDiskWriteLatencyHigh, exp_alerts: []}
+      - eval_time: 20m
+        alertname: NodeDiskWriteLatencyHigh
+        exp_alerts:
+          - exp_labels: {severity: warning, area: infra, site: jammy-a, job: node_datavm, node: db-main, device: vda}
+            exp_annotations:
+              summary: "Disk write latency high / jammy-a db-main vda"
+              description: "Average write latency on vda stayed above 50ms for 10 minutes."
+
+  - interval: 1m
+    input_series:
+      - series: 'jammy_vm_autostart{host="jammy-a1",vm="app-a1"}'
+        values: '0+0x30'
+      - series: 'jammy_vm_autostart_expected{host="jammy-a1",vm="app-a1"}'
+        values: '1+0x30'
+      - series: 'jammy_vm_autostart{host="jammy-a1",vm="cp-a1"}'
+        values: '0+0x30'
+      - series: 'jammy_vm_autostart_expected{host="jammy-a1",vm="cp-a1"}'
+        values: '0+0x30'
+      - series: 'jammy_vm_autostart{host="jammy-a1",vm="db-a1"}'
+        values: '1+0x30'
+      - series: 'jammy_vm_autostart_expected{host="jammy-a1",vm="db-a1"}'
+        values: '1+0x30'
+      - series: 'jammy_vm_autostart{host="jammy-a1",vm="js-a1"}'
+        values: '0+0x30'
+    alert_rule_test:
+      - {eval_time: 9m, alertname: VMAutostartOff, exp_alerts: []}
+      - eval_time: 20m
+        alertname: VMAutostartOff
+        exp_alerts:
+          - exp_labels: {severity: warning, host: jammy-a1, vm: app-a1}
+            exp_annotations:
+              summary: "jammy-a1의 VM app-a1 자동 시작 꺼짐"
+              description: "정전·재부팅 뒤 이 VM이 자동으로 켜지지 않음. 의도한 것이면 vm-autostart 플레이북의 vma_expect_off에 추가."
+
+  - interval: 1m
+    input_series:
+      - series: 'jammy_vm_autostart_check_timestamp_seconds{host="jammy-a1"}'
+        values: '946684800+0x30'
+      - series: 'jammy_vm_autostart_check_timestamp_seconds{host="jammy-a2"}'
+        values: '946684800+60x30'
+    alert_rule_test:
+      - {eval_time: 14m, alertname: VMAutostartCheckStale, exp_alerts: []}
+      - eval_time: 25m
+        alertname: VMAutostartCheckStale
+        exp_alerts:
+          - exp_labels: {severity: warning, host: jammy-a1}
+            exp_annotations:
+              summary: "jammy-a1 VM 자동 시작 점검이 15분 넘게 멈춤"
+              description: "jammy-vm-autostart.timer 또는 node-exporter 확인."
+
+  # ReplicaNotStreaming applies to the A quorum only: a promoted B primary has no A standby and must stay quiet.
+  - interval: 1m
+    input_series:
+      - series: 'pg_replication_is_replica{job="postgres",site="jammy-b",instance="b"}'
+        values: '0+0x12'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: ReplicaNotStreaming
+        exp_alerts: []
+
+  # SiteIngestFailedOver: A accepts nothing while B accepts (B is fallback only) fires after 30s.
+  - interval: 15s
+    input_series:
+      - series: 'jammy_ingest_events_total{site="jammy-a",result="accepted",component="ingest-a1"}'
+        values: '0+90x8 720+0x40'
+      - series: 'jammy_ingest_events_total{site="jammy-b",result="accepted",component="ingest-b"}'
+        values: '0+0x8 0+60x40'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: SiteIngestFailedOver
+        exp_alerts: []
+      - eval_time: 4m
+        alertname: SiteIngestFailedOver
+        exp_alerts:
+          - exp_labels: {severity: critical, area: pipeline, site: jammy-a}
+            exp_annotations:
+              summary: "Site A ingest stopped, traffic moved to Site B"
+              description: "Site A accepts no events while Site B accepts events for 30 seconds. A service is stopped or cut off, or failover happened."
+
+  # SiteIngestFailedOver stays quiet when both sites are idle (planned stop of all traffic).
+  - interval: 15s
+    input_series:
+      - series: 'jammy_ingest_events_total{site="jammy-a",result="accepted",component="ingest-a1"}'
+        values: '0+0x40'
+      - series: 'jammy_ingest_events_total{site="jammy-b",result="accepted",component="ingest-b"}'
+        values: '0+0x40'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: SiteIngestFailedOver
+        exp_alerts: []
+
+  # SiteIngestFailedOver: A series disappears (A cut off) while B accepts: fires with the same labels as the zero-rate case.
+  - interval: 15s
+    input_series:
+      - series: 'jammy_ingest_events_total{site="jammy-a",result="accepted",component="ingest-a1"}'
+        values: '0+90x8 _x40'
+      - series: 'jammy_ingest_events_total{site="jammy-b",result="accepted",component="ingest-b"}'
+        values: '0+0x8 0+60x40'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: SiteIngestFailedOver
+        exp_alerts:
+          - exp_labels: {severity: critical, area: pipeline, site: jammy-a}
+            exp_annotations:
+              summary: "Site A ingest stopped, traffic moved to Site B"
+              description: "Site A accepts no events while Site B accepts events for 30 seconds. A service is stopped or cut off, or failover happened."
+
+  # SiteIngestFailedOver stays quiet while A accepts events even if B also accepts.
+  - interval: 15s
+    input_series:
+      - series: 'jammy_ingest_events_total{site="jammy-a",result="accepted",component="ingest-a1"}'
+        values: '0+90x40'
+      - series: 'jammy_ingest_events_total{site="jammy-b",result="accepted",component="ingest-b"}'
+        values: '0+60x40'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: SiteIngestFailedOver
+        exp_alerts: []
+
+  # MultiplePrimaries: two primaries on the same site (db-main and db-a1) fire per node with that site.
+  - interval: 1m
+    input_series:
+      - series: 'pg_replication_is_replica{job="postgres",site="jammy-a",db_node="db-main",instance="r1"}'
+        values: '0+0x6'
+      - series: 'pg_replication_is_replica{job="postgres",site="jammy-a",db_node="db-a1",instance="r1"}'
+        values: '0+0x6'
+      - series: 'pg_up{job="postgres",site="jammy-a",db_node="db-main",instance="r1"}'
+        values: '1+0x6'
+      - series: 'pg_up{job="postgres",site="jammy-a",db_node="db-a1",instance="r1"}'
+        values: '1+0x6'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: MultiplePrimaries
+        exp_alerts:
+          - exp_labels: {severity: critical, area: db, site: jammy-a, db_node: db-main}
+            exp_annotations:
+              runbook_url: 'https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/MultiplePrimaries.md'
+              summary: 'MultiplePrimaries'
+              description: 'Check the Data VM, replication connections and disk. 잠정값, k6 시험 후 조정'
+          - exp_labels: {severity: critical, area: db, site: jammy-a, db_node: db-a1}
+            exp_annotations:
+              runbook_url: 'https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/MultiplePrimaries.md'
+              summary: 'MultiplePrimaries'
+              description: 'Check the Data VM, replication connections and disk. 잠정값, k6 시험 후 조정'
+
+  # MultiplePrimaries: a second primary with pg_up == 0 does not count.
+  - interval: 1m
+    input_series:
+      - series: 'pg_replication_is_replica{job="postgres",site="jammy-a",db_node="db-main",instance="r1"}'
+        values: '0+0x6'
+      - series: 'pg_replication_is_replica{job="postgres",site="jammy-b",db_node="db-b2",instance="r1"}'
+        values: '0+0x6'
+      - series: 'pg_up{job="postgres",site="jammy-a",db_node="db-main",instance="r1"}'
+        values: '1+0x6'
+      - series: 'pg_up{job="postgres",site="jammy-b",db_node="db-b2",instance="r1"}'
+        values: '0+0x6'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: MultiplePrimaries
+        exp_alerts: []

@@ -106,6 +106,19 @@ groups:
         annotations:
           summary: "Ingest inflight > 80% / {{ $labels.site }} {{ $labels.component }}"
           description: "Ingest inflight requests exceed 80% of limit for 1 minute."
+      - alert: SiteIngestFailedOver
+        # Site B accepts only when no A ingest does (fallback). A accepted == 0 (or no samples for 1m) while B accepts means plant traffic moved to B: A service stop, A cut off, or failover.
+        expr: |
+          label_replace(
+            ((sum(rate(jammy_ingest_events_total{site="jammy-a",result="accepted"}[1m])) or vector(0)) == 0)
+            and on () (sum(rate(jammy_ingest_events_total{site="jammy-b",result="accepted"}[1m])) > 0),
+            "site", "jammy-a", "", ""
+          )
+        for: 30s
+        labels: {severity: critical, area: pipeline}
+        annotations:
+          summary: "Site A ingest stopped, traffic moved to Site B"
+          description: "Site A accepts no events while Site B accepts events for 30 seconds. A service is stopped or cut off, or failover happened."
       - alert: DispatcherCommandFailures
         expr: sum by (site) (increase(jammy_dispatcher_commands_total{result!="acked"}[5m])) > 0
         for: 1m
@@ -115,7 +128,7 @@ groups:
           description: "Dispatcher recorded timeout, stale_epoch, or error commands within the last 5 minutes."
       - alert: DispatcherNoLeader
         expr: (sum(jammy_dispatcher_is_leader{site="jammy-a"}) or vector(0)) != 1
-        for: 1m
+        for: 30s
         labels: {severity: critical, area: pipeline, site: jammy-a}
         annotations:
           summary: "Dispatcher leader count != 1 / jammy-a"

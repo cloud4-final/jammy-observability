@@ -1,0 +1,207 @@
+rule_files:
+  - ../alerts/flux.yml
+
+evaluation_interval: 30s
+
+tests:
+  # Both sites have healthy Flux controller scrape targets -> FluxControllerAbsent stays silent.
+  - interval: 30s
+    input_series:
+      - series: 'up{job="flux",site="jammy-a",namespace="flux-system",controller="helm-controller",target="helm-controller",pod="helm-controller-a",node="app-a1"}'
+        values: '1+0x40'
+      - series: 'up{job="flux",site="jammy-b",namespace="flux-system",controller="helm-controller",target="helm-controller",pod="helm-controller-b",node="app-b1"}'
+        values: '1+0x40'
+    alert_rule_test:
+      - {eval_time: 10m, alertname: FluxControllerAbsent, exp_alerts: []}
+      - {eval_time: 20m, alertname: FluxControllerAbsent, exp_alerts: []}
+
+  # Only jammy-b is missing job="flux" -> FluxControllerAbsent fires for jammy-b only after 10m.
+  - interval: 30s
+    input_series:
+      - series: 'up{job="flux",site="jammy-a",namespace="flux-system",controller="helm-controller",target="helm-controller",pod="helm-controller-a",node="app-a1"}'
+        values: '1+0x30'
+    alert_rule_test:
+      - {eval_time: 9m30s, alertname: FluxControllerAbsent, exp_alerts: []}
+      - eval_time: 10m
+        alertname: FluxControllerAbsent
+        exp_alerts:
+          - exp_labels: {severity: warning, area: k8s, site: jammy-b}
+            exp_annotations:
+              summary: "Flux controller metrics absent / jammy-b"
+              description: "No healthy Flux controller scrape target (job=\"flux\") has reported for jammy-b for 10 minutes."
+
+  # jammy-a target goes down (up=0) while jammy-b stays up -> FluxControllerAbsent fires for jammy-a only.
+  - interval: 30s
+    input_series:
+      - series: 'up{job="flux",site="jammy-a",namespace="flux-system",controller="source-controller",target="source-controller",pod="source-controller-a",node="app-a1"}'
+        values: '1 1 0+0x28'
+      - series: 'up{job="flux",site="jammy-b",namespace="flux-system",controller="source-controller",target="source-controller",pod="source-controller-b",node="app-b1"}'
+        values: '1+0x30'
+    alert_rule_test:
+      - {eval_time: 10m30s, alertname: FluxControllerAbsent, exp_alerts: []}
+      - eval_time: 11m
+        alertname: FluxControllerAbsent
+        exp_alerts:
+          - exp_labels: {severity: warning, area: k8s, site: jammy-a}
+            exp_annotations:
+              summary: "Flux controller metrics absent / jammy-a"
+              description: "No healthy Flux controller scrape target (job=\"flux\") has reported for jammy-a for 10 minutes."
+
+  - interval: 30s
+    name: normal deploy with hook stays silent
+    input_series:
+      - series: 'gotk_resource_info{site="jammy-a",customresource_group="helm.toolkit.fluxcd.io",customresource_kind="HelmRelease",namespace="jammy",name="jammy-platform",ready="True"}'
+        values: '1+0x9 stale _x3 1+0x40'
+      - series: 'gotk_resource_info{site="jammy-a",customresource_group="helm.toolkit.fluxcd.io",customresource_kind="HelmRelease",namespace="jammy",name="jammy-platform",ready="Unknown"}'
+        values: '_x10 1 1 1 stale'
+    alert_rule_test:
+      - {eval_time: 6m, alertname: FluxResourceNotReady, exp_alerts: []}
+      - {eval_time: 12m, alertname: FluxResourceNotReady, exp_alerts: []}
+
+  - interval: 30s
+    name: upgrade retries flap between False and Unknown
+    input_series:
+      - series: 'gotk_resource_info{site="jammy-a",customresource_group="helm.toolkit.fluxcd.io",customresource_kind="HelmRelease",namespace="jammy",name="jammy-platform",ready="False"}'
+        values: '1 1 1 stale 1 1 1 stale 1 1 1 stale 1 1 1 stale 1 1 1 stale 1 1 1 stale 1 1 1 stale'
+      - series: 'gotk_resource_info{site="jammy-a",customresource_group="helm.toolkit.fluxcd.io",customresource_kind="HelmRelease",namespace="jammy",name="jammy-platform",ready="Unknown"}'
+        values: '_ _ _ 1 stale _ _ 1 stale _ _ 1 stale _ _ 1 stale _ _ 1 stale _ _ 1 stale _ _ 1'
+    alert_rule_test:
+      - {eval_time: 4m30s, alertname: FluxResourceNotReady, exp_alerts: []}
+      - eval_time: 6m
+        alertname: FluxResourceNotReady
+        exp_alerts:
+          - exp_labels: {severity: warning, area: k8s, site: jammy-a, customresource_group: helm.toolkit.fluxcd.io, customresource_kind: HelmRelease, namespace: jammy, name: jammy-platform}
+            exp_annotations:
+              summary: "Flux deploy failing / jammy-a HelmRelease jammy/jammy-platform"
+              description: "Not Ready for 5 minutes. Git is not applied; the previous release may still be running. On a jammy-a server node run: sudo k3s kubectl -n jammy describe HelmRelease.helm.toolkit.fluxcd.io jammy-platform . If a recent merge in jammy-k8s caused it, open a revert PR. Do not run helm upgrade or rollback by hand while Flux is active."
+      - eval_time: 12m
+        alertname: FluxResourceNotReady
+        exp_alerts:
+          - exp_labels: {severity: warning, area: k8s, site: jammy-a, customresource_group: helm.toolkit.fluxcd.io, customresource_kind: HelmRelease, namespace: jammy, name: jammy-platform}
+            exp_annotations:
+              summary: "Flux deploy failing / jammy-a HelmRelease jammy/jammy-platform"
+              description: "Not Ready for 5 minutes. Git is not applied; the previous release may still be running. On a jammy-a server node run: sudo k3s kubectl -n jammy describe HelmRelease.helm.toolkit.fluxcd.io jammy-platform . If a recent merge in jammy-k8s caused it, open a revert PR. Do not run helm upgrade or rollback by hand while Flux is active."
+
+  - interval: 30s
+    name: stalled after rollback fires then resolves after revert
+    input_series:
+      - series: 'gotk_resource_info{site="jammy-a",customresource_group="helm.toolkit.fluxcd.io",customresource_kind="HelmRelease",namespace="jammy",name="jammy-platform",ready="False"}'
+        values: '1+0x20 stale'
+      - series: 'gotk_resource_info{site="jammy-a",customresource_group="helm.toolkit.fluxcd.io",customresource_kind="HelmRelease",namespace="jammy",name="jammy-platform",ready="True"}'
+        values: '_x21 1+0x10'
+    alert_rule_test:
+      - eval_time: 5m30s
+        alertname: FluxResourceNotReady
+        exp_alerts:
+          - exp_labels: {severity: warning, area: k8s, site: jammy-a, customresource_group: helm.toolkit.fluxcd.io, customresource_kind: HelmRelease, namespace: jammy, name: jammy-platform}
+            exp_annotations:
+              summary: "Flux deploy failing / jammy-a HelmRelease jammy/jammy-platform"
+              description: "Not Ready for 5 minutes. Git is not applied; the previous release may still be running. On a jammy-a server node run: sudo k3s kubectl -n jammy describe HelmRelease.helm.toolkit.fluxcd.io jammy-platform . If a recent merge in jammy-k8s caused it, open a revert PR. Do not run helm upgrade or rollback by hand while Flux is active."
+      - {eval_time: 12m, alertname: FluxResourceNotReady, exp_alerts: []}
+
+  - interval: 30s
+    name: kustomization build failure
+    input_series:
+      - series: 'gotk_resource_info{site="jammy-b",customresource_group="kustomize.toolkit.fluxcd.io",customresource_kind="Kustomization",namespace="flux-system",name="jammy-platform",ready="False"}'
+        values: '1+0x30'
+    alert_rule_test:
+      - {eval_time: 4m30s, alertname: FluxResourceNotReady, exp_alerts: []}
+      - eval_time: 5m30s
+        alertname: FluxResourceNotReady
+        exp_alerts:
+          - exp_labels: {severity: warning, area: k8s, site: jammy-b, customresource_group: kustomize.toolkit.fluxcd.io, customresource_kind: Kustomization, namespace: flux-system, name: jammy-platform}
+            exp_annotations:
+              summary: "Flux deploy failing / jammy-b Kustomization flux-system/jammy-platform"
+              description: "Not Ready for 5 minutes. Git is not applied; the previous release may still be running. On a jammy-b server node run: sudo k3s kubectl -n flux-system describe Kustomization.kustomize.toolkit.fluxcd.io jammy-platform . If a recent merge in jammy-k8s caused it, open a revert PR. Do not run helm upgrade or rollback by hand while Flux is active."
+
+  - interval: 30s
+    name: suspended object stays silent
+    input_series:
+      - series: 'gotk_resource_info{site="jammy-a",customresource_group="helm.toolkit.fluxcd.io",customresource_kind="HelmRelease",namespace="jammy",name="jammy-platform",ready="False",suspended="true"}'
+        values: '1+0x30'
+      - series: 'gotk_resource_info{site="jammy-b",customresource_group="kustomize.toolkit.fluxcd.io",customresource_kind="Kustomization",namespace="flux-system",name="jammy-platform",ready="Unknown",suspended="true"}'
+        values: '1+0x30'
+    alert_rule_test:
+      - {eval_time: 10m, alertname: FluxResourceNotReady, exp_alerts: []}
+      - {eval_time: 15m, alertname: FluxResourceNotReady, exp_alerts: []}
+
+  - interval: 30s
+    name: git fetch failure
+    input_series:
+      - series: 'gotk_resource_info{site="jammy-a",customresource_group="source.toolkit.fluxcd.io",customresource_kind="GitRepository",namespace="flux-system",name="flux-system",ready="False"}'
+        values: '1+0x30'
+    alert_rule_test:
+      - {eval_time: 9m30s, alertname: FluxSourceNotReady, exp_alerts: []}
+      - eval_time: 10m30s
+        alertname: FluxSourceNotReady
+        exp_alerts:
+          - exp_labels: {severity: warning, area: k8s, site: jammy-a, customresource_group: source.toolkit.fluxcd.io, customresource_kind: GitRepository, namespace: flux-system, name: flux-system}
+            exp_annotations:
+              summary: "Flux source failing / jammy-a GitRepository flux-system/flux-system"
+              description: "Not Ready for 10 minutes, so new merges do not reach jammy-a. On a jammy-a server node run: sudo k3s kubectl -n flux-system describe GitRepository.source.toolkit.fluxcd.io flux-system . Check GitHub status and the ref. If a recent jammy-k8s change to the ref caused it, open a revert PR."
+      - {eval_time: 10m30s, alertname: FluxResourceNotReady, exp_alerts: []}
+
+  - interval: 30s
+    name: short GitHub outage stays silent
+    input_series:
+      - series: 'gotk_resource_info{site="jammy-a",customresource_group="source.toolkit.fluxcd.io",customresource_kind="GitRepository",namespace="flux-system",name="flux-system",ready="False"}'
+        values: '1+0x16 stale'
+      - series: 'gotk_resource_info{site="jammy-a",customresource_group="source.toolkit.fluxcd.io",customresource_kind="GitRepository",namespace="flux-system",name="flux-system",ready="True"}'
+        values: '_x17 1+0x20'
+    alert_rule_test:
+      - {eval_time: 9m, alertname: FluxSourceNotReady, exp_alerts: []}
+      - {eval_time: 15m, alertname: FluxSourceNotReady, exp_alerts: []}
+
+  - interval: 30s
+    name: status metrics missing on one site
+    input_series:
+      - series: 'gotk_resource_info{site="jammy-a",customresource_group="kustomize.toolkit.fluxcd.io",customresource_kind="Kustomization",namespace="flux-system",name="monitoring",ready="True"}'
+        values: '1+0x30'
+    alert_rule_test:
+      - {eval_time: 9m30s, alertname: FluxStatusMetricsMissing, exp_alerts: []}
+      - eval_time: 10m30s
+        alertname: FluxStatusMetricsMissing
+        exp_alerts:
+          - exp_labels: {severity: warning, area: k8s, site: jammy-b}
+            exp_annotations:
+              summary: "Flux resource status metrics absent / jammy-b"
+              description: "No gotk_resource_info from jammy-b for 10 minutes, so Flux failure alerts cannot fire. Check the monitoring/kube-state-metrics Pod and its logs on that site."
+
+  - interval: 30s
+    name: new object without a ready label
+    input_series:
+      - series: 'gotk_resource_info{site="jammy-a",customresource_group="helm.toolkit.fluxcd.io",customresource_kind="HelmRelease",namespace="t",name="new"}'
+        values: '1+0x20'
+    alert_rule_test:
+      - {eval_time: 4m30s, alertname: FluxResourceNotReady, exp_alerts: []}
+      - eval_time: 5m30s
+        alertname: FluxResourceNotReady
+        exp_alerts:
+          - exp_labels: {severity: warning, area: k8s, site: jammy-a, customresource_group: helm.toolkit.fluxcd.io, customresource_kind: HelmRelease, namespace: t, name: new}
+            exp_annotations:
+              summary: "Flux deploy failing / jammy-a HelmRelease t/new"
+              description: "Not Ready for 5 minutes. Git is not applied; the previous release may still be running. On a jammy-a server node run: sudo k3s kubectl -n t describe HelmRelease.helm.toolkit.fluxcd.io new . If a recent merge in jammy-k8s caused it, open a revert PR. Do not run helm upgrade or rollback by hand while Flux is active."
+
+  - interval: 30s
+    name: HelmRelease and its HelmChart fail together
+    input_series:
+      - series: 'gotk_resource_info{site="jammy-a",customresource_group="helm.toolkit.fluxcd.io",customresource_kind="HelmRelease",namespace="t",name="new",ready="False"}'
+        values: '1+0x30'
+      - series: 'gotk_resource_info{site="jammy-a",customresource_group="source.toolkit.fluxcd.io",customresource_kind="HelmChart",namespace="t",name="t-new",ready="False"}'
+        values: '1+0x30'
+    alert_rule_test:
+      - eval_time: 5m30s
+        alertname: FluxResourceNotReady
+        exp_alerts:
+          - exp_labels: {severity: warning, area: k8s, site: jammy-a, customresource_group: helm.toolkit.fluxcd.io, customresource_kind: HelmRelease, namespace: t, name: new}
+            exp_annotations:
+              summary: "Flux deploy failing / jammy-a HelmRelease t/new"
+              description: "Not Ready for 5 minutes. Git is not applied; the previous release may still be running. On a jammy-a server node run: sudo k3s kubectl -n t describe HelmRelease.helm.toolkit.fluxcd.io new . If a recent merge in jammy-k8s caused it, open a revert PR. Do not run helm upgrade or rollback by hand while Flux is active."
+      - {eval_time: 9m30s, alertname: FluxSourceNotReady, exp_alerts: []}
+      - eval_time: 10m30s
+        alertname: FluxSourceNotReady
+        exp_alerts:
+          - exp_labels: {severity: warning, area: k8s, site: jammy-a, customresource_group: source.toolkit.fluxcd.io, customresource_kind: HelmChart, namespace: t, name: t-new}
+            exp_annotations:
+              summary: "Flux source failing / jammy-a HelmChart t/t-new"
+              description: "Not Ready for 10 minutes, so new merges do not reach jammy-a. On a jammy-a server node run: sudo k3s kubectl -n t describe HelmChart.source.toolkit.fluxcd.io t-new . Check GitHub status and the ref. If a recent jammy-k8s change to the ref caused it, open a revert PR."
