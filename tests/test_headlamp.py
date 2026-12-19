@@ -83,6 +83,16 @@ def test_headlamp_rbac():
     assert ("source.toolkit.fluxcd.io", "externalartifacts") in grants
     assert ("discovery.k8s.io", "endpointslices") in grants
     assert ("gateway.networking.k8s.io", "httproutes") in grants
+    for resource in ("canaries", "metrictemplates"):
+        assert ("flagger.app", resource) in grants
+    assert ("flagger.app", "alertproviders") not in grants
+    for resource in (
+        "envoyproxies", "envoypatchpolicies", "envoyextensionpolicies", "clienttrafficpolicies",
+        "backendtrafficpolicies", "securitypolicies", "backends", "httproutefilters",
+    ):
+        assert ("gateway.envoyproxy.io", resource) in grants
+    for resource in ("tcproutes", "tlsroutes", "udproutes", "listenersets"):
+        assert ("gateway.networking.k8s.io", resource) in grants
 
 
 def test_headlamp_apiproxy_config():
