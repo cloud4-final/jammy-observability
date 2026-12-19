@@ -36,7 +36,7 @@ groups:
           description: "No fresh sample has arrived for this expected target within 90 seconds."
       - alert: ClusterTargetDown
         expr: up{job=~"nats|postgres|kube-state-metrics|kubelet"} == 0
-        for: 1m
+        for: 30s
         labels: {severity: critical, area: pipeline}
         annotations:
           summary: "Scrape target down / {{ $labels.job }} {{ $labels.instance }} ({{ $labels.site }})"
@@ -80,7 +80,7 @@ groups:
           description: "Container has remained in CrashLoopBackOff for 1 minute."
       - alert: NodeNotReady
         expr: kube_node_status_condition{condition="Ready", status="true"} == 0
-        for: 1m
+        for: 30s
         labels: {severity: critical, area: k8s}
         annotations:
           summary: "Node NotReady / {{ $labels.site }} {{ $labels.node }}"

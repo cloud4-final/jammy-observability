@@ -195,7 +195,7 @@ tests:
       - series: 'probe_success{job="blackbox_path",vantage="jammy-obs",site="jammy-b2",instance="100.66.19.28"}'
         values: '1 1 1 1'
     alert_rule_test:
-      - eval_time: 30s
+      - eval_time: 15s
         alertname: SiteProbeDown
         exp_alerts: []
       - eval_time: 3m
@@ -387,7 +387,7 @@ tests:
     - series: pg_replication_is_replica{job="postgres",site="jammy-a",instance="a"}
       values: 0+0x12
     alert_rule_test:
-    - eval_time: 30s
+    - eval_time: 15s
       alertname: ReplicaNotStreaming
       exp_alerts: []
     - eval_time: 2m
@@ -2645,3 +2645,44 @@ tests:
             exp_annotations:
               summary: "jammy-a1 VM 자동 시작 점검이 15분 넘게 멈춤"
               description: "jammy-vm-autostart.timer 또는 node-exporter 확인."
+
+  # ReplicaNotStreaming applies to the A quorum only: a promoted B primary has no A standby and must stay quiet.
+  - interval: 1m
+    input_series:
+      - series: 'pg_replication_is_replica{job="postgres",site="jammy-b",instance="b"}'
+        values: '0+0x12'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: ReplicaNotStreaming
+        exp_alerts: []
+
+  # SiteIngestFailedOver: A accepts nothing while B accepts (B is fallback only) fires after 30s.
+  - interval: 15s
+    input_series:
+      - series: 'jammy_ingest_events_total{site="jammy-a",result="accepted",component="ingest-a1"}'
+        values: '0+90x8 720+0x40'
+      - series: 'jammy_ingest_events_total{site="jammy-b",result="accepted",component="ingest-b"}'
+        values: '0+0x8 0+60x40'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: SiteIngestFailedOver
+        exp_alerts: []
+      - eval_time: 4m
+        alertname: SiteIngestFailedOver
+        exp_alerts:
+          - exp_labels: {severity: critical, area: pipeline, site: jammy-a}
+            exp_annotations:
+              summary: "Site A ingest stopped, traffic moved to Site B"
+              description: "Site A accepts no events while Site B accepts events for 30 seconds. A service is stopped or cut off, or failover happened."
+
+  # SiteIngestFailedOver stays quiet when both sites are idle (planned stop of all traffic).
+  - interval: 15s
+    input_series:
+      - series: 'jammy_ingest_events_total{site="jammy-a",result="accepted",component="ingest-a1"}'
+        values: '0+0x40'
+      - series: 'jammy_ingest_events_total{site="jammy-b",result="accepted",component="ingest-b"}'
+        values: '0+0x40'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: SiteIngestFailedOver
+        exp_alerts: []
