@@ -153,6 +153,75 @@ services:
       - ${OBS_ROOT:-/opt/jammy-obs}/data/alloy:/var/lib/alloy/data
       - /var/run/docker.sock:/var/run/docker.sock:ro
 
+  headlamp-plugins:
+    image: ghcr.io/headlamp-k8s/headlamp-plugin-flux:v0.7.0
+    profiles: [headlamp]
+    network_mode: none
+    user: "0:0"
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        cp -R /plugins/flux /headlamp-plugins/
+        chmod -R a+rX /headlamp-plugins/flux
+    volumes:
+      - headlamp-plugins:/headlamp-plugins
+
+  headlamp-apiproxy:
+    image: haproxy:3.2.29-alpine
+    profiles: [headlamp]
+    container_name: jammy-obs-headlamp-apiproxy
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    restart: unless-stopped
+    network_mode: host
+    env_file:
+      - ${OBS_ROOT:-/opt/jammy-obs}/secrets/headlamp/apiproxy.env
+    volumes:
+      - ./headlamp/apiproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+
+  headlamp:
+    image: ghcr.io/headlamp-k8s/headlamp:v0.46.0
+    profiles: [headlamp]
+    container_name: jammy-obs-headlamp
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    restart: unless-stopped
+    network_mode: host
+    user: "${OBS_UID:-1000}:${OBS_GID:-1000}"
+    environment:
+      HOME: /tmp
+    command:
+      - -listen-addr=127.0.0.1
+      - -port=4466
+      - -in-cluster=false
+      - -kubeconfig=/headlamp/kubeconfig
+      - -plugins-dir=/headlamp-plugins
+      - -watch-plugins-changes=false
+      - -enable-helm=true
+    depends_on:
+      headlamp-plugins:
+        condition: service_completed_successfully
+      headlamp-apiproxy:
+        condition: service_started
+    volumes:
+      - type: bind
+        source: ${OBS_ROOT:-/opt/jammy-obs}/secrets/headlamp/kubeconfig
+        target: /headlamp/kubeconfig
+        read_only: true
+        bind:
+          create_host_path: false
+      - headlamp-plugins:/headlamp-plugins:ro
+
+volumes:
+  headlamp-plugins:
+
 secrets:
   grafana_admin_password:
     file: ${OBS_ROOT:-/opt/jammy-obs}/secrets/grafana_admin_password

@@ -1,0 +1,86 @@
+groups:
+  - name: saturation
+    rules:
+      - alert: HostNicDropsHigh
+        expr: |
+          sum by (site) (
+            rate(node_network_receive_drop_total{job="node",device="bond0"}[5m])
+            + rate(node_network_receive_errs_total{job="node",device="bond0"}[5m])
+            + rate(node_network_transmit_drop_total{job="node",device="bond0"}[5m])
+            + rate(node_network_transmit_errs_total{job="node",device="bond0"}[5m])
+          ) > 10
+        for: 5m
+        labels: {severity: warning, area: network}
+        annotations:
+          summary: "bond0 drops and errors / {{ $labels.site }}"
+          description: "bond0 drop plus error rate on {{ $labels.site }} stayed above 10 per second for 5 minutes."
+      - alert: HostTcpRetransHigh
+        expr: |
+          sum by (site) (rate(node_netstat_Tcp_RetransSegs{job="node"}[5m]))
+          / sum by (site) (rate(node_netstat_Tcp_OutSegs{job="node"}[5m]))
+          > 0.01
+          and sum by (site) (rate(node_netstat_Tcp_OutSegs{job="node"}[5m])) > 1000
+        for: 10m
+        labels: {severity: warning, area: network}
+        annotations:
+          summary: "TCP retransmit ratio high / {{ $labels.site }}"
+          description: "Host TCP retransmits on {{ $labels.site }} exceeded 1% of sent segments for 10 minutes."
+      - alert: JsDirtyPageHigh
+        expr: node_memory_Dirty_bytes{job="node_datavm",node=~"js-.*"} > 512 * 1024 * 1024
+        for: 10m
+        labels: {severity: warning, area: jetstream}
+        annotations:
+          summary: "Dirty page cache high / {{ $labels.node }}"
+          description: "Dirty pages on {{ $labels.node }} stayed above 512 MiB for 10 minutes."
+      - alert: HostBondSaturated
+        expr: |
+          max by (site) (rate(node_network_receive_bytes_total{job="node",device="bond0"}[5m])) > 75e6
+          or max by (site) (rate(node_network_transmit_bytes_total{job="node",device="bond0"}[5m])) > 75e6
+        for: 5m
+        labels: {severity: warning, area: network}
+        annotations:
+          summary: "bond0 above 60% of link / {{ $labels.site }}"
+          description: "bond0 throughput on {{ $labels.site }} stayed above 75 MB/s (60% of 125 MB/s) for 5 minutes."
+      - alert: HostCpuTemperatureHigh
+        expr: max by (site) (node_hwmon_temp_celsius{job="node",chip=~"platform_coretemp.*"}) > 90
+        for: 5m
+        labels: {severity: warning, area: infra}
+        annotations:
+          summary: "CPU temperature high / {{ $labels.site }}"
+          description: "CPU temperature on {{ $labels.site }} stayed above 90C for 5 minutes."
+      - alert: HostCpuTemperatureCritical
+        expr: max by (site) (node_hwmon_temp_celsius{job="node",chip=~"platform_coretemp.*"}) > 95
+        for: 1m
+        labels: {severity: critical, area: infra}
+        annotations:
+          summary: "CPU temperature critical / {{ $labels.site }}"
+          description: "CPU temperature on {{ $labels.site }} stayed above 95C for 1 minute."
+      - alert: NodeCpuUsageHigh
+        expr: 1 - avg by (site, job, node) (rate(node_cpu_seconds_total{job=~"node|node_datavm|node_k8s",mode="idle"}[5m])) > 0.85
+        for: 10m
+        labels: {severity: warning, area: infra}
+        annotations:
+          summary: "CPU usage high / {{ $labels.site }} {{ $labels.node }}"
+          description: "CPU usage on {{ $labels.site }} {{ $labels.node }} ({{ $labels.job }}) stayed above 85% for 10 minutes."
+      - alert: NodeDiskReadLatencyHigh
+        expr: |
+          rate(node_disk_read_time_seconds_total{job=~"node|node_datavm|node_k8s",device=~"nvme.+|sd[a-z]+|vd[a-z]+"}[5m])
+          / rate(node_disk_reads_completed_total{job=~"node|node_datavm|node_k8s",device=~"nvme.+|sd[a-z]+|vd[a-z]+"}[5m])
+          > 0.05
+          and rate(node_disk_reads_completed_total{job=~"node|node_datavm|node_k8s",device=~"nvme.+|sd[a-z]+|vd[a-z]+"}[5m]) > 5
+        for: 10m
+        labels: {severity: warning, area: infra}
+        annotations:
+          summary: "Disk read latency high / {{ $labels.site }} {{ $labels.node }} {{ $labels.device }}"
+          description: "Average read latency on {{ $labels.device }} stayed above 50ms for 10 minutes."
+      - alert: NodeDiskWriteLatencyHigh
+        expr: |
+          rate(node_disk_write_time_seconds_total{job=~"node|node_datavm|node_k8s",device=~"nvme.+|sd[a-z]+|vd[a-z]+"}[5m])
+          / rate(node_disk_writes_completed_total{job=~"node|node_datavm|node_k8s",device=~"nvme.+|sd[a-z]+|vd[a-z]+"}[5m])
+          > 0.05
+          and rate(node_disk_writes_completed_total{job=~"node|node_datavm|node_k8s",device=~"nvme.+|sd[a-z]+|vd[a-z]+"}[5m]) > 5
+        for: 10m
+        labels: {severity: warning, area: infra}
+        annotations:
+          summary: "Disk write latency high / {{ $labels.site }} {{ $labels.node }} {{ $labels.device }}"
+          description: "Average write latency on {{ $labels.device }} stayed above 50ms for 10 minutes."

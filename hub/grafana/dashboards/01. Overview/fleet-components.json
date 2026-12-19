@@ -1,0 +1,1593 @@
+{
+  "id": null,
+  "uid": "jammy-fleet-components",
+  "title": "01-2. Fleet Components (구성요소 생존)",
+  "description": "구성요소(앱 서비스·NATS·DB·서버·VM·k3s·관측 서버·수집기)마다 칸 하나로 살아있는지 본다. 초록 = 살아있음, 빨강 = 죽음(up 0 · 기대한 pod 수보다 적음 · DB/NATS 자체 점검 실패), 회색 = 데이터 없음(조회 결과가 없으면 절대 초록이 아니다). 앱 서비스 칸의 숫자 = 살아있는 pod / 있어야 할 pod, replica 0인 Site B 'DR 대기'는 회색이고 죽은 것으로 세지 않는다. Fleet Overview의 '구성요소' 칸이 이 보드의 요약이다.",
+  "tags": [
+    "jammy",
+    "overview",
+    "sre"
+  ],
+  "schemaVersion": 41,
+  "version": 1,
+  "editable": false,
+  "timezone": "browser",
+  "refresh": "30s",
+  "graphTooltip": 1,
+  "liveNow": false,
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "annotations": {
+    "list": []
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "text",
+      "title": "",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 2
+      },
+      "transparent": true,
+      "options": {
+        "mode": "markdown",
+        "content": "**구성요소 생존** · 칸 하나 = 구성요소 하나 · 초록 살아있음 / 빨강 죽음 / 회색 데이터 없음 · 앱 서비스 칸의 숫자 = 살아있는 pod / 있어야 할 pod"
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "A 앱 서비스",
+      "description": "Site A 앱 서비스. ingest·archiver는 노드마다 칸 하나, 나머지는 서비스마다 칸 하나에 '살아있는 pod/있어야 할 pod'(kube-state의 replica 수 기준)를 적는다. 한 pod라도 죽거나 사라지면 빨강. 칸 하나 = 구성요소 하나(합계로 묶지 않는다). 초록 = 살아있음, 빨강 = 죽음(up 0 · 기대한 pod 수보다 적음 · DB/NATS 자체 점검 실패), 회색 = 데이터 없음(조회 결과가 없으면 절대 초록이 아니다). 누르면 관련 대시보드로 간다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 2,
+        "w": 11,
+        "h": 6
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(((((count(up{job=\"jammy\",namespace=\"jammy\",component=\"ingest-a1\",site=\"jammy-a\"} == 1) or vector(0))) < bool ((max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-ingest-a1\",site=\"jammy-a\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"ingest-a1\",site=\"jammy-a\"})))) * (((max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-ingest-a1\",site=\"jammy-a\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"ingest-a1\",site=\"jammy-a\"}))) > bool 0) - (((max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-ingest-a1\",site=\"jammy-a\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"ingest-a1\",site=\"jammy-a\"}))) == bool 0))) or vector(-1)",
+          "legendFormat": "ingest-a1",
+          "refId": "A",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(((((count(up{job=\"jammy\",namespace=\"jammy\",component=\"ingest-a2\",site=\"jammy-a\"} == 1) or vector(0))) < bool ((max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-ingest-a2\",site=\"jammy-a\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"ingest-a2\",site=\"jammy-a\"})))) * (((max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-ingest-a2\",site=\"jammy-a\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"ingest-a2\",site=\"jammy-a\"}))) > bool 0) - (((max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-ingest-a2\",site=\"jammy-a\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"ingest-a2\",site=\"jammy-a\"}))) == bool 0))) or vector(-1)",
+          "legendFormat": "ingest-a2",
+          "refId": "B",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(((((count(up{job=\"jammy\",namespace=\"jammy\",component=\"archiver-a1\",site=\"jammy-a\"} == 1) or vector(0))) < bool ((max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-archiver-a1\",site=\"jammy-a\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"archiver-a1\",site=\"jammy-a\"})))) * (((max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-archiver-a1\",site=\"jammy-a\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"archiver-a1\",site=\"jammy-a\"}))) > bool 0) - (((max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-archiver-a1\",site=\"jammy-a\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"archiver-a1\",site=\"jammy-a\"}))) == bool 0))) or vector(-1)",
+          "legendFormat": "archiver-a1",
+          "refId": "C",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(((((count(up{job=\"jammy\",namespace=\"jammy\",component=\"archiver-a2\",site=\"jammy-a\"} == 1) or vector(0))) < bool ((max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-archiver-a2\",site=\"jammy-a\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"archiver-a2\",site=\"jammy-a\"})))) * (((max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-archiver-a2\",site=\"jammy-a\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"archiver-a2\",site=\"jammy-a\"}))) > bool 0) - (((max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-archiver-a2\",site=\"jammy-a\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"archiver-a2\",site=\"jammy-a\"}))) == bool 0))) or vector(-1)",
+          "legendFormat": "archiver-a2",
+          "refId": "D",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "label_replace(label_join((((((count(up{job=\"jammy\",namespace=\"jammy\",component=\"processor\",site=\"jammy-a\"} == 1) or vector(0))) < bool ((max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-processor\",site=\"jammy-a\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"processor\",site=\"jammy-a\"})))) * (((max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-processor\",site=\"jammy-a\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"processor\",site=\"jammy-a\"}))) > bool 0) - (((max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-processor\",site=\"jammy-a\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"processor\",site=\"jammy-a\"}))) == bool 0))) + on () group_left (m) (count_values(\"m\", (count(up{job=\"jammy\",namespace=\"jammy\",component=\"processor\",site=\"jammy-a\"} == 1) or vector(0))) * 0) + on () group_left (n) (count_values(\"n\", (max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-processor\",site=\"jammy-a\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"processor\",site=\"jammy-a\"}))) * 0), \"t\", \"~\", \"m\", \"n\"), \"t\", \"processor ${1}/${2}\", \"t\", \"(.*)~(.*)\") or (label_replace(vector(-1), \"t\", \"processor\", \"\", \"\") unless on () label_replace(label_join((((((count(up{job=\"jammy\",namespace=\"jammy\",component=\"processor\",site=\"jammy-a\"} == 1) or vector(0))) < bool ((max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-processor\",site=\"jammy-a\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"processor\",site=\"jammy-a\"})))) * (((max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-processor\",site=\"jammy-a\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"processor\",site=\"jammy-a\"}))) > bool 0) - (((max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-processor\",site=\"jammy-a\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"processor\",site=\"jammy-a\"}))) == bool 0))) + on () group_left (m) (count_values(\"m\", (count(up{job=\"jammy\",namespace=\"jammy\",component=\"processor\",site=\"jammy-a\"} == 1) or vector(0))) * 0) + on () group_left (n) (count_values(\"n\", (max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-processor\",site=\"jammy-a\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"processor\",site=\"jammy-a\"}))) * 0), \"t\", \"~\", \"m\", \"n\"), \"t\", \"processor ${1}/${2}\", \"t\", \"(.*)~(.*)\"))",
+          "legendFormat": "{{t}}",
+          "refId": "E",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "label_replace(label_join((((((count(up{job=\"jammy\",namespace=\"jammy\",component=\"dispatcher\",site=\"jammy-a\"} == 1) or vector(0))) < bool ((max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-dispatcher\",site=\"jammy-a\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"dispatcher\",site=\"jammy-a\"})))) * (((max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-dispatcher\",site=\"jammy-a\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"dispatcher\",site=\"jammy-a\"}))) > bool 0) - (((max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-dispatcher\",site=\"jammy-a\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"dispatcher\",site=\"jammy-a\"}))) == bool 0))) + on () group_left (m) (count_values(\"m\", (count(up{job=\"jammy\",namespace=\"jammy\",component=\"dispatcher\",site=\"jammy-a\"} == 1) or vector(0))) * 0) + on () group_left (n) (count_values(\"n\", (max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-dispatcher\",site=\"jammy-a\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"dispatcher\",site=\"jammy-a\"}))) * 0), \"t\", \"~\", \"m\", \"n\"), \"t\", \"dispatcher ${1}/${2}\", \"t\", \"(.*)~(.*)\") or (label_replace(vector(-1), \"t\", \"dispatcher\", \"\", \"\") unless on () label_replace(label_join((((((count(up{job=\"jammy\",namespace=\"jammy\",component=\"dispatcher\",site=\"jammy-a\"} == 1) or vector(0))) < bool ((max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-dispatcher\",site=\"jammy-a\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"dispatcher\",site=\"jammy-a\"})))) * (((max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-dispatcher\",site=\"jammy-a\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"dispatcher\",site=\"jammy-a\"}))) > bool 0) - (((max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-dispatcher\",site=\"jammy-a\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"dispatcher\",site=\"jammy-a\"}))) == bool 0))) + on () group_left (m) (count_values(\"m\", (count(up{job=\"jammy\",namespace=\"jammy\",component=\"dispatcher\",site=\"jammy-a\"} == 1) or vector(0))) * 0) + on () group_left (n) (count_values(\"n\", (max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-dispatcher\",site=\"jammy-a\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"dispatcher\",site=\"jammy-a\"}))) * 0), \"t\", \"~\", \"m\", \"n\"), \"t\", \"dispatcher ${1}/${2}\", \"t\", \"(.*)~(.*)\"))",
+          "legendFormat": "{{t}}",
+          "refId": "F",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "label_replace(label_join((((((count(up{job=\"jammy\",namespace=\"jammy\",component=\"instruction-api\",site=\"jammy-a\"} == 1) or vector(0))) < bool ((max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-instruction-api\",site=\"jammy-a\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"instruction-api\",site=\"jammy-a\"})))) * (((max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-instruction-api\",site=\"jammy-a\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"instruction-api\",site=\"jammy-a\"}))) > bool 0) - (((max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-instruction-api\",site=\"jammy-a\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"instruction-api\",site=\"jammy-a\"}))) == bool 0))) + on () group_left (m) (count_values(\"m\", (count(up{job=\"jammy\",namespace=\"jammy\",component=\"instruction-api\",site=\"jammy-a\"} == 1) or vector(0))) * 0) + on () group_left (n) (count_values(\"n\", (max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-instruction-api\",site=\"jammy-a\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"instruction-api\",site=\"jammy-a\"}))) * 0), \"t\", \"~\", \"m\", \"n\"), \"t\", \"instruction-api ${1}/${2}\", \"t\", \"(.*)~(.*)\") or (label_replace(vector(-1), \"t\", \"instruction-api\", \"\", \"\") unless on () label_replace(label_join((((((count(up{job=\"jammy\",namespace=\"jammy\",component=\"instruction-api\",site=\"jammy-a\"} == 1) or vector(0))) < bool ((max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-instruction-api\",site=\"jammy-a\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"instruction-api\",site=\"jammy-a\"})))) * (((max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-instruction-api\",site=\"jammy-a\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"instruction-api\",site=\"jammy-a\"}))) > bool 0) - (((max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-instruction-api\",site=\"jammy-a\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"instruction-api\",site=\"jammy-a\"}))) == bool 0))) + on () group_left (m) (count_values(\"m\", (count(up{job=\"jammy\",namespace=\"jammy\",component=\"instruction-api\",site=\"jammy-a\"} == 1) or vector(0))) * 0) + on () group_left (n) (count_values(\"n\", (max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-instruction-api\",site=\"jammy-a\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"instruction-api\",site=\"jammy-a\"}))) * 0), \"t\", \"~\", \"m\", \"n\"), \"t\", \"instruction-api ${1}/${2}\", \"t\", \"(.*)~(.*)\"))",
+          "legendFormat": "{{t}}",
+          "refId": "G",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "label_replace(label_join((((((count(up{job=\"jammy\",namespace=\"jammy\",component=\"portal-web\",site=\"jammy-a\"} == 1) or vector(0))) < bool ((max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-portal-web\",site=\"jammy-a\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"portal-web\",site=\"jammy-a\"})))) * (((max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-portal-web\",site=\"jammy-a\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"portal-web\",site=\"jammy-a\"}))) > bool 0) - (((max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-portal-web\",site=\"jammy-a\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"portal-web\",site=\"jammy-a\"}))) == bool 0))) + on () group_left (m) (count_values(\"m\", (count(up{job=\"jammy\",namespace=\"jammy\",component=\"portal-web\",site=\"jammy-a\"} == 1) or vector(0))) * 0) + on () group_left (n) (count_values(\"n\", (max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-portal-web\",site=\"jammy-a\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"portal-web\",site=\"jammy-a\"}))) * 0), \"t\", \"~\", \"m\", \"n\"), \"t\", \"portal-web ${1}/${2}\", \"t\", \"(.*)~(.*)\") or (label_replace(vector(-1), \"t\", \"portal-web\", \"\", \"\") unless on () label_replace(label_join((((((count(up{job=\"jammy\",namespace=\"jammy\",component=\"portal-web\",site=\"jammy-a\"} == 1) or vector(0))) < bool ((max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-portal-web\",site=\"jammy-a\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"portal-web\",site=\"jammy-a\"})))) * (((max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-portal-web\",site=\"jammy-a\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"portal-web\",site=\"jammy-a\"}))) > bool 0) - (((max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-portal-web\",site=\"jammy-a\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"portal-web\",site=\"jammy-a\"}))) == bool 0))) + on () group_left (m) (count_values(\"m\", (count(up{job=\"jammy\",namespace=\"jammy\",component=\"portal-web\",site=\"jammy-a\"} == 1) or vector(0))) * 0) + on () group_left (n) (count_values(\"n\", (max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-portal-web\",site=\"jammy-a\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"portal-web\",site=\"jammy-a\"}))) * 0), \"t\", \"~\", \"m\", \"n\"), \"t\", \"portal-web ${1}/${2}\", \"t\", \"(.*)~(.*)\"))",
+          "legendFormat": "{{t}}",
+          "refId": "H",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "label_replace(label_join((((((count(up{job=\"jammy\",namespace=\"jammy\",component=\"portal-publisher\",site=\"jammy-a\"} == 1) or vector(0))) < bool ((max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-portal-publisher\",site=\"jammy-a\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"portal-publisher\",site=\"jammy-a\"})))) * (((max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-portal-publisher\",site=\"jammy-a\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"portal-publisher\",site=\"jammy-a\"}))) > bool 0) - (((max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-portal-publisher\",site=\"jammy-a\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"portal-publisher\",site=\"jammy-a\"}))) == bool 0))) + on () group_left (m) (count_values(\"m\", (count(up{job=\"jammy\",namespace=\"jammy\",component=\"portal-publisher\",site=\"jammy-a\"} == 1) or vector(0))) * 0) + on () group_left (n) (count_values(\"n\", (max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-portal-publisher\",site=\"jammy-a\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"portal-publisher\",site=\"jammy-a\"}))) * 0), \"t\", \"~\", \"m\", \"n\"), \"t\", \"portal-publisher ${1}/${2}\", \"t\", \"(.*)~(.*)\") or (label_replace(vector(-1), \"t\", \"portal-publisher\", \"\", \"\") unless on () label_replace(label_join((((((count(up{job=\"jammy\",namespace=\"jammy\",component=\"portal-publisher\",site=\"jammy-a\"} == 1) or vector(0))) < bool ((max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-portal-publisher\",site=\"jammy-a\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"portal-publisher\",site=\"jammy-a\"})))) * (((max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-portal-publisher\",site=\"jammy-a\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"portal-publisher\",site=\"jammy-a\"}))) > bool 0) - (((max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-portal-publisher\",site=\"jammy-a\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"portal-publisher\",site=\"jammy-a\"}))) == bool 0))) + on () group_left (m) (count_values(\"m\", (count(up{job=\"jammy\",namespace=\"jammy\",component=\"portal-publisher\",site=\"jammy-a\"} == 1) or vector(0))) * 0) + on () group_left (n) (count_values(\"n\", (max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-portal-publisher\",site=\"jammy-a\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"portal-publisher\",site=\"jammy-a\"}))) * 0), \"t\", \"~\", \"m\", \"n\"), \"t\", \"portal-publisher ${1}/${2}\", \"t\", \"(.*)~(.*)\"))",
+          "legendFormat": "{{t}}",
+          "refId": "I",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "label_replace(label_join((((((count(up{job=\"jammy\",namespace=\"jammy\",component=\"operator-dashboard\",site=\"jammy-a\"} == 1) or vector(0))) < bool ((max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-operator-dashboard\",site=\"jammy-a\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"operator-dashboard\",site=\"jammy-a\"})))) * (((max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-operator-dashboard\",site=\"jammy-a\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"operator-dashboard\",site=\"jammy-a\"}))) > bool 0) - (((max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-operator-dashboard\",site=\"jammy-a\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"operator-dashboard\",site=\"jammy-a\"}))) == bool 0))) + on () group_left (m) (count_values(\"m\", (count(up{job=\"jammy\",namespace=\"jammy\",component=\"operator-dashboard\",site=\"jammy-a\"} == 1) or vector(0))) * 0) + on () group_left (n) (count_values(\"n\", (max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-operator-dashboard\",site=\"jammy-a\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"operator-dashboard\",site=\"jammy-a\"}))) * 0), \"t\", \"~\", \"m\", \"n\"), \"t\", \"operator-dashboard ${1}/${2}\", \"t\", \"(.*)~(.*)\") or (label_replace(vector(-1), \"t\", \"operator-dashboard\", \"\", \"\") unless on () label_replace(label_join((((((count(up{job=\"jammy\",namespace=\"jammy\",component=\"operator-dashboard\",site=\"jammy-a\"} == 1) or vector(0))) < bool ((max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-operator-dashboard\",site=\"jammy-a\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"operator-dashboard\",site=\"jammy-a\"})))) * (((max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-operator-dashboard\",site=\"jammy-a\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"operator-dashboard\",site=\"jammy-a\"}))) > bool 0) - (((max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-operator-dashboard\",site=\"jammy-a\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"operator-dashboard\",site=\"jammy-a\"}))) == bool 0))) + on () group_left (m) (count_values(\"m\", (count(up{job=\"jammy\",namespace=\"jammy\",component=\"operator-dashboard\",site=\"jammy-a\"} == 1) or vector(0))) * 0) + on () group_left (n) (count_values(\"n\", (max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-operator-dashboard\",site=\"jammy-a\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"operator-dashboard\",site=\"jammy-a\"}))) * 0), \"t\", \"~\", \"m\", \"n\"), \"t\", \"operator-dashboard ${1}/${2}\", \"t\", \"(.*)~(.*)\"))",
+          "legendFormat": "{{t}}",
+          "refId": "J",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#4A4A4A",
+                "value": null
+              },
+              {
+                "color": "#2F7D3A",
+                "value": 0
+              },
+              {
+                "color": "#C4162A",
+                "value": 1
+              }
+            ]
+          },
+          "decimals": 0,
+          "links": [
+            {
+              "title": "A 앱 서비스 상세",
+              "targetBlank": false,
+              "url": "/d/jammy-service-health/?${__url_time_range}"
+            }
+          ],
+          "noValue": "No data"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background_solid",
+        "graphMode": "none",
+        "textMode": "name",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "text": {
+          "valueSize": 16,
+          "titleSize": 13
+        }
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "A NATS",
+      "description": "Site A NATS JetStream 서버. exporter가 살아있고 서버 자체 점검(healthz)이 정상이어야 초록. 칸 하나 = 구성요소 하나(합계로 묶지 않는다). 초록 = 살아있음, 빨강 = 죽음(up 0 · 기대한 pod 수보다 적음 · DB/NATS 자체 점검 실패), 회색 = 데이터 없음(조회 결과가 없으면 절대 초록이 아니다). 누르면 관련 대시보드로 간다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 11,
+        "y": 2,
+        "w": 4,
+        "h": 6
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "clamp_max(((1 - min(up{job=\"nats\",nats_server=\"js-main\",site=\"jammy-a\"})) or vector(-1)) + (((min(up{job=\"nats\",nats_server=\"js-main\",site=\"jammy-a\"})) == bool 1) * (1 - (max(gnatsd_healthz_status{nats_server=\"js-main\",site=\"jammy-a\"} == bool 0) or vector(0))) or vector(0)), 1)",
+          "legendFormat": "js-main",
+          "refId": "A",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "clamp_max(((1 - min(up{job=\"nats\",nats_server=\"js-a1\",site=\"jammy-a\"})) or vector(-1)) + (((min(up{job=\"nats\",nats_server=\"js-a1\",site=\"jammy-a\"})) == bool 1) * (1 - (max(gnatsd_healthz_status{nats_server=\"js-a1\",site=\"jammy-a\"} == bool 0) or vector(0))) or vector(0)), 1)",
+          "legendFormat": "js-a1",
+          "refId": "B",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "clamp_max(((1 - min(up{job=\"nats\",nats_server=\"js-a2\",site=\"jammy-a\"})) or vector(-1)) + (((min(up{job=\"nats\",nats_server=\"js-a2\",site=\"jammy-a\"})) == bool 1) * (1 - (max(gnatsd_healthz_status{nats_server=\"js-a2\",site=\"jammy-a\"} == bool 0) or vector(0))) or vector(0)), 1)",
+          "legendFormat": "js-a2",
+          "refId": "C",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#4A4A4A",
+                "value": null
+              },
+              {
+                "color": "#2F7D3A",
+                "value": 0
+              },
+              {
+                "color": "#C4162A",
+                "value": 1
+              }
+            ]
+          },
+          "decimals": 0,
+          "links": [
+            {
+              "title": "A NATS 상세",
+              "targetBlank": false,
+              "url": "/d/jammy-infra-optimal/?${__url_time_range}"
+            }
+          ],
+          "noValue": "No data"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background_solid",
+        "graphMode": "none",
+        "textMode": "name",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "text": {
+          "valueSize": 16,
+          "titleSize": 13
+        }
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "A DB",
+      "description": "Site A PostgreSQL. exporter가 살아있고 DB 접속(pg_up)이 되어야 초록. 글자의 primary·standby는 지금 역할. 칸 하나 = 구성요소 하나(합계로 묶지 않는다). 초록 = 살아있음, 빨강 = 죽음(up 0 · 기대한 pod 수보다 적음 · DB/NATS 자체 점검 실패), 회색 = 데이터 없음(조회 결과가 없으면 절대 초록이 아니다). 누르면 관련 대시보드로 간다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 15,
+        "y": 2,
+        "w": 5,
+        "h": 6
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "label_replace(label_replace(label_replace((clamp_max(((1 - min(up{job=\"postgres\",db_node=\"db-main\",site=\"jammy-a\"})) or vector(-1)) + (((min(up{job=\"postgres\",db_node=\"db-main\",site=\"jammy-a\"})) == bool 1) * (1 - (max(pg_up{db_node=\"db-main\",site=\"jammy-a\"} == bool 1) or vector(0))) or vector(0)), 1)) + on () group_left (r) (count_values(\"r\", (max(pg_replication_is_replica{db_node=\"db-main\",site=\"jammy-a\"}) or vector(-1))) * 0), \"t\", \"db-main primary\", \"r\", \"0\"), \"t\", \"db-main standby\", \"r\", \"1\"), \"t\", \"db-main\", \"r\", \"-1\")",
+          "legendFormat": "{{t}}",
+          "refId": "A",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "label_replace(label_replace(label_replace((clamp_max(((1 - min(up{job=\"postgres\",db_node=\"db-a1\",site=\"jammy-a\"})) or vector(-1)) + (((min(up{job=\"postgres\",db_node=\"db-a1\",site=\"jammy-a\"})) == bool 1) * (1 - (max(pg_up{db_node=\"db-a1\",site=\"jammy-a\"} == bool 1) or vector(0))) or vector(0)), 1)) + on () group_left (r) (count_values(\"r\", (max(pg_replication_is_replica{db_node=\"db-a1\",site=\"jammy-a\"}) or vector(-1))) * 0), \"t\", \"db-a1 primary\", \"r\", \"0\"), \"t\", \"db-a1 standby\", \"r\", \"1\"), \"t\", \"db-a1\", \"r\", \"-1\")",
+          "legendFormat": "{{t}}",
+          "refId": "B",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "label_replace(label_replace(label_replace((clamp_max(((1 - min(up{job=\"postgres\",db_node=\"db-a2\",site=\"jammy-a\"})) or vector(-1)) + (((min(up{job=\"postgres\",db_node=\"db-a2\",site=\"jammy-a\"})) == bool 1) * (1 - (max(pg_up{db_node=\"db-a2\",site=\"jammy-a\"} == bool 1) or vector(0))) or vector(0)), 1)) + on () group_left (r) (count_values(\"r\", (max(pg_replication_is_replica{db_node=\"db-a2\",site=\"jammy-a\"}) or vector(-1))) * 0), \"t\", \"db-a2 primary\", \"r\", \"0\"), \"t\", \"db-a2 standby\", \"r\", \"1\"), \"t\", \"db-a2\", \"r\", \"-1\")",
+          "legendFormat": "{{t}}",
+          "refId": "C",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#4A4A4A",
+                "value": null
+              },
+              {
+                "color": "#2F7D3A",
+                "value": 0
+              },
+              {
+                "color": "#C4162A",
+                "value": 1
+              }
+            ]
+          },
+          "decimals": 0,
+          "links": [
+            {
+              "title": "A DB 상세",
+              "targetBlank": false,
+              "url": "/d/jammy-dr-ha/?${__url_time_range}"
+            }
+          ],
+          "noValue": "No data"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background_solid",
+        "graphMode": "none",
+        "textMode": "name",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "text": {
+          "valueSize": 16,
+          "titleSize": 13
+        }
+      }
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "A 저장소·시험",
+      "description": "S3 저장소 Garage와 시험 설비 solarsim. 칸 하나 = 구성요소 하나(합계로 묶지 않는다). 초록 = 살아있음, 빨강 = 죽음(up 0 · 기대한 pod 수보다 적음 · DB/NATS 자체 점검 실패), 회색 = 데이터 없음(조회 결과가 없으면 절대 초록이 아니다). 누르면 관련 대시보드로 간다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 20,
+        "y": 2,
+        "w": 4,
+        "h": 6
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(1 - min(up{job=\"garage\",site=\"jammy-a\"})) or vector(-1)",
+          "legendFormat": "Garage",
+          "refId": "A",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(1 - min(up{job=\"solarsim\"})) or vector(-1)",
+          "legendFormat": "solarsim",
+          "refId": "B",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#4A4A4A",
+                "value": null
+              },
+              {
+                "color": "#2F7D3A",
+                "value": 0
+              },
+              {
+                "color": "#C4162A",
+                "value": 1
+              }
+            ]
+          },
+          "decimals": 0,
+          "links": [
+            {
+              "title": "A 저장소·시험 상세",
+              "targetBlank": false,
+              "url": "/d/jammy-infra-optimal/?${__url_time_range}"
+            }
+          ],
+          "noValue": "No data"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background_solid",
+        "graphMode": "none",
+        "textMode": "name",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "text": {
+          "valueSize": 16,
+          "titleSize": 13
+        }
+      }
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "A 서버·VM",
+      "description": "Site A 호스트(jammy-main·a1·a2)와 VM(js·db·s3). 칸 하나 = 구성요소 하나(합계로 묶지 않는다). 초록 = 살아있음, 빨강 = 죽음(up 0 · 기대한 pod 수보다 적음 · DB/NATS 자체 점검 실패), 회색 = 데이터 없음(조회 결과가 없으면 절대 초록이 아니다). 누르면 관련 대시보드로 간다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 5
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(1 - min(up{job=\"node\",site=\"jammy-main\"})) or vector(-1)",
+          "legendFormat": "jammy-main",
+          "refId": "A",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(1 - min(up{job=\"node\",site=\"jammy-a1\"})) or vector(-1)",
+          "legendFormat": "jammy-a1",
+          "refId": "B",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(1 - min(up{job=\"node\",site=\"jammy-a2\"})) or vector(-1)",
+          "legendFormat": "jammy-a2",
+          "refId": "C",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(1 - min(up{job=\"node_datavm\",node=\"js-main\",site=\"jammy-a\"})) or vector(-1)",
+          "legendFormat": "js-main",
+          "refId": "D",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(1 - min(up{job=\"node_datavm\",node=\"js-a1\",site=\"jammy-a\"})) or vector(-1)",
+          "legendFormat": "js-a1",
+          "refId": "E",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(1 - min(up{job=\"node_datavm\",node=\"js-a2\",site=\"jammy-a\"})) or vector(-1)",
+          "legendFormat": "js-a2",
+          "refId": "F",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(1 - min(up{job=\"node_datavm\",node=\"db-main\",site=\"jammy-a\"})) or vector(-1)",
+          "legendFormat": "db-main",
+          "refId": "G",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(1 - min(up{job=\"node_datavm\",node=\"db-a1\",site=\"jammy-a\"})) or vector(-1)",
+          "legendFormat": "db-a1",
+          "refId": "H",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(1 - min(up{job=\"node_datavm\",node=\"db-a2\",site=\"jammy-a\"})) or vector(-1)",
+          "legendFormat": "db-a2",
+          "refId": "I",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(1 - min(up{job=\"node_datavm\",node=\"s3-main\",site=\"jammy-a\"})) or vector(-1)",
+          "legendFormat": "s3-main",
+          "refId": "J",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#4A4A4A",
+                "value": null
+              },
+              {
+                "color": "#2F7D3A",
+                "value": 0
+              },
+              {
+                "color": "#C4162A",
+                "value": 1
+              }
+            ]
+          },
+          "decimals": 0,
+          "links": [
+            {
+              "title": "A 서버·VM 상세",
+              "targetBlank": false,
+              "url": "/d/jammy-infra-optimal/?${__url_time_range}"
+            }
+          ],
+          "noValue": "No data"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background_solid",
+        "graphMode": "none",
+        "textMode": "name",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "text": {
+          "valueSize": 16,
+          "titleSize": 13
+        }
+      }
+    },
+    {
+      "id": 7,
+      "type": "stat",
+      "title": "A k3s",
+      "description": "Site A k3s 노드(kubelet·cadvisor 둘 다 살아있어야 초록)와 kube-state-metrics. 칸 하나 = 구성요소 하나(합계로 묶지 않는다). 초록 = 살아있음, 빨강 = 죽음(up 0 · 기대한 pod 수보다 적음 · DB/NATS 자체 점검 실패), 회색 = 데이터 없음(조회 결과가 없으면 절대 초록이 아니다). 누르면 관련 대시보드로 간다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 5
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(1 - min(up{job=~\"kubelet|cadvisor\",node=\"app-main\"})) or vector(-1)",
+          "legendFormat": "app-main",
+          "refId": "A",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(1 - min(up{job=~\"kubelet|cadvisor\",node=\"app-a1\"})) or vector(-1)",
+          "legendFormat": "app-a1",
+          "refId": "B",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(1 - min(up{job=~\"kubelet|cadvisor\",node=\"app-a2\"})) or vector(-1)",
+          "legendFormat": "app-a2",
+          "refId": "C",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(1 - min(up{job=~\"kubelet|cadvisor\",node=\"cp-main\"})) or vector(-1)",
+          "legendFormat": "cp-main",
+          "refId": "D",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(1 - min(up{job=~\"kubelet|cadvisor\",node=\"cp-a1\"})) or vector(-1)",
+          "legendFormat": "cp-a1",
+          "refId": "E",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(1 - min(up{job=~\"kubelet|cadvisor\",node=\"cp-a2\"})) or vector(-1)",
+          "legendFormat": "cp-a2",
+          "refId": "F",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(1 - min(up{job=\"kube-state-metrics\",site=\"jammy-a\"})) or vector(-1)",
+          "legendFormat": "kube-state-metrics",
+          "refId": "G",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#4A4A4A",
+                "value": null
+              },
+              {
+                "color": "#2F7D3A",
+                "value": 0
+              },
+              {
+                "color": "#C4162A",
+                "value": 1
+              }
+            ]
+          },
+          "decimals": 0,
+          "links": [
+            {
+              "title": "A k3s 상세",
+              "targetBlank": false,
+              "url": "/d/jammy-workload-detail/?${__url_time_range}"
+            }
+          ],
+          "noValue": "No data"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background_solid",
+        "graphMode": "none",
+        "textMode": "name",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "text": {
+          "valueSize": 16,
+          "titleSize": 13
+        }
+      }
+    },
+    {
+      "id": 8,
+      "type": "stat",
+      "title": "B 앱 서비스",
+      "description": "Site B(DR 대기) 앱 서비스. replica 수가 0인 평상시 대기 상태는 오류가 아니라 회색 'DR 대기'다. 칸 하나 = 구성요소 하나(합계로 묶지 않는다). 초록 = 살아있음, 빨강 = 죽음(up 0 · 기대한 pod 수보다 적음 · DB/NATS 자체 점검 실패), 회색 = 데이터 없음(조회 결과가 없으면 절대 초록이 아니다). 누르면 관련 대시보드로 간다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 13,
+        "w": 7,
+        "h": 5
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "label_replace(label_replace(label_join((((((count(up{job=\"jammy\",namespace=\"jammy\",component=\"ingest-b\",site=\"jammy-b\"} == 1) or vector(0))) < bool ((max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-ingest-b\",site=\"jammy-b\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"ingest-b\",site=\"jammy-b\"})))) * (((max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-ingest-b\",site=\"jammy-b\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"ingest-b\",site=\"jammy-b\"}))) > bool 0) - (((max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-ingest-b\",site=\"jammy-b\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"ingest-b\",site=\"jammy-b\"}))) == bool 0))) + on () group_left (m) (count_values(\"m\", (count(up{job=\"jammy\",namespace=\"jammy\",component=\"ingest-b\",site=\"jammy-b\"} == 1) or vector(0))) * 0) + on () group_left (n) (count_values(\"n\", (max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-ingest-b\",site=\"jammy-b\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"ingest-b\",site=\"jammy-b\"}))) * 0), \"t\", \"~\", \"m\", \"n\"), \"t\", \"ingest-b DR 대기\", \"t\", \"(.*)~0\"), \"t\", \"ingest-b ${1}/${2}\", \"t\", \"(.*)~(.*)\") or (label_replace(vector(-1), \"t\", \"ingest-b\", \"\", \"\") unless on () label_replace(label_replace(label_join((((((count(up{job=\"jammy\",namespace=\"jammy\",component=\"ingest-b\",site=\"jammy-b\"} == 1) or vector(0))) < bool ((max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-ingest-b\",site=\"jammy-b\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"ingest-b\",site=\"jammy-b\"})))) * (((max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-ingest-b\",site=\"jammy-b\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"ingest-b\",site=\"jammy-b\"}))) > bool 0) - (((max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-ingest-b\",site=\"jammy-b\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"ingest-b\",site=\"jammy-b\"}))) == bool 0))) + on () group_left (m) (count_values(\"m\", (count(up{job=\"jammy\",namespace=\"jammy\",component=\"ingest-b\",site=\"jammy-b\"} == 1) or vector(0))) * 0) + on () group_left (n) (count_values(\"n\", (max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-ingest-b\",site=\"jammy-b\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"ingest-b\",site=\"jammy-b\"}))) * 0), \"t\", \"~\", \"m\", \"n\"), \"t\", \"ingest-b DR 대기\", \"t\", \"(.*)~0\"), \"t\", \"ingest-b ${1}/${2}\", \"t\", \"(.*)~(.*)\"))",
+          "legendFormat": "{{t}}",
+          "refId": "A",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "label_replace(label_replace(label_join((((((count(up{job=\"jammy\",namespace=\"jammy\",component=\"instruction-api\",site=\"jammy-b\"} == 1) or vector(0))) < bool ((max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-instruction-api\",site=\"jammy-b\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"instruction-api\",site=\"jammy-b\"})))) * (((max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-instruction-api\",site=\"jammy-b\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"instruction-api\",site=\"jammy-b\"}))) > bool 0) - (((max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-instruction-api\",site=\"jammy-b\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"instruction-api\",site=\"jammy-b\"}))) == bool 0))) + on () group_left (m) (count_values(\"m\", (count(up{job=\"jammy\",namespace=\"jammy\",component=\"instruction-api\",site=\"jammy-b\"} == 1) or vector(0))) * 0) + on () group_left (n) (count_values(\"n\", (max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-instruction-api\",site=\"jammy-b\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"instruction-api\",site=\"jammy-b\"}))) * 0), \"t\", \"~\", \"m\", \"n\"), \"t\", \"instruction-api DR 대기\", \"t\", \"(.*)~0\"), \"t\", \"instruction-api ${1}/${2}\", \"t\", \"(.*)~(.*)\") or (label_replace(vector(-1), \"t\", \"instruction-api\", \"\", \"\") unless on () label_replace(label_replace(label_join((((((count(up{job=\"jammy\",namespace=\"jammy\",component=\"instruction-api\",site=\"jammy-b\"} == 1) or vector(0))) < bool ((max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-instruction-api\",site=\"jammy-b\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"instruction-api\",site=\"jammy-b\"})))) * (((max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-instruction-api\",site=\"jammy-b\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"instruction-api\",site=\"jammy-b\"}))) > bool 0) - (((max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-instruction-api\",site=\"jammy-b\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"instruction-api\",site=\"jammy-b\"}))) == bool 0))) + on () group_left (m) (count_values(\"m\", (count(up{job=\"jammy\",namespace=\"jammy\",component=\"instruction-api\",site=\"jammy-b\"} == 1) or vector(0))) * 0) + on () group_left (n) (count_values(\"n\", (max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-instruction-api\",site=\"jammy-b\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"instruction-api\",site=\"jammy-b\"}))) * 0), \"t\", \"~\", \"m\", \"n\"), \"t\", \"instruction-api DR 대기\", \"t\", \"(.*)~0\"), \"t\", \"instruction-api ${1}/${2}\", \"t\", \"(.*)~(.*)\"))",
+          "legendFormat": "{{t}}",
+          "refId": "B",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "label_replace(label_replace(label_join((((((count(up{job=\"jammy\",namespace=\"jammy\",component=\"operator-dashboard\",site=\"jammy-b\"} == 1) or vector(0))) < bool ((max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-operator-dashboard\",site=\"jammy-b\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"operator-dashboard\",site=\"jammy-b\"})))) * (((max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-operator-dashboard\",site=\"jammy-b\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"operator-dashboard\",site=\"jammy-b\"}))) > bool 0) - (((max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-operator-dashboard\",site=\"jammy-b\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"operator-dashboard\",site=\"jammy-b\"}))) == bool 0))) + on () group_left (m) (count_values(\"m\", (count(up{job=\"jammy\",namespace=\"jammy\",component=\"operator-dashboard\",site=\"jammy-b\"} == 1) or vector(0))) * 0) + on () group_left (n) (count_values(\"n\", (max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-operator-dashboard\",site=\"jammy-b\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"operator-dashboard\",site=\"jammy-b\"}))) * 0), \"t\", \"~\", \"m\", \"n\"), \"t\", \"operator-dashboard DR 대기\", \"t\", \"(.*)~0\"), \"t\", \"operator-dashboard ${1}/${2}\", \"t\", \"(.*)~(.*)\") or (label_replace(vector(-1), \"t\", \"operator-dashboard\", \"\", \"\") unless on () label_replace(label_replace(label_join((((((count(up{job=\"jammy\",namespace=\"jammy\",component=\"operator-dashboard\",site=\"jammy-b\"} == 1) or vector(0))) < bool ((max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-operator-dashboard\",site=\"jammy-b\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"operator-dashboard\",site=\"jammy-b\"})))) * (((max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-operator-dashboard\",site=\"jammy-b\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"operator-dashboard\",site=\"jammy-b\"}))) > bool 0) - (((max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-operator-dashboard\",site=\"jammy-b\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"operator-dashboard\",site=\"jammy-b\"}))) == bool 0))) + on () group_left (m) (count_values(\"m\", (count(up{job=\"jammy\",namespace=\"jammy\",component=\"operator-dashboard\",site=\"jammy-b\"} == 1) or vector(0))) * 0) + on () group_left (n) (count_values(\"n\", (max(kube_deployment_spec_replicas{namespace=\"jammy\",deployment=\"jammy-platform-operator-dashboard\",site=\"jammy-b\"}) or count(up{job=\"jammy\",namespace=\"jammy\",component=\"operator-dashboard\",site=\"jammy-b\"}))) * 0), \"t\", \"~\", \"m\", \"n\"), \"t\", \"operator-dashboard DR 대기\", \"t\", \"(.*)~0\"), \"t\", \"operator-dashboard ${1}/${2}\", \"t\", \"(.*)~(.*)\"))",
+          "legendFormat": "{{t}}",
+          "refId": "C",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#4A4A4A",
+                "value": null
+              },
+              {
+                "color": "#2F7D3A",
+                "value": 0
+              },
+              {
+                "color": "#C4162A",
+                "value": 1
+              }
+            ]
+          },
+          "decimals": 0,
+          "links": [
+            {
+              "title": "B 앱 서비스 상세",
+              "targetBlank": false,
+              "url": "/d/jammy-service-health/?${__url_time_range}"
+            }
+          ],
+          "noValue": "No data"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background_solid",
+        "graphMode": "none",
+        "textMode": "name",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "text": {
+          "valueSize": 16,
+          "titleSize": 13
+        }
+      }
+    },
+    {
+      "id": 9,
+      "type": "stat",
+      "title": "B NATS·DB",
+      "description": "Site B NATS(js-b1)와 DB(db-b2). 칸 하나 = 구성요소 하나(합계로 묶지 않는다). 초록 = 살아있음, 빨강 = 죽음(up 0 · 기대한 pod 수보다 적음 · DB/NATS 자체 점검 실패), 회색 = 데이터 없음(조회 결과가 없으면 절대 초록이 아니다). 누르면 관련 대시보드로 간다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 7,
+        "y": 13,
+        "w": 4,
+        "h": 5
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "clamp_max(((1 - min(up{job=\"nats\",nats_server=\"js-b1\",site=\"jammy-b\"})) or vector(-1)) + (((min(up{job=\"nats\",nats_server=\"js-b1\",site=\"jammy-b\"})) == bool 1) * (1 - (max(gnatsd_healthz_status{nats_server=\"js-b1\",site=\"jammy-b\"} == bool 0) or vector(0))) or vector(0)), 1)",
+          "legendFormat": "js-b1",
+          "refId": "A",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "label_replace(label_replace(label_replace((clamp_max(((1 - min(up{job=\"postgres\",db_node=\"db-b2\",site=\"jammy-b\"})) or vector(-1)) + (((min(up{job=\"postgres\",db_node=\"db-b2\",site=\"jammy-b\"})) == bool 1) * (1 - (max(pg_up{db_node=\"db-b2\",site=\"jammy-b\"} == bool 1) or vector(0))) or vector(0)), 1)) + on () group_left (r) (count_values(\"r\", (max(pg_replication_is_replica{db_node=\"db-b2\",site=\"jammy-b\"}) or vector(-1))) * 0), \"t\", \"db-b2 primary\", \"r\", \"0\"), \"t\", \"db-b2 standby\", \"r\", \"1\"), \"t\", \"db-b2\", \"r\", \"-1\")",
+          "legendFormat": "{{t}}",
+          "refId": "B",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#4A4A4A",
+                "value": null
+              },
+              {
+                "color": "#2F7D3A",
+                "value": 0
+              },
+              {
+                "color": "#C4162A",
+                "value": 1
+              }
+            ]
+          },
+          "decimals": 0,
+          "links": [
+            {
+              "title": "B NATS·DB 상세",
+              "targetBlank": false,
+              "url": "/d/jammy-dr-ha/?${__url_time_range}"
+            }
+          ],
+          "noValue": "No data"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background_solid",
+        "graphMode": "none",
+        "textMode": "name",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "text": {
+          "valueSize": 16,
+          "titleSize": 13
+        }
+      }
+    },
+    {
+      "id": 10,
+      "type": "stat",
+      "title": "B 서버·VM",
+      "description": "Site B 호스트(jammy-b1·b2)와 VM(js-b1·db-b2). 칸 하나 = 구성요소 하나(합계로 묶지 않는다). 초록 = 살아있음, 빨강 = 죽음(up 0 · 기대한 pod 수보다 적음 · DB/NATS 자체 점검 실패), 회색 = 데이터 없음(조회 결과가 없으면 절대 초록이 아니다). 누르면 관련 대시보드로 간다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 11,
+        "y": 13,
+        "w": 5,
+        "h": 5
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(1 - min(up{job=\"node\",site=\"jammy-b1\"})) or vector(-1)",
+          "legendFormat": "jammy-b1",
+          "refId": "A",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(1 - min(up{job=\"node\",site=\"jammy-b2\"})) or vector(-1)",
+          "legendFormat": "jammy-b2",
+          "refId": "B",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(1 - min(up{job=\"node_datavm\",node=\"js-b1\",site=\"jammy-b\"})) or vector(-1)",
+          "legendFormat": "js-b1",
+          "refId": "C",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(1 - min(up{job=\"node_datavm\",node=\"db-b2\",site=\"jammy-b\"})) or vector(-1)",
+          "legendFormat": "db-b2",
+          "refId": "D",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#4A4A4A",
+                "value": null
+              },
+              {
+                "color": "#2F7D3A",
+                "value": 0
+              },
+              {
+                "color": "#C4162A",
+                "value": 1
+              }
+            ]
+          },
+          "decimals": 0,
+          "links": [
+            {
+              "title": "B 서버·VM 상세",
+              "targetBlank": false,
+              "url": "/d/jammy-infra-optimal/?${__url_time_range}"
+            }
+          ],
+          "noValue": "No data"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background_solid",
+        "graphMode": "none",
+        "textMode": "name",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "text": {
+          "valueSize": 16,
+          "titleSize": 13
+        }
+      }
+    },
+    {
+      "id": 11,
+      "type": "stat",
+      "title": "B k3s",
+      "description": "Site B k3s 노드와 kube-state-metrics. 칸 하나 = 구성요소 하나(합계로 묶지 않는다). 초록 = 살아있음, 빨강 = 죽음(up 0 · 기대한 pod 수보다 적음 · DB/NATS 자체 점검 실패), 회색 = 데이터 없음(조회 결과가 없으면 절대 초록이 아니다). 누르면 관련 대시보드로 간다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 13,
+        "w": 8,
+        "h": 5
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(1 - min(up{job=~\"kubelet|cadvisor\",node=\"app-b1\"})) or vector(-1)",
+          "legendFormat": "app-b1",
+          "refId": "A",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(1 - min(up{job=~\"kubelet|cadvisor\",node=\"app-b2\"})) or vector(-1)",
+          "legendFormat": "app-b2",
+          "refId": "B",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(1 - min(up{job=~\"kubelet|cadvisor\",node=\"cp-b2\"})) or vector(-1)",
+          "legendFormat": "cp-b2",
+          "refId": "C",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(1 - min(up{job=\"kube-state-metrics\",site=\"jammy-b\"})) or vector(-1)",
+          "legendFormat": "kube-state-metrics",
+          "refId": "D",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#4A4A4A",
+                "value": null
+              },
+              {
+                "color": "#2F7D3A",
+                "value": 0
+              },
+              {
+                "color": "#C4162A",
+                "value": 1
+              }
+            ]
+          },
+          "decimals": 0,
+          "links": [
+            {
+              "title": "B k3s 상세",
+              "targetBlank": false,
+              "url": "/d/jammy-workload-detail/?${__url_time_range}"
+            }
+          ],
+          "noValue": "No data"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background_solid",
+        "graphMode": "none",
+        "textMode": "name",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "text": {
+          "valueSize": 16,
+          "titleSize": 13
+        }
+      }
+    },
+    {
+      "id": 12,
+      "type": "stat",
+      "title": "관측 서버·사이트 수집기",
+      "description": "관측 서버(jammy-obs)의 수집·저장·알람·화면 구성요소와 호스트, 그리고 각 사이트의 수집기(job vm: vm, A는 vmagent-a1·a2, B는 vmagent-b1·b2, 앞 글자는 사이트). 칸 하나 = 구성요소 하나(합계로 묶지 않는다). 초록 = 살아있음, 빨강 = 죽음(up 0 · 기대한 pod 수보다 적음 · DB/NATS 자체 점검 실패), 회색 = 데이터 없음(조회 결과가 없으면 절대 초록이 아니다). 누르면 관련 대시보드로 간다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 18,
+        "w": 24,
+        "h": 5
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(1 - min(up{job=\"victoriametrics\"})) or vector(-1)",
+          "legendFormat": "Victoria Metrics",
+          "refId": "A",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(1 - min(up{job=\"vmagent\"})) or vector(-1)",
+          "legendFormat": "vmagent",
+          "refId": "B",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(1 - min(up{job=\"vmalert\"})) or vector(-1)",
+          "legendFormat": "vmalert",
+          "refId": "C",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(1 - min(up{job=\"alertmanager\"})) or vector(-1)",
+          "legendFormat": "Alert manager",
+          "refId": "D",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(1 - min(up{job=\"grafana\"})) or vector(-1)",
+          "legendFormat": "Grafana",
+          "refId": "E",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(1 - min(up{job=\"victorialogs\"})) or vector(-1)",
+          "legendFormat": "Victoria Logs",
+          "refId": "F",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(1 - min(up{job=\"tempo\"})) or vector(-1)",
+          "legendFormat": "Tempo",
+          "refId": "G",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(1 - min(up{job=\"node\",site=\"jammy-obs\"})) or vector(-1)",
+          "legendFormat": "jammy-obs 호스트",
+          "refId": "H",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(1 - min(up{job=\"vm\",target=\"vm\",site=\"jammy-a\"})) or vector(-1)",
+          "legendFormat": "A vm",
+          "refId": "I",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(1 - min(up{job=\"vm\",target=\"vmagent-a1\",site=\"jammy-a\"})) or vector(-1)",
+          "legendFormat": "A vmagent-a1",
+          "refId": "J",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(1 - min(up{job=\"vm\",target=\"vmagent-a2\",site=\"jammy-a\"})) or vector(-1)",
+          "legendFormat": "A vmagent-a2",
+          "refId": "K",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(1 - min(up{job=\"vm\",target=\"vm\",site=\"jammy-b\"})) or vector(-1)",
+          "legendFormat": "B vm",
+          "refId": "L",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(1 - min(up{job=\"vm\",target=\"vmagent-b1\",site=\"jammy-b\"})) or vector(-1)",
+          "legendFormat": "B vmagent-b1",
+          "refId": "M",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(1 - min(up{job=\"vm\",target=\"vmagent-b2\",site=\"jammy-b\"})) or vector(-1)",
+          "legendFormat": "B vmagent-b2",
+          "refId": "N",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#4A4A4A",
+                "value": null
+              },
+              {
+                "color": "#2F7D3A",
+                "value": 0
+              },
+              {
+                "color": "#C4162A",
+                "value": 1
+              }
+            ]
+          },
+          "decimals": 0,
+          "links": [
+            {
+              "title": "관측 서버·사이트 수집기 상세",
+              "targetBlank": false,
+              "url": "/d/jammy-infra-optimal/?${__url_time_range}"
+            }
+          ],
+          "noValue": "No data"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background_solid",
+        "graphMode": "none",
+        "textMode": "name",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "text": {
+          "valueSize": 14,
+          "titleSize": 13
+        }
+      }
+    }
+  ],
+  "templating": {
+    "list": []
+  },
+  "links": [
+    {
+      "title": "Fleet Overview",
+      "type": "link",
+      "url": "/d/jammy-fleet-overview/?${__url_time_range}&${site:queryparam}",
+      "targetBlank": false,
+      "icon": "dashboard",
+      "tooltip": "",
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": false,
+      "tags": []
+    },
+    {
+      "title": "Fleet DR·HA",
+      "type": "link",
+      "url": "/d/jammy-dr-ha/?${__url_time_range}&${site:queryparam}",
+      "targetBlank": false,
+      "icon": "dashboard",
+      "tooltip": "",
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": false,
+      "tags": []
+    },
+    {
+      "title": "Service Health",
+      "type": "link",
+      "url": "/d/jammy-service-health/?${__url_time_range}&${site:queryparam}",
+      "targetBlank": false,
+      "icon": "dashboard",
+      "tooltip": "",
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": false,
+      "tags": []
+    },
+    {
+      "title": "Infra Health",
+      "type": "link",
+      "url": "/d/jammy-infra-optimal/?${__url_time_range}&${site:queryparam}",
+      "targetBlank": false,
+      "icon": "dashboard",
+      "tooltip": "",
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": false,
+      "tags": []
+    },
+    {
+      "title": "K8s Workload Detail",
+      "type": "link",
+      "url": "/d/jammy-workload-detail/?${__url_time_range}&${site:queryparam}",
+      "targetBlank": false,
+      "icon": "dashboard",
+      "tooltip": "",
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": false,
+      "tags": []
+    }
+  ]
+}

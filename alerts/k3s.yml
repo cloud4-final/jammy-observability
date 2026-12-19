@@ -19,7 +19,7 @@ groups:
           or label_replace(label_replace(label_replace(vector(1), "site", "jammy-b", "", ""), "target", "js-b1", "", ""), "job", "nats", "", "")
       - alert: ClusterMetricsMissing
         expr: task15_expected_scrape_target unless on (site, target, job) up
-        for: 3m
+        for: 1m
         labels: {severity: critical, area: pipeline}
         annotations:
           summary: "Expected scrape target missing / {{ $labels.target }} at {{ $labels.site }}"
@@ -36,7 +36,7 @@ groups:
           description: "No fresh sample has arrived for this expected target within 90 seconds."
       - alert: ClusterTargetDown
         expr: up{job=~"nats|postgres|kube-state-metrics|kubelet"} == 0
-        for: 2m
+        for: 30s
         labels: {severity: critical, area: pipeline}
         annotations:
           summary: "Scrape target down / {{ $labels.job }} {{ $labels.instance }} ({{ $labels.site }})"
@@ -45,17 +45,18 @@ groups:
     rules:
       - alert: PodRestartsHigh
         expr: increase(kube_pod_container_status_restarts_total{namespace=~"jammy|monitoring|kube-system|airflow-test"}[15m]) >= 3
+        for: 1m
         labels: {severity: warning, area: k8s}
         annotations:
           summary: "Pod restarts high / {{ $labels.site }} {{ $labels.namespace }}/{{ $labels.pod }}"
           description: "Container restarted at least three times in 15 minutes."
       - alert: PodNotStarted
-        expr: max by (site, namespace, pod) (kube_pod_status_phase{namespace=~"jammy|monitoring|kube-system|airflow-test", phase=~"Pending|Unknown|Failed"}) == 1
-        for: 5m
+        expr: max by (site, namespace, pod) (kube_pod_status_phase{namespace=~"jammy|monitoring|kube-system|flux-system|airflow-test", phase=~"Pending|Unknown|Failed"}) == 1
+        for: 1m
         labels: {severity: warning, area: k8s}
         annotations:
           summary: "Pod not started / {{ $labels.site }} {{ $labels.namespace }}/{{ $labels.pod }}"
-          description: "Pod remained Pending, Unknown, or Failed for over five minutes."
+          description: "Pod remained Pending, Unknown, or Failed for 1 minute."
       - alert: PodRunningNotReady
         expr: |
           (max by (site, namespace, pod, uid) (
@@ -65,25 +66,25 @@ groups:
           (max by (site, namespace, pod, uid) (
             kube_pod_status_phase{namespace=~"jammy|monitoring|kube-system|airflow-test",phase="Running"}
           ) == 1)
-        for: 5m
+        for: 1m
         labels: {severity: warning, area: k8s}
         annotations:
           summary: "Running pod not Ready / {{ $labels.site }} {{ $labels.namespace }}/{{ $labels.pod }}"
-          description: "Pod has been Running and not Ready for at least five minutes."
+          description: "Pod has been Running and not Ready for 1 minute."
       - alert: PodCrashLoopBackOff
         expr: kube_pod_container_status_waiting_reason{namespace=~"jammy|monitoring|kube-system|airflow-test",reason="CrashLoopBackOff"} == 1
-        for: 2m
+        for: 1m
         labels: {severity: critical, area: k8s}
         annotations:
           summary: "Pod CrashLoopBackOff / {{ $labels.site }} {{ $labels.namespace }}/{{ $labels.pod }}"
-          description: "Container has remained in CrashLoopBackOff for two minutes."
+          description: "Container has remained in CrashLoopBackOff for 1 minute."
       - alert: NodeNotReady
         expr: kube_node_status_condition{condition="Ready", status="true"} == 0
-        for: 2m
+        for: 30s
         labels: {severity: critical, area: k8s}
         annotations:
           summary: "Node NotReady / {{ $labels.site }} {{ $labels.node }}"
-          description: "Node has not been Ready for over two minutes."
+          description: "Node has not been Ready for 1 minute."
       - alert: ControlPlaneNodeDown
         expr: task15_expected_control_plane_node unless on (site, node) (kube_node_status_condition{condition="Ready", status="true"} == 1)
         for: 1m
@@ -93,35 +94,36 @@ groups:
           description: "An expected control-plane node has no Ready metric."
       - alert: NodePressure
         expr: kube_node_status_condition{condition=~"DiskPressure|MemoryPressure|PIDPressure",status="true"} == 1
-        for: 5m
+        for: 1m
         labels: {severity: warning, area: k8s}
         annotations:
           summary: "Node pressure {{ $labels.condition }} / {{ $labels.site }} {{ $labels.node }}"
-          description: "Kubernetes node reports {{ $labels.condition }}=true for 5 minutes."
+          description: "Kubernetes node reports {{ $labels.condition }}=true for 1 minute."
       - alert: K8sNodeFilesystemHigh
         expr: max by (site, node) (container_fs_usage_bytes{id="/"} / container_fs_limit_bytes{id="/"}) > 0.8
-        for: 10m
+        for: 1m
         labels: {severity: warning, area: k8s}
         annotations:
           summary: "Node root filesystem > 80% / {{ $labels.site }} {{ $labels.node }}"
-          description: "Container root filesystem usage on {{ $labels.node }} exceeds 80% for 10 minutes."
+          description: "Container root filesystem usage on {{ $labels.node }} exceeds 80% for 1 minute."
       - alert: K8sNodeMemoryHigh
         expr: max by (site, node) (container_memory_working_set_bytes{id="/"} / container_spec_memory_limit_bytes{id="/"}) > 0.9
-        for: 10m
+        for: 1m
         labels: {severity: warning, area: k8s}
         annotations:
           summary: "Node memory > 90% / {{ $labels.site }} {{ $labels.node }}"
-          description: "Node working set memory on {{ $labels.node }} exceeds 90% of limit for 10 minutes."
+          description: "Node working set memory on {{ $labels.node }} exceeds 90% of limit for 1 minute."
       - alert: K8sPvcSpaceLow
         expr: max by (site, namespace, persistentvolumeclaim) (kubelet_volume_stats_available_bytes{namespace!="airflow-test"} / kubelet_volume_stats_capacity_bytes{namespace!="airflow-test"}) < 0.2
-        for: 10m
+        for: 1m
         labels: {severity: warning, area: k8s}
         annotations:
           summary: "PVC available space < 20% / {{ $labels.site }} {{ $labels.namespace }}/{{ $labels.persistentvolumeclaim }}"
-          description: "PVC available space is below 20% for 10 minutes."
+          description: "PVC available space is below 20% for 1 minute."
       - alert: K3sCertificateExpiringSoon
         expr: min by (site, node) (k3s_certificate_expiration_seconds) / 86400 < 90
         for: 1h
+        for: 1m
         labels: {severity: warning, area: k8s}
         annotations:
           summary: "k3s certificate expiring < 90d / {{ $labels.site }} {{ $labels.node }}"
@@ -129,19 +131,50 @@ groups:
       - alert: K3sCertificateExpiringSoon
         expr: min by (site, node) (k3s_certificate_expiration_seconds) / 86400 < 30
         for: 1h
+        for: 1m
         labels: {severity: critical, area: k8s}
         annotations:
           summary: "k3s certificate expiring < 30d / {{ $labels.site }} {{ $labels.node }}"
           description: "k3s certificate on {{ $labels.node }} expires in less than 30 days."
       - alert: SchedulerPendingPods
-        # Covers every namespace (PodNotStarted covers only jammy, monitoring and kube-system).
+        # Covers every namespace (PodNotStarted covers jammy, monitoring, kube-system, flux-system and airflow-test).
         # The gated queue holds pods that wait for a scheduling gate on purpose.
         expr: max by (site, queue) (scheduler_pending_pods{queue!="gated"}) > 0
-        for: 10m
+        for: 1m
         labels: {severity: warning, area: k8s}
         annotations:
           summary: "Pods waiting for the scheduler / {{ $labels.site }} queue={{ $labels.queue }}"
-          description: "The scheduler has kept pods in the {{ $labels.queue }} queue for 10 minutes. Check kubectl get pods -A --field-selector=status.phase=Pending and the pod events."
+          description: "The scheduler has kept pods in the {{ $labels.queue }} queue for 1 minute. Check kubectl get pods -A --field-selector=status.phase=Pending and the pod events."
+      - alert: ReplicasStackedOnOneHost
+        expr: |
+          (
+            count by (site, namespace, deployment) (
+              count by (site, namespace, deployment, node) (
+                label_replace(
+                  (
+                    label_replace(
+                      kube_pod_info{namespace=~"jammy|monitoring", created_by_kind="ReplicaSet", node!=""}
+                      and on (site, namespace, pod, uid)
+                      (kube_pod_status_ready{namespace=~"jammy|monitoring", condition="true"} == 1),
+                      "replicaset", "$1", "created_by_name", "(.+)"
+                    )
+                    * on (site, namespace, replicaset) group_left (owner_name)
+                    max by (site, namespace, replicaset, owner_name) (
+                      kube_replicaset_owner{namespace=~"jammy|monitoring", owner_kind="Deployment"}
+                    )
+                  ),
+                  "deployment", "$1", "owner_name", "(.+)"
+                )
+              )
+            ) == 1
+          )
+          and on (site, namespace, deployment)
+          (max by (site, namespace, deployment) (kube_deployment_spec_replicas{namespace=~"jammy|monitoring", deployment!~".*(ingest-a1|ingest-a2|archiver).*"}) >= 2)
+        for: 10m
+        labels: {severity: warning, area: k8s}
+        annotations:
+          summary: "Replicas stacked on one host / {{ $labels.site }} {{ $labels.namespace }}/{{ $labels.deployment }}"
+          description: "All Ready pods of Deployment {{ $labels.namespace }}/{{ $labels.deployment }} (spec.replicas >= 2) have run on a single node for 10 minutes."
   # Depends on k3s etcd-expose-metrics: true plus a scrape job for :2381 on the server nodes.
   # Neither exists yet, so these metrics are absent and the rules stay silent (no absent() on purpose).
   # The kubelet-job drop of etcd_.* in jammy-k8s does not touch a separate etcd job.
@@ -156,15 +189,15 @@ groups:
           description: "The etcd member has reported no leader for one minute. The k3s API cannot write."
       - alert: EtcdFrequentLeaderChanges
         expr: increase(etcd_server_leader_changes_seen_total[1h]) > 3
-        for: 5m
+        for: 1m
         labels: {severity: warning, area: k8s}
         annotations:
           summary: "etcd leader changed often / {{ $labels.site }} {{ $labels.instance }}"
           description: "etcd saw more than three leader changes in one hour. Check disk latency and the network between server nodes."
       - alert: EtcdWalFsyncSlow
         expr: histogram_quantile(0.99, sum by (site, instance, le) (rate(etcd_disk_wal_fsync_duration_seconds_bucket[5m]))) > 0.5
-        for: 10m
+        for: 1m
         labels: {severity: warning, area: k8s}
         annotations:
           summary: "etcd WAL fsync p99 > 0.5s / {{ $labels.site }} {{ $labels.instance }}"
-          description: "etcd WAL fsync p99 has stayed above 0.5 seconds for 10 minutes. The server node disk is too slow."
+          description: "etcd WAL fsync p99 has stayed above 0.5 seconds for 1 minute. The server node disk is too slow."

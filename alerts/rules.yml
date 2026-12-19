@@ -14,7 +14,16 @@ groups:
 
       # 2. 거점 전체 단절 감지 (해당 거점의 모든 scrape 대상이 동시에 응답 없을 때)
       - alert: SiteNetworkPartition
-        expr: sum by (site) (up{vantage=""}) == 0
+        expr: |
+          sum by (site) (
+            label_replace(
+              label_replace(
+                up{vantage="",job="node",site!="jammy-obs"},
+                "site", "jammy-a", "site", "jammy-(a1|a2|main)"
+              ),
+              "site", "jammy-b", "site", "jammy-(b1|b2)"
+            )
+          ) == 0
         for: 30s
         labels:
           severity: critical
@@ -29,7 +38,7 @@ groups:
           sum by (site) (rate(http_server_request_duration_seconds_count{http_route="/v1/batches",http_response_status_code=~"5.."}[5m]))
           /
           sum by (site) (rate(http_server_request_duration_seconds_count{http_route="/v1/batches"}[5m])) > 0.05
-        for: 2m
+        for: 1m
         labels:
           severity: critical
           area: pipeline
@@ -41,20 +50,25 @@ groups:
       # 4. 외부 프로브 장애 (obs에서 호스트로의 ICMP ping 실패, A·B 호스트 모두 blackbox_path로 감시)
       - alert: SiteProbeDown
         expr: |
-          label_replace(
+          max by (cluster_site, site, vantage) (
             label_replace(
-              probe_success{job="blackbox_path",vantage="jammy-obs"} == 0,
-              "cluster_site", "jammy-$1", "site", "jammy-(a|b).*"
-            ),
-            "cluster_site", "jammy-a", "site", "jammy-main"
-          )
-        for: 2m
+              label_replace(
+                label_replace(
+                  probe_success{job="blackbox_path",vantage="jammy-obs"},
+                  "cluster_site", "jammy-$1", "site", "jammy-(a|b).*"
+                ),
+                "cluster_site", "jammy-a", "site", "jammy-main"
+              ),
+              "site", "$1", "cluster_site", "(.+)"
+            )
+          ) == 0
+        for: 30s
         labels:
           severity: critical
         annotations:
           runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/SiteProbeDown.md"
           summary: "ICMP probe failed from jammy-obs to site: {{ $labels.site }}"
-          description: "Blackbox ICMP probe to {{ $labels.site }} ({{ $labels.instance }}) from jammy-obs has been failing for more than 2 minutes."
+          description: "All blackbox ICMP probes to {{ $labels.site }} from {{ $labels.vantage }} have been failing for 1 minute."
 
       # 5. 거점 원격 전송 단절 (데이터 누락/침묵 상태 감지)
       - record: task15_expected_telemetry_site
@@ -68,27 +82,27 @@ groups:
           or label_replace(label_replace(vector(1), "site", "jammy-b2", "", ""), "cluster_site", "jammy-b", "", "")
       - alert: SiteTelemetryMissing
         expr: task15_expected_telemetry_site unless on (site) group by (site) (up{vantage=""})
-        for: 2m
+        for: 1m
         labels:
           severity: warning
         annotations:
           runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/SiteTelemetryMissing.md"
           summary: "Unknown: 데이터 없음(다운 확정 아님) - site: {{ $labels.site }}"
-          description: "No scrape or remote_write metrics received from {{ $labels.site }} for more than 10 minutes. Node might be isolated, down, or remote-write halted."
+          description: "No recent scrape or remote_write metrics visible from {{ $labels.site }} for 1 minute. Node might be isolated, down, or remote-write halted."
 
       # 6. vmagent remote write 실패/적체 (P6: Prometheus remote_storage 지표 대체)
       - alert: VMAgentRemoteWriteErrors
         expr: sum by (job, instance, site) (rate(vmagent_remotewrite_retries_count_total[5m])) > 0
-        for: 10m
+        for: 1m
         labels:
           severity: warning
         annotations:
           runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/VMAgentRemoteWriteErrors.md"
           summary: "vmagent remote write retries on {{ $labels.instance }}"
-          description: "vmagent has been retrying remote write to VictoriaMetrics for 10 minutes."
+          description: "vmagent has been retrying remote write to VictoriaMetrics for 1 minute."
       - alert: VMAgentPendingDataGrowing
         expr: (vmagent_remotewrite_pending_data_bytes > 10485760) and (deriv(vmagent_remotewrite_pending_data_bytes[10m]) > 0)
-        for: 10m
+        for: 1m
         labels:
           severity: warning
         annotations:
@@ -97,7 +111,7 @@ groups:
           description: "vmagent pending data is above 10MiB and still growing; VictoriaMetrics may be slow or unreachable."
       - alert: VMAgentDown
         expr: up{job="vmagent"} == 0
-        for: 2m
+        for: 1m
         labels:
           severity: critical
         annotations:
@@ -106,7 +120,7 @@ groups:
           description: "vmagent (:8429) is unreachable. Hub scraping has stopped; all other alerts become unreliable."
       - alert: VMAlertDown
         expr: up{job="vmalert"} == 0
-        for: 2m
+        for: 1m
         labels:
           severity: critical
         annotations:
@@ -124,7 +138,7 @@ groups:
           description: "VictoriaMetrics (:8428) is unreachable; metrics are not stored or queryable."
       - alert: AlertmanagerDown
         expr: up{job="alertmanager"} == 0
-        for: 2m
+        for: 1m
         labels:
           severity: critical
         annotations:
@@ -140,50 +154,51 @@ groups:
           or label_replace(label_replace(label_replace(label_replace(vector(1), "site", "jammy-b2", "", ""), "hostname", "jammy-b2", "", ""), "path", "obs->jammy-b2", "", ""), "cluster_site", "jammy-b", "", "")
       - alert: PathProbeDown
         expr: task15_expected_path_probe unless on (site, path) (probe_success{job="blackbox_path"} == 1)
-        for: 5m
+        for: 1m
         labels:
           severity: warning
         annotations:
           runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/PathProbeDown.md"
           summary: "Path {{ $labels.path }} ICMP failing"
-          description: "ICMP from jammy-obs to {{ $labels.hostname }} failed for 5 minutes after being reachable within the last day."
+          description: "ICMP from jammy-obs to {{ $labels.hostname }} failed for 1 minute after being reachable within the last day."
 
       # 7. 중앙 관측 허브 디스크 부족
       - alert: HubDiskLow
         expr: node_filesystem_avail_bytes{job="node",site="jammy-obs",mountpoint="/"} / node_filesystem_size_bytes{job="node",site="jammy-obs",mountpoint="/"} < 0.15
-        for: 10m
+        for: 1m
         labels:
           severity: critical
         annotations:
           runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/HubDiskLow.md"
           summary: "Root disk low on jammy-obs (< 15% available)"
-          description: "Host root filesystem available space on jammy-obs is below 15% for more than 10 minutes."
+          description: "Host root filesystem available space on jammy-obs is below 15% for 1 minute."
       - alert: HostDiskLow
         expr: node_filesystem_avail_bytes{job="node",mountpoint="/",site!="jammy-obs"} / node_filesystem_size_bytes{job="node",mountpoint="/",site!="jammy-obs"} < 0.15
-        for: 10m
+        for: 1m
         labels:
           severity: warning
         annotations:
           summary: "Host root disk low on {{ $labels.site }} (< 15% available)"
-          description: "Host root filesystem available space on {{ $labels.site }} is below 15% for more than 10 minutes."
+          description: "Host root filesystem available space on {{ $labels.site }} is below 15% for 1 minute."
       - alert: HostInodeLow
         expr: node_filesystem_files_free{job="node",mountpoint="/"} / node_filesystem_files{job="node",mountpoint="/"} < 0.1
-        for: 10m
+        for: 1m
         labels:
           severity: warning
         annotations:
           summary: "Host root inode free low on {{ $labels.site }} (< 10%)"
-          description: "Host root filesystem free inodes on {{ $labels.site }} are below 10% for more than 10 minutes."
+          description: "Host root filesystem free inodes on {{ $labels.site }} are below 10% for 1 minute."
       - alert: HostMemoryLow
         expr: node_memory_MemAvailable_bytes{job="node"} / node_memory_MemTotal_bytes{job="node"} < 0.1
-        for: 10m
+        for: 1m
         labels:
           severity: warning
         annotations:
           summary: "Host available memory low on {{ $labels.site }} (< 10%)"
-          description: "Host MemAvailable on {{ $labels.site }} is below 10% for more than 10 minutes."
+          description: "Host MemAvailable on {{ $labels.site }} is below 10% for 1 minute."
       - alert: HostNvmeCriticalWarning
         expr: nvme_critical_warning > 0
+        for: 1m
         labels:
           severity: critical
         annotations:
@@ -191,7 +206,7 @@ groups:
           description: "NVMe SMART critical warning flag is non-zero on {{ $labels.site }} {{ $labels.device }}."
       - alert: HostNvmeWearHigh
         expr: nvme_percentage_used_ratio > 0.8
-        for: 10m
+        for: 1m
         labels:
           severity: warning
         annotations:
@@ -199,43 +214,51 @@ groups:
           description: "NVMe percentage used ratio exceeds 80% on {{ $labels.site }} {{ $labels.device }}."
       # 8. A-host bond slave loss (either switch) and site router reachability from A1
       - alert: BondDegraded
-        expr: node_bonding_active < node_bonding_slaves
-        for: 2m
+        expr: |
+          node_bonding_active < node_bonding_slaves
+          or node_bonding_slaves{job="node",site=~"jammy-(main|a1|a2)",master="bond0"} < 2
+        for: 1m
         labels:
           severity: warning
         annotations:
           summary: "Bond degraded on {{ $labels.site }} ({{ $labels.master }})"
-          description: "A bond slave has been down for 2 minutes. Check /proc/net/bonding/{{ $labels.master }}, the NIC, the cable and the switch on that path."
+          description: "A bond link has been down or a required bond member has been missing for 1 minute. Check /proc/net/bonding/{{ $labels.master }}, the NIC, the cable and the switch."
       - alert: SiteRouterUnreachable
         expr: jammy_router_probe_success == 0
-        for: 2m
+        for: 1m
         labels:
           severity: warning
         annotations:
           summary: "Router {{ $labels.router }} unreachable from {{ $labels.vantage }}"
-          description: "ICMP probe has failed for 2 minutes. Check router power and hang state, then the network path from {{ $labels.vantage }}."
+          description: "ICMP probe has failed for 1 minute. Check router power and hang state, then the network path from {{ $labels.vantage }}."
       # The router probe is a node_exporter textfile that jammy-router-probe.timer on jammy-a1 rewrites every ~30s.
       # A missing or frozen probe would silence SiteRouterUnreachable, so watch both cases.
       - alert: RouterProbeMissing
         expr: |
           (
-            label_replace(label_replace(vector(1), "router", "jammy-r1", "", ""), "site", "jammy-a1", "", "")
-            or label_replace(label_replace(vector(1), "router", "jammy-r2", "", ""), "site", "jammy-a1", "", "")
-          ) unless on (router) jammy_router_probe_success
-        for: 10m
+            label_replace(label_replace(vector(1), "router", "jammy-r1", "", ""), "site", "jammy-a", "", "")
+            or label_replace(label_replace(vector(1), "router", "jammy-r2", "", ""), "site", "jammy-a", "", "")
+          ) unless on (router) (jammy_router_probe_success >= 0)
+        for: 1m
         labels:
           severity: warning
         annotations:
           summary: "Router probe result for {{ $labels.router }} is missing"
-          description: "jammy_router_probe_success for {{ $labels.router }} has been absent for 10 minutes. Check jammy-router-probe.service, its textfile and node_exporter on jammy-a1."
+          description: "jammy_router_probe_success for {{ $labels.router }} has been absent from all vantages for 1 minute. Check jammy-router-probe.service, its textfile and node_exporter."
       - alert: RouterProbeStale
-        expr: time() - node_textfile_mtime_seconds{job="node",file=~".*/jammy-router-probe[.]prom"} > 300
-        for: 5m
+        expr: |
+          time() - max by (site) (
+            label_replace(
+              node_textfile_mtime_seconds{job="node",file=~".*/jammy-router-probe[.]prom"},
+              "site", "jammy-a", "site", "jammy-(a1|a2|main)"
+            )
+          ) > 300
+        for: 1m
         labels:
           severity: warning
         annotations:
           summary: "Router probe textfile is stale on {{ $labels.site }}"
-          description: "{{ $labels.file }} has not been rewritten for over 5 minutes, so jammy_router_probe_success is frozen. Check jammy-router-probe.timer on {{ $labels.site }}."
+          description: "jammy-router-probe.prom has not been rewritten on any vantage in {{ $labels.site }} for over 5 minutes, so jammy_router_probe_success is frozen. Check jammy-router-probe.timer."
   - name: failover
     rules:
       - alert: Wg2OnTailscale
@@ -256,6 +279,7 @@ groups:
           description: "{{ $labels.site }} has reported its gateway on router 2 for 1 minute."
       - alert: FailoverStale
         expr: time() - jammy_wg2_heartbeat_seconds > 120 or time() - jammy_gw_heartbeat_seconds > 120
+        for: 1m
         labels:
           severity: warning
         annotations:
@@ -265,7 +289,7 @@ groups:
     rules:
       - alert: PostgresExporterDown
         expr: up{job="postgres"} == 0
-        for: 2m
+        for: 1m
         labels: {severity: warning, area: db}
         annotations:
           runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/PostgresExporterDown.md"
@@ -277,7 +301,7 @@ groups:
             label_replace(label_replace(label_replace(vector(1), "site", "jammy-a", "", ""), "target", "postgres", "", ""), "job", "postgres", "", "")
             or label_replace(label_replace(label_replace(vector(1), "site", "jammy-b", "", ""), "target", "postgres", "", ""), "job", "postgres", "", "")
           ) unless on (site) pg_up{job="postgres"}
-        for: 2m
+        for: 1m
         labels: {severity: critical, area: db}
         annotations:
           runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/PostgresDown.md"
@@ -291,7 +315,7 @@ groups:
           )
           and on (site) up{job="postgres",site="jammy-a",db_node=~"db-main|db-a1|db-a2"}
           unless on (site, db_node) pg_up{job="postgres"}
-        for: 2m
+        for: 1m
         labels:
           severity: critical
           area: db
@@ -302,16 +326,16 @@ groups:
           description: "The expected PostgreSQL node has no pg_up samples."
       - alert: PostgresDown
         expr: pg_up{job="postgres"} == 0
-        for: 1m
+        for: 30s
         labels: {severity: critical, area: db}
         annotations:
           runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/PostgresDown.md"
           summary: PostgresDown
           description: "Check the Data VM, replication connections and disk. 잠정값, k6 시험 후 조정"
       - alert: ReplicaNotStreaming
-        # Site A quorum (synchronous ANY 1 of db_a1, db_a2): fires when no A standby streams, so commits block. db_b2 is excluded.
-        expr: (pg_replication_is_replica{job="postgres"} == 0) unless on (site, instance) (count by (site, instance) (pg_stat_replication_pg_wal_lsn_diff{job="postgres",application_name=~"db_a1|db_a2",state="streaming"}) >= 1)
-        for: 2m
+        # Site A quorum (synchronous ANY 1 of db_a1, db_a2): fires when no A standby streams, so commits block. db_b2 is excluded. Site B (promoted standby) has no A quorum and is excluded.
+        expr: (pg_replication_is_replica{job="postgres",site="jammy-a"} == 0) unless on (site, instance) (count by (site, instance) (pg_stat_replication_pg_wal_lsn_diff{job="postgres",application_name=~"db_a1|db_a2",state="streaming"}) >= 1)
+        for: 30s
         labels: {severity: critical, area: db}
         annotations:
           runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/ReplicaNotStreaming.md"
@@ -319,13 +343,12 @@ groups:
           description: "Check the Data VM, replication connections and disk. 잠정값, k6 시험 후 조정"
       - alert: ReplicaBNotStreaming
         # Anchored on the live primary row, so an exporter or primary outage stays quiet (PostgresExporterDown covers it) and the site label is kept.
-        # for 3m: a WireGuard path switch takes about 2 minutes and drops the WAL sender once; wait it out before warning.
         expr: label_replace(max by (site) (pg_replication_is_replica{job="postgres",site="jammy-a"} == 0), "application_name", "db_b2", "", "") unless on (application_name) pg_stat_replication_pg_wal_lsn_diff{job="postgres",application_name="db_b2",state="streaming"}
-        for: 3m
+        for: 1m
         labels: {severity: warning, area: db}
         annotations:
           summary: "db_b2 (Site B async standby) is not streaming"
-          description: "The primary reports no streaming WAL sender for db_b2, or the row is missing, for 3 minutes. Writes are not blocked."
+          description: "The primary reports no streaming WAL sender for db_b2, or the row is missing, for 1 minute. Writes are not blocked."
       - alert: ReplicaBReplayBacklogHigh
         # Backlog is current LSN minus replay_lsn. Postgres scrapes every 30s, so a 1m max_over_time keeps a short spike alive for the 1m for: window.
         expr: max by (site, application_name) (max_over_time(pg_stat_replication_pg_wal_lsn_diff{job="postgres",application_name="db_b2"}[1m])) > 16777216
@@ -336,7 +359,7 @@ groups:
           description: "WAL not yet replayed on db_b2 stayed above 16 MiB (any state, including catchup) for 1 minute."
       - alert: ReplicationLagHigh
         expr: pg_stat_replication_pg_wal_lsn_diff{state="streaming"} > 67108864
-        for: 5m
+        for: 1m
         labels: {severity: warning, area: db}
         annotations:
           runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/ReplicationLagHigh.md"
@@ -344,7 +367,7 @@ groups:
           description: "Check the Data VM, replication connections and disk. 잠정값, k6 시험 후 조정"
       - alert: ReplicationSlotInactive
         expr: pg_replication_slots_slot_is_active == 0
-        for: 5m
+        for: 1m
         labels: {severity: warning, area: db}
         annotations:
           runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/ReplicationSlotInactive.md"
@@ -352,28 +375,45 @@ groups:
           description: "Check the Data VM, replication connections and disk. 잠정값, k6 시험 후 조정"
       - alert: ReplicationSlotWalRetained
         expr: pg_replication_slots_pg_wal_lsn_diff > 1073741824
-        for: 10m
+        for: 1m
         labels: {severity: warning, area: db}
         annotations:
           runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/ReplicationSlotWalRetained.md"
           summary: ReplicationSlotWalRetained
           description: "Check the Data VM, replication connections and disk. 잠정값, k6 시험 후 조정"
       - alert: MultiplePrimaries
+        # Legacy series without db_node: more than one primary at a site.
+        # Node series: each live primary node fires with its own site and db_node while two or more distinct nodes are primary.
         expr: |
           (count by (site) (pg_replication_is_replica{job="postgres",db_node=""} == 0) > 1)
-          or label_replace(
-            count(group by (db_node) (
+          or (
+            group by (site, db_node) (
               (
-                pg_replication_is_replica{job="postgres",site="jammy-a",db_node=~"db-main|db-a1|db-a2"} == 0
-                or pg_replication_is_replica{job="postgres",site="jammy-b",db_node="db-b2"} == 0
+                (
+                  pg_replication_is_replica{job="postgres",site="jammy-a",db_node=~"db-main|db-a1|db-a2"} == 0
+                  or pg_replication_is_replica{job="postgres",site="jammy-b",db_node="db-b2"} == 0
+                )
+                and on (site, instance, db_node) (pg_up{job="postgres"} == 1)
+                and on (site, instance, db_node)
+                  (time() - timestamp(pg_replication_is_replica{job="postgres",db_node!=""}) <= 90)
               )
-              and on (site, instance, db_node) (pg_up{job="postgres"} == 1)
-              and on (site, instance, db_node)
-                (time() - timestamp(pg_replication_is_replica{job="postgres",db_node!=""}) <= 90)
-            )) > 1,
-            "db_cluster", "jammy", "", ""
+            )
+            and on ()
+            (
+              count(group by (db_node) (
+                (
+                  (
+                    pg_replication_is_replica{job="postgres",site="jammy-a",db_node=~"db-main|db-a1|db-a2"} == 0
+                    or pg_replication_is_replica{job="postgres",site="jammy-b",db_node="db-b2"} == 0
+                  )
+                  and on (site, instance, db_node) (pg_up{job="postgres"} == 1)
+                  and on (site, instance, db_node)
+                    (time() - timestamp(pg_replication_is_replica{job="postgres",db_node!=""}) <= 90)
+                )
+              )) > 1
+            )
           )
-        for: 1m
+        for: 30s
         labels: {severity: critical, area: db}
         annotations:
           runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/MultiplePrimaries.md"
@@ -381,28 +421,30 @@ groups:
           description: "Check the Data VM, replication connections and disk. 잠정값, k6 시험 후 조정"
       - alert: PostgresConnectionsHigh
         expr: sum by (site, db_node) (pg_stat_activity_count) / max by (site, db_node) (pg_settings_max_connections) > 0.8
-        for: 5m
+        for: 1m
         labels: {severity: warning, area: db}
         annotations:
           summary: "PostgreSQL connections high / {{ $labels.site }} {{ $labels.db_node }}"
-          description: "Active PostgreSQL connections exceed 80% of max_connections for 5 minutes."
+          description: "Active PostgreSQL connections exceed 80% of max_connections for 1 minute."
       - alert: PostgresWalArchiveFailed
         expr: (pg_stat_archiver_failed_count - (pg_stat_archiver_failed_count offset 15m)) > 0
+        for: 1m
         labels: {severity: warning, area: db}
         annotations:
           summary: "PostgreSQL WAL archive failed / {{ $labels.site }} {{ $labels.db_node }}"
           description: "PostgreSQL archiver failed count increased within the last 15 minutes."
       - alert: PostgresWalArchiveStale
         expr: pg_stat_archiver_last_archive_age{db_node="db-main"} > 900
-        for: 5m
+        for: 1m
         labels: {severity: critical, area: db}
         annotations:
           summary: "PostgreSQL WAL archive stale / {{ $labels.site }} {{ $labels.db_node }}"
-          description: "Time since last successful WAL archive on db-main exceeds 900 seconds for 5 minutes."
+          description: "Time since last successful WAL archive on db-main exceeds 900 seconds for 1 minute."
       - alert: PostgresReplicationSlotWalCritical
         expr: |
           pg_replication_slots_safe_wal_size_bytes < 2147483648
           or (max by (site, db_node, slot_name) (pg_replication_slots_wal_status{wal_status=~"unreserved|lost"}) == 1)
+        for: 1m
         labels: {severity: critical, area: db}
         annotations:
           summary: "PostgreSQL replication slot WAL critical / {{ $labels.site }} {{ $labels.slot_name }}"
@@ -411,7 +453,7 @@ groups:
     rules:
       - alert: DataVmNodeExporterDown
         expr: up{job="node_datavm"} == 0
-        for: 2m
+        for: 1m
         labels: {severity: warning}
         annotations:
           runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/DataVmNodeExporterDown.md"
@@ -421,7 +463,7 @@ groups:
       # Alertmanager inhibits the warning once critical fires (hub/alertmanager/alertmanager.yml).
       - alert: DataVmDiskLow
         expr: node_filesystem_avail_bytes{job="node_datavm",mountpoint=~"/|/srv/js|/var/lib/postgresql|/data"} / node_filesystem_size_bytes{job="node_datavm",mountpoint=~"/|/srv/js|/var/lib/postgresql|/data"} < 0.20
-        for: 10m
+        for: 1m
         labels: {severity: warning}
         annotations:
           runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/DataVmDiskLow.md"
@@ -429,7 +471,7 @@ groups:
           description: "Check available disk space on the Data VM. 잠정값, k6 시험 후 조정"
       - alert: DataVmDiskLow
         expr: node_filesystem_avail_bytes{job="node_datavm",mountpoint=~"/|/srv/js|/var/lib/postgresql|/data"} / node_filesystem_size_bytes{job="node_datavm",mountpoint=~"/|/srv/js|/var/lib/postgresql|/data"} < 0.10
-        for: 10m
+        for: 1m
         labels: {severity: critical}
         annotations:
           runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/DataVmDiskLow.md"

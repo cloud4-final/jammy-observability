@@ -17,21 +17,22 @@ tests:
   - interval: 30s
     input_series:
       - series: 'jammy_archiver_secondary_oldest_age_seconds{site="jammy-a",instance="archiver-a1"}'
-        values: '901+0x20 7201'
+        values: '901+0x20 7201+0x2'
       - series: 'jammy_archiver_secondary_oldest_age_seconds{site="jammy-a",instance="archiver-a2"}'
         values: '900+0x21'
       - series: 'jammy_archiver_secondary_oldest_age_seconds{site="jammy-b"}'
         values: '900+0x21'
     alert_rule_test:
-      - {eval_time: 9m30s, alertname: ArchiverSecondaryBacklogHigh, exp_alerts: []}
-      - eval_time: 10m
+      - {eval_time: 30s, alertname: ArchiverSecondaryBacklogHigh, exp_alerts: []}
+      - eval_time: 1m
         alertname: ArchiverSecondaryBacklogHigh
         exp_alerts:
           - exp_labels: {severity: warning, area: pipeline, site: jammy-a}
             exp_annotations:
               summary: "Archiver secondary backlog is aging / jammy-a"
-              description: "The oldest secondary archive upload has been over 15 minutes old for 10 minutes."
-      - eval_time: 10m30s
+              description: "The oldest secondary archive upload has been over 15 minutes old for 1 minute."
+      - {eval_time: 11m, alertname: ArchiverSecondaryBacklogHigh, exp_alerts: []}
+      - eval_time: 11m30s
         alertname: ArchiverSecondaryBacklogHigh
         exp_alerts:
           - exp_labels: {severity: critical, area: pipeline, site: jammy-a}
@@ -58,24 +59,24 @@ tests:
   - interval: 30s
     input_series:
       - series: 'jammy_archiver_secondary_backlog_bytes{site="jammy-a",stream_name="custom-secondary",instance="a1"}'
-        values: '799 800'
+        values: '799 800+0x2'
       - series: 'jammy_archiver_secondary_backlog_bytes{site="jammy-a",stream_name="custom-secondary",instance="a2"}'
-        values: '799 799'
+        values: '799+0x3'
       - series: 'jetstream_stream_limit_bytes{site="jammy-a",stream_name="custom-secondary",nats_server="js-a1"}'
-        values: '1000 1000'
+        values: '1000+0x3'
       - series: 'jetstream_stream_limit_bytes{site="jammy-a",stream_name="custom-secondary",nats_server="js-a2"}'
-        values: '1000 1000'
+        values: '1000+0x3'
       - series: 'jammy_archiver_secondary_backlog_bytes{site="jammy-b",stream_name="custom-secondary"}'
-        values: '900 900'
+        values: '900+0x3'
       - series: 'jetstream_stream_limit_bytes{site="jammy-b",stream_name="custom-secondary"}'
-        values: '0 -1'
+        values: '0 -1 -1 -1'
       - series: 'jammy_archiver_secondary_backlog_bytes{site="jammy-c",stream_name="custom-secondary"}'
-        values: '900 900'
+        values: '900+0x3'
       - series: 'jetstream_stream_limit_bytes{site="jammy-c",stream_name="other-stream"}'
-        values: '1000 1000'
+        values: '1000+0x3'
     alert_rule_test:
       - {eval_time: 0m, alertname: ArchiverSecondaryStreamFull, exp_alerts: []}
-      - eval_time: 30s
+      - eval_time: 1m30s
         alertname: ArchiverSecondaryStreamFull
         exp_alerts:
           - exp_labels: {severity: warning, area: pipeline, site: jammy-a, stream_name: custom-secondary}
@@ -114,55 +115,157 @@ tests:
             exp_annotations:
               runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/SiteTelemetryMissing.md"
               summary: "Unknown: 데이터 없음(다운 확정 아님) - site: jammy-b"
-              description: "No scrape or remote_write metrics received from jammy-b for more than 10 minutes. Node might be isolated, down, or remote-write halted."
+              description: "No recent scrape or remote_write metrics visible from jammy-b for 1 minute. Node might be isolated, down, or remote-write halted."
 
-  # Test Case (b): probe_success == 0 for 3m -> SiteProbeDown fires
   - interval: 1m
     input_series:
-      - series: 'probe_success{job="blackbox_path",vantage="jammy-obs",site="jammy-c",instance="jammy-c"}'
+      - series: 'up{job="node",site="jammy-main",instance="100.105.186.89:9100"}'
+        values: '1 1 1 1'
+      - series: 'up{job="node",site="jammy-a1",instance="100.79.12.79:9100"}'
         values: '0 0 0 0'
+      - series: 'up{job="node",site="jammy-a2",instance="100.111.251.123:9100"}'
+        values: '1 1 1 1'
+      - series: 'up{job="node",site="jammy-b1",instance="100.75.178.67:9100"}'
+        values: '1 1 1 1'
+      - series: 'up{job="node",site="jammy-b2",instance="100.66.19.28:9100"}'
+        values: '1 1 1 1'
+      - series: 'probe_success{job="blackbox_path",vantage="jammy-obs",site="jammy-main",hostname="jammy-main",path="obs->jammy-main",instance="100.105.186.89"}'
+        values: '1 1 1 1'
+      - series: 'probe_success{job="blackbox_path",vantage="jammy-obs",site="jammy-a1",hostname="jammy-a1",path="obs->jammy-a1",instance="100.79.12.79"}'
+        values: '0 0 0 0'
+      - series: 'probe_success{job="blackbox_path",vantage="jammy-obs",site="jammy-a2",hostname="jammy-a2",path="obs->jammy-a2",instance="100.111.251.123"}'
+        values: '1 1 1 1'
+      - series: 'probe_success{job="blackbox_path",vantage="jammy-obs",site="jammy-b1",hostname="jammy-b1",path="obs->jammy-b1",instance="100.75.178.67"}'
+        values: '1 1 1 1'
+      - series: 'probe_success{job="blackbox_path",vantage="jammy-obs",site="jammy-b2",hostname="jammy-b2",path="obs->jammy-b2",instance="100.66.19.28"}'
+        values: '1 1 1 1'
     alert_rule_test:
-      - eval_time: 1m
-        alertname: SiteProbeDown
+      - eval_time: 3m
+        alertname: SiteNetworkPartition
         exp_alerts: []
       - eval_time: 3m
         alertname: SiteProbeDown
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: InstanceDown
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: node
+              site: jammy-a1
+              instance: 100.79.12.79:9100
+            exp_annotations:
+              runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/InstanceDown.md"
+              summary: "Target 100.79.12.79:9100 down on jammy-a1"
+              description: "Target node on 100.79.12.79:9100 has been unreachable for more than 1 minute."
+      - eval_time: 3m
+        alertname: PathProbeDown
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              site: jammy-a1
+              cluster_site: jammy-a
+              hostname: jammy-a1
+              path: obs->jammy-a1
+            exp_annotations:
+              runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/PathProbeDown.md"
+              summary: "Path obs->jammy-a1 ICMP failing"
+              description: "ICMP from jammy-obs to jammy-a1 failed for 1 minute after being reachable within the last day."
+
+  - interval: 1m
+    input_series:
+      - series: 'up{job="node",site="jammy-main",instance="100.105.186.89:9100"}'
+        values: '0 0 0 0'
+      - series: 'up{job="node",site="jammy-a1",instance="100.79.12.79:9100"}'
+        values: '0 0 0 0'
+      - series: 'up{job="node",site="jammy-a2",instance="100.111.251.123:9100"}'
+        values: '0 0 0 0'
+      - series: 'up{job="node",site="jammy-b1",instance="100.75.178.67:9100"}'
+        values: '1 1 1 1'
+      - series: 'up{job="node",site="jammy-b2",instance="100.66.19.28:9100"}'
+        values: '1 1 1 1'
+      - series: 'probe_success{job="blackbox_path",vantage="jammy-obs",site="jammy-main",instance="100.105.186.89"}'
+        values: '0 0 0 0'
+      - series: 'probe_success{job="blackbox_path",vantage="jammy-obs",site="jammy-a1",instance="100.79.12.79"}'
+        values: '0 0 0 0'
+      - series: 'probe_success{job="blackbox_path",vantage="jammy-obs",site="jammy-a2",instance="100.111.251.123"}'
+        values: '0 0 0 0'
+      - series: 'probe_success{job="blackbox_path",vantage="jammy-obs",site="jammy-b1",instance="100.75.178.67"}'
+        values: '1 1 1 1'
+      - series: 'probe_success{job="blackbox_path",vantage="jammy-obs",site="jammy-b2",instance="100.66.19.28"}'
+        values: '1 1 1 1'
+    alert_rule_test:
+      - eval_time: 15s
+        alertname: SiteProbeDown
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: SiteNetworkPartition
         exp_alerts:
           - exp_labels:
               severity: critical
-              site: jammy-c
-              job: blackbox_path
-              vantage: jammy-obs
-              instance: jammy-c
+              site: jammy-a
             exp_annotations:
-              runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/SiteProbeDown.md"
-              summary: "ICMP probe failed from jammy-obs to site: jammy-c"
-              description: "Blackbox ICMP probe to jammy-c (jammy-c) from jammy-obs has been failing for more than 2 minutes."
-
-  # Test Case (b2): a B host probe fails -> SiteProbeDown fires with cluster_site=jammy-b (feeds the jammy-b inhibit)
-  - interval: 1m
-    input_series:
-      - series: 'probe_success{job="blackbox_path",vantage="jammy-obs",site="jammy-b1",zone="B",hostname="jammy-b1",path="obs->jammy-b1",layer="host",instance="100.75.178.67"}'
-        values: '0 0 0 0'
-    alert_rule_test:
+              runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/SiteNetworkPartition.md"
+              summary: "수집은 되지만 모든 타겟 up=0 (site: jammy-a)"
+              description: "All monitoring targets in jammy-a are completely unreachable. Likely VPN or ISP link failure."
       - eval_time: 3m
         alertname: SiteProbeDown
         exp_alerts:
           - exp_labels:
               severity: critical
-              site: jammy-b1
-              cluster_site: jammy-b
-              job: blackbox_path
+              site: jammy-a
+              cluster_site: jammy-a
               vantage: jammy-obs
-              zone: B
-              hostname: jammy-b1
-              path: obs->jammy-b1
-              layer: host
-              instance: 100.75.178.67
             exp_annotations:
               runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/SiteProbeDown.md"
-              summary: "ICMP probe failed from jammy-obs to site: jammy-b1"
-              description: "Blackbox ICMP probe to jammy-b1 (100.75.178.67) from jammy-obs has been failing for more than 2 minutes."
+              summary: "ICMP probe failed from jammy-obs to site: jammy-a"
+              description: "All blackbox ICMP probes to jammy-a from jammy-obs have been failing for 1 minute."
+
+  - interval: 1m
+    input_series:
+      - series: 'up{job="node",site="jammy-main",instance="100.105.186.89:9100"}'
+        values: '1 1 1 1'
+      - series: 'up{job="node",site="jammy-a1",instance="100.79.12.79:9100"}'
+        values: '1 1 1 1'
+      - series: 'up{job="node",site="jammy-a2",instance="100.111.251.123:9100"}'
+        values: '1 1 1 1'
+      - series: 'up{job="node",site="jammy-b1",instance="100.75.178.67:9100"}'
+        values: '0 0 0 0'
+      - series: 'up{job="node",site="jammy-b2",instance="100.66.19.28:9100"}'
+        values: '0 0 0 0'
+      - series: 'probe_success{job="blackbox_path",vantage="jammy-obs",site="jammy-main",instance="100.105.186.89"}'
+        values: '1 1 1 1'
+      - series: 'probe_success{job="blackbox_path",vantage="jammy-obs",site="jammy-a1",instance="100.79.12.79"}'
+        values: '1 1 1 1'
+      - series: 'probe_success{job="blackbox_path",vantage="jammy-obs",site="jammy-a2",instance="100.111.251.123"}'
+        values: '1 1 1 1'
+      - series: 'probe_success{job="blackbox_path",vantage="jammy-obs",site="jammy-b1",instance="100.75.178.67"}'
+        values: '0 0 0 0'
+      - series: 'probe_success{job="blackbox_path",vantage="jammy-obs",site="jammy-b2",instance="100.66.19.28"}'
+        values: '0 0 0 0'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: SiteNetworkPartition
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              site: jammy-b
+            exp_annotations:
+              runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/SiteNetworkPartition.md"
+              summary: "수집은 되지만 모든 타겟 up=0 (site: jammy-b)"
+              description: "All monitoring targets in jammy-b are completely unreachable. Likely VPN or ISP link failure."
+      - eval_time: 3m
+        alertname: SiteProbeDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              site: jammy-b
+              cluster_site: jammy-b
+              vantage: jammy-obs
+            exp_annotations:
+              runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/SiteProbeDown.md"
+              summary: "ICMP probe failed from jammy-obs to site: jammy-b"
+              description: "All blackbox ICMP probes to jammy-b from jammy-obs have been failing for 1 minute."
 
   # Test Case (c): Both normal -> nothing fires
   - interval: 1m
@@ -228,7 +331,7 @@ tests:
             exp_annotations:
               runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/SiteTelemetryMissing.md"
               summary: "Unknown: 데이터 없음(다운 확정 아님) - site: jammy-b"
-              description: "No scrape or remote_write metrics received from jammy-b for more than 10 minutes. Node might be isolated, down, or remote-write halted."
+              description: "No recent scrape or remote_write metrics visible from jammy-b for 1 minute. Node might be isolated, down, or remote-write halted."
       - eval_time: 27m
         alertname: SiteProbeDown
         exp_alerts: []
@@ -238,7 +341,7 @@ tests:
     - series: up{job="postgres",site="jammy-b",instance="b"}
       values: 0+0x12
     alert_rule_test:
-    - eval_time: 1m
+    - eval_time: 30s
       alertname: PostgresExporterDown
       exp_alerts: []
     - eval_time: 2m
@@ -284,9 +387,23 @@ tests:
     - series: pg_replication_is_replica{job="postgres",site="jammy-a",instance="a"}
       values: 0+0x12
     alert_rule_test:
-    - eval_time: 1m
+    - eval_time: 15s
       alertname: ReplicaNotStreaming
       exp_alerts: []
+    - eval_time: 1m
+      alertname: ReplicaNotStreaming
+      exp_alerts:
+      - exp_labels:
+          area: db
+          severity: critical
+          job: postgres
+          site: jammy-a
+          instance: a
+        exp_annotations:
+          runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/ReplicaNotStreaming.md"
+          summary: ReplicaNotStreaming
+          description: Check the Data VM, replication connections and disk. 잠정값, k6
+            시험 후 조정
     - eval_time: 2m
       alertname: ReplicaNotStreaming
       exp_alerts:
@@ -306,7 +423,7 @@ tests:
     - series: pg_stat_replication_pg_wal_lsn_diff{site="jammy-a",instance="a",state="streaming",application_name="b-data-01"}
       values: 70000000+0x12
     alert_rule_test:
-    - eval_time: 4m
+    - eval_time: 30s
       alertname: ReplicationLagHigh
       exp_alerts: []
     - eval_time: 5m
@@ -329,7 +446,7 @@ tests:
     - series: pg_replication_slots_slot_is_active{site="jammy-a",instance="a",slot_name="b_data_slot"}
       values: 0+0x12
     alert_rule_test:
-    - eval_time: 4m
+    - eval_time: 30s
       alertname: ReplicationSlotInactive
       exp_alerts: []
     - eval_time: 5m
@@ -351,7 +468,7 @@ tests:
     - series: pg_replication_slots_pg_wal_lsn_diff{database="",server="127.0.0.1:5432",site="jammy-a",instance="a",slot_name="b_data_slot"}
       values: 1100000000+0x12
     alert_rule_test:
-    - eval_time: 9m
+    - eval_time: 30s
       alertname: ReplicationSlotWalRetained
       exp_alerts: []
     - eval_time: 10m
@@ -455,7 +572,7 @@ tests:
       - eval_time: 5m
         alertname: ReplicaNotStreaming
         exp_alerts: []
-  # db_b2 row is missing while db_a1 and db_a2 keep streaming: only the B alert fires, after 3m.
+  # db_b2 is missing while both A replicas keep streaming. Only the B alert fires after 1m.
   - interval: 1m
     input_series:
       - series: 'pg_replication_is_replica{job="postgres",site="jammy-a",instance="a"}'
@@ -465,16 +582,16 @@ tests:
       - series: 'pg_stat_replication_pg_wal_lsn_diff{job="postgres",site="jammy-a",instance="a",state="streaming",application_name="db_a2"}'
         values: '0+0x12'
     alert_rule_test:
-      - eval_time: 2m
+      - eval_time: 30s
         alertname: ReplicaBNotStreaming
         exp_alerts: []
-      - eval_time: 3m
+      - eval_time: 1m
         alertname: ReplicaBNotStreaming
         exp_alerts:
           - exp_labels: {severity: warning, area: db, site: jammy-a, application_name: db_b2}
             exp_annotations:
               summary: 'db_b2 (Site B async standby) is not streaming'
-              description: 'The primary reports no streaming WAL sender for db_b2, or the row is missing, for 3 minutes. Writes are not blocked.'
+              description: 'The primary reports no streaming WAL sender for db_b2, or the row is missing, for 1 minute. Writes are not blocked.'
       - eval_time: 5m
         alertname: ReplicaNotStreaming
         exp_alerts: []
@@ -492,19 +609,19 @@ tests:
           - exp_labels: {severity: warning, area: db, site: jammy-a, application_name: db_b2}
             exp_annotations:
               summary: 'db_b2 (Site B async standby) is not streaming'
-              description: 'The primary reports no streaming WAL sender for db_b2, or the row is missing, for 3 minutes. Writes are not blocked.'
-  # db_b2 streaming, or a short drop of 2m (path switch), stays quiet.
-  - interval: 1m
+              description: 'The primary reports no streaming WAL sender for db_b2, or the row is missing, for 1 minute. Writes are not blocked.'
+  # A 30s interruption of db_b2 streaming stays quiet.
+  - interval: 30s
     input_series:
       - series: 'pg_replication_is_replica{job="postgres",site="jammy-a",instance="a"}'
         values: '0+0x12'
       - series: 'pg_stat_replication_pg_wal_lsn_diff{job="postgres",site="jammy-a",instance="a",state="streaming",application_name="db_b2"}'
-        values: '0+0x2 _x2 0+0x8'
+        values: '0+0x2 stale 0+0x8'
     alert_rule_test:
-      - eval_time: 4m
+      - eval_time: 1m30s
         alertname: ReplicaBNotStreaming
         exp_alerts: []
-      - eval_time: 12m
+      - eval_time: 2m30s
         alertname: ReplicaBNotStreaming
         exp_alerts: []
   # Primary row absent (exporter or primary down): no B alert.
@@ -555,7 +672,7 @@ tests:
       - series: 'up{job="node_datavm",site="jammy-b",instance="b"}'
         values: '0+0x12'
     alert_rule_test:
-      - eval_time: 1m
+      - eval_time: 30s
         alertname: DataVmNodeExporterDown
         exp_alerts: []
       - eval_time: 2m
@@ -573,7 +690,7 @@ tests:
       - series: 'node_filesystem_size_bytes{job="node_datavm",site="jammy-a",instance="a",mountpoint="/var/lib/postgresql",device="/dev/vdb",fstype="ext4"}'
         values: '100+0x12'
     alert_rule_test:
-      - eval_time: 9m
+      - eval_time: 30s
         alertname: DataVmDiskLow
         exp_alerts: []
       - eval_time: 10m
@@ -621,8 +738,8 @@ tests:
       - series: 'node_filesystem_size_bytes{job="node_datavm",site="jammy-b",instance="b",mountpoint="/var/lib/postgresql",device="/dev/vdb",fstype="ext4"}'
         values: '100+0x25'
     alert_rule_test:
-      # 15% for 13m -> warning firing; drops to 9% at 13m, critical still pending at 18m, warning must not disappear
-      - eval_time: 18m
+      # The disk drops from 15% to 9% at 13m. The warning stays active while critical is pending.
+      - eval_time: 13m30s
         alertname: DataVmDiskLow
         exp_alerts:
           - exp_labels: {severity: warning, job: node_datavm, site: jammy-b, instance: b, mountpoint: /var/lib/postgresql, device: /dev/vdb, fstype: ext4}
@@ -762,7 +879,7 @@ tests:
       - eval_time: 0m
         alertname: JetStreamQuorumLost
         exp_alerts: []
-      - eval_time: 1m
+      - eval_time: 1m30s
         alertname: JetStreamQuorumLost
         exp_alerts:
           - exp_labels: {severity: critical, area: jetstream, site: jammy-b}
@@ -795,7 +912,7 @@ tests:
       - series: 'up{site="jammy-b",job="postgres",target="postgres"}'
         values: '1+0x4'
     alert_rule_test:
-      - eval_time: 2m
+      - eval_time: 30s
         alertname: ClusterMetricsMissing
         exp_alerts: []
       - eval_time: 3m30s
@@ -820,7 +937,7 @@ tests:
       - series: 'kube_node_status_condition{site="jammy-b",node="cp-b2",condition="Ready",status="true"}'
         values: '0+0x4'
     alert_rule_test:
-      - eval_time: 1m
+      - eval_time: 30s
         alertname: PodCrashLoopBackOff
         exp_alerts: []
       - eval_time: 2m
@@ -829,7 +946,7 @@ tests:
           - exp_labels: {severity: critical, area: k8s, site: jammy-b, namespace: jammy, pod: api, container: api, reason: CrashLoopBackOff}
             exp_annotations:
               summary: 'Pod CrashLoopBackOff / jammy-b jammy/api'
-              description: 'Container has remained in CrashLoopBackOff for two minutes.'
+              description: 'Container has remained in CrashLoopBackOff for 1 minute.'
       - eval_time: 2m
         alertname: ControlPlaneNodeDown
         exp_alerts:
@@ -843,7 +960,7 @@ tests:
           - exp_labels: {severity: critical, area: k8s, site: jammy-b, node: cp-b2, condition: Ready, status: 'true'}
             exp_annotations:
               summary: 'Node NotReady / jammy-b cp-b2'
-              description: 'Node has not been Ready for over two minutes.'
+              description: 'Node has not been Ready for 1 minute.'
 
   # DB alerts retain site/instance identity and primaries are counted within site only.
   - interval: 1m
@@ -867,7 +984,7 @@ tests:
               runbook_url: 'https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/PostgresDown.md'
               summary: 'PostgresDown'
               description: 'Check the Data VM, replication connections and disk. 잠정값, k6 시험 후 조정'
-      - eval_time: 4m
+      - eval_time: 30s
         alertname: ReplicationLagHigh
         exp_alerts: []
       - eval_time: 5m
@@ -923,7 +1040,7 @@ tests:
       - series: 'pg_up{site="jammy-a",job="postgres",instance="db-a"}'
         values: '1+0x4'
     alert_rule_test:
-      - eval_time: 1m
+      - eval_time: 30s
         alertname: PostgresMetricsMissing
         exp_alerts: []
       - eval_time: 3m
@@ -939,17 +1056,17 @@ tests:
   - interval: 30s
     input_series:
       - series: 'jetstream_stream_total_bytes{site="jammy-a",stream_name="raw-a1",nats_server="js-main"}'
-        values: '1181116006 1181116006 3221225472 3221225472 stale stale'
+        values: '1181116006 1181116006 3221225472 3221225472 3221225472 stale stale'
       - series: 'jetstream_stream_total_bytes{site="jammy-a",stream_name="raw-a1",nats_server="js-a1"}'
-        values: '1181116006 1181116006 3221225472 3221225472 stale stale'
+        values: '1181116006 1181116006 3221225472 3221225472 3221225472 stale stale'
       - series: 'jetstream_stream_total_bytes{site="jammy-a",stream_name="raw-a1",nats_server="js-a2"}'
-        values: '1181116006 1181116006 3221225472 3221225472 stale stale'
+        values: '1181116006 1181116006 3221225472 3221225472 3221225472 stale stale'
       - series: 'jetstream_stream_total_bytes{site="jammy-a",stream_name="raw-a2",nats_server="js-main"}'
-        values: '1181116006 1181116006 3221225471 3221225471 3300000000 3300000000'
+        values: '1181116006 1181116006 3221225471 3221225471 3300000000 3300000000 3300000000'
       - series: 'jetstream_stream_total_bytes{site="jammy-a",stream_name="raw-a2",nats_server="js-a1"}'
-        values: '1181116006 1181116006 3221225471 3221225471 3300000000 3300000000'
+        values: '1181116006 1181116006 3221225471 3221225471 3300000000 3300000000 3300000000'
       - series: 'jetstream_stream_total_bytes{site="jammy-a",stream_name="raw-a2",nats_server="js-a2"}'
-        values: '1181116006 1181116006 3221225471 3221225471 3300000000 3300000000'
+        values: '1181116006 1181116006 3221225471 3221225471 3300000000 3300000000 3300000000'
       - series: 'jetstream_stream_total_bytes{site="jammy-a",stream_name="raw-a1",nats_server="unexpected"}'
         values: '6000000000+0x5'
       - series: 'jetstream_stream_total_bytes{site="jammy-b",stream_name="raw-a1",nats_server="js-b1"}'
@@ -965,7 +1082,8 @@ tests:
       - eval_time: 1m
         alertname: JetStreamRawBacklogHigh
         exp_alerts: []
-      - eval_time: 1m30s
+      - {eval_time: 1m30s, alertname: JetStreamRawBacklogHigh, exp_alerts: []}
+      - eval_time: 2m
         alertname: JetStreamRawBacklogHigh
         exp_alerts:
           - exp_labels: {severity: warning, area: jetstream, site: jammy-a, stream_name: raw-a1}
@@ -973,10 +1091,8 @@ tests:
               summary: "JetStream raw backlog ≥ 3 GiB / jammy-a raw-a1"
               description: "Retained stream bytes have reached 3 GiB. Check durable consumer ACK progress and time to the 6 GiB limit."
               runbook_url: "https://github.com/cloud4-final/jammy-observability/blob/main/docs/runbooks/JetStreamRawBacklogHigh.md"
-      - eval_time: 2m
-        alertname: JetStreamRawBacklogHigh
-        exp_alerts: []
-      - eval_time: 2m30s
+      - {eval_time: 2m30s, alertname: JetStreamRawBacklogHigh, exp_alerts: []}
+      - eval_time: 3m
         alertname: JetStreamRawBacklogHigh
         exp_alerts:
           - exp_labels: {severity: warning, area: jetstream, site: jammy-a, stream_name: raw-a2}
@@ -1028,16 +1144,16 @@ tests:
       - series: 'kube_pod_status_ready{site="jammy-b",namespace="jammy",pod="completed",uid="c",condition="true"}'
         values: '0+0x7'
     alert_rule_test:
-      - eval_time: 4m30s
+      - eval_time: 30s
         alertname: PodRunningNotReady
         exp_alerts: []
-      - eval_time: 5m
+      - eval_time: 1m
         alertname: PodRunningNotReady
         exp_alerts:
           - exp_labels: {severity: warning, area: k8s, site: jammy-b, namespace: jammy, pod: api, uid: b}
             exp_annotations:
               summary: 'Running pod not Ready / jammy-b jammy/api'
-              description: 'Pod has been Running and not Ready for at least five minutes.'
+              description: 'Pod has been Running and not Ready for 1 minute.'
       - eval_time: 6m
         alertname: PodRunningNotReady
         exp_alerts: []
@@ -1064,7 +1180,12 @@ tests:
       - eval_time: 2m
         alertname: MultiplePrimaries
         exp_alerts:
-          - exp_labels: {severity: critical, area: db, db_cluster: jammy}
+          - exp_labels: {severity: critical, area: db, site: jammy-a, db_node: db-main}
+            exp_annotations:
+              runbook_url: 'https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/MultiplePrimaries.md'
+              summary: 'MultiplePrimaries'
+              description: 'Check the Data VM, replication connections and disk. 잠정값, k6 시험 후 조정'
+          - exp_labels: {severity: critical, area: db, site: jammy-b, db_node: db-b2}
             exp_annotations:
               runbook_url: 'https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/MultiplePrimaries.md'
               summary: 'MultiplePrimaries'
@@ -1091,7 +1212,7 @@ tests:
               summary: 'PostgreSQL node metrics missing / jammy-a db-a2'
               description: 'The expected PostgreSQL node has no pg_up samples.'
 
-  # HighHttpErrorRate (>5% 5xx on /v1/batches for 2m)
+  # HighHttpErrorRate (>5% 5xx on /v1/batches for 1m)
   - interval: 1m
     input_series:
       - series: 'http_server_request_duration_seconds_count{site="jammy-a",http_route="/v1/batches",http_response_status_code="202"}'
@@ -1149,7 +1270,7 @@ tests:
       - series: 'probe_success{job="blackbox_path",site="jammy-b2",path="obs->jammy-b2"}'
         values: '0+0x10'
     alert_rule_test:
-      - eval_time: 4m
+      - eval_time: 30s
         alertname: PathProbeDown
         exp_alerts: []
       - eval_time: 5m30s
@@ -1159,7 +1280,7 @@ tests:
             exp_annotations:
               runbook_url: "https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/PathProbeDown.md"
               summary: "Path obs->jammy-b2 ICMP failing"
-              description: "ICMP from jammy-obs to jammy-b2 failed for 5 minutes after being reachable within the last day."
+              description: "ICMP from jammy-obs to jammy-b2 failed for 1 minute after being reachable within the last day."
 
   # JetStreamRawBacklogHigh critical (>= 80% of limit) + JetStreamConsumerStalled
   - interval: 30s
@@ -1173,7 +1294,7 @@ tests:
       - series: 'jetstream_consumer_ack_floor_consumer_seq{site="jammy-a",stream_name="raw-a1",consumer_name="archiver"}'
         values: '100+0x25'
     alert_rule_test:
-      - eval_time: 30s
+      - eval_time: 1m
         alertname: JetStreamRawBacklogHigh
         exp_alerts:
           - exp_labels: {severity: critical, area: jetstream, site: jammy-a, stream_name: raw-a1}
@@ -1243,14 +1364,14 @@ tests:
           - exp_labels: {severity: warning, area: pipeline, site: jammy-a}
             exp_annotations:
               summary: "Archiver retries occurring / jammy-a"
-              description: "Archiver has been retrying file uploads for 3 minutes."
+              description: "Archiver has been retrying file uploads for 1 minute."
       - eval_time: 5m
         alertname: ProcessorLagHigh
         exp_alerts:
           - exp_labels: {severity: warning, area: pipeline, site: jammy-a}
             exp_annotations:
               summary: "Processor lag > 60s / jammy-a"
-              description: "Processor lag exceeds 60 seconds for 5 minutes."
+              description: "Processor lag exceeds 60 seconds for 1 minute."
       - eval_time: 2m
         alertname: ProcessorPoisonOrDeadLetter
         exp_alerts:
@@ -1264,7 +1385,7 @@ tests:
           - exp_labels: {severity: warning, area: pipeline, site: jammy-a}
             exp_annotations:
               summary: "Processor batch errors / jammy-a"
-              description: "Processor batch error count has been increasing for 5 minutes."
+              description: "Processor batch error count has been increasing for 1 minute."
       - eval_time: 2m
         alertname: IngestQuarantineFailures
         exp_alerts:
@@ -1278,14 +1399,14 @@ tests:
           - exp_labels: {severity: warning, area: pipeline, site: jammy-a}
             exp_annotations:
               summary: "Ingest rejected rate > 1% / jammy-a"
-              description: "Ingest rejected events ratio exceeds 1% for 5 minutes."
+              description: "Ingest rejected events ratio exceeds 1% for 1 minute."
       - eval_time: 2m
         alertname: IngestInflightHigh
         exp_alerts:
           - exp_labels: {severity: warning, area: pipeline, site: jammy-a, component: ingest-a1}
             exp_annotations:
               summary: "Ingest inflight > 80% / jammy-a ingest-a1"
-              description: "Ingest inflight requests exceed 80% of limit for 2 minutes."
+              description: "Ingest inflight requests exceed 80% of limit for 1 minute."
       - eval_time: 2m
         alertname: DispatcherCommandFailures
         exp_alerts:
@@ -1306,7 +1427,7 @@ tests:
           - exp_labels: {severity: warning, area: pipeline, site: jammy-a}
             exp_annotations:
               summary: "Dispatcher control events backlog > 0 / jammy-a"
-              description: "Dispatcher control events backlog remained above 0 for 5 minutes."
+              description: "Dispatcher control events backlog remained above 0 for 1 minute."
       - eval_time: 2m
         alertname: InstructionApiErrors
         exp_alerts:
@@ -1320,7 +1441,7 @@ tests:
           - exp_labels: {severity: warning, area: pipeline, site: jammy-a}
             exp_annotations:
               summary: "Portal publish stalled / jammy-a"
-              description: "Portal publisher recorded 0 ok publishes over 10 minutes for 5 minutes."
+              description: "Portal publisher recorded 0 ok publishes over 10 minutes for 1 minute."
       - eval_time: 5m
         alertname: AppMetricsMissing
         exp_alerts: []
@@ -1333,7 +1454,7 @@ tests:
       - series: 'pg_settings_max_connections{site="jammy-a",db_node="db-main"}'
         values: '100+0x10'
       - series: 'pg_stat_archiver_failed_count{site="jammy-a",db_node="db-main"}'
-        values: '7+0x16 8'
+        values: '7+0x16 8 8'
       - series: 'pg_stat_archiver_last_archive_age{site="jammy-a",db_node="db-main"}'
         values: '1000+0x10'
       - series: 'pg_replication_slots_safe_wal_size_bytes{site="jammy-a",db_node="db-main",slot_name="db_a1"}'
@@ -1353,7 +1474,7 @@ tests:
       - series: 'jetstream_stream_total_messages{site="jammy-a",stream_name="quarantine-raw-a1"}'
         values: '3+0x5'
       - series: 'gnatsd_varz_slow_consumers{site="jammy-a",nats_server="js-main"}'
-        values: '1+0x11 2'
+        values: '1+0x11 2 2'
       - series: 'k3s_certificate_expiration_seconds{site="jammy-a",node="cp-main"}'
         values: '1728000+0x65'
       - series: 'kube_node_status_condition{site="jammy-a",node="app-a1",condition="MemoryPressure",status="true"}'
@@ -1401,8 +1522,8 @@ tests:
           - exp_labels: {severity: warning, area: db, site: jammy-a, db_node: db-main}
             exp_annotations:
               summary: "PostgreSQL connections high / jammy-a db-main"
-              description: "Active PostgreSQL connections exceed 80% of max_connections for 5 minutes."
-      - eval_time: 17m
+              description: "Active PostgreSQL connections exceed 80% of max_connections for 1 minute."
+      - eval_time: 18m
         alertname: PostgresWalArchiveFailed
         exp_alerts:
           - exp_labels: {severity: warning, area: db, site: jammy-a, db_node: db-main}
@@ -1415,7 +1536,7 @@ tests:
           - exp_labels: {severity: critical, area: db, site: jammy-a, db_node: db-main}
             exp_annotations:
               summary: "PostgreSQL WAL archive stale / jammy-a db-main"
-              description: "Time since last successful WAL archive on db-main exceeds 900 seconds for 5 minutes."
+              description: "Time since last successful WAL archive on db-main exceeds 900 seconds for 1 minute."
       - eval_time: 1m
         alertname: PostgresReplicationSlotWalCritical
         exp_alerts:
@@ -1429,21 +1550,21 @@ tests:
           - exp_labels: {severity: critical, area: jetstream, site: jammy-b, nats_server: js-b1}
             exp_annotations:
               summary: "JetStream leafnode disconnected / jammy-b js-b1"
-              description: "js-b1 has 0 active leafnode connections for 2 minutes."
+              description: "js-b1 has 0 active leafnode connections for 1 minute."
       - eval_time: 2m
         alertname: JetStreamSourceStalled
         exp_alerts:
           - exp_labels: {severity: warning, area: jetstream, site: jammy-b, stream_name: evt-status}
             exp_annotations:
               summary: "JetStream stream source stalled / jammy-b evt-status"
-              description: "Stream source active duration exceeds 60s for 2 minutes."
+              description: "Stream source active duration exceeds 60s for 1 minute."
       - eval_time: 5m
         alertname: JetStreamSourceLagHigh
         exp_alerts:
           - exp_labels: {severity: warning, area: jetstream, site: jammy-b, stream_name: evt-status}
             exp_annotations:
               summary: "JetStream stream source lag high / jammy-b evt-status"
-              description: "Stream source lag exceeds 1000 messages for 5 minutes."
+              description: "Stream source lag exceeds 1000 messages for 1 minute."
       - eval_time: 5m
         alertname: NatsMemoryHigh
         exp_alerts:
@@ -1465,7 +1586,7 @@ tests:
             exp_annotations:
               summary: "JetStream quarantine stream not empty / jammy-a quarantine-raw-a1"
               description: "Quarantine stream has retained messages."
-      - eval_time: 12m
+      - eval_time: 13m
         alertname: NatsSlowConsumers
         exp_alerts:
           - exp_labels: {severity: warning, area: jetstream, site: jammy-a, nats_server: js-main}
@@ -1489,49 +1610,49 @@ tests:
           - exp_labels: {severity: warning, area: k8s, site: jammy-a, node: app-a1, condition: MemoryPressure, status: 'true'}
             exp_annotations:
               summary: "Node pressure MemoryPressure / jammy-a app-a1"
-              description: "Kubernetes node reports MemoryPressure=true for 5 minutes."
+              description: "Kubernetes node reports MemoryPressure=true for 1 minute."
       - eval_time: 10m
         alertname: K8sNodeFilesystemHigh
         exp_alerts:
           - exp_labels: {severity: warning, area: k8s, site: jammy-a, node: app-a1}
             exp_annotations:
               summary: "Node root filesystem > 80% / jammy-a app-a1"
-              description: "Container root filesystem usage on app-a1 exceeds 80% for 10 minutes."
+              description: "Container root filesystem usage on app-a1 exceeds 80% for 1 minute."
       - eval_time: 10m
         alertname: K8sNodeMemoryHigh
         exp_alerts:
           - exp_labels: {severity: warning, area: k8s, site: jammy-a, node: app-a1}
             exp_annotations:
               summary: "Node memory > 90% / jammy-a app-a1"
-              description: "Node working set memory on app-a1 exceeds 90% of limit for 10 minutes."
+              description: "Node working set memory on app-a1 exceeds 90% of limit for 1 minute."
       - eval_time: 10m
         alertname: K8sPvcSpaceLow
         exp_alerts:
           - exp_labels: {severity: warning, area: k8s, site: jammy-a, namespace: monitoring, persistentvolumeclaim: vm-data}
             exp_annotations:
               summary: "PVC available space < 20% / jammy-a monitoring/vm-data"
-              description: "PVC available space is below 20% for 10 minutes."
+              description: "PVC available space is below 20% for 1 minute."
       - eval_time: 10m
         alertname: HostDiskLow
         exp_alerts:
           - exp_labels: {severity: warning, job: node, site: jammy-a1, mountpoint: '/'}
             exp_annotations:
               summary: "Host root disk low on jammy-a1 (< 15% available)"
-              description: "Host root filesystem available space on jammy-a1 is below 15% for more than 10 minutes."
+              description: "Host root filesystem available space on jammy-a1 is below 15% for 1 minute."
       - eval_time: 10m
         alertname: HostInodeLow
         exp_alerts:
           - exp_labels: {severity: warning, job: node, site: jammy-a1, mountpoint: '/'}
             exp_annotations:
               summary: "Host root inode free low on jammy-a1 (< 10%)"
-              description: "Host root filesystem free inodes on jammy-a1 are below 10% for more than 10 minutes."
+              description: "Host root filesystem free inodes on jammy-a1 are below 10% for 1 minute."
       - eval_time: 10m
         alertname: HostMemoryLow
         exp_alerts:
           - exp_labels: {severity: warning, job: node, site: jammy-a1}
             exp_annotations:
               summary: "Host available memory low on jammy-a1 (< 10%)"
-              description: "Host MemAvailable on jammy-a1 is below 10% for more than 10 minutes."
+              description: "Host MemAvailable on jammy-a1 is below 10% for 1 minute."
       - eval_time: 1m
         alertname: HostNvmeCriticalWarning
         exp_alerts:
@@ -1575,20 +1696,20 @@ tests:
               summary: "vmalert rule execution errors"
               description: "vmalert reported rule execution errors within the last 10 minutes."
 
-  # SolarsimDown: firing when up{job="solarsim"} == 0 for 2m, silent when 1
+  # SolarsimDown fires when up{job="solarsim"} == 0 for 1m.
   - interval: 30s
     input_series:
       - series: 'up{job="solarsim",site="jammy-a",target="jammy-load"}'
         values: '0+0x10'
     alert_rule_test:
-      - {eval_time: 1m30s, alertname: SolarsimDown, exp_alerts: []}
+      - {eval_time: 30s, alertname: SolarsimDown, exp_alerts: []}
       - eval_time: 2m
         alertname: SolarsimDown
         exp_alerts:
           - exp_labels: {severity: warning}
             exp_annotations:
               summary: "jammy-solarsim scrape target down"
-              description: "All solarsim scrape targets have been unreachable for 2 minutes."
+              description: "All solarsim scrape targets have been unreachable for 1 minute."
 
   - interval: 30s
     input_series:
@@ -1619,18 +1740,19 @@ tests:
     alert_rule_test:
       - {eval_time: 5m, alertname: SolarsimNotDelivering, exp_alerts: []}
 
-  # SolarsimTargetStale: firing for stale primary target when primary active, silent when fallback active or unused fallback is 0
+  # SolarsimTargetStale (for: 20m) and SolarsimPrimaryStale (all primary stale for 5m + 1m):
   - interval: 30s
     input_series:
       - series: 'jammy_solarsim_last_success_timestamp_seconds{target="a1:8080",set="primary"}'
-        values: '946684800+30x25'
+        values: '946684800+30x60'
       - series: 'jammy_solarsim_last_success_timestamp_seconds{target="a2:8080",set="primary"}'
-        values: '946684800+0x25'
+        values: '946684800+0x60'
       - series: 'jammy_solarsim_active_set{set="primary"}'
-        values: '1+0x25'
+        values: '1+0x60'
     alert_rule_test:
-      - {eval_time: 5m30s, alertname: SolarsimTargetStale, exp_alerts: []}
-      - eval_time: 10m30s
+      - {eval_time: 15m, alertname: SolarsimPrimaryStale, exp_alerts: []}
+      - {eval_time: 15m, alertname: SolarsimTargetStale, exp_alerts: []}
+      - eval_time: 26m
         alertname: SolarsimTargetStale
         exp_alerts:
           - exp_labels: {severity: warning, target: "a2:8080", set: primary}
@@ -1641,12 +1763,31 @@ tests:
   - interval: 30s
     input_series:
       - series: 'jammy_solarsim_last_success_timestamp_seconds{target="a1:8080",set="primary"}'
+        values: '946684800+0x25'
+      - series: 'jammy_solarsim_last_success_timestamp_seconds{target="a2:8080",set="primary"}'
+        values: '946684800+0x25'
+      - series: 'jammy_solarsim_active_set{set="primary"}'
+        values: '1+0x25'
+    alert_rule_test:
+      - {eval_time: 5m30s, alertname: SolarsimPrimaryStale, exp_alerts: []}
+      - eval_time: 7m
+        alertname: SolarsimPrimaryStale
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: "jammy-solarsim primary targets stale"
+              description: "Data from the generator has stopped: all primary solarsim targets have not succeeded for more than 5 minutes while primary set is active."
+
+  - interval: 30s
+    input_series:
+      - series: 'jammy_solarsim_last_success_timestamp_seconds{target="a1:8080",set="primary"}'
         values: '946684800+30x30'
       - series: 'jammy_solarsim_last_success_timestamp_seconds{target="b1:8080",set="fallback"}'
         values: '0+0x30'
       - series: 'jammy_solarsim_active_set{set="primary"}'
         values: '1+0x30'
     alert_rule_test:
+      - {eval_time: 15m, alertname: SolarsimPrimaryStale, exp_alerts: []}
       - {eval_time: 15m, alertname: SolarsimTargetStale, exp_alerts: []}
 
   - interval: 30s
@@ -1658,6 +1799,7 @@ tests:
       - series: 'jammy_solarsim_active_set{set="fallback"}'
         values: '1+0x30'
     alert_rule_test:
+      - {eval_time: 15m, alertname: SolarsimPrimaryStale, exp_alerts: []}
       - {eval_time: 15m, alertname: SolarsimTargetStale, exp_alerts: []}
 
   # SolarsimDropping: firing when dropped counter increases, silent when flat
@@ -1667,7 +1809,7 @@ tests:
         values: '0 0 1 1 1'
     alert_rule_test:
       - {eval_time: 30s, alertname: SolarsimDropping, exp_alerts: []}
-      - eval_time: 1m
+      - eval_time: 2m
         alertname: SolarsimDropping
         exp_alerts:
           - exp_labels: {severity: warning}
@@ -1682,47 +1824,62 @@ tests:
     alert_rule_test:
       - {eval_time: 11m, alertname: SolarsimDropping, exp_alerts: []}
 
-  # BondDegraded: one slave lost for 2m fires; a healthy bond and a short flap do not.
+  # BondDegraded catches cable loss and a removed member under the same alert.
   - interval: 30s
     input_series:
       - series: 'node_bonding_active{site="jammy-main",master="bond0"}'
         values: '2x2 1x10'
       - series: 'node_bonding_slaves{site="jammy-main",master="bond0"}'
         values: '2x12'
-      - series: 'node_bonding_active{site="jammy-a1",master="bond0"}'
-        values: '2x12'
-      - series: 'node_bonding_slaves{site="jammy-a1",master="bond0"}'
-        values: '2x12'
+      - series: 'node_bonding_active{job="node",site="jammy-a1",master="bond0"}'
+        values: '2x2 1x2 2x6'
+      - series: 'node_bonding_slaves{job="node",site="jammy-a1",master="bond0"}'
+        values: '2x2 1x2 2x6'
       - series: 'node_bonding_active{site="jammy-a2",master="bond0"}'
-        values: '2x2 1x2 2x8'
+        values: '2x2 1x1 2x8'
       - series: 'node_bonding_slaves{site="jammy-a2",master="bond0"}'
         values: '2x12'
+      - series: 'node_bonding_active{job="node",site="jammy-b2",master="bond0"}'
+        values: '1x12'
+      - series: 'node_bonding_slaves{job="node",site="jammy-b2",master="bond0"}'
+        values: '1x12'
     alert_rule_test:
-      - {eval_time: 3m, alertname: BondDegraded, exp_alerts: []}
-      - eval_time: 4m
+      - {eval_time: 2m, alertname: BondDegraded, exp_alerts: []}
+      - eval_time: 2m30s
+        alertname: BondDegraded
+        exp_alerts:
+          - exp_labels: {severity: warning, job: node, site: jammy-a1, master: bond0}
+            exp_annotations:
+              summary: "Bond degraded on jammy-a1 (bond0)"
+              description: "A bond link has been down or a required bond member has been missing for 1 minute. Check /proc/net/bonding/bond0, the NIC, the cable and the switch."
+          - exp_labels: {severity: warning, site: jammy-main, master: bond0}
+            exp_annotations:
+              summary: "Bond degraded on jammy-main (bond0)"
+              description: "A bond link has been down or a required bond member has been missing for 1 minute. Check /proc/net/bonding/bond0, the NIC, the cable and the switch."
+      - eval_time: 3m
         alertname: BondDegraded
         exp_alerts:
           - exp_labels: {severity: warning, site: jammy-main, master: bond0}
             exp_annotations:
               summary: "Bond degraded on jammy-main (bond0)"
-              description: "A bond slave has been down for 2 minutes. Check /proc/net/bonding/bond0, the NIC, the cable and the switch on that path."
+              description: "A bond link has been down or a required bond member has been missing for 1 minute. Check /proc/net/bonding/bond0, the NIC, the cable and the switch."
 
-  # SiteRouterUnreachable: 2m of failure fires; a healthy router and a short loss do not.
+  # SiteRouterUnreachable fires after 1m. Brief ICMP loss stays quiet.
   - interval: 30s
     input_series:
       - series: 'jammy_router_probe_success{router="jammy-r1",vantage="jammy-a1",site="jammy-a1"}'
         values: '1x2 0x10'
       - series: 'jammy_router_probe_success{router="jammy-r2",vantage="jammy-a1",site="jammy-a1"}'
-        values: '1x2 0x2 1x8'
+        values: '1x2 0x1 1x8'
     alert_rule_test:
-      - {eval_time: 3m, alertname: SiteRouterUnreachable, exp_alerts: []}
-      - eval_time: 4m
+      - {eval_time: 2m, alertname: SiteRouterUnreachable, exp_alerts: []}
+      - eval_time: 2m30s
         alertname: SiteRouterUnreachable
         exp_alerts:
           - exp_labels: {severity: warning, site: jammy-a1, router: jammy-r1, vantage: jammy-a1}
             exp_annotations:
               summary: "Router jammy-r1 unreachable from jammy-a1"
-              description: "ICMP probe has failed for 2 minutes. Check router power and hang state, then the network path from jammy-a1."
+              description: "ICMP probe has failed for 1 minute. Check router power and hang state, then the network path from jammy-a1."
 
   # ComplianceNotMet: a not_met verdict from the dispatcher fires; met verdicts do not.
   - interval: 1m
@@ -1732,7 +1889,7 @@ tests:
       - series: 'jammy_dispatcher_compliance_total{site="jammy-a",pod="d1",result="met"}'
         values: '0+1x11'
     alert_rule_test:
-      - {eval_time: 4m, alertname: ComplianceNotMet, exp_alerts: []}
+      - {eval_time: 1m30s, alertname: ComplianceNotMet, exp_alerts: []}
       - eval_time: 8m
         alertname: ComplianceNotMet
         exp_alerts:
@@ -1741,7 +1898,7 @@ tests:
               summary: "Instruction compliance not_met detected (site: jammy-a)"
               description: "The dispatcher recorded a not_met compliance verdict in the last 15 minutes."
 
-  # RouterProbeMissing: r2 disappears and fires after 10m; r1 keeps reporting.
+  # RouterProbeMissing: 1 vantage (r2 disappears while r1 keeps reporting) + 2 vantages (a1 stops, a2 keeps reporting -> silent; both stop -> fires).
   - interval: 1m
     input_series:
       - series: 'jammy_router_probe_success{router="jammy-r1",vantage="jammy-a1",site="jammy-a1"}'
@@ -1749,17 +1906,36 @@ tests:
       - series: 'jammy_router_probe_success{router="jammy-r2",vantage="jammy-a1",site="jammy-a1"}'
         values: '1x2'
     alert_rule_test:
-      - {eval_time: 10m, alertname: RouterProbeMissing, exp_alerts: []}
+      - {eval_time: 2m, alertname: RouterProbeMissing, exp_alerts: []}
       - eval_time: 20m
         alertname: RouterProbeMissing
         exp_alerts:
-          - exp_labels: {severity: warning, router: jammy-r2, site: jammy-a1}
+          - exp_labels: {severity: warning, router: jammy-r2, site: jammy-a}
             exp_annotations:
               summary: "Router probe result for jammy-r2 is missing"
-              description: "jammy_router_probe_success for jammy-r2 has been absent for 10 minutes. Check jammy-router-probe.service, its textfile and node_exporter on jammy-a1."
+              description: "jammy_router_probe_success for jammy-r2 has been absent from all vantages for 1 minute. Check jammy-router-probe.service, its textfile and node_exporter."
 
-  # RouterProbeStale: the textfile stops being rewritten at t=0 (test clock starts at 946684800),
-  # so it is stale after 5m and fires 5m later. Other textfiles (apt.prom) are ignored.
+  - interval: 1m
+    input_series:
+      - series: 'jammy_router_probe_success{router="jammy-r1",vantage="jammy-a1",site="jammy-a1"}'
+        values: '1x2'
+      - series: 'jammy_router_probe_success{router="jammy-r2",vantage="jammy-a1",site="jammy-a1"}'
+        values: '1x2'
+      - series: 'jammy_router_probe_success{router="jammy-r1",vantage="jammy-a2",site="jammy-a2"}'
+        values: '1x20'
+      - series: 'jammy_router_probe_success{router="jammy-r2",vantage="jammy-a2",site="jammy-a2"}'
+        values: '1x10'
+    alert_rule_test:
+      - {eval_time: 9m, alertname: RouterProbeMissing, exp_alerts: []}
+      - eval_time: 20m
+        alertname: RouterProbeMissing
+        exp_alerts:
+          - exp_labels: {severity: warning, router: jammy-r2, site: jammy-a}
+            exp_annotations:
+              summary: "Router probe result for jammy-r2 is missing"
+              description: "jammy_router_probe_success for jammy-r2 has been absent from all vantages for 1 minute. Check jammy-router-probe.service, its textfile and node_exporter."
+
+  # RouterProbeStale: 1 vantage stale after 5m -> fires 1m later. Other textfiles (apt.prom) are ignored.
   - interval: 1m
     input_series:
       - series: 'node_textfile_mtime_seconds{job="node",site="jammy-a1",file="/var/lib/prometheus/node-exporter/jammy-router-probe.prom"}'
@@ -1767,16 +1943,32 @@ tests:
       - series: 'node_textfile_mtime_seconds{job="node",site="jammy-a1",file="/var/lib/prometheus/node-exporter/apt.prom"}'
         values: '946684800x20'
     alert_rule_test:
-      - {eval_time: 9m, alertname: RouterProbeStale, exp_alerts: []}
+      - {eval_time: 5m30s, alertname: RouterProbeStale, exp_alerts: []}
       - eval_time: 12m
         alertname: RouterProbeStale
         exp_alerts:
-          - exp_labels: {severity: warning, job: node, site: jammy-a1, file: /var/lib/prometheus/node-exporter/jammy-router-probe.prom}
+          - exp_labels: {severity: warning, site: jammy-a}
             exp_annotations:
-              summary: "Router probe textfile is stale on jammy-a1"
-              description: "/var/lib/prometheus/node-exporter/jammy-router-probe.prom has not been rewritten for over 5 minutes, so jammy_router_probe_success is frozen. Check jammy-router-probe.timer on jammy-a1."
+              summary: "Router probe textfile is stale on jammy-a"
+              description: "jammy-router-probe.prom has not been rewritten on any vantage in jammy-a for over 5 minutes, so jammy_router_probe_success is frozen. Check jammy-router-probe.timer."
 
-  # SchedulerPendingPods: unschedulable pods for 10m fire; the gated queue and a short blip do not.
+  - interval: 1m
+    input_series:
+      - series: 'node_textfile_mtime_seconds{job="node",site="jammy-a1",file="/var/lib/prometheus/node-exporter/jammy-router-probe.prom"}'
+        values: '946684800x20'
+      - series: 'node_textfile_mtime_seconds{job="node",site="jammy-a2",file="/var/lib/prometheus/node-exporter/jammy-router-probe.prom"}'
+        values: '946684800+60x10 946685400x10'
+    alert_rule_test:
+      - {eval_time: 10m, alertname: RouterProbeStale, exp_alerts: []}
+      - eval_time: 17m
+        alertname: RouterProbeStale
+        exp_alerts:
+          - exp_labels: {severity: warning, site: jammy-a}
+            exp_annotations:
+              summary: "Router probe textfile is stale on jammy-a"
+              description: "jammy-router-probe.prom has not been rewritten on any vantage in jammy-a for over 5 minutes, so jammy_router_probe_success is frozen. Check jammy-router-probe.timer."
+
+  # SchedulerPendingPods fires after 1m of unschedulable pods and ignores the gated queue.
   - interval: 1m
     input_series:
       - series: 'scheduler_pending_pods{job="kubelet",site="jammy-a",node="cp-main",queue="unschedulable"}'
@@ -1788,14 +1980,14 @@ tests:
       - series: 'scheduler_pending_pods{job="kubelet",site="jammy-b",node="cp-b2",queue="backoff"}'
         values: '0 1 1 0x13'
     alert_rule_test:
-      - {eval_time: 10m, alertname: SchedulerPendingPods, exp_alerts: []}
+      - {eval_time: 1m30s, alertname: SchedulerPendingPods, exp_alerts: []}
       - eval_time: 12m
         alertname: SchedulerPendingPods
         exp_alerts:
           - exp_labels: {severity: warning, area: k8s, site: jammy-a, queue: unschedulable}
             exp_annotations:
               summary: "Pods waiting for the scheduler / jammy-a queue=unschedulable"
-              description: "The scheduler has kept pods in the unschedulable queue for 10 minutes. Check kubectl get pods -A --field-selector=status.phase=Pending and the pod events."
+              description: "The scheduler has kept pods in the unschedulable queue for 1 minute. Check kubectl get pods -A --field-selector=status.phase=Pending and the pod events."
 
   # RouterProbeStale stays quiet while the textfile is rewritten every 30s.
   - interval: 30s
@@ -1849,7 +2041,7 @@ tests:
           - exp_labels: {severity: warning, area: k8s, site: jammy-a, instance: "cp-a1:2381"}
             exp_annotations:
               summary: "etcd WAL fsync p99 > 0.5s / jammy-a cp-a1:2381"
-              description: "etcd WAL fsync p99 has stayed above 0.5 seconds for 10 minutes. The server node disk is too slow."
+              description: "etcd WAL fsync p99 has stayed above 0.5 seconds for 1 minute. The server node disk is too slow."
 
   # Airflow: normal operation stays silent (including parallelism=1 with open_slots=0 and queued=0).
   - interval: 30s
@@ -1911,8 +2103,8 @@ tests:
           - exp_labels: {severity: critical, area: pipeline, site: jammy-b}
             exp_annotations:
               summary: "Airflow DAG import errors / jammy-b"
-              description: "Airflow DAG processor reported import errors for 2 minutes."
-      - eval_time: 1m
+              description: "Airflow DAG processor reported import errors for 1 minute."
+      - eval_time: 1m30s
         alertname: AirflowDagRunFailed
         exp_alerts:
           - exp_labels: {severity: warning, area: pipeline, site: jammy-b, dag_id: b1_settlement}
@@ -1925,14 +2117,14 @@ tests:
           - exp_labels: {severity: warning, area: pipeline, site: jammy-b, dag_id: b1_control_history}
             exp_annotations:
               summary: "Airflow b1_control_history duration warn (>63s) / jammy-b"
-              description: "10m average DAG run duration for b1_control_history exceeded 63s (70% of 90s dagrun_timeout) for 4 minutes."
+              description: "10m average DAG run duration for b1_control_history exceeded 63s (70% of 90s dagrun_timeout) for 1 minute."
       - eval_time: 4m
         alertname: AirflowExecutorSaturated
         exp_alerts:
           - exp_labels: {severity: warning, area: pipeline, site: jammy-b}
             exp_annotations:
               summary: "Airflow executor saturated / jammy-b"
-              description: "Airflow executor has 0 open slots with queued tasks for 4 minutes (2 schedule cycles)."
+              description: "Airflow executor has 0 open slots with queued tasks for 1 minute."
 
   # Airflow: exporter down + control history > 90s critical + k3s airflow-test pod crashloop.
   - interval: 30s
@@ -1952,21 +2144,21 @@ tests:
           - exp_labels: {severity: critical, area: pipeline, site: jammy-b, job: airflow, target: airflow-b1}
             exp_annotations:
               summary: "Airflow statsd-exporter down / jammy-b airflow-b1"
-              description: "Airflow statsd-exporter scrape target has been down for 2 minutes."
+              description: "Airflow statsd-exporter scrape target has been down for 1 minute."
       - eval_time: 5m
         alertname: AirflowControlHistoryFallingBehind
         exp_alerts:
           - exp_labels: {severity: critical, area: pipeline, site: jammy-b, dag_id: b1_control_history}
             exp_annotations:
               summary: "Airflow b1_control_history falling behind (>90s) / jammy-b"
-              description: "10m average DAG run duration for b1_control_history exceeded 90s dagrun_timeout (120s schedule) for 4 minutes."
+              description: "10m average DAG run duration for b1_control_history exceeded 90s dagrun_timeout (120s schedule) for 1 minute."
       - eval_time: 2m
         alertname: PodCrashLoopBackOff
         exp_alerts:
           - exp_labels: {severity: critical, area: k8s, site: jammy-b, namespace: airflow-test, pod: airflow-b1-scheduler-0, reason: CrashLoopBackOff}
             exp_annotations:
               summary: "Pod CrashLoopBackOff / jammy-b airflow-test/airflow-b1-scheduler-0"
-              description: "Container has remained in CrashLoopBackOff for two minutes."
+              description: "Container has remained in CrashLoopBackOff for 1 minute."
 
   # Failover flags: fire after for=1m when 1, stay quiet when 0.
   - interval: 30s
@@ -2011,7 +2203,7 @@ tests:
         values: '946684800+0x10'
     alert_rule_test:
       - {eval_time: 2m, alertname: FailoverStale, exp_alerts: []}
-      - eval_time: 2m30s
+      - eval_time: 3m30s
         alertname: FailoverStale
         exp_alerts:
           - exp_labels: {severity: warning, site: jammy-a1, instance: jammy-a1, job: node}
@@ -2032,10 +2224,554 @@ tests:
         values: '946591200+0x10'
     alert_rule_test:
       - {eval_time: 0s, alertname: PgBackRestRepoBackupStale, exp_alerts: []}
-      - eval_time: 1m
+      - eval_time: 1m30s
         alertname: PgBackRestRepoBackupStale
         exp_alerts:
           - exp_labels: {severity: warning, stanza: jammy, repo: "3"}
             exp_annotations:
               summary: "pgBackRest repo 3 backup stale (stanza: jammy)"
               description: "No successful pgBackRest backup recorded in repo 3 in the last 26 hours."
+
+  - interval: 30s
+    input_series:
+      - series: 'container_cpu_cfs_throttled_periods_total{namespace="monitoring",site="jammy-a",pod="alloy-x",node="app-a1",container="alloy"}'
+        values: '0+30x60'
+      - series: 'container_cpu_cfs_periods_total{namespace="monitoring",site="jammy-a",pod="alloy-x",node="app-a1",container="alloy"}'
+        values: '0+100x60'
+      - series: 'container_cpu_cfs_throttled_periods_total{namespace="monitoring",site="jammy-a",pod="obs-bench-z",node="app-a2",container="alloy"}'
+        values: '0+90x60'
+      - series: 'container_cpu_cfs_periods_total{namespace="monitoring",site="jammy-a",pod="obs-bench-z",node="app-a2",container="alloy"}'
+        values: '0+100x60'
+    alert_rule_test:
+      - {eval_time: 5m, alertname: MonitoringAgentThrottled, exp_alerts: []}
+      - eval_time: 25m
+        alertname: MonitoringAgentThrottled
+        exp_alerts:
+          - exp_labels: {severity: warning, area: monitoring, site: jammy-a, pod: alloy-x, node: app-a1}
+            exp_annotations:
+              summary: "Monitoring agent CPU throttled / alloy-x"
+              description: "alloy-x on app-a1 was throttled in over 25% of CFS periods for 15 minutes."
+
+  - interval: 30s
+    input_series:
+      - series: 'node_vmstat_oom_kill{job="node_datavm",node="js-a2"}'
+        values: '0x20 1+0x20'
+      - series: 'node_vmstat_oom_kill{job="node_datavm",node="js-a1"}'
+        values: '0x40'
+    alert_rule_test:
+      - {eval_time: 5m, alertname: DataVmOomKill, exp_alerts: []}
+      - eval_time: 10m30s
+        alertname: DataVmOomKill
+        exp_alerts:
+          - exp_labels: {severity: critical, area: infra, job: node_datavm, node: js-a2}
+            exp_annotations:
+              summary: "OOM kill on data VM / js-a2"
+              description: "The kernel OOM killer ran on js-a2 in the last 10 minutes."
+
+  - interval: 30s
+    input_series:
+      - series: 'kube_pod_container_status_restarts_total{namespace="monitoring",pod="alloy-x",container="alloy"}'
+        values: '0x10 1+0x10'
+    alert_rule_test:
+      - {eval_time: 4m, alertname: MonitoringPodRestarted, exp_alerts: []}
+      - eval_time: 6m
+        alertname: MonitoringPodRestarted
+        exp_alerts:
+          - exp_labels: {severity: info, area: monitoring, namespace: monitoring, pod: alloy-x, container: alloy}
+            exp_annotations:
+              summary: "Monitoring pod restarted / alloy-x"
+              description: "alloy-x container alloy restarted in the last hour."
+
+  - interval: 30s
+    input_series:
+      - series: 'container_cpu_usage_seconds_total{namespace="monitoring",site="jammy-a",node="app-a1",container="vmagent",pod="vmagent-a1"}'
+        values: '0+15x200'
+      - series: 'container_cpu_usage_seconds_total{namespace="monitoring",site="jammy-a",node="app-a2",container="vmagent",pod="vmagent-a2"}'
+        values: '0+3x200'
+      - series: 'container_cpu_usage_seconds_total{namespace="monitoring",site="jammy-a",node="app-a1",container="x",pod="obs-bench-1"}'
+        values: '0+300x200'
+    alert_rule_test:
+      - {eval_time: 20m, alertname: MonitoringHotNodeCpuOverBudget, exp_alerts: []}
+      - eval_time: 45m
+        alertname: MonitoringHotNodeCpuOverBudget
+        exp_alerts:
+          - exp_labels: {severity: warning, area: monitoring, node: app-a1}
+            exp_annotations:
+              summary: "Monitoring CPU over budget on app-a1"
+              description: "The monitoring namespace used over 0.25 core on app-a1 for 30 minutes."
+      - {eval_time: 45m, alertname: MonitoringCpuOverBudget, exp_alerts: []}
+
+  - interval: 30s
+    input_series:
+      - series: 'container_cpu_usage_seconds_total{namespace="monitoring",site="jammy-a",node="app-main",container="vm",pod="vm-a"}'
+        values: '0+30x200'
+    alert_rule_test:
+      - {eval_time: 20m, alertname: MonitoringCpuOverBudget, exp_alerts: []}
+      - eval_time: 45m
+        alertname: MonitoringCpuOverBudget
+        exp_alerts:
+          - exp_labels: {severity: warning, area: monitoring}
+            exp_annotations:
+              summary: "Monitoring CPU over budget / Site A"
+              description: "The monitoring namespace on Site A used over 0.8 core for 30 minutes."
+
+  - interval: 30s
+    input_series:
+      - series: 'gnatsd_varz_mem{job="nats",nats_server="js-a2"}'
+        values: '6200000000x30'
+      - series: 'gnatsd_varz_mem{job="nats",nats_server="js-a1"}'
+        values: '5000000000x30'
+      - series: 'gnatsd_varz_mem{job="nats",nats_server="js-main"}'
+        values: '8800000000x10 9500000000x20'
+    alert_rule_test:
+      - {eval_time: 2m, alertname: NatsMemoryNearLimit, exp_alerts: []}
+      - eval_time: 10m
+        alertname: NatsMemoryNearLimit
+        exp_alerts:
+          - exp_labels: {severity: critical, area: jetstream, job: nats, nats_server: js-a2}
+            exp_annotations:
+              summary: "nats-server memory near MemoryMax / js-a2"
+              description: "nats-server RSS on js-a2 is above 80% of its MemoryMax."
+      - eval_time: 10m
+        alertname: NatsMemoryNearLimit
+        exp_alerts:
+          - exp_labels: {severity: critical, area: jetstream, job: nats, nats_server: js-a2}
+            exp_annotations:
+              summary: "nats-server memory near MemoryMax / js-a2"
+              description: "nats-server RSS on js-a2 is above 80% of its MemoryMax."
+      - eval_time: 14m
+        alertname: NatsMemoryNearLimit
+        exp_alerts:
+          - exp_labels: {severity: critical, area: jetstream, job: nats, nats_server: js-a2}
+            exp_annotations:
+              summary: "nats-server memory near MemoryMax / js-a2"
+              description: "nats-server RSS on js-a2 is above 80% of its MemoryMax."
+          - exp_labels: {severity: critical, area: jetstream, job: nats, nats_server: js-main}
+            exp_annotations:
+              summary: "nats-server memory near MemoryMax / js-main"
+              description: "nats-server RSS on js-main is above 80% of its MemoryMax."
+
+  - interval: 30s
+    input_series:
+      - series: 'node_network_receive_drop_total{job="node",device="bond0",site="jammy-a1"}'
+        values: '0+400x60'
+      - series: 'node_network_receive_errs_total{job="node",device="bond0",site="jammy-a1"}'
+        values: '0+0x60'
+      - series: 'node_network_transmit_drop_total{job="node",device="bond0",site="jammy-a1"}'
+        values: '0+0x60'
+      - series: 'node_network_transmit_errs_total{job="node",device="bond0",site="jammy-a1"}'
+        values: '0+0x60'
+      - series: 'node_network_transmit_drop_total{job="node",device="bond0",site="jammy-a2"}'
+        values: '0+0x60'
+      - series: 'node_network_transmit_errs_total{job="node",device="bond0",site="jammy-a2"}'
+        values: '0+0x60'
+      - series: 'node_network_receive_drop_total{job="node",device="bond0",site="jammy-a2"}'
+        values: '0+1x60'
+      - series: 'node_network_receive_errs_total{job="node",device="bond0",site="jammy-a2"}'
+        values: '0+0x60'
+      - series: 'node_netstat_Tcp_RetransSegs{job="node",site="jammy-a1"}'
+        values: '0+1200x60'
+      - series: 'node_netstat_Tcp_OutSegs{job="node",site="jammy-a1"}'
+        values: '0+60000x60'
+      - series: 'node_netstat_Tcp_RetransSegs{job="node",site="jammy-a2"}'
+        values: '0+300x60'
+      - series: 'node_netstat_Tcp_OutSegs{job="node",site="jammy-a2"}'
+        values: '0+60000x60'
+      - series: 'node_memory_Dirty_bytes{job="node_datavm",node="js-a1"}'
+        values: '700000000x60'
+      - series: 'node_memory_Dirty_bytes{job="node_datavm",node="js-a2"}'
+        values: '200000000x60'
+      - series: 'node_network_receive_bytes_total{job="node",device="bond0",site="jammy-a1"}'
+        values: '0+2400000000x60'
+      - series: 'node_network_receive_bytes_total{job="node",device="bond0",site="jammy-a2"}'
+        values: '0+1000000x60'
+      - series: 'node_network_transmit_bytes_total{job="node",device="bond0",site="jammy-a2"}'
+        values: '0+2400000000x60'
+    alert_rule_test:
+      - {eval_time: 2m, alertname: HostNicDropsHigh, exp_alerts: []}
+      - eval_time: 12m
+        alertname: HostNicDropsHigh
+        exp_alerts:
+          - exp_labels: {severity: warning, area: network, site: jammy-a1}
+            exp_annotations:
+              summary: "bond0 drops and errors / jammy-a1"
+              description: "bond0 drop plus error rate on jammy-a1 stayed above 10 per second for 5 minutes."
+      - eval_time: 20m
+        alertname: HostTcpRetransHigh
+        exp_alerts:
+          - exp_labels: {severity: warning, area: network, site: jammy-a1}
+            exp_annotations:
+              summary: "TCP retransmit ratio high / jammy-a1"
+              description: "Host TCP retransmits on jammy-a1 exceeded 1% of sent segments for 10 minutes."
+      - eval_time: 20m
+        alertname: JsDirtyPageHigh
+        exp_alerts:
+          - exp_labels: {severity: warning, area: jetstream, job: node_datavm, node: js-a1}
+            exp_annotations:
+              summary: "Dirty page cache high / js-a1"
+              description: "Dirty pages on js-a1 stayed above 512 MiB for 10 minutes."
+      - eval_time: 20m
+        alertname: HostBondSaturated
+        exp_alerts:
+          - exp_labels: {severity: warning, area: network, site: jammy-a1}
+            exp_annotations:
+              summary: "bond0 above 60% of link / jammy-a1"
+              description: "bond0 throughput on jammy-a1 stayed above 75 MB/s (60% of 125 MB/s) for 5 minutes."
+          - exp_labels: {severity: warning, area: network, site: jammy-a2}
+            exp_annotations:
+              summary: "bond0 above 60% of link / jammy-a2"
+              description: "bond0 throughput on jammy-a2 stayed above 75 MB/s (60% of 125 MB/s) for 5 minutes."
+  - interval: 1m
+    input_series:
+      - series: 'kube_pod_info{site="jammy-b",namespace="monitoring",pod="nats-exporter-rs1-p1",uid="u1",node="app-b2",created_by_kind="ReplicaSet",created_by_name="nats-exporter-rs1"}'
+        values: '1x20'
+      - series: 'kube_pod_info{site="jammy-b",namespace="monitoring",pod="nats-exporter-rs1-p2",uid="u2",node="app-b2",created_by_kind="ReplicaSet",created_by_name="nats-exporter-rs1"}'
+        values: '1x20'
+      - series: 'kube_pod_status_ready{site="jammy-b",namespace="monitoring",pod="nats-exporter-rs1-p1",uid="u1",condition="true"}'
+        values: '1x20'
+      - series: 'kube_pod_status_ready{site="jammy-b",namespace="monitoring",pod="nats-exporter-rs1-p2",uid="u2",condition="true"}'
+        values: '1x20'
+      - series: 'kube_replicaset_owner{site="jammy-b",namespace="monitoring",replicaset="nats-exporter-rs1",owner_kind="Deployment",owner_name="nats-exporter"}'
+        values: '1x20'
+      - series: 'kube_deployment_spec_replicas{site="jammy-b",namespace="monitoring",deployment="nats-exporter"}'
+        values: '2x20'
+      - series: 'kube_pod_info{site="jammy-a",namespace="jammy",pod="proc-rs1-p1",uid="u3",node="app-a1",created_by_kind="ReplicaSet",created_by_name="proc-rs1"}'
+        values: '1x20'
+      - series: 'kube_pod_info{site="jammy-a",namespace="jammy",pod="proc-rs1-p2",uid="u4",node="app-a2",created_by_kind="ReplicaSet",created_by_name="proc-rs1"}'
+        values: '1x20'
+      - series: 'kube_pod_status_ready{site="jammy-a",namespace="jammy",pod="proc-rs1-p1",uid="u3",condition="true"}'
+        values: '1x20'
+      - series: 'kube_pod_status_ready{site="jammy-a",namespace="jammy",pod="proc-rs1-p2",uid="u4",condition="true"}'
+        values: '1x20'
+      - series: 'kube_replicaset_owner{site="jammy-a",namespace="jammy",replicaset="proc-rs1",owner_kind="Deployment",owner_name="jammy-platform-processor"}'
+        values: '1x20'
+      - series: 'kube_deployment_spec_replicas{site="jammy-a",namespace="jammy",deployment="jammy-platform-processor"}'
+        values: '2x20'
+      - series: 'kube_pod_info{site="jammy-a",namespace="jammy",pod="ing-rs1-p1",uid="u5",node="app-a1",created_by_kind="ReplicaSet",created_by_name="ing-rs1"}'
+        values: '1x20'
+      - series: 'kube_pod_status_ready{site="jammy-a",namespace="jammy",pod="ing-rs1-p1",uid="u5",condition="true"}'
+        values: '1x20'
+      - series: 'kube_replicaset_owner{site="jammy-a",namespace="jammy",replicaset="ing-rs1",owner_kind="Deployment",owner_name="jammy-platform-ingest-a1"}'
+        values: '1x20'
+      - series: 'kube_deployment_spec_replicas{site="jammy-a",namespace="jammy",deployment="jammy-platform-ingest-a1"}'
+        values: '1x20'
+      - series: 'kube_pod_status_phase{site="jammy-a",namespace="flux-system",pod="kustomize-controller-1",phase="Pending"}'
+        values: '1x20'
+      - series: 'kube_pod_status_phase{site="jammy-a",namespace="flux-system",pod="helm-controller-1",phase="Running"}'
+        values: '1x20'
+    alert_rule_test:
+      - {eval_time: 5m, alertname: ReplicasStackedOnOneHost, exp_alerts: []}
+      - eval_time: 12m
+        alertname: ReplicasStackedOnOneHost
+        exp_alerts:
+          - exp_labels: {severity: warning, area: k8s, site: jammy-b, namespace: monitoring, deployment: nats-exporter}
+            exp_annotations:
+              summary: "Replicas stacked on one host / jammy-b monitoring/nats-exporter"
+              description: "All Ready pods of Deployment monitoring/nats-exporter (spec.replicas >= 2) have run on a single node for 10 minutes."
+      - eval_time: 5m
+        alertname: PodNotStarted
+        exp_alerts:
+          - exp_labels: {severity: warning, area: k8s, site: jammy-a, namespace: flux-system, pod: kustomize-controller-1}
+            exp_annotations:
+              summary: "Pod not started / jammy-a flux-system/kustomize-controller-1"
+              description: "Pod remained Pending, Unknown, or Failed for 1 minute."
+  - interval: 1m
+    input_series:
+      - series: 'kube_deployment_spec_replicas{site="jammy-a",namespace="jammy",deployment="jammy-platform-processor"}'
+        values: '2x20'
+    alert_rule_test:
+      - {eval_time: 15m, alertname: ReplicasStackedOnOneHost, exp_alerts: []}
+      - {eval_time: 5m, alertname: PodNotStarted, exp_alerts: []}
+
+  - interval: 30s
+    input_series:
+      - series: 'loki_write_dropped_entries_total{job="alloy",site="jammy-a",node="app-a1",reason="ingester_error"}'
+        values: '0x10 5+0x20'
+      - series: 'loki_write_dropped_entries_total{job="alloy",site="jammy-a",node="app-a2",reason="ingester_error"}'
+        values: '0x30'
+    alert_rule_test:
+      - {eval_time: 4m, alertname: AlloyLogDrop, exp_alerts: []}
+      - eval_time: 6m
+        alertname: AlloyLogDrop
+        exp_alerts:
+          - exp_labels: {severity: warning, area: monitoring, site: jammy-a, node: app-a1, reason: ingester_error}
+            exp_annotations:
+              summary: "Alloy dropped log entries / app-a1"
+              description: "Alloy on app-a1 dropped log entries (reason ingester_error) in the last 10 minutes."
+
+  - interval: 30s
+    input_series:
+      - series: 'otelcol_exporter_send_failed_spans_total{job="alloy",site="jammy-a",node="app-a1"}'
+        values: '0x10 5+0x20'
+      - series: 'otelcol_exporter_send_failed_spans_total{job="alloy",site="jammy-a",node="app-a2"}'
+        values: '0x30'
+    alert_rule_test:
+      - {eval_time: 4m, alertname: AlloySpanExportFailing, exp_alerts: []}
+      - eval_time: 6m
+        alertname: AlloySpanExportFailing
+        exp_alerts:
+          - exp_labels: {severity: warning, area: monitoring, site: jammy-a, node: app-a1}
+            exp_annotations:
+              summary: "Alloy span export failing / app-a1"
+              description: "Alloy on app-a1 failed to export spans in the last 10 minutes."
+
+  - interval: 30s
+    input_series:
+      - series: 'prometheus_remote_storage_samples_failed_total{job="alloy",site="jammy-a",node="app-a1"}'
+        values: '0x10 5+0x20'
+      - series: 'prometheus_remote_storage_samples_dropped_total{job="alloy",site="jammy-a",node="app-a1"}'
+        values: '0x30'
+      - series: 'prometheus_remote_storage_samples_failed_total{job="alloy",site="jammy-a",node="app-a2"}'
+        values: '0x30'
+      - series: 'prometheus_remote_storage_samples_dropped_total{job="alloy",site="jammy-a",node="app-a2"}'
+        values: '0x30'
+    alert_rule_test:
+      - {eval_time: 4m, alertname: AlloyRemoteWriteFailing, exp_alerts: []}
+      - eval_time: 6m
+        alertname: AlloyRemoteWriteFailing
+        exp_alerts:
+          - exp_labels: {severity: warning, area: monitoring, site: jammy-a, node: app-a1}
+            exp_annotations:
+              summary: "Alloy remote write failing / app-a1"
+              description: "Alloy on app-a1 failed or dropped remote write samples in the last 10 minutes."
+
+  - interval: 1m
+    input_series:
+      - series: 'node_hwmon_temp_celsius{job="node",site="jammy-a1",chip="platform_coretemp_0",sensor="temp1"}'
+        values: '96x20'
+      - series: 'node_hwmon_temp_celsius{job="node",site="jammy-a2",chip="platform_coretemp_0",sensor="temp1"}'
+        values: '89x20'
+      - series: 'node_hwmon_temp_celsius{job="node",site="jammy-b1",chip="nvme_nvme0",sensor="temp1"}'
+        values: '99x20'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: HostCpuTemperatureHigh
+        exp_alerts:
+          - exp_labels: {severity: warning, area: infra, site: jammy-a1}
+            exp_annotations:
+              summary: "CPU temperature high / jammy-a1"
+              description: "CPU temperature on jammy-a1 stayed above 90C for 5 minutes."
+      - eval_time: 10m
+        alertname: HostCpuTemperatureCritical
+        exp_alerts:
+          - exp_labels: {severity: critical, area: infra, site: jammy-a1}
+            exp_annotations:
+              summary: "CPU temperature critical / jammy-a1"
+              description: "CPU temperature on jammy-a1 stayed above 95C for 1 minute."
+
+  - interval: 1m
+    input_series:
+      - series: 'node_cpu_seconds_total{job="node_datavm",site="jammy-a",node="db-main",cpu="0",mode="idle"}'
+        values: '0+6x30'
+      - series: 'node_cpu_seconds_total{job="node_datavm",site="jammy-a",node="js-main",cpu="0",mode="idle"}'
+        values: '0+30x30'
+    alert_rule_test:
+      - {eval_time: 9m, alertname: NodeCpuUsageHigh, exp_alerts: []}
+      - eval_time: 20m
+        alertname: NodeCpuUsageHigh
+        exp_alerts:
+          - exp_labels: {severity: warning, area: infra, site: jammy-a, job: node_datavm, node: db-main}
+            exp_annotations:
+              summary: "CPU usage high / jammy-a db-main"
+              description: "CPU usage on jammy-a db-main (node_datavm) stayed above 85% for 10 minutes."
+
+  - interval: 1m
+    input_series:
+      - series: 'node_disk_read_time_seconds_total{job="node_datavm",site="jammy-a",node="db-main",device="vda"}'
+        values: '0+60x30'
+      - series: 'node_disk_reads_completed_total{job="node_datavm",site="jammy-a",node="db-main",device="vda"}'
+        values: '0+600x30'
+      - series: 'node_disk_read_time_seconds_total{job="node_datavm",site="jammy-a",node="js-main",device="vda"}'
+        values: '0+6x30'
+      - series: 'node_disk_reads_completed_total{job="node_datavm",site="jammy-a",node="js-main",device="vda"}'
+        values: '0+600x30'
+      - series: 'node_disk_read_time_seconds_total{job="node_datavm",site="jammy-a",node="db-a1",device="vda"}'
+        values: '0+60x30'
+      - series: 'node_disk_reads_completed_total{job="node_datavm",site="jammy-a",node="db-a1",device="vda"}'
+        values: '0+60x30'
+    alert_rule_test:
+      - {eval_time: 9m, alertname: NodeDiskReadLatencyHigh, exp_alerts: []}
+      - eval_time: 20m
+        alertname: NodeDiskReadLatencyHigh
+        exp_alerts:
+          - exp_labels: {severity: warning, area: infra, site: jammy-a, job: node_datavm, node: db-main, device: vda}
+            exp_annotations:
+              summary: "Disk read latency high / jammy-a db-main vda"
+              description: "Average read latency on vda stayed above 50ms for 10 minutes."
+
+  - interval: 1m
+    input_series:
+      - series: 'node_disk_write_time_seconds_total{job="node_datavm",site="jammy-a",node="db-main",device="vda"}'
+        values: '0+60x30'
+      - series: 'node_disk_writes_completed_total{job="node_datavm",site="jammy-a",node="db-main",device="vda"}'
+        values: '0+600x30'
+      - series: 'node_disk_write_time_seconds_total{job="node_datavm",site="jammy-a",node="js-main",device="vda"}'
+        values: '0+6x30'
+      - series: 'node_disk_writes_completed_total{job="node_datavm",site="jammy-a",node="js-main",device="vda"}'
+        values: '0+600x30'
+      - series: 'node_disk_write_time_seconds_total{job="node_datavm",site="jammy-a",node="db-a1",device="vda"}'
+        values: '0+60x30'
+      - series: 'node_disk_writes_completed_total{job="node_datavm",site="jammy-a",node="db-a1",device="vda"}'
+        values: '0+60x30'
+    alert_rule_test:
+      - {eval_time: 9m, alertname: NodeDiskWriteLatencyHigh, exp_alerts: []}
+      - eval_time: 20m
+        alertname: NodeDiskWriteLatencyHigh
+        exp_alerts:
+          - exp_labels: {severity: warning, area: infra, site: jammy-a, job: node_datavm, node: db-main, device: vda}
+            exp_annotations:
+              summary: "Disk write latency high / jammy-a db-main vda"
+              description: "Average write latency on vda stayed above 50ms for 10 minutes."
+
+  - interval: 1m
+    input_series:
+      - series: 'jammy_vm_autostart{host="jammy-a1",vm="app-a1"}'
+        values: '0+0x30'
+      - series: 'jammy_vm_autostart_expected{host="jammy-a1",vm="app-a1"}'
+        values: '1+0x30'
+      - series: 'jammy_vm_autostart{host="jammy-a1",vm="cp-a1"}'
+        values: '0+0x30'
+      - series: 'jammy_vm_autostart_expected{host="jammy-a1",vm="cp-a1"}'
+        values: '0+0x30'
+      - series: 'jammy_vm_autostart{host="jammy-a1",vm="db-a1"}'
+        values: '1+0x30'
+      - series: 'jammy_vm_autostart_expected{host="jammy-a1",vm="db-a1"}'
+        values: '1+0x30'
+      - series: 'jammy_vm_autostart{host="jammy-a1",vm="js-a1"}'
+        values: '0+0x30'
+    alert_rule_test:
+      - {eval_time: 9m, alertname: VMAutostartOff, exp_alerts: []}
+      - eval_time: 20m
+        alertname: VMAutostartOff
+        exp_alerts:
+          - exp_labels: {severity: warning, host: jammy-a1, vm: app-a1}
+            exp_annotations:
+              summary: "jammy-a1의 VM app-a1 자동 시작 꺼짐"
+              description: "정전·재부팅 뒤 이 VM이 자동으로 켜지지 않음. 의도한 것이면 vm-autostart 플레이북의 vma_expect_off에 추가."
+
+  - interval: 1m
+    input_series:
+      - series: 'jammy_vm_autostart_check_timestamp_seconds{host="jammy-a1"}'
+        values: '946684800+0x30'
+      - series: 'jammy_vm_autostart_check_timestamp_seconds{host="jammy-a2"}'
+        values: '946684800+60x30'
+    alert_rule_test:
+      - {eval_time: 14m, alertname: VMAutostartCheckStale, exp_alerts: []}
+      - eval_time: 25m
+        alertname: VMAutostartCheckStale
+        exp_alerts:
+          - exp_labels: {severity: warning, host: jammy-a1}
+            exp_annotations:
+              summary: "jammy-a1 VM 자동 시작 점검이 15분 넘게 멈춤"
+              description: "jammy-vm-autostart.timer 또는 node-exporter 확인."
+
+  # ReplicaNotStreaming applies to the A quorum only: a promoted B primary has no A standby and must stay quiet.
+  - interval: 1m
+    input_series:
+      - series: 'pg_replication_is_replica{job="postgres",site="jammy-b",instance="b"}'
+        values: '0+0x12'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: ReplicaNotStreaming
+        exp_alerts: []
+
+  # SiteIngestFailedOver: A accepts nothing while B accepts (B is fallback only) fires after 30s.
+  - interval: 15s
+    input_series:
+      - series: 'jammy_ingest_events_total{site="jammy-a",result="accepted",component="ingest-a1"}'
+        values: '0+90x8 720+0x40'
+      - series: 'jammy_ingest_events_total{site="jammy-b",result="accepted",component="ingest-b"}'
+        values: '0+0x8 0+60x40'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: SiteIngestFailedOver
+        exp_alerts: []
+      - eval_time: 4m
+        alertname: SiteIngestFailedOver
+        exp_alerts:
+          - exp_labels: {severity: critical, area: pipeline, site: jammy-a}
+            exp_annotations:
+              summary: "Site A ingest stopped, traffic moved to Site B"
+              description: "Site A accepts no events while Site B accepts events for 30 seconds. A service is stopped or cut off, or failover happened."
+
+  # SiteIngestFailedOver stays quiet when both sites are idle (planned stop of all traffic).
+  - interval: 15s
+    input_series:
+      - series: 'jammy_ingest_events_total{site="jammy-a",result="accepted",component="ingest-a1"}'
+        values: '0+0x40'
+      - series: 'jammy_ingest_events_total{site="jammy-b",result="accepted",component="ingest-b"}'
+        values: '0+0x40'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: SiteIngestFailedOver
+        exp_alerts: []
+
+  # SiteIngestFailedOver: A series disappears (A cut off) while B accepts: fires with the same labels as the zero-rate case.
+  - interval: 15s
+    input_series:
+      - series: 'jammy_ingest_events_total{site="jammy-a",result="accepted",component="ingest-a1"}'
+        values: '0+90x8 _x40'
+      - series: 'jammy_ingest_events_total{site="jammy-b",result="accepted",component="ingest-b"}'
+        values: '0+0x8 0+60x40'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: SiteIngestFailedOver
+        exp_alerts:
+          - exp_labels: {severity: critical, area: pipeline, site: jammy-a}
+            exp_annotations:
+              summary: "Site A ingest stopped, traffic moved to Site B"
+              description: "Site A accepts no events while Site B accepts events for 30 seconds. A service is stopped or cut off, or failover happened."
+
+  # SiteIngestFailedOver stays quiet while A accepts events even if B also accepts.
+  - interval: 15s
+    input_series:
+      - series: 'jammy_ingest_events_total{site="jammy-a",result="accepted",component="ingest-a1"}'
+        values: '0+90x40'
+      - series: 'jammy_ingest_events_total{site="jammy-b",result="accepted",component="ingest-b"}'
+        values: '0+60x40'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: SiteIngestFailedOver
+        exp_alerts: []
+
+  # MultiplePrimaries: two primaries on the same site (db-main and db-a1) fire per node with that site.
+  - interval: 1m
+    input_series:
+      - series: 'pg_replication_is_replica{job="postgres",site="jammy-a",db_node="db-main",instance="r1"}'
+        values: '0+0x6'
+      - series: 'pg_replication_is_replica{job="postgres",site="jammy-a",db_node="db-a1",instance="r1"}'
+        values: '0+0x6'
+      - series: 'pg_up{job="postgres",site="jammy-a",db_node="db-main",instance="r1"}'
+        values: '1+0x6'
+      - series: 'pg_up{job="postgres",site="jammy-a",db_node="db-a1",instance="r1"}'
+        values: '1+0x6'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: MultiplePrimaries
+        exp_alerts:
+          - exp_labels: {severity: critical, area: db, site: jammy-a, db_node: db-main}
+            exp_annotations:
+              runbook_url: 'https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/MultiplePrimaries.md'
+              summary: 'MultiplePrimaries'
+              description: 'Check the Data VM, replication connections and disk. 잠정값, k6 시험 후 조정'
+          - exp_labels: {severity: critical, area: db, site: jammy-a, db_node: db-a1}
+            exp_annotations:
+              runbook_url: 'https://github.com/cloud4-final/jammy-5th/blob/main/docs/runbooks/MultiplePrimaries.md'
+              summary: 'MultiplePrimaries'
+              description: 'Check the Data VM, replication connections and disk. 잠정값, k6 시험 후 조정'
+
+  # MultiplePrimaries: a second primary with pg_up == 0 does not count.
+  - interval: 1m
+    input_series:
+      - series: 'pg_replication_is_replica{job="postgres",site="jammy-a",db_node="db-main",instance="r1"}'
+        values: '0+0x6'
+      - series: 'pg_replication_is_replica{job="postgres",site="jammy-b",db_node="db-b2",instance="r1"}'
+        values: '0+0x6'
+      - series: 'pg_up{job="postgres",site="jammy-a",db_node="db-main",instance="r1"}'
+        values: '1+0x6'
+      - series: 'pg_up{job="postgres",site="jammy-b",db_node="db-b2",instance="r1"}'
+        values: '0+0x6'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: MultiplePrimaries
+        exp_alerts: []

@@ -10,7 +10,7 @@ DASHBOARDS = ROOT / 'hub/grafana/dashboards'
 
 def test_dashboard_integrity():
     paths = sorted(DASHBOARDS.rglob('*.json'))
-    assert len(paths) == 17
+    assert len(paths) == 19
     sources = yaml.safe_load((ROOT / 'hub/grafana/provisioning/datasources/datasources.yaml').read_text(encoding='utf-8'))
     valid_uids = {item['uid'] for item in sources['datasources']}
     dashboard_uids = set()
@@ -54,3 +54,36 @@ def test_host_node_queries_exclude_data_vm():
                         assert re.search(r'(?:^|,)\s*job="node"\s*(?:,|$)', selector), (name, panel.get('title'), expr)
                 check(panel.get('panels', []))
         check(dashboard['panels'])
+
+
+def test_usage_over_request_groups_by_site():
+    dashboard = json.loads((DASHBOARDS / '03. By Server & Service/workload-detail.json').read_text(encoding='utf-8'))
+    found = []
+
+    def walk(panels):
+        for panel in panels:
+            if panel.get('title') in ('서비스별 CPU 사용 ÷ 요청', '서비스별 메모리 사용 ÷ 요청'):
+                found.append(panel)
+            walk(panel.get('panels', []))
+
+    walk(dashboard['panels'])
+    assert len(found) == 2
+    for panel in found:
+        for target in panel['targets']:
+            assert 'sum by (container)' not in target['expr']
+            assert target['expr'].count('sum by (site, container)') == 2
+            assert 'site' in target['legendFormat']
+
+
+def test_nats_memory_panels():
+    dashboard = json.loads((DASHBOARDS / '04. Infrastructure/datastore-nats.json').read_text(encoding='utf-8'))
+    panels = {panel.get('title'): panel for panel in dashboard['panels']}
+    expected = {
+        'nats-server 메모리 구성 (anon vs varz_mem vs GOMEMLIMIT)': ('node_memory_AnonPages_bytes', 'gnatsd_varz_mem', 'gnatsd_varz_gomemlimit'),
+        'stream 저장량 증가 vs js 디스크 쓰기': ('deriv(jetstream_stream_total_bytes', 'node_disk_written_bytes_total'),
+        'JetStream meta leader': ('gnatsd_varz_jetstream_meta_leader',),
+    }
+    for title, needles in expected.items():
+        exprs = ' '.join(target['expr'] for target in panels[title]['targets'])
+        for needle in needles:
+            assert needle in exprs, (title, needle)
