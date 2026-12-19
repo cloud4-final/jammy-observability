@@ -121,6 +121,10 @@ rules:
   - grpcroutes
   - referencegrants
   - backendtlspolicies
+  - tcproutes
+  - tlsroutes
+  - udproutes
+  - listenersets
   verbs:
   - get
   - list
@@ -222,6 +226,30 @@ rules:
   - imagerepositories
   - imagepolicies
   - imageupdateautomations
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - gateway.envoyproxy.io
+  resources:
+  - envoyproxies
+  - envoypatchpolicies
+  - envoyextensionpolicies
+  - clienttrafficpolicies
+  - backendtrafficpolicies
+  - securitypolicies
+  - backends
+  - httproutefilters
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - flagger.app
+  resources:
+  - canaries
+  - metrictemplates
   verbs:
   - get
   - list
