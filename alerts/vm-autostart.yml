@@ -1,5 +1,5 @@
 # jammy-obs vmalert 규칙: VM 자동 시작 점검 (../ansible/vm-autostart)
-# obs 서버 /etc/vmalert/alerts/ 에 넣음 (준혁). 지표는 obs의 node 수집 항목(본체 9100)으로 들어옴.
+# obs 서버 /etc/vmalert/alerts/ 에 넣음. 지표는 obs의 node 수집 항목(본체 9100)으로 들어옴.
 groups:
   - name: jammy-vm-autostart
     rules:
