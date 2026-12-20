@@ -132,7 +132,14 @@ groups:
         labels: {severity: critical, area: pipeline, site: jammy-a}
         annotations:
           summary: "Dispatcher leader count != 1 / jammy-a"
-          description: "Expected exactly 1 active dispatcher leader on jammy-a."
+          description: |
+            Expected exactly 1 active dispatcher leader on jammy-a. If no leader appears after a node failure, find the current primary among db-main, db-a1 and db-a2 using SELECT pg_is_in_recovery(). Run the read-only query below in the dispatcher database on the server that returns false to identify the lock holder. Match client_addr to the failed node or its former dispatcher Pod IP before requesting approval to terminate only that backend.
+            SELECT a.pid, a.client_addr, a.state, a.state_change
+            FROM pg_locks l JOIN pg_stat_activity a USING (pid)
+            WHERE l.locktype = 'advisory' AND l.granted AND l.objsubid = 2
+              AND l.classid = hashtext('jammy.leader_generation')::oid
+              AND l.objid = hashtext('dispatcher')::oid
+              AND a.datname = current_database();
       - alert: DispatcherBacklogHigh
         expr: max by (site) (jammy_dispatcher_control_events_backlog) > 0
         for: 1m
