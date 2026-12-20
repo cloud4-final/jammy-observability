@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 import yaml
@@ -8,9 +9,9 @@ HUB_DIR = Path(__file__).resolve().parent.parent / "hub"
 def test_headlamp_compose():
     compose = yaml.safe_load((HUB_DIR / "compose.yaml").read_text())
     headlamp = compose["services"]["headlamp"]
-    init = compose["services"]["headlamp-plugins"]
     apiproxy = compose["services"]["headlamp-apiproxy"]
-    for service in (headlamp, init, apiproxy):
+    assert "headlamp-plugins" not in compose["services"]
+    for service in (headlamp, apiproxy):
         _, separator, tag = service["image"].rpartition(":")
         assert separator and tag and tag != "latest" and "/" not in tag
         assert service["profiles"] == ["headlamp"]
@@ -24,9 +25,11 @@ def test_headlamp_compose():
     ]
     assert "-port=4466" in headlamp["command"]
     assert "-watch-plugins-changes=false" in headlamp["command"]
-    assert headlamp["depends_on"]["headlamp-plugins"]["condition"] == (
-        "service_completed_successfully"
-    )
+    assert "./headlamp/plugins:/headlamp-plugins:ro" in headlamp["volumes"]
+    plugin = HUB_DIR / "headlamp/plugins/flux"
+    assert json.loads((plugin / "package.json").read_text())["version"] == "0.8.0"
+    assert (plugin / "main.js").stat().st_size > 0
+    assert (plugin / "LICENSE").is_file()
     assert headlamp["depends_on"]["headlamp-apiproxy"]["condition"] == "service_started"
     assert apiproxy["network_mode"] == "host"
     assert apiproxy["env_file"] == [
@@ -69,15 +72,31 @@ def test_headlamp_rbac():
 
     forbidden = {"configmaps", "secrets", "pods/exec", "pods/attach", "pods/portforward", "nodes/proxy"}
     grants = set()
+    patch_grants = set()
     for rule in objects["ClusterRole"]["rules"]:
         assert set(rule) == {"apiGroups", "resources", "verbs"}
         assert not forbidden.intersection(rule["resources"])
         assert all("*" not in field for values in rule.values() for field in values)
+        if rule["verbs"] == ["patch"]:
+            patch_grants.update(
+                (group, resource) for group in rule["apiGroups"] for resource in rule["resources"]
+            )
+            continue
         for group in rule["apiGroups"]:
             expected = {"get", "list"} if group == "metrics.k8s.io" else {"get", "list", "watch"}
             assert set(rule["verbs"]) == expected
             grants.update((group, resource) for resource in rule["resources"])
 
+    assert patch_grants == {
+        ("kustomize.toolkit.fluxcd.io", "kustomizations"),
+        ("helm.toolkit.fluxcd.io", "helmreleases"),
+    } | {
+        ("source.toolkit.fluxcd.io", resource)
+        for resource in (
+            "gitrepositories", "helmrepositories", "helmcharts", "ocirepositories", "buckets"
+        )
+    }
+    assert ("autoscaling.k8s.io", "verticalpodautoscalers") in grants
     assert ("", "pods/log") in grants
     assert ("helm.toolkit.fluxcd.io", "helmreleases") in grants
     assert ("source.toolkit.fluxcd.io", "externalartifacts") in grants

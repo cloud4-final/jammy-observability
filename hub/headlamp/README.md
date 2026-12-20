@@ -22,7 +22,11 @@ kubectl --kubeconfig "$config" auth can-i --as="$viewer" patch deployments -n ja
 kubectl --kubeconfig "$config" auth can-i --as="$viewer" get helmreleases.helm.toolkit.fluxcd.io -A
 ```
 
-기대 결과는 순서대로 `no`, `yes`, `no`, `yes`다. Secret과 ConfigMap 읽기는 정책상 제한된다. ConfigMap 화면과 Kustomization Inventory의 ConfigMap 조회는 `403 Forbidden`을 반환한다. Headlamp의 built-in Helm 화면은 기본적으로 꺼져 있으며, 이 Compose 설정은 `-enable-helm=true`로 활성화한다. Helm release Secret을 조회할 수 없어 built-in Helm release 목록과 Flux HelmRelease의 Inventory 탭은 비어 보인다.
+기대 결과는 순서대로 `no`, `yes`, `no`, `yes`다.
+
+`headlamp-viewer`는 Flux `kustomizations`, `helmreleases`, `gitrepositories`, `helmrepositories`, `helmcharts`, `ocirepositories`, `buckets`에 `patch` 권한이 있어 Headlamp의 Sync, Suspend, Resume 버튼이 동작한다. `patch`는 field를 제한하지 않으므로 4466에 접속할 수 있는 사람은 Flux 객체의 `spec`도 바꿀 수 있다. 4466은 SSH 터널과 `tailscale serve`(`https://jammy-obs.tailefb4ab.ts.net:4466`)로 열리며 login이 없다.
+
+Secret과 ConfigMap 읽기는 정책상 제한된다. ConfigMap 화면과 Kustomization Inventory의 ConfigMap 조회는 `403 Forbidden`을 반환한다. Headlamp의 built-in Helm 화면은 기본적으로 꺼져 있으며, 이 Compose 설정은 `-enable-helm=true`로 활성화한다. Helm release Secret을 조회할 수 없어 built-in Helm release 목록과 Flux HelmRelease의 Inventory 탭은 비어 보인다.
 
 ## Kubeconfig 생성
 
@@ -46,7 +50,7 @@ install -d -m 700 "$(dirname "$output")"
 jammy-obs의 `hub/`에서 실행한다.
 
 ```bash
-docker compose -f compose.yaml --profile headlamp up -d headlamp-plugins headlamp-apiproxy headlamp
+docker compose -f compose.yaml --profile headlamp up -d headlamp-apiproxy headlamp
 ```
 
 로컬에서 SSH 터널을 연 뒤 브라우저에서 http://127.0.0.1:4466 을 연다.
@@ -55,18 +59,27 @@ docker compose -f compose.yaml --profile headlamp up -d headlamp-plugins headlam
 ssh -L 4466:127.0.0.1:4466 yang@jammy-obs
 ```
 
+## Flux plugin
+
+`plugins/flux`는 `headlamp-plugin-flux` 0.8.0에 `flux-map.patch`를 적용해 build한 결과다. patch는 Map에서 HelmRelease를 모든 Deployment, StatefulSet, DaemonSet, CronJob에 연결하고, replicas가 0인 ReplicaSet을 Map에서 숨긴다. 숨김은 Headlamp의 `ReplicaSet.useList`를 Map 경로에서만 바꾸는 방식이므로 Headlamp version을 올릴 때 Map을 다시 확인한다.
+
+patch를 바꾼 뒤에는 저장소 루트에서 다시 build하고 결과를 commit한다.
+
+```bash
+./hub/headlamp/build-flux-plugin.sh
+```
+
 ## 업데이트
 
-배포 전에 저장소 루트에서 `./hub/deploy.sh --check`로 함께 동기화될 변경을 확인한다. 일반 배포는 Headlamp profile을 활성화하지 않으므로, 동기화 후 jammy-obs의 `hub/`에서 `docker compose --profile headlamp up -d`를 수동으로 실행해 변경을 반영한다.
+배포 전에 저장소 루트에서 `./hub/deploy.sh --check`로 함께 동기화될 변경을 확인한다. 일반 배포는 Headlamp profile을 활성화하지 않으므로, 동기화 후 jammy-obs의 `hub/`에서 `docker compose --profile headlamp up -d`를 수동으로 실행해 변경을 반영한다. plugin 파일만 바뀐 경우에는 `up -d --force-recreate headlamp`를 실행한다.
 
 ## 제거
 
-jammy-obs의 `hub/`에서 컨테이너와 플러그인 volume, kubeconfig를 제거한다.
+jammy-obs의 `hub/`에서 컨테이너와 kubeconfig를 제거한다.
 
 ```bash
-docker compose -f compose.yaml --profile headlamp stop headlamp headlamp-apiproxy headlamp-plugins
-docker compose -f compose.yaml --profile headlamp rm -f headlamp headlamp-apiproxy headlamp-plugins
-docker volume rm "$(docker compose -f compose.yaml config --format json | jq -r '.volumes["headlamp-plugins"].name')"
+docker compose -f compose.yaml --profile headlamp stop headlamp headlamp-apiproxy
+docker compose -f compose.yaml --profile headlamp rm -f headlamp headlamp-apiproxy
 rm -f -- "${OBS_ROOT:-/opt/jammy-obs}/secrets/headlamp/kubeconfig" "${OBS_ROOT:-/opt/jammy-obs}/secrets/headlamp/apiproxy.env"
 ```
 

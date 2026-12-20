@@ -153,20 +153,6 @@ services:
       - ${OBS_ROOT:-/opt/jammy-obs}/data/alloy:/var/lib/alloy/data
       - /var/run/docker.sock:/var/run/docker.sock:ro
 
-  headlamp-plugins:
-    image: ghcr.io/headlamp-k8s/headlamp-plugin-flux:v0.7.0
-    profiles: [headlamp]
-    network_mode: none
-    user: "0:0"
-    command:
-      - /bin/sh
-      - -ec
-      - |
-        cp -R /plugins/flux /headlamp-plugins/
-        chmod -R a+rX /headlamp-plugins/flux
-    volumes:
-      - headlamp-plugins:/headlamp-plugins
-
   headlamp-apiproxy:
     image: haproxy:3.2.29-alpine
     profiles: [headlamp]
@@ -206,8 +192,6 @@ services:
       - -watch-plugins-changes=false
       - -enable-helm=true
     depends_on:
-      headlamp-plugins:
-        condition: service_completed_successfully
       headlamp-apiproxy:
         condition: service_started
     volumes:
@@ -217,10 +201,7 @@ services:
         read_only: true
         bind:
           create_host_path: false
-      - headlamp-plugins:/headlamp-plugins:ro
-
-volumes:
-  headlamp-plugins:
+      - ./headlamp/plugins:/headlamp-plugins:ro
 
 secrets:
   grafana_admin_password:
