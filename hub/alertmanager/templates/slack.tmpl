@@ -2,12 +2,26 @@
 [{{ .Status | toUpper }}{{ if eq .Status "firing" }}:{{ .Alerts.Firing | len }}{{ end }}] {{ or .CommonLabels.severity "mixed-severity" }} · {{ or .CommonLabels.site "multi-site" }} · {{ or .CommonLabels.alertname "multiple-alerts" }}
 {{- end }}
 
+{{ define "jammy.slack.headlamp" -}}
+{{ if and (match "^jammy-[ab]$" .Labels.site) .Labels.namespace -}}
+{{ $base := printf "https://jammy-obs.tailefb4ab.ts.net:4466/c/%s" .Labels.site -}}
+{{ if .Labels.pod -}}
+<{{ $base }}/pods/{{ .Labels.namespace }}/{{ .Labels.pod }}|Headlamp에서 Pod 보기>
+{{ else if and (eq .Labels.customresource_kind "HelmRelease") .Labels.name -}}
+<{{ $base }}/flux/helm/helmreleases/{{ .Labels.namespace }}/{{ .Labels.name }}|Headlamp에서 HelmRelease 보기>
+{{ else if and (eq .Labels.customresource_kind "Kustomization") .Labels.name -}}
+<{{ $base }}/flux/kustomize/kustomizations/{{ .Labels.namespace }}/{{ .Labels.name }}|Headlamp에서 Kustomization 보기>
+{{ end -}}
+{{ end -}}
+{{ end }}
+
 {{ define "jammy.slack.text" -}}
 {{ range .Alerts -}}
 *{{ or .Annotations.summary .Labels.alertname }}*{{ if .Labels.severity }} ({{ .Labels.severity }}){{ end }}
 {{ if .Annotations.description }}{{ .Annotations.description }}
 {{ end }}시작: {{ .StartsAt.Local.Format "2006-01-02 15:04:05 MST" }}{{ if eq .Status "resolved" }} · 해결: {{ .EndsAt.Local.Format "2006-01-02 15:04:05 MST" }}{{ end }}
 {{ if .Labels.instance }}대상: `{{ .Labels.instance }}` {{ end }}{{ if .Labels.job }}job: `{{ .Labels.job }}`{{ end }}
+{{ template "jammy.slack.headlamp" . -}}
 {{ end -}}
 대시보드: Grafana `jammy-noc` / `jammy-db` (ssh -L 3000:127.0.0.1:3000 yang@jammy-obs)
 {{- end }}

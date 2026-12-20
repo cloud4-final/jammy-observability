@@ -63,8 +63,6 @@ def test_host_network_and_restart():
     compose = load_compose()
     services = compose.get("services", {})
     for name, svc in services.items():
-        if name == "headlamp-plugins":
-            continue
         assert svc.get("network_mode") == "host", (
             f"{name} does not use network_mode: host"
         )
