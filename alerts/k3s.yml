@@ -143,29 +143,32 @@ groups:
         annotations:
           summary: "Pods waiting for the scheduler / {{ $labels.site }} queue={{ $labels.queue }}"
           description: "The scheduler has kept pods in the {{ $labels.queue }} queue for 1 minute. Check kubectl get pods -A --field-selector=status.phase=Pending and the pod events."
+      - record: jammy_deployment_ready_pods_by_node
+        expr: |
+          count by (site, namespace, deployment, node) (
+            group by (site, namespace, deployment, node, uid) (
+              label_replace(
+                (
+                  label_replace(
+                    kube_pod_info{namespace=~"jammy|monitoring", created_by_kind="ReplicaSet", node!=""}
+                    and on (site, namespace, pod, uid)
+                    (kube_pod_status_ready{namespace=~"jammy|monitoring", condition="true"} == 1),
+                    "replicaset", "$1", "created_by_name", "(.+)"
+                  )
+                  * on (site, namespace, replicaset) group_left (owner_name)
+                  max by (site, namespace, replicaset, owner_name) (
+                    kube_replicaset_owner{namespace=~"jammy|monitoring", owner_kind="Deployment"}
+                  )
+                ),
+                "deployment", "$1", "owner_name", "(.+)"
+              )
+            )
+          )
       - alert: ReplicasStackedOnOneHost
         expr: |
-          (
-            count by (site, namespace, deployment) (
-              count by (site, namespace, deployment, node) (
-                label_replace(
-                  (
-                    label_replace(
-                      kube_pod_info{namespace=~"jammy|monitoring", created_by_kind="ReplicaSet", node!=""}
-                      and on (site, namespace, pod, uid)
-                      (kube_pod_status_ready{namespace=~"jammy|monitoring", condition="true"} == 1),
-                      "replicaset", "$1", "created_by_name", "(.+)"
-                    )
-                    * on (site, namespace, replicaset) group_left (owner_name)
-                    max by (site, namespace, replicaset, owner_name) (
-                      kube_replicaset_owner{namespace=~"jammy|monitoring", owner_kind="Deployment"}
-                    )
-                  ),
-                  "deployment", "$1", "owner_name", "(.+)"
-                )
-              )
-            ) == 1
-          )
+          (count by (site, namespace, deployment) (jammy_deployment_ready_pods_by_node) == 1)
+          and on (site, namespace, deployment)
+          (max by (site, namespace, deployment) (jammy_deployment_ready_pods_by_node) >= 2)
           and on (site, namespace, deployment)
           (max by (site, namespace, deployment) (kube_deployment_spec_replicas{namespace=~"jammy|monitoring", deployment!~".*archiver.*"}) >= 2)
         for: 10m
