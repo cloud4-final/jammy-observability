@@ -44,7 +44,7 @@ groups:
   - name: k3s
     rules:
       - alert: PodRestartsHigh
-        expr: increase(kube_pod_container_status_restarts_total{namespace=~"jammy|monitoring|kube-system|airflow-test"}[15m]) >= 3
+        expr: increase(kube_pod_container_status_restarts_total{namespace=~"jammy|monitoring|kube-system|flux-system|airflow-test"}[15m]) >= 3
         for: 1m
         labels: {severity: warning, area: k8s}
         annotations:
@@ -72,7 +72,7 @@ groups:
           summary: "Running pod not Ready / {{ $labels.site }} {{ $labels.namespace }}/{{ $labels.pod }}"
           description: "Pod has been Running and not Ready for 1 minute."
       - alert: PodCrashLoopBackOff
-        expr: kube_pod_container_status_waiting_reason{namespace=~"jammy|monitoring|kube-system|airflow-test",reason="CrashLoopBackOff"} == 1
+        expr: kube_pod_container_status_waiting_reason{namespace=~"jammy|monitoring|kube-system|flux-system|airflow-test",reason="CrashLoopBackOff"} == 1
         for: 1m
         labels: {severity: critical, area: k8s}
         annotations:
@@ -167,7 +167,7 @@ groups:
             ) == 1
           )
           and on (site, namespace, deployment)
-          (max by (site, namespace, deployment) (kube_deployment_spec_replicas{namespace=~"jammy|monitoring", deployment!~".*(ingest-a1|ingest-a2|archiver).*"}) >= 2)
+          (max by (site, namespace, deployment) (kube_deployment_spec_replicas{namespace=~"jammy|monitoring", deployment!~".*archiver.*"}) >= 2)
         for: 10m
         labels: {severity: warning, area: k8s}
         annotations:
