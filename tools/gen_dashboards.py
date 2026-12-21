@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Generate the overview, detail and DR/HA Grafana dashboards (redesign 2026-12-10).
+"""Generate the overview and DR/HA Grafana dashboards (redesign 2026-12-10).
 
 Usage: python3 tools/gen_dashboards.py [repo_root]
 
 Writes:
   hub/grafana/dashboards/01. Overview/service-health.json        (uid jammy-service-health)
-  hub/grafana/dashboards/04. Infrastructure/infra-optimal.json   (uid jammy-infra-optimal)
-  hub/grafana/dashboards/03. By Server & Service/workload-detail.json (uid jammy-workload-detail)
+  hub/grafana/dashboards/01. Overview/infra-optimal.json          (uid jammy-infra-optimal)
   hub/grafana/dashboards/01. Overview/dr-ha.json                  (uid jammy-dr-ha)
   hub/grafana/dashboards/01. Overview/fleet-overview.json         (uid jammy-fleet-overview)
+  hub/grafana/dashboards/01. Overview/fleet-components.json       (uid jammy-fleet-components)
 
 Principles (design doc §3, §10-§13): overview = "is anything wrong, and where", detail = "what exactly";
 color means state only; healthy is quiet; missing data is grey, never a green 0.
@@ -30,7 +30,8 @@ INFO_BLUE = "#5794F2"
 SITE_A_RE = "jammy-a|jammy-main|jammy-a1|jammy-a2"
 SITE_B_RE = "jammy-b|jammy-b1|jammy-b2"
 SITE_ALL_RE = f"{SITE_A_RE}|{SITE_B_RE}"
-DETAIL_UID = "jammy-workload-detail"
+DETAIL_UID = "jammy-workload-detail"  # 02-2 server / Pod USE
+K8S_UID = "jammy-k8s-node"  # 03-1 K3s / Pod failures / API server
 RI = "$__rate_interval"
 
 _ids = iter(())
@@ -329,14 +330,6 @@ def site_var():
             "description": "Site A / Site B. 호스트 site 라벨(jammy-a1 등)과 k8s site 라벨(jammy-a)을 함께 거른다."}
 
 
-def query_var(name, label, q, include_all=True, multi=True, hide=0):
-    return {"type": "query", "name": name, "label": label, "hide": hide, "multi": multi, "includeAll": include_all,
-            "allValue": ".*", "datasource": DS, "definition": q, "query": {"query": q, "refId": "v"},
-            "refresh": 2, "sort": 1, "regex": "", "current": {"text": "All", "value": "$__all"}, "options": [],
-            "skipUrlSync": False}
-
-
-NODE_OV = []
 SHORT_SVC = {"instruction-api": "instr-api", "operator-dashboard": "op-dash", "portal-publisher": "publisher"}
 SVC_OV = []
 
@@ -352,8 +345,6 @@ def nsite(e):
     return f'label_replace(label_replace({e}, "s", "A", "node", "app-(main|a[12])"), "s", "B", "node", "app-b[12]")'
 
 
-NODE_NAMES = [{"type": "value", "options": {n: {"text": f"{'B' if '-b' in n else 'A'}·{n}", "index": i}
-                                            for i, n in enumerate(["app-main", "app-a1", "app-a2", "app-b1", "app-b2"])}}]
 DB_NAMES = [{"type": "value", "options": {n: {"text": f"{'B' if n.endswith('b2') else 'A'}·{n}", "index": i}
                                           for i, n in enumerate(["db-main", "db-a1", "db-a2", "db-b2"])}}]
 JS = 'namespace="jammy"'
@@ -608,13 +599,13 @@ def service_health():
         tip = f"${{__data.fields.node}} · {svc} · ready ${{__value.raw}} (0=중단, -1=DR 대기, -3=미수집, 빈 값=배치 없음)"
         return {"id": "links", "value": [detail_link(tip, "${__data.fields.node}", svc)]}
     m = table("서비스 상태",
-              "행 = 노드(app-main·app-a1·app-a2 = Site A, app-b1·app-b2 = Site B), 열 = 서비스(proc = processor, arch = archiver, pub = portal-publisher, web = portal-web, instr = instruction-api, disp = dispatcher, dash = operator-dashboard). 칸: UP(초록) = ready replica 있음, UP 2 = 2개, DOWN(빨강) = Pod가 있으나 ready 0(노드 NotReady 포함), DR(파랑) = DR 대기, 없음(회색) = 배치 없음, ?(회색) = 지표 미수집. 칸을 누르면 Workload Detail로 간다. 평상시(Site A 활성) Site B 행: DR = 지금 꺼져 있고 failover 때 기동(ingest·processor·archiver·publisher·portal-web·dispatcher). failover(Site B가 lease 보유 또는 B dispatcher replicas > 0) 때는 Site B에 모든 서비스가 있어야 해서 빠진 칸이 빨강, Site A 행은 빨강(중단)으로 바뀐다. 행은 kube_node_info의 app 노드 전부다(jammy pod가 없는 app-b1 포함). b1/b2의 jammy 밖 워크로드는 보지 않는다. 상세는 패널 제목 옆 링크(Workload Detail).",
+              "행 = 노드(app-main·app-a1·app-a2 = Site A, app-b1·app-b2 = Site B), 열 = 서비스(proc = processor, arch = archiver, pub = portal-publisher, web = portal-web, instr = instruction-api, disp = dispatcher, dash = operator-dashboard). 칸: UP(초록) = ready replica 있음, UP 2 = 2개, DOWN(빨강) = Pod가 있으나 ready 0(노드 NotReady 포함), DR(파랑) = DR 대기, 없음(회색) = 배치 없음, ?(회색) = 지표 미수집. 칸을 누르면 서버·Pod 자원 화면으로 간다. 평상시(Site A 활성) Site B 행: DR = 지금 꺼져 있고 failover 때 기동(ingest·processor·archiver·publisher·portal-web·dispatcher). failover(Site B가 lease 보유 또는 B dispatcher replicas > 0) 때는 Site B에 모든 서비스가 있어야 해서 빠진 칸이 빨강, Site A 행은 빨강(중단)으로 바뀐다. 행은 kube_node_info의 app 노드 전부다(jammy pod가 없는 app-b1 포함). b1/b2의 jammy 밖 워크로드는 보지 않는다. 상세는 패널 제목 옆 링크(Workload Detail).",
               (0, 2, 8, 7), tg, "node", dict(zip("ABCDEFGHI", names)), mappings=cells,
               overrides=[ov("node", [{"id": "displayName", "value": "노드"}], "byName")]
               + [ov(n, [{"id": "custom.cellOptions", "value": {"type": "color-background", "mode": "gradient"}}, cell_link(n, c)], "byName")
                  for n, (c, _) in zip(names, svcs + [("api-server|dag-processor|scheduler|postgresql", "airflow")])],
               sort=("노드", False), key_width=76, widths={f"Value #{chr(65 + i)}": 56 for i in range(len(names))})
-    m["links"] = [detail_link("Workload Detail 열기", service="$__all")]
+    m["links"] = [detail_link("서버·Pod 자원 열기", service="$__all")]
     panels.append(m)
 
     site_node = []
@@ -663,7 +654,7 @@ def service_health():
         ts("① Ingest 수락 (배치/분)", "노드별 분당 수락(HTTP 202)된 배치 수. 일정한 선이 정상이며 ①②③은 같은 단위(배치/분)라 한 줄에서 비교한다. 거부(4xx·503)는 '오류' 패널.", (0, 9, 6, 6),
            [tgt(by_node(f'rate(http_server_request_duration_seconds_count{{service="ingest",http_route="/v1/batches",http_request_method="POST",http_response_status_code="202",site=~"$site"}}[{RI}]) * 60'), "{{s}}·{{node}}")],
            "suffix:/min", site_node),
-        ts("② Processor 배치 (배치/분)", "노드별 분당 처리 배치(정상+중복). 일정한 선이 정상. 처리 실패는 '오류' 패널, 처리 지연은 Workload Detail.", (6, 9, 6, 6),
+        ts("② Processor 배치 (배치/분)", "노드별 분당 처리 배치(정상+중복). 일정한 선이 정상. 처리 실패는 '오류' 패널, 처리 지연은 '02-1. 서비스 · RED' 화면.", (6, 9, 6, 6),
            [tgt(by_node(f'rate(jammy_processor_batches_total{{result=~"ok|duplicate",site=~"$site"}}[{RI}]) * 60'), "{{s}}·{{node}}")],
            "suffix:/min", site_node),
         ts("③ Archiver 보관 (배치/분)", "노드별 분당 보관한 메시지(배치) 수. 일정한 선이 정상. 실패는 '오류' 패널, Seal 건수는 '제어 흐름'.", (12, 9, 6, 6),
@@ -793,24 +784,6 @@ def by_host(e_node, e_vm, agg):
 
 
 PR28_INFRA = Path(__file__).resolve().parent / "base" / "infra-optimal-pr28.json"
-
-
-def moved_nats():
-    """DB·NATS throughput left the overview (panel value audit); split DB and NATS into separate panels."""
-    p = next(x for x in json.loads(PR28_INFRA.read_text(encoding="utf-8"))["panels"] if x["title"] == "DB·NATS 처리율 (/s)")
-    for t in p["targets"]:
-        e = re.sub(r"\{([^{}]*\"[^{}]*)\}", lambda m: "{" + m.group(1) + ',site=~"$site"}', t["expr"])
-        t["expr"] = re.sub(r"(jammy_[a-z_]+_total)\[", lambda m: m.group(1) + '{site=~"$site"}[', e)
-    db_p = copy.deepcopy(p)
-    db_p["title"] = "DB 커밋 처리율 (/s)"
-    db_p["targets"] = db_p["targets"][:1]
-    db_p["targets"][0]["legendFormat"] = "A·db-main·커밋"
-    nats_p = copy.deepcopy(p)
-    nats_p["title"] = "NATS 수신 처리율 (/s)"
-    nats_p["targets"] = nats_p["targets"][2:]
-    nats_p["targets"][0]["expr"] = f'label_replace({nats_p["targets"][0]["expr"]}, "s", "$1", "s", "Site (.)")'
-    nats_p["targets"][0]["legendFormat"] = "{{s}}·NATS 수신"
-    return [db_p, nats_p]
 
 
 PENDING = 'kube_pod_status_scheduled{{namespace="jammy",condition="false"{S}}} == 1'
@@ -1638,7 +1611,7 @@ def infra_optimal():
           {"mappings": hc_map((3, "3/3", HC_OK), (2, "2/3", HC_WARN), ((0, 1), "1/3 이하", HC_BAD), ((4, 99), "3대 초과", HC_WARN))}),
          ("미러 지연", f'label_replace(max({mirror}) and on () (count({mirror}) == 4), "inst", "js-b1", "", "") or {mirror_na}',
           {"thresholds": th(HC_OK, (100, HC_WARN), (1000, HC_BAD)), "unit": "suffix:건", "decimals": 0, "mappings": hc_map()})],
-        uid_link("NATS JetStream 상세", "jammy-nats"), col_width=76)
+        uid_link("DB·NATS 상태", "jammy-postgres"), col_width=76)
     g_ = lambda e: hc_inst(e, "target")
     t_garage = hc_table(
         "인프라 서비스 상태 · Garage",
@@ -1652,7 +1625,7 @@ def infra_optimal():
           {"mappings": hc_map((1, "정상", HC_OK), ((0, 0.9999), "부족", HC_BAD))}),
          ("재동기화 오류", g_('block_resync_errored_blocks{job="garage"}'),
           {"thresholds": th(HC_OK, (1, HC_WARN)), "decimals": 0, "mappings": hc_map(), "width": 100})],
-        uid_link("Observability Hub", "jammy-obs-hub"), col_width=70)
+        uid_link("로그·네트워크·수집기", "jammy-obs-hub"), col_width=70)
     role_pri = id_('pg_replication_is_replica{job="postgres",db_node="db-main"}')
     role_stby = id_('pg_replication_is_replica{job="postgres",db_node!="db-main"}')
     slot_row = lambda e: hc_inst(e, "slot_name", "db_(.*)", "db-$1")
@@ -1679,7 +1652,7 @@ def infra_optimal():
          ("복제 지연", f'{lag} or {gone} or {pri_na}', {"thresholds": th(HC_OK, (MIB, HC_WARN), (64 * MIB, HC_BAD)), "unit": "bytes", "mappings": hc_map((-1, "끊김", HC_BAD))}),
          ("슬롯 활성", f'{slots} or {pri_na}', {"mappings": hc_map((1, "활성", HC_OK), (0, "끊김", HC_BAD), (2, "끊김", HC_WARN))}),
          ("WAL", f'{wal_expr} or {pri_na}', {"mappings": hc_map((1, "reserved", HC_OK), (2, "extended", HC_OK), (0, "위험", HC_BAD))})],
-        uid_link("PostgreSQL 상세", "jammy-postgres"), col_width=76)
+        uid_link("DB·NATS 상태", "jammy-postgres"), col_width=76)
 
     # ---- 인프라 서비스 상태 · AWS 연결·lease: one row per node that runs a dispatcher or ingest pod.
     nd_ = lambda e: hc_inst(e, "node")
@@ -1831,278 +1804,6 @@ def infra_optimal():
                   requests, sat("써멀 throttle (구간 횟수)", "CPU 패키지 열 throttle 횟수. 노트북 호스트(a1·a2)는 평소에도 발생해(7일 15분 창의 69%·20%) 위험선이 없다. 온도 경보는 Infra 'CPU 온도'.",
                       f'sum by (h) ({throt_h})', "none"),
                   nic_errors]
-    return panels
-
-
-# =================================================================== Workload Detail
-def workload_detail():
-    global _ids
-    _ids = iter(range(1, 200))
-    S = 'site=~"$site"'
-    pf = f'{WD_NS},container!="",container=~"$service",node=~"$node",pod=~"$pod",{S}'
-    info = f'kube_pod_info{{{WD_NS},node=~"$node",pod=~"$pod",{S}}}'
-    jn = f'* on (site, pod) group_left (node) {info}'
-    panels = []
-    y = 0
-
-    def row(title):
-        nonlocal y
-        panels.append({"id": next(_ids), "type": "row", "title": title, "collapsed": False,
-                       "gridPos": {"x": 0, "y": y, "w": 24, "h": 1}, "panels": []})
-        y += 1
-
-    row("1. 노드 요약 ($node)")
-    alloc = lambda r: f'sum by (node) (kube_node_status_allocatable{{resource="{r}",node=~"app-.*",node=~"$node",{S}}})'
-    host = 'label_replace(label_replace({e}, "node", "app-$1", "site", "jammy-(main|a1|a2|b1|b2)"), "node", "app-main", "node", "app-main")'
-    nic_rx_sat = (f'max by (site) (rate(node_network_receive_bytes_total{{job="node",device=~"eno1|enp2s0|enx.*|bond0",site=~"$site"}}[{RI}]) '
-                  '/ on (site, device) group_left() ('
-                  '(node_network_speed_bytes{job="node",device="bond0",site=~"$site"} * on (site) group_left() (max by (site) (node_bonding_active{job="node",master="bond0",site=~"$site"}) > 0)) '
-                  'or (node_network_speed_bytes{job="node",device=~"eno1|enp2s0|enx.*",site=~"$site"} unless on (site) node_network_speed_bytes{job="node",device="bond0",site=~"$site"})))')
-    p_cpu = ts("노드 CPU (사용/할당 가능)", "k8s 노드에서 모든 컨테이너 CPU 사용 ÷ 할당 가능 CPU. 70% 주의·85% 위험(잠정, 노드 CPU 포화 기준).", (0, y, 6, 6),
-               [tgt(nsite(f'sum by (node) (rate(container_cpu_usage_seconds_total{{container!="",node=~"$node",{S}}}[{RI}])) / {alloc("cpu")}'), "{{s}}·{{node}}")],
-               "percentunit", NODE_OV)
-    lines(p_cpu, 0.7, 0.85, softmax=False)
-    p_mem = ts("노드 메모리 (사용/할당 가능)", "k8s 노드의 컨테이너 working set ÷ 할당 가능 메모리. 75% 주의·90% 위험(잠정, kubelet eviction 여유 기준).", (6, y, 6, 6),
-               [tgt(nsite(f'sum by (node) (container_memory_working_set_bytes{{container!="",node=~"$node",{S}}}) / {alloc("memory")}'), "{{s}}·{{node}}")],
-               "percentunit", NODE_OV)
-    lines(p_mem, 0.75, 0.9, softmax=False)
-    p_dsk = ts("호스트 디스크 (노드가 올라간 호스트)", "app-X 노드가 올라간 호스트 jammy-X의 가장 많이 찬 파일시스템. 70% 주의·85% 위험(kubelet nodefs/imagefs 기준).", (12, y, 6, 6),
-               [tgt(nsite(host.format(e='max by (site) (1 - node_filesystem_avail_bytes{job="node",fstype=~"ext4|xfs|btrfs",site=~"$site"} / node_filesystem_size_bytes{job="node",fstype=~"ext4|xfs|btrfs",site=~"$site"})') + ' and on (node) kube_node_info{node=~"$node"}'), "{{s}}·{{node}}")],
-               "percentunit", NODE_OV)
-    lines(p_dsk, 0.7, 0.85, softmax=False)
-    p_nic = ts("호스트 NIC 수신 ÷ 링크 속도", "app-X 노드가 올라간 호스트 jammy-X의 수신 처리량 ÷ 링크 속도. 56% 주의·80% 위험(§24 잠정 운영선).", (18, y, 6, 6),
-               [tgt(nsite(host.format(e=nic_rx_sat) + ' and on (node) kube_node_info{node=~"$node"}'), "{{s}}·{{node}}")],
-               "percentunit", NODE_OV)
-    lines(p_nic, 0.56, 0.8, softmax=False)
-    for p, smax in ((p_cpu, 0.175), (p_mem, 0.1875), (p_dsk, 0.175), (p_nic, 0.14)):
-        p["fieldConfig"]["defaults"]["min"] = 0
-        p["fieldConfig"]["defaults"]["custom"]["axisSoftMax"] = smax
-    panels += [p_cpu, p_mem, p_dsk, p_nic]
-    y += 6
-
-    row("2. 노드의 Pod")
-    ready = f'min by (site, pod, container) (kube_pod_container_status_ready{{{WD_NS},container=~"$service",{S}}}) {jn}'
-    cpu_u = f'rate(container_cpu_usage_seconds_total{{{pf}}}[1m])'
-    mem_u = f'container_memory_working_set_bytes{{{pf}}}'
-    # build ratio targets explicitly to keep selectors readable
-    def res_sel(kind, r):
-        return f'kube_pod_container_resource_{kind}{{{WD_NS},resource="{r}",container=~"$service",{S}}}'
-    targets = [tgt(ready),
-               tgt(f'sum by (site, pod, container) ({cpu_u}) / sum by (site, pod, container) ({res_sel("limits", "cpu")})'),
-               tgt(f'sum by (site, pod, container) ({mem_u}) / sum by (site, pod, container) ({res_sel("limits", "memory")})'),
-               tgt(f'sum by (site, pod, container) ({cpu_u}) / sum by (site, pod, container) ({res_sel("requests", "cpu")})'),
-               tgt(f'sum by (site, pod, container) ({mem_u}) / sum by (site, pod, container) ({res_sel("requests", "memory")})'),
-               tgt(f'sum by (site, pod, container) (rate(container_cpu_cfs_throttled_periods_total{{{pf}}}[1m])) / sum by (site, pod, container) (rate(container_cpu_cfs_periods_total{{{pf}}}[1m]))')]
-    for t in targets:
-        # Row key = pod / container; strip common "jammy-platform-" prefix and ReplicaSet hash.
-        joined = f'label_replace(label_join({t["expr"]}, "pc", " / ", "pod", "container"), "pc", "$1", "pc", "jammy-platform-(.*)")'
-        t["expr"] = f'label_replace({joined}, "pc", "${{1}}${{2}}", "pc", "(.*)-[a-z0-9]{{6,10}}(-[a-z0-9]{{5}} / .*)")'
-    pod_status_map = [{"type": "value", "options": {
-        "1": {"text": "OK", "color": "transparent", "index": 0},
-        "0": {"text": "DOWN", "color": CRIT, "index": 1}}},
-        {"type": "special", "options": {"match": "null", "result": {"text": "-", "color": "transparent", "index": 2}}}]
-    pods = table("Pod 목록 (노드·서비스별)", "전체 jammy Pod. ready(OK/DOWN), CPU·MEM의 limit 대비와 request 대비, CPU throttle. limit 대비 70% 노랑·90% 빨강, throttle 10% 노랑·25% 빨강(잠정, §16). 정상 셀은 색을 채우지 않는다.",
-                 (0, y, 24, 10), targets, "pc",
-                 {"A": "ready", "B": "CPU/limit", "C": "MEM/limit", "D": "CPU/req", "E": "MEM/req", "F": "throttle"},
-                 unit="percentunit", thresholds=th("transparent", (0.7, WARN), (0.9, CRIT)), decimals=0,
-                 overrides=[ov("Value #A", [{"id": "mappings", "value": pod_status_map}], "byName"),
-                            ov("Value #D", [cell("auto")], "byName"), ov("Value #E", [cell("auto")], "byName"),
-                            ov("Value #F", [{"id": "thresholds", "value": th("transparent", (0.1, WARN), (0.25, CRIT))}], "byName"),
-                            ov("/^container( 1)?$/", [cell("auto"), {"id": "displayName", "value": "서비스"}]),
-                            ov("/^node( 1)?$/", [cell("auto"), {"id": "displayName", "value": "노드"}, {"id": "mappings", "value": NODE_NAMES}]),
-                            ov("pc", [{"id": "displayName", "value": "Pod"}, {"id": "mappings", "value": [
-                                {"type": "regex", "options": {"pattern": "^(.*) / .*$", "result": {"text": "$1", "index": 0}}}]}], "byName"),
-                            ov("/^(site|container|node|pod) [1-9]$/", [{"id": "custom.hidden", "value": True}]),
-                            ov("/^(container|node)( 1)?$/", [{"id": "custom.hidden", "value": False}])],
-                 sort=("CPU/limit", True), key_width=280, hidden=("site 1",))
-    panels.append(pods)
-    y += 10
-
-    def pod_workload(e):
-        w = f'label_replace({e}, "workload", "$1", "pod", "(?:jammy-platform-)?(.*)")'
-        w = f'label_replace({w}, "workload", "instr-api$1", "workload", "instruction-api(.*)")'
-        w = f'label_replace({w}, "workload", "op-dash$1", "workload", "operator-dashboard(.*)")'
-        w = f'label_replace({w}, "workload", "dag-proc$1", "workload", "airflow-b1-dag-processor(.*)")'
-        w = f'label_replace({w}, "workload", "$1", "workload", "(.*)-[a-z0-9]{{6,10}}-[a-z0-9]{{5}}")'
-        w = f'label_replace({w}, "ns", "af:", "namespace", "airflow-test")'
-        w = f'label_replace({w}, "ns", "", "ns", "^$")'
-        return f'label_join({w}, "workload", "", "ns", "workload")'
-
-    row("3. Pod별 CPU·메모리·throttling (서비스별 반복, 상위 8 Pod)")
-    rp = f'{WD_NS},container="$service",node=~"$node",pod=~"$pod",{S}'
-    cpu_lim = f'sum by (site, pod, namespace) (kube_pod_container_resource_limits{{{WD_NS},resource="cpu",container="$service",pod=~"$pod",{S}}})'
-    mem_lim = f'sum by (site, pod, namespace) (kube_pod_container_resource_limits{{{WD_NS},resource="memory",container="$service",pod=~"$pod",{S}}})'
-    pod_jn = f'* on (site, pod) group_left (node) max by (site, pod, node) ({info})'
-    cpu_use = f'sum by (site, pod, namespace) (rate(container_cpu_usage_seconds_total{{{rp}}}[{RI}]))'
-    mem_use = f'sum by (site, pod, namespace) (container_memory_working_set_bytes{{{rp}}})'
-    thr_use = f'(sum by (site, pod, namespace) (rate(container_cpu_cfs_throttled_periods_total{{{rp}}}[{RI}])) / sum by (site, pod, namespace) (rate(container_cpu_cfs_periods_total{{{rp}}}[{RI}])))'
-    p_r3_cpu = ts("$service · CPU ÷ limit", "Pod별 CPU 사용 ÷ limit, 상위 8개. 70% 주의·90% 위험(잠정).", (0, y, 8, 7),
-                  [tgt(f'max by (s, node, workload) ({pod_workload(nsite(f"({cpu_use} / {cpu_lim}) {pod_jn}"))} and on (pod) topk(8, sum by (pod) (rate(container_cpu_usage_seconds_total{{{rp}}}[{RI}] @ end()))))', "{{s}}·{{node}}·{{workload}}")], "percentunit", NODE_OV)
-    lines(p_r3_cpu, 0.7, 0.9)
-    p_r3_mem = ts("$service · 메모리 ÷ limit", "Pod별 working set ÷ memory limit, 상위 8개. 80% 주의·90% 위험(커널·k8s OOM 한도, 표시 하한 20% = 주의선의 25%).", (8, y, 8, 7),
-                  [tgt(f'max by (s, node, workload) ({pod_workload(nsite(f"({mem_use} / {mem_lim}) {pod_jn}"))} and on (pod) topk(8, sum by (pod) (container_memory_working_set_bytes{{{rp}}} @ end())))', "{{s}}·{{node}}·{{workload}}")], "percentunit", NODE_OV)
-    lines(p_r3_mem, 0.8, 0.9)
-    p_r3_thr = ts("$service · CPU throttling", "Pod별 CFS throttle 비율, 상위 8개. 점선: 10% 주의·25% 위험(잠정, 설계 §16, 표시 하한 2.5% = 주의선의 25%). 넘으면 요청이 CPU를 기다리며 쌓인다.", (16, y, 8, 7),
-                  [tgt(f'max by (s, node, workload) ({pod_workload(nsite(f"{thr_use} {pod_jn}"))} and on (pod) topk(8, sum by (pod) (rate(container_cpu_cfs_throttled_periods_total{{{rp}}}[{RI}] @ end()))))', "{{s}}·{{node}}·{{workload}}")],
-                  "percentunit", NODE_OV)
-    lines(p_r3_thr, 0.1, 0.25)
-    rep = [p_r3_cpu, p_r3_mem, p_r3_thr]
-    for p in rep:
-        p["fieldConfig"]["defaults"]["min"] = 0
-        p["repeat"], p["repeatDirection"], p["maxPerRow"] = "service", "v", 1
-    panels += rep
-    y += 7
-
-    row("4. 앱 지표")
-    http = "http_server_request_duration_seconds"
-    asel = f'job="jammy",service=~"$service",node=~"$node",pod=~"$pod",{S}'
-    # Same 8 node·service pairs for the whole range (chosen at its end), within the 8-series cap.
-    top8 = f'and on (node, service) topk(8, sum by (node, service) (rate({http}_count{{{asel}}}[{RI}] @ end())))'
-    panels += [
-        ts("HTTP 요청 (/min, 노드·서비스별)", "노드·서비스별 분당 HTTP 요청. HTTP 지표가 있는 서비스(ingest, instruction-api, portal-web)만. 조회 구간 끝 시점 요청이 많은 상위 8개(노드·서비스).", (0, y, 8, 7),
-           [tgt(nsite(f'sum by (node, service) (rate({http}_count{{{asel}}}[{RI}])) * 60 {top8}'), "{{s}}·{{node}}·{{service}}")], "suffix:/min", NODE_OV),
-        ts("HTTP p95 (성공, 노드·서비스별)", "노드·서비스별 성공 요청 p95. 점선: 0.35초 주의, 0.5초 위험(alert IngestHighLatency 값). 지속되면 요청이 쌓이고 호출자 재시도가 는다.", (8, y, 8, 7),
-           [tgt(nsite(f'histogram_quantile(0.95, sum by (node, service, le) (rate({http}_bucket{{{asel},http_route!="unmatched",http_response_status_code!~"5.."}}[{RI}]))) {top8}'), "{{s}}·{{node}}·{{service}}")], "s", NODE_OV),
-        ts("Processor 처리 지연 (5분 최대)", "노드별 processor 커밋 배치의 수신 후 반영까지 걸린 시간(jammy_processor_lag_seconds), 5분 구간 최대값. 점선: 42초 주의, 60초 위험(1분 요약 창, alert ProcessorLagHigh). 계속 넘으면 raw 스트림에 쌓이고 portal 집계가 밀린다.", (16, y, 8, 7),
-           [tgt(nsite(f'max by (node) (max_over_time(jammy_processor_lag_seconds{{{S},node=~"$node",pod=~"$pod"}}[5m]))'), "{{s}}·{{node}}·processor")], "s", NODE_OV),
-    ]
-    y += 7
-    panels += [
-        ts("이벤트당 바이트", "이벤트 1건당 수신(압축 전송) 바이트와 S3 저장 바이트, 노드별. 낮을수록 효율적(오버뷰에서 이동, R7).", (0, y, 6, 7),
-           [tgt(nsite(f'sum by (node) (rate(jammy_ingest_bytes_total{{kind="wire",{S},node=~"$node"}}[{RI}])) / (sum by (node) (rate(jammy_ingest_events_total{{result="accepted",{S},node=~"$node"}}[{RI}])) > 0)'), "{{s}}·{{node}}·수신"),
-            tgt(f'sum(rate(jammy_archiver_upload_bytes_total{{{S}}}[{RI}])) / (sum(rate(jammy_ingest_events_total{{result="accepted",{S}}}[{RI}])) > 0)', "전체·저장")],
-           "bytes", NODE_OV),
-        ts("Processor 대기 (건)", "노드별 processor consumer 대기 메시지(건). 0 근처 정상. 위험선은 오버뷰의 '적체 해소 시간'(초)에 있다.", (6, y, 4, 7),
-           [tgt(nsite(f'sum by (node) (jammy_processor_consumer_pending{{{S},node=~"$node"}})'), "{{s}}·{{node}}·processor")],
-           "none", NODE_OV, decimals=0, softmax=10),
-        ts("Archiver 미확인 (건)", "노드별 archiver ack 대기 메시지(건). 0~2건 정상. 위험선은 오버뷰의 '적체 해소 시간'(초)에 있다.", (10, y, 4, 7),
-           [tgt(nsite(f'sum by (node) (jammy_archiver_unacked_messages{{{S},node=~"$node"}})'), "{{s}}·{{node}}·archiver")],
-           "none", NODE_OV, decimals=0, softmax=10),
-    ]
-    panels[-2]["fieldConfig"]["defaults"]["custom"]["fillOpacity"] = 0
-    panels[-1]["fieldConfig"]["defaults"]["custom"]["fillOpacity"] = 0
-    for moved, pos in zip(moved_nats(), ((14, y, 5, 7), (19, y, 5, 7))):
-        moved["id"], moved["gridPos"] = next(_ids), dict(zip("xywh", pos))
-        panels.append(moved)
-    y += 7
-    row("5. 노드 상태 이력·호스트 포화")
-    for n, p in enumerate(copy.deepcopy(HISTORY)):
-        p["id"] = next(_ids)
-        g = p["gridPos"]
-        if n == 4:  # Pending Pod 이력
-            g["x"], g["y"], g["w"], g["h"] = 0, y + 5, 10, 4
-        elif n == 9:  # 써멀 throttle sits next to Pending Pod 이력
-            g["x"], g["y"], g["w"], g["h"] = 10, y + 5, 7, 4
-        elif n == 10:  # NIC 오류·드롭 (/s) moved from Infra Health
-            g["x"], g["y"], g["w"], g["h"] = 17, y + 5, 7, 4
-        elif n >= 5:  # 4 saturation trends under Pending Pod 이력
-            g["x"], g["y"], g["w"], g["h"] = (n - 5) * 6, y + 9, 6, 6
-        else:
-            g["y"] += y
-        panels.append(p)
-    y = max(p["gridPos"]["y"] + p["gridPos"]["h"] for p in panels)
-    row("6. 서비스 자원 효율 ($service)")
-    cpu_eff = f'sum by (container) (rate(container_cpu_usage_seconds_total{{{WD_NS},container=~"$service",container!="",{S}}}[1m])) / sum by (container) (kube_pod_container_resource_requests{{{WD_NS},resource="cpu",container=~"$service",{S}}})'
-    mem_eff = f'sum by (container) (container_memory_working_set_bytes{{{WD_NS},container=~"$service",container!="",{S}}}) / sum by (container) (kube_pod_container_resource_requests{{{WD_NS},resource="memory",container=~"$service",{S}}})'
-    site_alloc = f'sum by (site) (kube_pod_container_resource_requests{{{WD_NS},resource="cpu",node=~"app-.*",{S}}}) / sum by (site) (kube_node_status_allocatable{{resource="cpu",node=~"app-.*",{S}}})'
-    panels += [
-        bars("서비스별 CPU 사용 ÷ 요청", "서비스별 컨테이너 CPU 사용 ÷ requests. 80% 주의·100% 위험(잠정).", (0, y, 9, 6),
-             [tgt(cpu_eff, "{{container}}")], "percentunit", th("green", (0.8, "yellow"), (1.0, "red")), 1, vmax=1.2),
-        bars("서비스별 메모리 사용 ÷ 요청", "서비스별 컨테이너 working set ÷ requests. 80% 주의·100% 위험(잠정).", (9, y, 9, 6),
-             [tgt(mem_eff, "{{container}}")], "percentunit", th("green", (0.8, "yellow"), (1.0, "red")), 1, vmax=1.2),
-        stat("사이트별 할당 CPU (requests ÷ allocatable)", "사이트별 app 노드 CPU requests ÷ 할당 가능 CPU. 70% 주의·85% 위험(잠정).", (18, y, 6, 3),
-             [tgt(site(site_alloc), "{{s}}", instant=True)], "percentunit", th("green", (0.7, "yellow"), (0.85, "red")), 1,
-             color_mode="value", text_mode="value_and_name", value_size=22, title_size=12, orientation="vertical"),
-    ]
-    y += 6
-    row("7. 인프라 상세")
-    infra_layout = [
-        (0, y, 8, 7), (8, y, 8, 7), (16, y, 8, 7),
-        (0, y + 7, 12, 6), (12, y + 7, 12, 6),
-        (0, y + 13, 12, 6), (12, y + 13, 12, 6),
-        (0, y + 19, 12, 6), (12, y + 19, 12, 6),
-        (0, y + 25, 24, 6),
-    ]
-    for p, (px, py, pw, ph) in zip(copy.deepcopy(MOVED_INFRA), infra_layout):
-        p["id"] = next(_ids)
-        p["gridPos"] = dict(x=px, y=py, w=pw, h=ph)
-        panels.append(p)
-    for panel in panels + rep:
-        if panel["type"] != "timeseries":
-            continue
-        t = panel.get("title", "")
-        if t.startswith("HTTP p95"):
-            lines(panel, P95_WARN, P95_CRIT)
-        elif t.startswith("Processor 처리 지연"):
-            lines(panel, LAG_WARN, LAG_CRIT)
-        elif t.endswith("CPU throttling"):
-            lines(panel, 0.1, 0.25, softmax=False)
-
-    # ---- K8s 전체 현황: cluster view on top, the existing panels below under 'Pod · 서비스 상세'
-    by_title = {p["title"]: p for p in panels}
-    take = ("노드 요청 ÷ 할당", "Pod 메모리 ÷ limit", "Pod CPU throttling")
-    charts = [by_title[t] for t in take]
-    panels = [p for p in panels if p not in charts]
-    # the saturation row lost one panel: the other three share its width
-    sat = [p for p in panels if p["title"] in ("코어당 load", "메모리 압박 (PSI)") or (p["title"] == "디스크 IO busy" and p["gridPos"]["w"] == 6)]
-    for i, p in enumerate(sat):
-        p["gridPos"].update(x=8 * i, w=8)
-    y7 = next(p["gridPos"]["y"] for p in panels if p["type"] == "row" and p["title"].startswith("7."))
-    tail = [p for p in panels if p["gridPos"]["y"] > y7]
-    for p, (px, py, pw, ph) in zip(tail, [(0, 0, 8, 7), (8, 0, 8, 7), (16, 0, 8, 7), (0, 7, 12, 6), (12, 7, 12, 6),
-                                          (0, 13, 12, 6), (12, 13, 12, 6), (0, 19, 24, 6)]):
-        p["gridPos"] = dict(x=px, y=y7 + 1 + py, w=pw, h=ph)
-    assert len(tail) == 8, len(tail)
-    for p in panels:
-        p["gridPos"]["y"] += 12
-    A = f'site=~"$site"'
-    nodes_m = f'count(max by (node) (kube_node_status_condition{{condition="Ready",status="true",{A}}} == 1)) or vector(0)'
-    nodes_n = f'count(max by (node) (kube_node_info{{{A}}}))'
-    top = [{"id": next(_ids), "type": "row", "title": "K8s 전체 현황", "collapsed": False,
-            "gridPos": {"x": 0, "y": 0, "w": 24, "h": 1}, "panels": []}]
-    top.append(text_tile("노드 Ready", "Ready인 k3s 노드 수 / 전체 노드 수. 하나라도 빠지면 빨강(alert NodeNotReady, critical). 사이트 필터를 따른다.",
-                         (0, 1, 4, 3), f'(({nodes_m}) < bool ({nodes_n})) * 2', [("m", nodes_m), ("n", nodes_n)], "${1}/${2}", None, size=26))
-    cnt = lambda title, desc, x, e, steps, unit="none", dec=0, nv="No data": stat(
-        title, desc, (x, 1, 4, 3), [tgt(e, "", instant=True)], unit, th("transparent", *steps), dec, color_mode="background",
-        value_size=26, title_size=13, no_value=nv)
-    top += [
-        cnt("미준비 워크로드", "replica가 모자란 Deployment(unavailable) + StatefulSet(ready < 설정) + DaemonSet(unavailable) 수(모든 namespace). 0이면 정상, 1개 이상이면 노랑. 세 종류의 지표가 모두 없으면 합계를 0으로 보이지 않고 No data로 둔다.", 4,
-            f'(((count(kube_deployment_status_replicas_unavailable{{{A}}} > 0) or vector(0)) '
-            f'+ (count((kube_statefulset_replicas{{{A}}} - kube_statefulset_status_replicas_ready{{{A}}}) > 0) or vector(0)) '
-            f'+ (count(kube_daemonset_status_number_unavailable{{{A}}} > 0) or vector(0))) '
-            f'and on () (count(kube_deployment_status_replicas_unavailable{{{A}}}) or count(kube_statefulset_status_replicas_ready{{{A}}}) '
-            f'or count(kube_daemonset_status_number_unavailable{{{A}}})))', [(1, WARN)]),
-        cnt("Pending·Failed Pod", "Pending 또는 Failed 단계인 Pod 수(alert PodNotStarted와 같은 기준). 0이면 정상, 1개 이상이면 노랑.", 8,
-            f'sum(kube_pod_status_phase{{phase=~"Pending|Failed",{A}}})', [(1, WARN)]),
-        cnt("재시작 (최근 1시간)", "최근 1시간 동안 컨테이너 재시작 횟수 합(지표가 없으면 0이 아니라 No data). 3회 이상 노랑(alert PodRestartsHigh가 15분에 3회 이상으로 울리는 것에 맞춘 잠정선).", 12,
-            f'sum(increase(kube_pod_container_status_restarts_total{{{A}}}[1h]))', [(3, WARN)], dec=0),
-        cnt("OOM 종료 (최근 1시간)", "최근 1시간 동안 메모리 limit 초과로 컨테이너가 강제 종료된 횟수(container_oom_events_total). 0이면 정상, 1회 이상이면 노랑.", 16,
-            f'sum(increase(container_oom_events_total{{{A}}}[1h]))', [(1, WARN)], dec=0),
-        cnt("API server 5xx", "kube-apiserver 요청 중 5xx 응답 비율(최근 5분). 1% 노랑, 5% 빨강(ingest 5xx와 같은 잠정선).", 20,
-            f'(sum(rate(apiserver_request_total{{code=~"5..",{A}}}[5m])) or sum(rate(apiserver_request_total{{{A}}}[5m])) * 0) / sum(rate(apiserver_request_total{{{A}}}[5m]))',
-            [(0.01, WARN), (0.05, CRIT)], unit="percentunit", dec=1),
-    ]
-    node_req, mem_top, thr_top = charts
-
-    def req_chart(res, title, x):
-        e = (f'sum by (node) (kube_pod_container_resource_requests{{resource="{res}",node=~"app-.*",node=~"$node",{A}}}) '
-             f'/ sum by (node) (kube_node_status_allocatable{{resource="{res}",node=~"app-.*",node=~"$node",{A}}}) * 100')
-        c = ts(title, f"app 노드별 {res} requests ÷ 할당 가능(%). 80% 주의·95% 위험(잠정): 100%에 가까우면 옮겨 올 Pod가 Pending으로 쌓인다.",
-               (x, 4, 6, 7), [tgt(nsite(e), "{{s}}·{{node}}")], "percent", NODE_OV)
-        lines(c, 80, 95, softmax=False)
-        c["fieldConfig"]["defaults"]["min"] = 0
-        c["fieldConfig"]["defaults"]["custom"]["axisSoftMax"] = 50
-        return c
-    node_req = req_chart("cpu", "노드 CPU 요청 ÷ 할당 가능", 0)
-    rst = req_chart("memory", "노드 메모리 요청 ÷ 할당 가능", 6)
-    mem_top["title"], thr_top["title"] = "메모리 ÷ limit (상위)", "CPU throttling (상위)"
-    for c, x in zip((mem_top, thr_top), (12, 18)):
-        c["id"] = next(_ids)
-        c["gridPos"] = {"x": x, "y": 4, "w": 6, "h": 7}
-    top += [node_req, rst, mem_top, thr_top]
-    top.append({"id": next(_ids), "type": "row", "title": "Pod · 서비스 상세", "collapsed": False,
-                "gridPos": {"x": 0, "y": 11, "w": 24, "h": 1}, "panels": []})
-    panels = top + panels
     return panels
 
 
@@ -2399,24 +2100,6 @@ def uid_link(title, uid, extra=""):
     return {"title": title, "targetBlank": False, "url": f"/d/{uid}/?${{__url_time_range}}{extra}"}
 
 
-def text_tile(title, desc, pos, state, parts, tmpl, uid, fixups=(), size=20):
-    """Stat tile whose text is built from labels: state 0 ok / 1 watch / 2 danger sets the colour (quiet when 0).
-
-    parts: (label, single-sample expr) pairs joined with '~' and shaped by tmpl ('${1}/${2}'); the same trick as the
-    Infra Health tiles. fixups: (regex, replacement) pairs applied before tmpl (e.g. a short 'no primary' text).
-    """
-    e = f"({state})"
-    for lb, pe in parts:
-        e += f' + on () group_left ({lb}) (count_values("{lb}", ({pe})) * 0)'
-    e = f'label_join({e}, "t", "~", {", ".join(chr(34) + lb + chr(34) for lb, _ in parts)})'
-    for rx, rep in fixups:
-        e = f'label_replace({e}, "t", "{rep}", "t", "{rx}")'
-    e = f'label_replace({e}, "t", "{tmpl}", "t", "{"~".join(["(.*)"] * len(parts))}")'
-    return stat(title, desc, pos, [tgt(e, "{{t}}", instant=True)], "none", th("transparent", (1, WARN), (2, CRIT)), 0,
-                color_mode="background_solid", text_mode="name", value_size=size, title_size=13,
-                links=[uid_link(f"{title} 상세", uid)] if uid else None)
-
-
 # Alert names per layer (disjoint, so a firing alert colours exactly one layer tile). Anything not listed here still
 # counts in the banner. DR 준비 turns yellow for db, nats and net alerts on Site B.
 LAYER_RE = {
@@ -2590,12 +2273,12 @@ def components():
         ("a-store", "A 저장소·시험", "S3 저장소 Garage와 시험 설비 solarsim.",
          [c_one("Garage", 'job="garage",site="jammy-a"'), c_one("solarsim", 'job="solarsim"')], INFRA_UID),
         ("a-host", "A 서버·VM", "Site A 호스트(jammy-main·a1·a2)와 VM(js·db·s3).", host(HOST_A) + vm(VM_A, "jammy-a"), INFRA_UID),
-        ("a-k3s", "A k3s", "Site A k3s 노드(kubelet·cadvisor 둘 다 살아있어야 초록)와 kube-state-metrics.", k3s(K3S_A) + [ksm("jammy-a")], DETAIL_UID),
+        ("a-k3s", "A k3s", "Site A k3s 노드(kubelet·cadvisor 둘 다 살아있어야 초록)와 kube-state-metrics.", k3s(K3S_A) + [ksm("jammy-a")], K8S_UID),
         ("b-app", "B 앱 서비스", "Site B(DR 대기) 앱 서비스. replica 수가 0인 평상시 대기 상태는 오류가 아니라 회색 'DR 대기'다.",
          [c_svc(n, n, "jammy-b", dr=True) for n in SVC_B], SV_UID),
         ("b-nd", "B NATS·DB", "Site B NATS(js-b1)와 DB(db-b2).", [c_nats(n, "jammy-b") for n in NATS_B] + [c_db(n, "jammy-b") for n in DB_B], DR_UID),
         ("b-host", "B 서버·VM", "Site B 호스트(jammy-b1·b2)와 VM(js-b1·db-b2).", host(HOST_B) + vm(VM_B, "jammy-b"), INFRA_UID),
-        ("b-k3s", "B k3s", "Site B k3s 노드와 kube-state-metrics.", k3s(K3S_B) + [ksm("jammy-b")], DETAIL_UID),
+        ("b-k3s", "B k3s", "Site B k3s 노드와 kube-state-metrics.", k3s(K3S_B) + [ksm("jammy-b")], K8S_UID),
         ("obs", "관측 서버·사이트 수집기", "관측 서버(jammy-obs)의 수집·저장·알람·화면 구성요소와 호스트, 그리고 각 사이트의 수집기(job vm: vm, A는 vmagent-a1·a2, B는 vmagent-b1·b2, 앞 글자는 사이트).",
          [c_one(n, f'job="{j}"') for n, j in OBS] + [c_one("jammy-obs 호스트", 'job="node",site="jammy-obs"')]
          + [c_one(f"{s_} {n}", f'job="vm",target="{n}",site="jammy-{s_.lower()}"') for s_ in ("A", "B") for n in COLLECT_SITE[s_]], INFRA_UID),
@@ -2809,9 +2492,9 @@ def fleet_overview():
              f'(({prim}) < bool 1) * 2 + (({sync}) < bool 2) * 2', [("p", prim), ("s", sync)], "동기 ${2}/2", DR_UID, ["db"], SA,
              fixups=[("0~(.*)~~~", "primary 없음")]),
         store_chip,
-        chip(6, ya, "k8s", "Site A k3s 노드 Ready 수 / 전체, 미준비 Deployment가 있으면 노랑. 노드가 빠지면 빨강. 누르면 Workload Detail.",
+        chip(6, ya, "k8s", "Site A k3s 노드 Ready 수 / 전체, 미준비 Deployment가 있으면 노랑. 노드가 빠지면 빨강. 누르면 '03-1. K3s · Pod 장애' 화면.",
              f'(({nodes("jammy-a", True)}) < bool ({nodes("jammy-a", False)})) * 2 + (({unav("jammy-a")}) > bool 0)',
-             [("m", nodes("jammy-a", True)), ("n", nodes("jammy-a", False))], "${1}/${2}", DETAIL_UID, ["k8s"], SA),
+             [("m", nodes("jammy-a", True)), ("n", nodes("jammy-a", False))], "${1}/${2}", K8S_UID, ["k8s"], SA),
         chip(7, ya, "수집", "Site A 수집 대상(up) 정상 수 / 전체. 99% 미만 노랑, 95% 미만 빨강. 누르면 Service Health.",
              f'((({upa}) / ({tota})) < bool 0.99) + ((({upa}) / ({tota})) < bool 0.95)', [("m", upa), ("n", tota)], "${1}/${2}", SV_UID, ["targets"], SA),
         chip(8, ya, "공유기", "Site A 공유기 jammy-r1·jammy-r2 probe 응답 수 / 전체와 gateway의 router2 전환(jammy_gw_router2_active). 둘 다 응답하고 전환 없음 = 초록 '2/2 응답', 한 대가 꺼졌거나 gateway가 router2로 전환 중 = 노랑 'r1 꺼짐 · 전환 중', 둘 다 꺼짐 = 빨강. probe는 vantage(jammy-a1, 나중에 a2) 중 하나라도 응답하면 확인된 것으로 본다. 누르면 DR·HA.",
@@ -2849,9 +2532,9 @@ def fleet_overview():
         chip(3, yb, "경로·VPN", "Site B 호스트(b1·b2)로 가는 경로 probe 성공 수 / 전체, 우회(wg2 → tailscale, router2) 중이면 '우회'. probe 실패는 빨강, 우회는 노랑. 누르면 DR·HA.",
              f'(({pm}) < bool ({pn})) * 2 + (({pf}) > bool 0)', [("m", pm), ("n", pn), ("f", pf)], "${1}/${2}", DR_UID, ["net"], SB,
              fixups=[("(.*)~(.*)~[1-9].*~~~", "${1}/${2} 우회")]),
-        chip(4, yb, "k8s", "Site B k3s 노드 Ready 수 / 전체, 미준비 Deployment가 있으면 노랑(DR 대기 중 replica 0인 것은 제외). 노드가 빠지면 빨강. 누르면 Workload Detail.",
+        chip(4, yb, "k8s", "Site B k3s 노드 Ready 수 / 전체, 미준비 Deployment가 있으면 노랑(DR 대기 중 replica 0인 것은 제외). 노드가 빠지면 빨강. 누르면 '03-1. K3s · Pod 장애' 화면.",
              f'(({nodes("jammy-b", True)}) < bool ({nodes("jammy-b", False)})) * 2 + (({unav("jammy-b")}) > bool 0)',
-             [("m", nodes("jammy-b", True)), ("n", nodes("jammy-b", False))], "${1}/${2}", DETAIL_UID, ["k8s"], SB),
+             [("m", nodes("jammy-b", True)), ("n", nodes("jammy-b", False))], "${1}/${2}", K8S_UID, ["k8s"], SB),
         chip(5, yb, "백업", "마지막 성공 백업 이후 경과 시간(pgBackRest). 25시간 초과 노랑·26시간 초과 빨강(Infra Health 기준), 지표가 600초 넘게 멈추면 회색. 누르면 Infra Health.",
              lvl(bk, 25, 26), [("h", f"round(({bk}) * 10) / 10")], "${1}h", INFRA_UID, ["backup"], ""),
         chip(6, yb, "수집", "Site B 수집 대상(up) 정상 수 / 전체. 99% 미만 노랑, 95% 미만 빨강. 누르면 Service Health.",
@@ -2906,7 +2589,7 @@ def fleet_overview():
     e = f'label_replace({e}, "s", "관측", "site", "jammy-obs")'
     e = f'label_replace({e}, "d", "{INFRA_UID}", "", "")'
     for rx, uid in (("(Ingest|Processor|Archiver|Portal|Dispatcher|Instruction|AppMetrics|HighHttp).*", SV_UID),
-                    ("(Pod|Node|K8s|K3s|Scheduler|Control|Etcd|Cluster|Kube).*", DETAIL_UID),
+                    ("(Pod|Node|K8s|K3s|Scheduler|Control|Etcd|Cluster|Kube).*", K8S_UID),
                     ("(Postgres|Replica|Replication|PgBackRest|Multiple|Failover|Wg2|Gw|Router|Site|PathProbe|Bond).*", DR_UID)):
         e = f'label_replace({e}, "d", "{uid}", "alertname", "{rx}")'
     none = ('label_replace(label_replace(label_replace(vector(-1), "alertname", "울리는 알람 없음", "", ""), "severity", "ok", "", ""), "d", "%s", "", "") '
@@ -2915,7 +2598,7 @@ def fleet_overview():
                                              "ok": {"text": "정상", "color": "transparent", "index": 2}}},
                {"type": "special", "options": {"match": "null", "result": {"text": "-", "color": "transparent", "index": 9}}}]
     alerts = base("table", "지금 울리는 알람",
-                  "지금 firing 중인 알람(vmalert ALERTS, Watchdog 제외). 위험(critical) 먼저, 알람 이름을 누르면 관련 대시보드로 간다(이름 앞부분으로 고름: Ingest·Processor·Archiver·Portal 등 → Service Health, Pod·Node·K8s 등 → Workload Detail, Postgres·Replica·Router·Site 등 → DR·HA, 그 밖 → Infra Health). "
+                  "지금 firing 중인 알람(vmalert ALERTS, Watchdog 제외). 위험(critical) 먼저, 알람 이름을 누르면 관련 대시보드로 간다(이름 앞부분으로 고름: Ingest·Processor·Archiver·Portal 등 → Service Health, Pod·Node·K8s 등 → K3s · Pod 장애, Postgres·Replica·Router·Site 등 → DR·HA, 그 밖 → Infra Health). "
                   "경과 = 알람이 켜진 뒤 시간. 대상 = pod·node·db_node 등 알람 라벨. 알람이 없으면 '울리는 알람 없음' 한 줄만 보인다.",
                   (10, y2, 6, h5), [tgt(f'{e} or {none}', "", table=True)], "s", [], thresholds=th("transparent"), mappings=[
                       {"type": "value", "options": {"-1": {"text": "-", "color": "transparent", "index": 0}}}])
@@ -2984,7 +2667,7 @@ def dash_link(title, uid):
 if __name__ == "__main__":
     # Same nav order on every dashboard; a dashboard does not link to itself.
     nav_all = [("Fleet Overview", FLEET_UID), ("Fleet Components", COMP_UID), ("Fleet DR·HA", DR_UID),
-               ("Service Health", SV_UID), ("Infra Health", INFRA_UID), ("K8s Workload Detail", DETAIL_UID)]
+               ("Service Health", SV_UID), ("Infra Health", INFRA_UID), ("서버·Pod 자원 (USE)", DETAIL_UID)]
     nav_for = lambda uid: [dash_link(t, u) for t, u in nav_all if u != uid]
     nav = nav_for(None)
     health = service_health()
@@ -3010,14 +2693,6 @@ if __name__ == "__main__":
                         "A가 죽으면 B가 넘겨받을 수 있는 상태인가 / 지금 A·B 중 누가 주인인가 / 장비 한 대·공유기 한 대가 빠져도 예비가 남았나를 한 화면에서 본다.",
                         ["jammy", "overview", "dr", "ha"]),
           variables=[dict(site_var(), hide=2)], links=nav_for(DR_UID))
-    write("03. By Server & Service/workload-detail.json", workload_detail(),
-          meta=new_meta(DETAIL_UID, "03-4. K8s 워크로드 현황",
-                        "맨 위는 k8s 전체 현황(노드·Deployment·Pod·재시작·OOM·API server). 아래는 노드·서비스·Pod 단위 상세: Pod 표, Pod별 CPU·메모리·throttling, 앱 지표. 오버뷰 칸을 누르면 여기로 온다.",
-                        ["jammy", "detail", "workload"]),
-          variables=[site_var(), query_var("node", "노드", 'label_values(kube_node_info{node=~"app-.*",site=~"$site"}, node)'),
-                     query_var("service", "서비스", f'label_values(kube_pod_container_info{{{WD_NS},site=~"$site",container!="migrate"}}, container)'),
-                     query_var("pod", "Pod", f'label_values(kube_pod_info{{{WD_NS},site=~"$site",node=~"$node"}}, pod)', hide=2)],
-          links=nav_for(DETAIL_UID))
     write("01. Overview/fleet-overview.json", fleet_overview(),
           meta=new_meta(FLEET_UID, "01-1. Fleet Overview (전체 현황)",
                         "한눈에 보는 전체 상태: 정상인지, 아니면 어디가 문제인지. 아래에 흐름 차트, 지금 울리는 알람, 저장소 용량·가득 참까지 표가 있다. 칸을 누르면 해당 상세 대시보드로 간다.",

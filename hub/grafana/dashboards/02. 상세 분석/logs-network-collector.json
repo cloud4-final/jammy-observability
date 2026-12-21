@@ -1,11 +1,13 @@
 {
-  "uid": "jammy-network-paths",
-  "title": "04-3. Network Paths & Routers (거점 간 연결·라우터)",
-  "description": "거점 A 라우터, Hub→Site ICMP 경로 응답/RTT, Tailscale/WireGuard 및 호스트 물리 링크 상태를 통합 관측합니다.",
+  "uid": "jammy-obs-hub",
+  "title": "02-4. 로그·네트워크·수집기 · 상태",
+  "description": "관측 수집기와 저장소, 거점 간 네트워크 경로($site), 전체 로그 흐름.",
   "tags": [
     "jammy",
-    "infrastructure",
-    "network"
+    "detail",
+    "observability",
+    "network",
+    "logs"
   ],
   "schemaVersion": 41,
   "version": 1,
@@ -48,21 +50,22 @@
   },
   "panels": [
     {
-      "id": 1,
       "type": "row",
-      "title": "1. Connectivity & Router Summary",
+      "title": "1. 수집기·저장소",
       "collapsed": false,
+      "panels": [],
       "gridPos": {
         "x": 0,
         "y": 0,
         "w": 24,
         "h": 1
-      }
+      },
+      "id": 1
     },
     {
       "type": "stat",
-      "title": "Blackbox Paths Up",
-      "description": "",
+      "title": "관측 컴포넌트 Up",
+      "description": "정상: 모두 1(Up). 0인 컴포넌트가 있으면 그 관측 서비스가 죽어 지표·알람·로그 수집이 끊긴다.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -73,10 +76,66 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(probe_success{job=\"blackbox_path\",site=~\"${site:regex}\"})",
+          "expr": "max(up{job=\"victoriametrics\"})",
           "refId": "A",
           "instant": true,
-          "range": false
+          "range": false,
+          "legendFormat": "VictoriaMetrics"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(up{job=\"vmagent\"})",
+          "refId": "B",
+          "instant": true,
+          "range": false,
+          "legendFormat": "vmagent"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(up{job=\"vmalert\"})",
+          "refId": "C",
+          "instant": true,
+          "range": false,
+          "legendFormat": "vmalert"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(up{job=\"alertmanager\"})",
+          "refId": "D",
+          "instant": true,
+          "range": false,
+          "legendFormat": "Alertmanager"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(up{job=\"victorialogs\"})",
+          "refId": "E",
+          "instant": true,
+          "range": false,
+          "legendFormat": "VictoriaLogs"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(up{job=\"tempo\"})",
+          "refId": "F",
+          "instant": true,
+          "range": false,
+          "legendFormat": "Tempo"
         }
       ],
       "fieldConfig": {
@@ -94,15 +153,26 @@
                 "value": null
               },
               {
-                "color": "yellow",
-                "value": 4
-              },
-              {
                 "color": "green",
-                "value": 5
+                "value": 1
               }
             ]
-          }
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "DOWN",
+                  "color": "red"
+                },
+                "1": {
+                  "text": "UP",
+                  "color": "green"
+                }
+              }
+            }
+          ]
         },
         "overrides": []
       },
@@ -124,14 +194,166 @@
       "gridPos": {
         "x": 0,
         "y": 1,
-        "w": 6,
+        "w": 24,
         "h": 4
       }
     },
     {
+      "type": "timeseries",
+      "title": "VictoriaMetrics 저장 rows/s",
+      "description": "정상: 부하에 비례해 일정. 0으로 떨어지면 지표 저장이 멈춘 것이다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(rate(vm_rows_inserted_total[$__rate_interval]))",
+          "refId": "A",
+          "legendFormat": "rows_inserted/s"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          },
+          "decimals": 1,
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 3,
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 12,
+        "h": 7
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "vmagent remote write 요청·에러/s",
+      "description": "정상: requests만 있고 errors는 0. errors가 생기면 원격 쓰기가 실패해 지표가 유실된다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(rate(vmagent_remotewrite_requests_total[$__rate_interval]))",
+          "refId": "A",
+          "legendFormat": "requests/s"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(rate(vmagent_remotewrite_errors_total[$__rate_interval]))",
+          "refId": "B",
+          "legendFormat": "errors/s"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          },
+          "decimals": 2,
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 4,
+      "gridPos": {
+        "x": 12,
+        "y": 5,
+        "w": 12,
+        "h": 7
+      }
+    },
+    {
+      "type": "row",
+      "title": "2. 네트워크 경로 ($site 는 경로 probe에 적용)",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 24,
+        "h": 1
+      },
+      "id": 5
+    },
+    {
       "type": "stat",
-      "title": "Path Availability %",
-      "description": "",
+      "title": "경로 가용률 %",
+      "description": "정상: 99% 이상. 95~99% 주의, 95% 미만 위험 — 일부 네트워크 경로가 끊겼다.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -190,18 +412,86 @@
         },
         "textMode": "auto"
       },
-      "id": 3,
+      "id": 6,
       "gridPos": {
-        "x": 6,
-        "y": 1,
-        "w": 6,
+        "x": 0,
+        "y": 13,
+        "w": 8,
         "h": 4
       }
     },
     {
       "type": "stat",
-      "title": "Zone A Routers (r1 / r2)",
-      "description": "jammy-a1에서 VLAN 10/20 경유 라우터 probe (90초 이내 fresh)",
+      "title": "최대 ICMP RTT (ms)",
+      "description": "정상: 50ms 미만. 50ms 이상 주의, 150ms 이상 위험 — 경로가 느리거나 우회 중이다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "1000 * max(probe_icmp_duration_seconds{job=\"blackbox_path\",phase=\"rtt\",site=~\"${site:regex}\"})",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "noValue": "—",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 50
+              },
+              {
+                "color": "red",
+                "value": 150
+              }
+            ]
+          },
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "id": 7,
+      "gridPos": {
+        "x": 8,
+        "y": 13,
+        "w": 8,
+        "h": 4
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Zone A 공유기 (r1 / r2)",
+      "description": "정상: 2/2(r1·r2 모두 응답). 1이면 공유기 한 대가 죽어 예비가 없고, 0이면 경로 전체가 끊겼다.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -259,98 +549,18 @@
         },
         "textMode": "auto"
       },
-      "id": 4,
+      "id": 8,
       "gridPos": {
-        "x": 12,
-        "y": 1,
-        "w": 6,
+        "x": 16,
+        "y": 13,
+        "w": 8,
         "h": 4
-      }
-    },
-    {
-      "type": "stat",
-      "title": "Max ICMP Path RTT",
-      "description": "",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "1000 * max(probe_icmp_duration_seconds{job=\"blackbox_path\",phase=\"rtt\",site=~\"${site:regex}\"})",
-          "refId": "A"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "ms",
-          "noValue": "—",
-          "color": {
-            "mode": "thresholds"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "yellow",
-                "value": 50
-              },
-              {
-                "color": "red",
-                "value": 150
-              }
-            ]
-          },
-          "decimals": 2
-        },
-        "overrides": []
-      },
-      "options": {
-        "colorMode": "value",
-        "graphMode": "none",
-        "justifyMode": "auto",
-        "orientation": "auto",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "textMode": "auto"
-      },
-      "id": 5,
-      "gridPos": {
-        "x": 18,
-        "y": 1,
-        "w": 6,
-        "h": 4
-      }
-    },
-    {
-      "id": 6,
-      "type": "row",
-      "title": "2. Path Availability & RTT (obs → 5 hosts)",
-      "collapsed": false,
-      "gridPos": {
-        "x": 0,
-        "y": 5,
-        "w": 24,
-        "h": 1
       }
     },
     {
       "type": "table",
-      "title": "Site Path Probe Status",
-      "description": "",
+      "title": "경로별 probe 상태",
+      "description": "정상: probe=1, RTT가 낮음. 0인 경로는 끊긴 것이고 RTT가 높으면 우회·혼잡이다.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -524,18 +734,18 @@
         "cellHeight": "sm",
         "showHeader": true
       },
-      "id": 7,
+      "id": 9,
       "gridPos": {
         "x": 0,
-        "y": 6,
+        "y": 17,
         "w": 12,
         "h": 8
       }
     },
     {
       "type": "state-timeline",
-      "title": "Path Availability Timeline",
-      "description": "",
+      "title": "경로 가용성 타임라인",
+      "description": "정상: 계속 초록. 빨강 구간은 그 경로가 끊겼던 시간이다.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -594,18 +804,18 @@
         "alignValue": "center",
         "rowHeight": 0.85
       },
-      "id": 8,
+      "id": 10,
       "gridPos": {
         "x": 12,
-        "y": 6,
+        "y": 17,
         "w": 12,
         "h": 8
       }
     },
     {
       "type": "timeseries",
-      "title": "ICMP Path RTT (ms)",
-      "description": "",
+      "title": "ICMP 경로 RTT (ms)",
+      "description": "정상: 50ms 미만(기준선). 150ms 이상이면 경로 지연이 커 복제·NATS 클러스터에 영향이 있다.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -679,18 +889,18 @@
           "sort": "desc"
         }
       },
-      "id": 9,
+      "id": 11,
       "gridPos": {
         "x": 0,
-        "y": 14,
+        "y": 25,
         "w": 12,
         "h": 8
       }
     },
     {
       "type": "timeseries",
-      "title": "Overlay Traffic (Tailscale + WireGuard) by Host",
-      "description": "",
+      "title": "호스트별 overlay 트래픽 (Tailscale·WireGuard)",
+      "description": "정상: 사이트 간 통신량 수준에서 일정. 0이면 overlay 터널이 끊긴 것이다.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -744,155 +954,121 @@
           "sort": "desc"
         }
       },
-      "id": 10,
-      "gridPos": {
-        "x": 12,
-        "y": 14,
-        "w": 12,
-        "h": 8
-      }
-    },
-    {
-      "id": 11,
-      "type": "row",
-      "title": "3. Cross-Host Physical Uplink & TCP Retransmits",
-      "collapsed": false,
-      "gridPos": {
-        "x": 0,
-        "y": 22,
-        "w": 24,
-        "h": 1
-      }
-    },
-    {
-      "type": "timeseries",
-      "title": "Physical Uplink Traffic (Rx+Tx) by Host",
-      "description": "",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum by (site) (rate(node_network_receive_bytes_total{job=\"node\",device=~\"eno.*|enp2s0|enx.*|wlo1\"}[$__rate_interval]) + rate(node_network_transmit_bytes_total{job=\"node\",device=~\"eno.*|enp2s0|enx.*|wlo1\"}[$__rate_interval]))",
-          "refId": "A",
-          "legendFormat": "{{site}}"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "Bps",
-          "noValue": "—",
-          "color": {
-            "mode": "palette-classic"
-          },
-          "custom": {
-            "drawStyle": "line",
-            "lineInterpolation": "linear",
-            "lineWidth": 2,
-            "fillOpacity": 10,
-            "showPoints": "never",
-            "spanNulls": false,
-            "stacking": {
-              "mode": "none",
-              "group": "A"
-            }
-          },
-          "decimals": 1,
-          "min": 0
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "table",
-          "placement": "bottom",
-          "calcs": [
-            "lastNotNull",
-            "max"
-          ]
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      },
       "id": 12,
       "gridPos": {
-        "x": 0,
-        "y": 23,
+        "x": 12,
+        "y": 25,
         "w": 12,
         "h": 8
       }
     },
     {
-      "type": "timeseries",
-      "title": "TCP Retransmits/s by Host",
-      "description": "",
+      "type": "row",
+      "title": "3. 로그 (VictoriaLogs)",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 33,
+        "w": 24,
+        "h": 1
+      },
+      "id": 13
+    },
+    {
+      "type": "logs",
+      "title": "전체 로그 스트림",
+      "description": "정상: 로그가 계속 흐름. 로그가 멈추면 수집 경로(vlagent·VictoriaLogs)가 끊겼다.",
       "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victorialogs"
       },
       "targets": [
         {
           "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
           },
-          "expr": "sum by (site) (rate(node_netstat_Tcp_RetransSegs{job=\"node\"}[$__rate_interval]))",
-          "refId": "A",
-          "legendFormat": "{{site}}"
+          "expr": "*",
+          "refId": "A"
         }
       ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "ops",
-          "noValue": "—",
-          "color": {
-            "mode": "palette-classic"
-          },
-          "custom": {
-            "drawStyle": "line",
-            "lineInterpolation": "linear",
-            "lineWidth": 2,
-            "fillOpacity": 10,
-            "showPoints": "never",
-            "spanNulls": false,
-            "stacking": {
-              "mode": "none",
-              "group": "A"
-            }
-          },
-          "decimals": 2,
-          "min": 0
-        },
-        "overrides": []
-      },
       "options": {
-        "legend": {
-          "displayMode": "table",
-          "placement": "bottom",
-          "calcs": [
-            "lastNotNull",
-            "max"
-          ]
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
+        "dedupStrategy": "none",
+        "enableLogDetails": true,
+        "prettifyLogMessage": true,
+        "showTime": true,
+        "sortOrder": "Descending"
       },
-      "id": 13,
+      "id": 14,
       "gridPos": {
-        "x": 12,
-        "y": 23,
-        "w": 12,
-        "h": 8
+        "x": 0,
+        "y": 34,
+        "w": 24,
+        "h": 10
       }
+    }
+  ],
+  "links": [
+    {
+      "title": "Fleet Overview",
+      "type": "link",
+      "url": "/d/jammy-fleet-overview/?${__url_time_range}&${site:queryparam}",
+      "targetBlank": false,
+      "icon": "dashboard",
+      "tooltip": "",
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": false,
+      "tags": []
+    },
+    {
+      "title": "Fleet Components",
+      "type": "link",
+      "url": "/d/jammy-fleet-components/?${__url_time_range}&${site:queryparam}",
+      "targetBlank": false,
+      "icon": "dashboard",
+      "tooltip": "",
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": false,
+      "tags": []
+    },
+    {
+      "title": "Fleet DR·HA",
+      "type": "link",
+      "url": "/d/jammy-dr-ha/?${__url_time_range}&${site:queryparam}",
+      "targetBlank": false,
+      "icon": "dashboard",
+      "tooltip": "",
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": false,
+      "tags": []
+    },
+    {
+      "title": "Service Health",
+      "type": "link",
+      "url": "/d/jammy-service-health/?${__url_time_range}&${site:queryparam}",
+      "targetBlank": false,
+      "icon": "dashboard",
+      "tooltip": "",
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": false,
+      "tags": []
+    },
+    {
+      "title": "Infra Health",
+      "type": "link",
+      "url": "/d/jammy-infra-optimal/?${__url_time_range}&${site:queryparam}",
+      "targetBlank": false,
+      "icon": "dashboard",
+      "tooltip": "",
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": false,
+      "tags": []
     }
   ]
 }

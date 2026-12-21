@@ -657,7 +657,7 @@
       "id": 9,
       "type": "stat",
       "title": "k8s",
-      "description": "Site A k3s 노드 Ready 수 / 전체, 미준비 Deployment가 있으면 노랑. 노드가 빠지면 빨강. 누르면 Workload Detail. 색: 초록 = 정상, 노랑 = 값이 주의선을 넘었거나 이 부분에 알람이 울림(글자가 알람 원인으로 바뀐다), 빨강 = 위험선을 넘었거나 critical 알람, 회색 = 데이터 없음(조회 결과가 없으면 절대 초록이 아니다).",
+      "description": "Site A k3s 노드 Ready 수 / 전체, 미준비 Deployment가 있으면 노랑. 노드가 빠지면 빨강. 누르면 '03-1. K3s · Pod 장애' 화면. 색: 초록 = 정상, 노랑 = 값이 주의선을 넘었거나 이 부분에 알람이 울림(글자가 알람 원인으로 바뀐다), 빨강 = 위험선을 넘었거나 critical 알람, 회색 = 데이터 없음(조회 결과가 없으면 절대 초록이 아니다).",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -713,7 +713,7 @@
             {
               "title": "k8s 상세",
               "targetBlank": false,
-              "url": "/d/jammy-workload-detail/?${__url_time_range}"
+              "url": "/d/jammy-k8s-node/?${__url_time_range}"
             }
           ],
           "noValue": "No data"
@@ -1377,7 +1377,7 @@
       "id": 18,
       "type": "stat",
       "title": "k8s",
-      "description": "Site B k3s 노드 Ready 수 / 전체, 미준비 Deployment가 있으면 노랑(DR 대기 중 replica 0인 것은 제외). 노드가 빠지면 빨강. 누르면 Workload Detail. 색: 초록 = 정상, 노랑 = 값이 주의선을 넘었거나 이 부분에 알람이 울림(글자가 알람 원인으로 바뀐다), 빨강 = 위험선을 넘었거나 critical 알람, 회색 = 데이터 없음(조회 결과가 없으면 절대 초록이 아니다).",
+      "description": "Site B k3s 노드 Ready 수 / 전체, 미준비 Deployment가 있으면 노랑(DR 대기 중 replica 0인 것은 제외). 노드가 빠지면 빨강. 누르면 '03-1. K3s · Pod 장애' 화면. 색: 초록 = 정상, 노랑 = 값이 주의선을 넘었거나 이 부분에 알람이 울림(글자가 알람 원인으로 바뀐다), 빨강 = 위험선을 넘었거나 critical 알람, 회색 = 데이터 없음(조회 결과가 없으면 절대 초록이 아니다).",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -1433,7 +1433,7 @@
             {
               "title": "k8s 상세",
               "targetBlank": false,
-              "url": "/d/jammy-workload-detail/?${__url_time_range}"
+              "url": "/d/jammy-k8s-node/?${__url_time_range}"
             }
           ],
           "noValue": "No data"
@@ -2508,7 +2508,7 @@
       "id": 28,
       "type": "table",
       "title": "지금 울리는 알람",
-      "description": "지금 firing 중인 알람(vmalert ALERTS, Watchdog 제외). 위험(critical) 먼저, 알람 이름을 누르면 관련 대시보드로 간다(이름 앞부분으로 고름: Ingest·Processor·Archiver·Portal 등 → Service Health, Pod·Node·K8s 등 → Workload Detail, Postgres·Replica·Router·Site 등 → DR·HA, 그 밖 → Infra Health). 경과 = 알람이 켜진 뒤 시간. 대상 = pod·node·db_node 등 알람 라벨. 알람이 없으면 '울리는 알람 없음' 한 줄만 보인다.",
+      "description": "지금 firing 중인 알람(vmalert ALERTS, Watchdog 제외). 위험(critical) 먼저, 알람 이름을 누르면 관련 대시보드로 간다(이름 앞부분으로 고름: Ingest·Processor·Archiver·Portal 등 → Service Health, Pod·Node·K8s 등 → K3s · Pod 장애, Postgres·Replica·Router·Site 등 → DR·HA, 그 밖 → Infra Health). 경과 = 알람이 켜진 뒤 시간. 대상 = pod·node·db_node 등 알람 라벨. 알람이 없으면 '울리는 알람 없음' 한 줄만 보인다.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -2525,7 +2525,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace((time() - ALERTS_FOR_STATE{alertname!=\"Watchdog\"}) and ignoring (alertstate) ALERTS{alertstate=\"firing\"}, \"tgt\", \"$1\", \"instance\", \"(.*)\"), \"tgt\", \"$1\", \"job\", \"(.*)\"), \"tgt\", \"$1\", \"node\", \"(.+)\"), \"tgt\", \"$1\", \"db_node\", \"(.+)\"), \"tgt\", \"$1\", \"stream_name\", \"(.+)\"), \"tgt\", \"$1\", \"pod\", \"(.+)\"), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"), \"s\", \"Site A\", \"site\", \"jammy-(main|a1|a2)\"), \"s\", \"Site B\", \"site\", \"jammy-b[12]\"), \"s\", \"관측\", \"site\", \"jammy-obs\"), \"d\", \"jammy-infra-optimal\", \"\", \"\"), \"d\", \"jammy-service-health\", \"alertname\", \"(Ingest|Processor|Archiver|Portal|Dispatcher|Instruction|AppMetrics|HighHttp).*\"), \"d\", \"jammy-workload-detail\", \"alertname\", \"(Pod|Node|K8s|K3s|Scheduler|Control|Etcd|Cluster|Kube).*\"), \"d\", \"jammy-dr-ha\", \"alertname\", \"(Postgres|Replica|Replication|PgBackRest|Multiple|Failover|Wg2|Gw|Router|Site|PathProbe|Bond).*\") or label_replace(label_replace(label_replace(vector(-1), \"alertname\", \"울리는 알람 없음\", \"\", \"\"), \"severity\", \"ok\", \"\", \"\"), \"d\", \"jammy-fleet-overview\", \"\", \"\") unless on () ALERTS{alertstate=\"firing\",alertname!=\"Watchdog\"}",
+          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace((time() - ALERTS_FOR_STATE{alertname!=\"Watchdog\"}) and ignoring (alertstate) ALERTS{alertstate=\"firing\"}, \"tgt\", \"$1\", \"instance\", \"(.*)\"), \"tgt\", \"$1\", \"job\", \"(.*)\"), \"tgt\", \"$1\", \"node\", \"(.+)\"), \"tgt\", \"$1\", \"db_node\", \"(.+)\"), \"tgt\", \"$1\", \"stream_name\", \"(.+)\"), \"tgt\", \"$1\", \"pod\", \"(.+)\"), \"s\", \"Site A\", \"site\", \"jammy-a\"), \"s\", \"Site B\", \"site\", \"jammy-b\"), \"s\", \"Site A\", \"site\", \"jammy-(main|a1|a2)\"), \"s\", \"Site B\", \"site\", \"jammy-b[12]\"), \"s\", \"관측\", \"site\", \"jammy-obs\"), \"d\", \"jammy-infra-optimal\", \"\", \"\"), \"d\", \"jammy-service-health\", \"alertname\", \"(Ingest|Processor|Archiver|Portal|Dispatcher|Instruction|AppMetrics|HighHttp).*\"), \"d\", \"jammy-k8s-node\", \"alertname\", \"(Pod|Node|K8s|K3s|Scheduler|Control|Etcd|Cluster|Kube).*\"), \"d\", \"jammy-dr-ha\", \"alertname\", \"(Postgres|Replica|Replication|PgBackRest|Multiple|Failover|Wg2|Gw|Router|Site|PathProbe|Bond).*\") or label_replace(label_replace(label_replace(vector(-1), \"alertname\", \"울리는 알람 없음\", \"\", \"\"), \"severity\", \"ok\", \"\", \"\"), \"d\", \"jammy-fleet-overview\", \"\", \"\") unless on () ALERTS{alertstate=\"firing\",alertname!=\"Watchdog\"}",
           "legendFormat": "",
           "refId": "A",
           "range": false,
@@ -3137,7 +3137,7 @@
       "tags": []
     },
     {
-      "title": "K8s Workload Detail",
+      "title": "서버·Pod 자원 (USE)",
       "type": "link",
       "url": "/d/jammy-workload-detail/?${__url_time_range}&${site:queryparam}",
       "targetBlank": false,

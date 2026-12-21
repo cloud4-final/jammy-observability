@@ -2059,7 +2059,7 @@
       "tags": []
     },
     {
-      "title": "K8s Workload Detail",
+      "title": "서버·Pod 자원 (USE)",
       "type": "link",
       "url": "/d/jammy-workload-detail/?${__url_time_range}&${site:queryparam}",
       "targetBlank": false,

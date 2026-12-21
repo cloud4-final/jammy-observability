@@ -56,25 +56,23 @@ FOLDER_BY_UID = {
     "jammy-service-health": "01. Overview",
     "jammy-dr-ha": "01. Overview",
     "jammy-operator-overview": "01. Overview",
-    "jammy-signal-traffic": "02. By Signal",
-    "jammy-signal-latency": "02. By Signal",
-    "jammy-signal-errors": "02. By Signal",
-    "jammy-signal-fleet-hosts": "02. By Signal",
-    "jammy-host-detail": "03. By Server & Service",
-    "jammy-k8s-node": "03. By Server & Service",
-    "jammy-service-detail": "03. By Server & Service",
-    "jammy-workload-detail": "03. By Server & Service",
-    "jammy-postgres": "04. Infrastructure",
-    "jammy-nats": "04. Infrastructure",
-    "jammy-network-paths": "04. Infrastructure",
-    "jammy-obs-hub": "04. Infrastructure",
+    "jammy-service-detail": "02. 상세 분석",
+    "jammy-workload-detail": "02. 상세 분석",
+    "jammy-postgres": "02. 상세 분석",
+    "jammy-obs-hub": "02. 상세 분석",
+    "jammy-k8s-node": "03. 심층 분석",
+    "jammy-host-detail": "03. 심층 분석",
+    "jammy-postgres-deep": "03. 심층 분석",
+    "jammy-go-runtime": "03. 심층 분석",
     "jammy-infra-optimal": "01. Overview",
-    "jammy-exp-compare": "05. Experiments",
+    "jammy-exp-compare": "04. Experiments",
 }
 LEGACY_UIDS = {
     "jammy-noc", "jammy-app", "jammy-db", "jammy-network", "jammy-network-overview",
     "jammy-vms", "platform-overview", "data-pipeline", "control-path",
     "experiment-run", "experiment-lab", "sre-saturation", "topology-and-logs",
+    "jammy-signal-traffic", "jammy-signal-latency", "jammy-signal-errors", "jammy-signal-fleet-hosts",
+    "jammy-nats", "jammy-network-paths",
 }
 
 
@@ -282,5 +280,6 @@ if errors:
     for e in errors:
         print(" -", e, file=sys.stderr)
     sys.exit(1)
-print("\nPASS: 17 dashboards, 5 folders, VictoriaMetrics ingest and recent VictoriaLogs verified.")
+print(f"\nPASS: {len(FOLDER_BY_UID)} dashboards, {len(set(FOLDER_BY_UID.values()))} folders, "
+      "VictoriaMetrics ingest and recent VictoriaLogs verified.")
 PY

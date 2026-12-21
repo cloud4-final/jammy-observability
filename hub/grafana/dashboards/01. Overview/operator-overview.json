@@ -29,7 +29,7 @@
     {
       "type": "link",
       "title": "JetStream",
-      "url": "/d/jammy-nats/"
+      "url": "/d/jammy-postgres/"
     },
     {
       "type": "link",
@@ -952,7 +952,7 @@
               "links": [
                 {
                   "title": "근거 화면 열기",
-                  "url": "/d/jammy-nats/",
+                  "url": "/d/jammy-postgres/",
                   "oneClick": true
                 }
               ]
@@ -995,7 +995,7 @@
               "links": [
                 {
                   "title": "근거 화면 열기",
-                  "url": "/d/jammy-nats/",
+                  "url": "/d/jammy-postgres/",
                   "oneClick": true
                 }
               ]
@@ -1036,7 +1036,7 @@
               "links": [
                 {
                   "title": "근거 화면 열기",
-                  "url": "/d/jammy-nats/",
+                  "url": "/d/jammy-postgres/",
                   "oneClick": true
                 }
               ]
@@ -1079,7 +1079,7 @@
               "links": [
                 {
                   "title": "근거 화면 열기",
-                  "url": "/d/jammy-nats/",
+                  "url": "/d/jammy-postgres/",
                   "oneClick": true
                 }
               ]

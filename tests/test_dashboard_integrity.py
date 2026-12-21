@@ -10,7 +10,7 @@ DASHBOARDS = ROOT / 'hub/grafana/dashboards'
 
 def test_dashboard_integrity():
     paths = sorted(DASHBOARDS.rglob('*.json'))
-    assert len(paths) == 20
+    assert len(paths) == 15
     sources = yaml.safe_load((ROOT / 'hub/grafana/provisioning/datasources/datasources.yaml').read_text(encoding='utf-8'))
     valid_uids = {item['uid'] for item in sources['datasources']}
     dashboard_uids = set()
@@ -44,10 +44,12 @@ def test_dashboard_integrity():
 
 
 def test_host_node_queries_exclude_data_vm():
-    for name in ('02. By Signal/signal-fleet-hosts.json', '03. By Server & Service/server-host-detail.json'):
+    for name in ('02. 상세 분석/resource-use.json', '03. 심층 분석/server-hardware.json'):
         dashboard = json.loads((DASHBOARDS / name).read_text(encoding='utf-8'))
         def check(panels):
             for panel in panels:
+                if panel.get('title', '').startswith('Data VM'):
+                    continue
                 for target in panel.get('targets', []):
                     expr = target.get('expr', '')
                     for selector in re.findall(r'\bnode_[a-zA-Z0-9_]+\{([^}]*)\}', expr):
@@ -57,26 +59,15 @@ def test_host_node_queries_exclude_data_vm():
 
 
 def test_usage_over_request_groups_by_site():
-    dashboard = json.loads((DASHBOARDS / '03. By Server & Service/workload-detail.json').read_text(encoding='utf-8'))
-    found = []
-
-    def walk(panels):
-        for panel in panels:
-            if panel.get('title') in ('서비스별 CPU 사용 ÷ 요청', '서비스별 메모리 사용 ÷ 요청'):
-                found.append(panel)
-            walk(panel.get('panels', []))
-
-    walk(dashboard['panels'])
-    assert len(found) == 2
-    for panel in found:
-        for target in panel['targets']:
-            assert 'sum by (container)' not in target['expr']
-            assert target['expr'].count('sum by (site, container)') == 2
-            assert 'site' in target['legendFormat']
+    dashboard = json.loads((DASHBOARDS / '02. 상세 분석/resource-use.json').read_text(encoding='utf-8'))
+    table = next(panel for panel in dashboard['panels'] if panel['type'] == 'table')
+    targets = {target['refId']: target['expr'] for target in table['targets']}
+    for ref in ('D', 'E'):
+        assert targets[ref].count('sum by (site, pod, container)') == 2
 
 
 def test_nats_memory_panels():
-    dashboard = json.loads((DASHBOARDS / '04. Infrastructure/datastore-nats.json').read_text(encoding='utf-8'))
+    dashboard = json.loads((DASHBOARDS / '02. 상세 분석/db-nats.json').read_text(encoding='utf-8'))
     panels = {panel.get('title'): panel for panel in dashboard['panels']}
     expected = {
         'nats-server 메모리 구성 (anon vs varz_mem vs GOMEMLIMIT)': ('node_memory_AnonPages_bytes', 'gnatsd_varz_mem', 'gnatsd_varz_gomemlimit'),

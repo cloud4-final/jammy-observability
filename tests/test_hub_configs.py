@@ -13,7 +13,7 @@ ALERTMANAGER_YML = HUB_DIR / "alertmanager" / "alertmanager.yml"
 DATASOURCES_YAML = (
     HUB_DIR / "grafana" / "provisioning" / "datasources" / "datasources.yaml"
 )
-DASHBOARD_JSON = HUB_DIR / "grafana" / "dashboards" / "02. By Signal" / "signal-fleet-hosts.json"
+DASHBOARD_JSON = HUB_DIR / "grafana" / "dashboards" / "02. 상세 분석" / "resource-use.json"
 
 
 def test_vmagent_remote_write_enabled():
@@ -138,7 +138,7 @@ def test_dashboard_has_site_variable_and_no_ips():
     with open(DASHBOARD_JSON, "r", encoding="utf-8") as f:
         dashboard = json.load(f)
 
-    assert dashboard.get("uid") == "jammy-signal-fleet-hosts", (
+    assert dashboard.get("uid") == "jammy-workload-detail", (
         f"Unexpected dashboard uid {dashboard.get('uid')}"
     )
 
@@ -148,7 +148,7 @@ def test_dashboard_has_site_variable_and_no_ips():
     query = site_var.get("query", "")
     if isinstance(query, dict):
         query = query.get("query", "")
-    assert "label_values" in query and "site" in query, (
+    assert all(host in query for host in ("jammy-main", "jammy-b1", "jammy-obs")), (
         f"Unexpected site query: {query}"
     )
 

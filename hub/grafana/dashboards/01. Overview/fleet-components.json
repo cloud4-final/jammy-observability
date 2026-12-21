@@ -834,7 +834,7 @@
             {
               "title": "A k3s 상세",
               "targetBlank": false,
-              "url": "/d/jammy-workload-detail/?${__url_time_range}"
+              "url": "/d/jammy-k8s-node/?${__url_time_range}"
             }
           ],
           "noValue": "No data"
@@ -1269,7 +1269,7 @@
             {
               "title": "B k3s 상세",
               "targetBlank": false,
-              "url": "/d/jammy-workload-detail/?${__url_time_range}"
+              "url": "/d/jammy-k8s-node/?${__url_time_range}"
             }
           ],
           "noValue": "No data"
@@ -1578,7 +1578,7 @@
       "tags": []
     },
     {
-      "title": "K8s Workload Detail",
+      "title": "서버·Pod 자원 (USE)",
       "type": "link",
       "url": "/d/jammy-workload-detail/?${__url_time_range}&${site:queryparam}",
       "targetBlank": false,
