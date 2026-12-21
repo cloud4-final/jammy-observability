@@ -94,6 +94,33 @@ groups:
           summary: "JetStream raw backlog ≥ 80% / {{ $labels.site }} {{ $labels.stream_name }}"
           description: "Retained stream bytes have reached 80% of the stream limit (DiscardOld risk)."
           runbook_url: "https://github.com/cloud4-final/jammy-observability/blob/main/docs/runbooks/JetStreamRawBacklogHigh.md"
+      - alert: JetStreamRawFillSoon
+        expr: |
+          (
+            (max by (site, stream_name) (jetstream_stream_limit_bytes{stream_name=~"raw-a.*"})
+             - max by (site, stream_name) (jetstream_stream_total_bytes{stream_name=~"raw-a.*"}))
+            / clamp_min(deriv(max by (site, stream_name) (jetstream_stream_total_bytes{stream_name=~"raw-a.*"})[10m:30s]), 1)
+            < 1800
+          )
+          and
+          deriv(max by (site, stream_name) (jetstream_stream_total_bytes{stream_name=~"raw-a.*"})[10m:30s]) > 0
+        for: 2m
+        labels: {severity: critical, area: jetstream}
+        annotations:
+          summary: "JetStream raw buffer full within 30m / {{ $labels.site }} {{ $labels.stream_name }}"
+          description: "At the current growth rate the stream reaches its byte limit in under 30 minutes (DiscardOld then drops the oldest unprocessed data)."
+          runbook_url: "https://github.com/cloud4-final/jammy-observability/blob/main/docs/runbooks/JetStreamRawBacklogHigh.md"
+      - alert: JetStreamRawLeaderSkew
+        expr: |
+          max by (site, nats_server) (
+            count by (site, nats_server) (jetstream_stream_total_bytes{stream_name=~"raw-a.*",is_stream_leader="true"})
+          ) >= 2
+        for: 15m
+        labels: {severity: warning, area: jetstream}
+        annotations:
+          summary: "JetStream raw stream leaders on one node / {{ $labels.site }} {{ $labels.nats_server }}"
+          description: "{{ $labels.nats_server }} leads {{ $value }} raw-a streams for 15 minutes. One node failure then hits every raw stream at once."
+          runbook_url: "https://github.com/cloud4-final/jammy-observability/blob/main/docs/runbooks/JetStreamRawBacklogHigh.md"
       - alert: JetStreamStreamStorageHigh
         expr: |
           max by (site, stream_name) (jetstream_stream_total_bytes)

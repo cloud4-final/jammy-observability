@@ -13,3 +13,7 @@
 4. 복구 후 최근 샘플이 계속 들어오고 크기가 3 GiB 미만으로 감소했는지, durable ACK floor가 다시 전진하는지 확인한다. 경보가 해제됐어도 지표 결측이나 보존 한도에 의한 삭제 가능성을 확인하고, 예상치 못한 시퀀스 공백은 소유자에게 전달한다.
 
 `JetStreamRawMetricsMissing`은 예상한 세 복제본 모두에서 해당 스트림의 최근 bytes 지표가 사라졌다는 뜻이다. 스트림 리더에서 존재를 확인하고, exporter/relay의 site·stream 라벨과 각각의 수집 시간을 확인한다. 값이 0인 정상 샘플은 결측으로 처리하지 않는다.
+
+`JetStreamRawFillSoon`은 `raw-a*` 스트림이 최근 10분 증가 속도로 30분 안에 `MaxBytes`에 닿는다는 뜻이다. 가득 차면 `DiscardOld`로 아직 처리하지 않은 오래된 메시지가 버려진다. 위 2~3단계로 consumer ACK floor 진행을 즉시 확인하고, 소비자 복구가 30분 안에 어려우면 스트림 소유자에게 발행량 완화를 요청한다.
+
+`JetStreamRawLeaderSkew`는 `raw-a1`, `raw-a2` 등 둘 이상의 스트림 리더가 한 `nats_server`에 15분 이상 몰려 있다는 뜻이다. 그 노드가 죽으면 raw 스트림이 동시에 리더 선거를 하고, 쓰기·소비 부하도 한 노드에 집중된다. 스트림 리더에서 `nats stream info`로 리더를 확인한다. `nats stream cluster step-down`은 리더를 옮기는 운영 변경이므로 스트림 소유자 승인과 무부하 시간에 수행한다.
