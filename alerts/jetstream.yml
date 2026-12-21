@@ -57,14 +57,44 @@ groups:
           description: "Pending messages exceed 1000 and are rising."
       - alert: JetStreamConsumerStalled
         expr: |
-          max by (site, stream_name, consumer_name) (jetstream_consumer_num_pending) > 0
+          max by (site, stream_name, consumer_name) (jetstream_consumer_num_pending{stream_name!="raw-b"}) > 0
           and
-          max by (site, stream_name, consumer_name) (increase(jetstream_consumer_ack_floor_consumer_seq[5m])) == 0
+          max by (site, stream_name, consumer_name) (increase(jetstream_consumer_ack_floor_consumer_seq{stream_name!="raw-b"}[5m])) == 0
         for: 1m
         labels: {severity: warning, area: jetstream}
         annotations:
           summary: "JetStream consumer stalled / {{ $labels.site }} {{ $labels.stream_name }}/{{ $labels.consumer_name }}"
           description: "Consumer has pending messages but ack_floor_consumer_seq has not advanced for 5 minutes."
+      - alert: JetStreamRawBStalled
+        expr: |
+          (
+            max by (site, stream_name, consumer_name) (jetstream_consumer_num_pending{site="jammy-b",stream_name="raw-b"}) > 0
+            and
+            max by (site, stream_name, consumer_name) (increase(jetstream_consumer_ack_floor_consumer_seq{site="jammy-b",stream_name="raw-b"}[5m])) == 0
+          )
+          and on (site) (
+            (sum by (site) (rate(jammy_ingest_events_total{site="jammy-b",result="accepted"}[1m])) > 0)
+            or
+            (max by (site) (kube_deployment_status_replicas_available{site="jammy-b",namespace="jammy",deployment="jammy-platform-processor"}) > 0)
+          )
+        for: 1m
+        labels: {severity: critical, area: jetstream}
+        annotations:
+          summary: "JetStream raw-b stalled / {{ $labels.site }} {{ $labels.stream_name }}/{{ $labels.consumer_name }}"
+          description: "raw-b has pending messages with stalled ACK while jammy-b is accepting events or processor is running."
+      - alert: JetStreamRawBPending
+        expr: |
+          (max by (site, stream_name, consumer_name) (jetstream_consumer_num_pending{site="jammy-b",stream_name="raw-b"}) > 0)
+          unless on (site) (
+            (sum by (site) (rate(jammy_ingest_events_total{site="jammy-b",result="accepted"}[1m])) > 0)
+            or
+            (max by (site) (kube_deployment_status_replicas_available{site="jammy-b",namespace="jammy",deployment="jammy-platform-processor"}) > 0)
+          )
+        for: 1m
+        labels: {severity: warning, area: jetstream}
+        annotations:
+          summary: "JetStream raw-b pending backlog / {{ $labels.site }} {{ $labels.stream_name }}"
+          description: "jammy-b is on standby with unprocessed messages remaining in raw-b ({{ $labels.consumer_name }}: {{ $value }})."
       - alert: JetStreamStorageHigh
         expr: max by (site, nats_server) (gnatsd_varz_jetstream_stats_storage) / max by (site, nats_server) (jetstream_server_max_storage) >= 0.8
         for: 1m

@@ -1356,6 +1356,97 @@ tests:
               summary: "JetStream consumer stalled / jammy-a raw-a1/archiver"
               description: "Consumer has pending messages but ack_floor_consumer_seq has not advanced for 5 minutes."
 
+  # raw-b standby with pending backlog: JetStreamRawBPending fires, Stalled alerts stay silent
+  - interval: 30s
+    input_series:
+      - series: 'jetstream_consumer_num_pending{site="jammy-b",stream_name="raw-b",consumer_name="processor"}'
+        values: '1453+0x25'
+      - series: 'jetstream_consumer_ack_floor_consumer_seq{site="jammy-b",stream_name="raw-b",consumer_name="processor"}'
+        values: '100+0x25'
+      - series: 'jammy_ingest_events_total{site="jammy-b",result="accepted"}'
+        values: '5812+0x25'
+      - series: 'kube_deployment_status_replicas_available{site="jammy-b",namespace="jammy",deployment="jammy-platform-processor"}'
+        values: '0+0x25'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: JetStreamConsumerStalled
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: JetStreamRawBStalled
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: JetStreamRawBPending
+        exp_alerts:
+          - exp_labels: {severity: warning, area: jetstream, site: jammy-b, stream_name: raw-b, consumer_name: processor}
+            exp_annotations:
+              summary: "JetStream raw-b pending backlog / jammy-b raw-b"
+              description: "jammy-b is on standby with unprocessed messages remaining in raw-b (processor: 1453)."
+
+  # raw-b stalled while jammy-b accepts events: JetStreamRawBStalled critical fires
+  - interval: 30s
+    input_series:
+      - series: 'jetstream_consumer_num_pending{site="jammy-b",stream_name="raw-b",consumer_name="processor"}'
+        values: '100+0x25'
+      - series: 'jetstream_consumer_ack_floor_consumer_seq{site="jammy-b",stream_name="raw-b",consumer_name="processor"}'
+        values: '100+0x25'
+      - series: 'jammy_ingest_events_total{site="jammy-b",result="accepted"}'
+        values: '0+10x25'
+      - series: 'kube_deployment_status_replicas_available{site="jammy-b",namespace="jammy",deployment="jammy-platform-processor"}'
+        values: '0+0x25'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: JetStreamRawBStalled
+        exp_alerts:
+          - exp_labels: {severity: critical, area: jetstream, site: jammy-b, stream_name: raw-b, consumer_name: processor}
+            exp_annotations:
+              summary: "JetStream raw-b stalled / jammy-b raw-b/processor"
+              description: "raw-b has pending messages with stalled ACK while jammy-b is accepting events or processor is running."
+      - eval_time: 10m
+        alertname: JetStreamRawBPending
+        exp_alerts: []
+
+  # raw-b stalled while jammy-b processor is running: JetStreamRawBStalled critical fires
+  - interval: 30s
+    input_series:
+      - series: 'jetstream_consumer_num_pending{site="jammy-b",stream_name="raw-b",consumer_name="processor"}'
+        values: '100+0x25'
+      - series: 'jetstream_consumer_ack_floor_consumer_seq{site="jammy-b",stream_name="raw-b",consumer_name="processor"}'
+        values: '100+0x25'
+      - series: 'jammy_ingest_events_total{site="jammy-b",result="accepted"}'
+        values: '0+0x25'
+      - series: 'kube_deployment_status_replicas_available{site="jammy-b",namespace="jammy",deployment="jammy-platform-processor"}'
+        values: '1+0x25'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: JetStreamRawBStalled
+        exp_alerts:
+          - exp_labels: {severity: critical, area: jetstream, site: jammy-b, stream_name: raw-b, consumer_name: processor}
+            exp_annotations:
+              summary: "JetStream raw-b stalled / jammy-b raw-b/processor"
+              description: "raw-b has pending messages with stalled ACK while jammy-b is accepting events or processor is running."
+      - eval_time: 10m
+        alertname: JetStreamRawBPending
+        exp_alerts: []
+
+  # raw-b standby with 0 pending: all silent
+  - interval: 30s
+    input_series:
+      - series: 'jetstream_consumer_num_pending{site="jammy-b",stream_name="raw-b",consumer_name="processor"}'
+        values: '0+0x25'
+      - series: 'jetstream_consumer_ack_floor_consumer_seq{site="jammy-b",stream_name="raw-b",consumer_name="processor"}'
+        values: '100+0x25'
+      - series: 'jammy_ingest_events_total{site="jammy-b",result="accepted"}'
+        values: '0+0x25'
+      - series: 'kube_deployment_status_replicas_available{site="jammy-b",namespace="jammy",deployment="jammy-platform-processor"}'
+        values: '0+0x25'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: JetStreamRawBStalled
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: JetStreamRawBPending
+        exp_alerts: []
+
   # Pipeline apps: archiver, processor, ingest, dispatcher, instruction-api, portal, app metrics missing
   - interval: 1m
     input_series:
