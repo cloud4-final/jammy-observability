@@ -59,6 +59,39 @@ groups:
           summary: "Garage admin metrics target down on {{ $labels.target }} (site: {{ $labels.site }})"
           description: "Garage metrics endpoint on {{ $labels.target }} has been unreachable for 1 minute."
 
+      - alert: GarageDiskLow
+        expr: garage_local_disk_avail{volume="data"} / garage_local_disk_total{volume="data"} < 0.20
+        for: 5m
+        labels:
+          severity: warning
+          area: garage
+        annotations:
+          summary: "Garage data disk below 20% free (site: {{ $labels.site }})"
+          description: "Garage data volume free space is {{ $value | humanizePercentage }} of total for 5 minutes. Replication factor is 1, so a full disk stops S3 writes."
+          runbook_url: "https://github.com/cloud4-final/jammy-observability/blob/main/docs/runbooks/GarageDisk.md"
+
+      - alert: GarageDiskCritical
+        expr: garage_local_disk_avail{volume="data"} / garage_local_disk_total{volume="data"} < 0.10
+        for: 2m
+        labels:
+          severity: critical
+          area: garage
+        annotations:
+          summary: "Garage data disk below 10% free (site: {{ $labels.site }})"
+          description: "Garage data volume free space is {{ $value | humanizePercentage }} of total for 2 minutes. Archiver uploads will fail when the disk is full."
+          runbook_url: "https://github.com/cloud4-final/jammy-observability/blob/main/docs/runbooks/GarageDisk.md"
+
+      - alert: GarageDiskFillSoon
+        expr: predict_linear(garage_local_disk_avail{volume="data"}[1h], 6*3600) < 0
+        for: 10m
+        labels:
+          severity: warning
+          area: garage
+        annotations:
+          summary: "Garage data disk predicted full within 6h (site: {{ $labels.site }})"
+          description: "Linear projection of the last hour shows Garage data volume free space reaching zero within 6 hours."
+          runbook_url: "https://github.com/cloud4-final/jammy-observability/blob/main/docs/runbooks/GarageDisk.md"
+
   - name: tls_certificates
     rules:
       - alert: TlsCertExpiringSoon

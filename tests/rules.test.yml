@@ -2876,3 +2876,125 @@ tests:
       - eval_time: 3m
         alertname: MultiplePrimaries
         exp_alerts: []
+
+  # Garage disk: 15% free fires Low only, 5% free fires Low and Critical, 50% flat stays quiet.
+  - interval: 30s
+    input_series:
+      - series: 'garage_local_disk_total{site="jammy-a",volume="data"}'
+        values: '100+0x40'
+      - series: 'garage_local_disk_avail{site="jammy-a",volume="data"}'
+        values: '15+0x40'
+      - series: 'garage_local_disk_total{site="jammy-b",volume="data"}'
+        values: '100+0x40'
+      - series: 'garage_local_disk_avail{site="jammy-b",volume="data"}'
+        values: '5+0x40'
+      - series: 'garage_local_disk_total{site="jammy-c",volume="data"}'
+        values: '100+0x40'
+      - series: 'garage_local_disk_avail{site="jammy-c",volume="data"}'
+        values: '50+0x40'
+      - series: 'garage_local_disk_total{site="jammy-d",volume="metadata"}'
+        values: '100+0x40'
+      - series: 'garage_local_disk_avail{site="jammy-d",volume="metadata"}'
+        values: '5+0x40'
+    alert_rule_test:
+      - {eval_time: 4m, alertname: GarageDiskLow, exp_alerts: []}
+      - eval_time: 6m
+        alertname: GarageDiskLow
+        exp_alerts:
+          - exp_labels: {severity: warning, area: garage, site: jammy-a, volume: data}
+            exp_annotations:
+              summary: "Garage data disk below 20% free (site: jammy-a)"
+              description: "Garage data volume free space is 15% of total for 5 minutes. Replication factor is 1, so a full disk stops S3 writes."
+              runbook_url: "https://github.com/cloud4-final/jammy-observability/blob/main/docs/runbooks/GarageDisk.md"
+          - exp_labels: {severity: warning, area: garage, site: jammy-b, volume: data}
+            exp_annotations:
+              summary: "Garage data disk below 20% free (site: jammy-b)"
+              description: "Garage data volume free space is 5% of total for 5 minutes. Replication factor is 1, so a full disk stops S3 writes."
+              runbook_url: "https://github.com/cloud4-final/jammy-observability/blob/main/docs/runbooks/GarageDisk.md"
+      - {eval_time: 1m, alertname: GarageDiskCritical, exp_alerts: []}
+      - eval_time: 3m
+        alertname: GarageDiskCritical
+        exp_alerts:
+          - exp_labels: {severity: critical, area: garage, site: jammy-b, volume: data}
+            exp_annotations:
+              summary: "Garage data disk below 10% free (site: jammy-b)"
+              description: "Garage data volume free space is 5% of total for 2 minutes. Archiver uploads will fail when the disk is full."
+              runbook_url: "https://github.com/cloud4-final/jammy-observability/blob/main/docs/runbooks/GarageDisk.md"
+
+  # GarageDiskFillSoon: 10 MB/s decline against 50 GB free fires; flat and slow decline stay quiet.
+  - interval: 30s
+    input_series:
+      - series: 'garage_local_disk_avail{site="jammy-a",volume="data"}'
+        values: '50000000000-300000000x80'
+      - series: 'garage_local_disk_avail{site="jammy-b",volume="data"}'
+        values: '50000000000+0x80'
+      - series: 'garage_local_disk_avail{site="jammy-c",volume="data"}'
+        values: '50000000000-1000000x80'
+    alert_rule_test:
+      - {eval_time: 5m, alertname: GarageDiskFillSoon, exp_alerts: []}
+      - eval_time: 20m
+        alertname: GarageDiskFillSoon
+        exp_alerts:
+          - exp_labels: {severity: warning, area: garage, site: jammy-a, volume: data}
+            exp_annotations:
+              summary: "Garage data disk predicted full within 6h (site: jammy-a)"
+              description: "Linear projection of the last hour shows Garage data volume free space reaching zero within 6 hours."
+              runbook_url: "https://github.com/cloud4-final/jammy-observability/blob/main/docs/runbooks/GarageDisk.md"
+
+  # JetStreamRawFillSoon: 10 MB/s growth with ~6 GiB limit fires; slow growth and shrinking stay quiet.
+  - interval: 30s
+    input_series:
+      - series: 'jetstream_stream_limit_bytes{site="jammy-a",stream_name="raw-a1",nats_server="js-a1"}'
+        values: '6442450944+0x80'
+      - series: 'jetstream_stream_total_bytes{site="jammy-a",stream_name="raw-a1",nats_server="js-a1"}'
+        values: '0+300000000x80'
+      - series: 'jetstream_stream_limit_bytes{site="jammy-a",stream_name="raw-a2",nats_server="js-a1"}'
+        values: '6442450944+0x80'
+      - series: 'jetstream_stream_total_bytes{site="jammy-a",stream_name="raw-a2",nats_server="js-a1"}'
+        values: '0+1000000x80'
+      - series: 'jetstream_stream_limit_bytes{site="jammy-b",stream_name="raw-a1",nats_server="js-a1"}'
+        values: '6442450944+0x80'
+      - series: 'jetstream_stream_total_bytes{site="jammy-b",stream_name="raw-a1",nats_server="js-a1"}'
+        values: '4000000000-10000000x80'
+      - series: 'jetstream_stream_limit_bytes{site="jammy-a",stream_name="raw-b",nats_server="js-a1"}'
+        values: '6442450944+0x80'
+      - series: 'jetstream_stream_total_bytes{site="jammy-a",stream_name="raw-b",nats_server="js-a1"}'
+        values: '0+300000000x80'
+    alert_rule_test:
+      - {eval_time: 1m, alertname: JetStreamRawFillSoon, exp_alerts: []}
+      - eval_time: 20m
+        alertname: JetStreamRawFillSoon
+        exp_alerts:
+          - exp_labels: {severity: critical, area: jetstream, site: jammy-a, stream_name: raw-a1}
+            exp_annotations:
+              summary: "JetStream raw buffer full within 30m / jammy-a raw-a1"
+              description: "At the current growth rate the stream reaches its byte limit in under 30 minutes (DiscardOld then drops the oldest unprocessed data)."
+              runbook_url: "https://github.com/cloud4-final/jammy-observability/blob/main/docs/runbooks/JetStreamRawBacklogHigh.md"
+
+  # JetStreamRawLeaderSkew: two raw-a leaders on js-a1 fire; split leaders and non-raw-a streams stay quiet.
+  - interval: 30s
+    input_series:
+      - series: 'jetstream_stream_total_bytes{site="jammy-a",stream_name="raw-a1",nats_server="js-a1",is_stream_leader="true"}'
+        values: '1+0x80'
+      - series: 'jetstream_stream_total_bytes{site="jammy-a",stream_name="raw-a2",nats_server="js-a1",is_stream_leader="true"}'
+        values: '1+0x80'
+      - series: 'jetstream_stream_total_bytes{site="jammy-a",stream_name="raw-a1",nats_server="js-a2",is_stream_leader="false"}'
+        values: '1+0x80'
+      - series: 'jetstream_stream_total_bytes{site="jammy-b",stream_name="raw-a1",nats_server="js-a1",is_stream_leader="true"}'
+        values: '1+0x80'
+      - series: 'jetstream_stream_total_bytes{site="jammy-b",stream_name="raw-a2",nats_server="js-a2",is_stream_leader="true"}'
+        values: '1+0x80'
+      - series: 'jetstream_stream_total_bytes{site="jammy-c",stream_name="raw-a1",nats_server="js-a1",is_stream_leader="true"}'
+        values: '1+0x80'
+      - series: 'jetstream_stream_total_bytes{site="jammy-c",stream_name="raw-b",nats_server="js-a1",is_stream_leader="true"}'
+        values: '1+0x80'
+    alert_rule_test:
+      - {eval_time: 10m, alertname: JetStreamRawLeaderSkew, exp_alerts: []}
+      - eval_time: 16m
+        alertname: JetStreamRawLeaderSkew
+        exp_alerts:
+          - exp_labels: {severity: warning, area: jetstream, site: jammy-a, nats_server: js-a1}
+            exp_annotations:
+              summary: "JetStream raw stream leaders on one node / jammy-a js-a1"
+              description: "js-a1 leads 2 raw-a streams for 15 minutes. One node failure then hits every raw stream at once."
+              runbook_url: "https://github.com/cloud4-final/jammy-observability/blob/main/docs/runbooks/JetStreamRawBacklogHigh.md"
