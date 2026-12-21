@@ -774,13 +774,13 @@ tests:
         values: '1+0x44'
       - series: 'kube_node_status_condition{site="jammy-b",node="cp-b2",condition="Ready",status="true"}'
         values: '1+0x44'
-      - series: 'up{site="jammy-a",job="nats",target="js-main"}'
+      - series: 'up{site="jammy-a",job="nats",target="js-main",nats_server="js-main"}'
         values: '1+0x44'
-      - series: 'up{site="jammy-a",job="nats",target="js-a1"}'
+      - series: 'up{site="jammy-a",job="nats",target="js-a1",nats_server="js-a1"}'
         values: '1+0x44'
-      - series: 'up{site="jammy-a",job="nats",target="js-a2"}'
+      - series: 'up{site="jammy-a",job="nats",target="js-a2",nats_server="js-a2"}'
         values: '1+0x44'
-      - series: 'up{site="jammy-b",job="nats",target="js-b1"}'
+      - series: 'up{site="jammy-b",job="nats",target="js-b1",nats_server="js-b1"}'
         values: '1+0x44'
       - series: 'up{site="jammy-a",job="kube-state-metrics",target="kube-state-metrics"}'
         values: '1+0x44'
@@ -854,13 +854,13 @@ tests:
         values: '_ _ _ _ _ _ _ _ _'
       - series: 'gnatsd_healthz_status_value{site="jammy-b",nats_server="unexpected",value="ok"}'
         values: '1+0x8'
-      - series: 'up{site="jammy-a",job="nats",target="js-main"}'
+      - series: 'up{site="jammy-a",job="nats",target="js-main",nats_server="js-main"}'
         values: '1+0x8'
-      - series: 'up{site="jammy-a",job="nats",target="js-a1"}'
+      - series: 'up{site="jammy-a",job="nats",target="js-a1",nats_server="js-a1"}'
         values: '1+0x8'
-      - series: 'up{site="jammy-a",job="nats",target="js-a2"}'
+      - series: 'up{site="jammy-a",job="nats",target="js-a2",nats_server="js-a2"}'
         values: '1+0x8'
-      - series: 'up{site="jammy-b",job="nats",target="js-b1"}'
+      - series: 'up{site="jammy-b",job="nats",target="js-b1",nats_server="js-b1"}'
         values: '1+0x8'
       - series: 'kube_node_status_condition{site="jammy-a",node="cp-main",condition="Ready",status="true"}'
         values: '1+0x8'
@@ -885,7 +885,7 @@ tests:
           - exp_labels: {severity: critical, area: jetstream, site: jammy-b}
             exp_annotations:
               summary: 'JetStream quorum lost / jammy-b'
-              description: 'Healthy JetStream node count is below the site quorum.'
+              description: 'Fresh NATS scrapes show enough expected nodes unhealthy to put the site below quorum.'
       - eval_time: 2m
         alertname: ControlPlaneNodeDown
         exp_alerts:
@@ -893,6 +893,47 @@ tests:
             exp_annotations:
               summary: 'Control plane node missing / jammy-b cp-b2'
               description: 'An expected control-plane node has no Ready metric.'
+
+  - interval: 30s
+    input_series:
+      - series: 'gnatsd_healthz_status_value{site="jammy-a",nats_server="js-main",value="ok"}'
+        values: '1x1 stale _ _ _ _ _ _'
+      - series: 'up{site="jammy-a",job="nats",nats_server="js-main"}'
+        values: '1x1 0x2 1x3'
+      - series: 'up{site="jammy-a",job="nats",nats_server="js-a1"}'
+        values: '1x8'
+      - series: 'up{site="jammy-b",job="nats",nats_server="js-b1"}'
+        values: '0x8'
+    alert_rule_test:
+      - {eval_time: 2m, alertname: JetStreamQuorumLost, exp_alerts: []}
+      - eval_time: 4m
+        alertname: JetStreamQuorumLost
+        exp_alerts:
+          - exp_labels: {severity: critical, area: jetstream, site: jammy-a}
+            exp_annotations:
+              summary: 'JetStream quorum lost / jammy-a'
+              description: 'Fresh NATS scrapes show enough expected nodes unhealthy to put the site below quorum.'
+  - interval: 30s
+    input_series:
+      - series: 'kube_pod_container_status_restarts_total{site="jammy-a",namespace="flux-system",pod="source-controller-1",container="manager"}'
+        values: '0+1x10'
+      - series: 'kube_pod_container_status_waiting_reason{site="jammy-b",namespace="flux-system",pod="helm-controller-1",container="manager",reason="CrashLoopBackOff"}'
+        values: '1x10'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: PodRestartsHigh
+        exp_alerts:
+          - exp_labels: {severity: warning, area: k8s, site: jammy-a, namespace: flux-system, pod: source-controller-1, container: manager}
+            exp_annotations:
+              summary: 'Pod restarts high / jammy-a flux-system/source-controller-1'
+              description: 'Container restarted at least three times in 15 minutes.'
+      - eval_time: 5m
+        alertname: PodCrashLoopBackOff
+        exp_alerts:
+          - exp_labels: {severity: critical, area: k8s, site: jammy-b, namespace: flux-system, pod: helm-controller-1, container: manager, reason: CrashLoopBackOff}
+            exp_annotations:
+              summary: 'Pod CrashLoopBackOff / jammy-b flux-system/helm-controller-1'
+              description: 'Container has remained in CrashLoopBackOff for 1 minute.'
 
   # B scrape inventory missing is visible despite A's healthy collectors.
   - interval: 1m
@@ -1420,7 +1461,14 @@ tests:
           - exp_labels: {severity: critical, area: pipeline, site: jammy-a}
             exp_annotations:
               summary: "Dispatcher leader count != 1 / jammy-a"
-              description: "Expected exactly 1 active dispatcher leader on jammy-a."
+              description: |
+                Expected exactly 1 active dispatcher leader on jammy-a. If no leader appears after a node failure, find the current primary among db-main, db-a1 and db-a2 using SELECT pg_is_in_recovery(). Run the read-only query below in the dispatcher database on the server that returns false to identify the lock holder. Match client_addr to the failed node or its former dispatcher Pod IP before requesting approval to terminate only that backend.
+                SELECT a.pid, a.client_addr, a.state, a.state_change
+                FROM pg_locks l JOIN pg_stat_activity a USING (pid)
+                WHERE l.locktype = 'advisory' AND l.granted AND l.objsubid = 2
+                  AND l.classid = hashtext('jammy.leader_generation')::oid
+                  AND l.objid = hashtext('dispatcher')::oid
+                  AND a.datname = current_database();
       - eval_time: 5m
         alertname: DispatcherBacklogHigh
         exp_alerts:
@@ -2466,6 +2514,22 @@ tests:
       - series: 'kube_replicaset_owner{site="jammy-a",namespace="jammy",replicaset="ing-rs1",owner_kind="Deployment",owner_name="jammy-platform-ingest-a1"}'
         values: '1x20'
       - series: 'kube_deployment_spec_replicas{site="jammy-a",namespace="jammy",deployment="jammy-platform-ingest-a1"}'
+        values: '2x20'
+      - series: 'kube_pod_info{site="jammy-a",namespace="jammy",pod="ing-rs1-p2",uid="u6",node="app-a1",created_by_kind="ReplicaSet",created_by_name="ing-rs1"}'
+        values: '1x20'
+      - series: 'kube_pod_status_ready{site="jammy-a",namespace="jammy",pod="ing-rs1-p2",uid="u6",condition="true"}'
+        values: '1x20'
+      - series: 'kube_pod_info{site="jammy-a",namespace="jammy",pod="ing-rs2-p1",uid="u7",node="app-a1",created_by_kind="ReplicaSet",created_by_name="ing-rs2"}'
+        values: '1x20'
+      - series: 'kube_pod_status_ready{site="jammy-a",namespace="jammy",pod="ing-rs2-p1",uid="u7",condition="true"}'
+        values: '1x20'
+      - series: 'kube_replicaset_owner{site="jammy-a",namespace="jammy",replicaset="ing-rs2",owner_kind="Deployment",owner_name="jammy-platform-ingest-a2"}'
+        values: '1x20'
+      - series: 'kube_deployment_spec_replicas{site="jammy-a",namespace="jammy",deployment="jammy-platform-ingest-a2"}'
+        values: '2x20'
+      - series: 'kube_pod_info{site="jammy-a",namespace="jammy",pod="ing-rs2-p2",uid="u8",node="app-a1",created_by_kind="ReplicaSet",created_by_name="ing-rs2"}'
+        values: '1x20'
+      - series: 'kube_pod_status_ready{site="jammy-a",namespace="jammy",pod="ing-rs2-p2",uid="u8",condition="true"}'
         values: '1x20'
       - series: 'kube_pod_status_phase{site="jammy-a",namespace="flux-system",pod="kustomize-controller-1",phase="Pending"}'
         values: '1x20'
@@ -2480,6 +2544,14 @@ tests:
             exp_annotations:
               summary: "Replicas stacked on one host / jammy-b monitoring/nats-exporter"
               description: "All Ready pods of Deployment monitoring/nats-exporter (spec.replicas >= 2) have run on a single node for 10 minutes."
+          - exp_labels: {severity: warning, area: k8s, site: jammy-a, namespace: jammy, deployment: jammy-platform-ingest-a1}
+            exp_annotations:
+              summary: "Replicas stacked on one host / jammy-a jammy/jammy-platform-ingest-a1"
+              description: "All Ready pods of Deployment jammy/jammy-platform-ingest-a1 (spec.replicas >= 2) have run on a single node for 10 minutes."
+          - exp_labels: {severity: warning, area: k8s, site: jammy-a, namespace: jammy, deployment: jammy-platform-ingest-a2}
+            exp_annotations:
+              summary: "Replicas stacked on one host / jammy-a jammy/jammy-platform-ingest-a2"
+              description: "All Ready pods of Deployment jammy/jammy-platform-ingest-a2 (spec.replicas >= 2) have run on a single node for 10 minutes."
       - eval_time: 5m
         alertname: PodNotStarted
         exp_alerts:
@@ -2487,6 +2559,23 @@ tests:
             exp_annotations:
               summary: "Pod not started / jammy-a flux-system/kustomize-controller-1"
               description: "Pod remained Pending, Unknown, or Failed for 1 minute."
+  - interval: 1m
+    input_series:
+      - series: 'kube_pod_info{site="jammy-a",namespace="jammy",pod="ing-rs1-p1",uid="u1",node="app-a1",created_by_kind="ReplicaSet",created_by_name="ing-rs1"}'
+        values: '1x20'
+      - series: 'kube_pod_status_ready{site="jammy-a",namespace="jammy",pod="ing-rs1-p1",uid="u1",condition="true"}'
+        values: '1x20'
+      - series: 'kube_pod_info{site="jammy-a",namespace="jammy",pod="ing-rs1-p2",uid="u2",node="app-a1",created_by_kind="ReplicaSet",created_by_name="ing-rs1"}'
+        values: '1x20'
+      - series: 'kube_pod_status_ready{site="jammy-a",namespace="jammy",pod="ing-rs1-p2",uid="u2",condition="true"}'
+        values: '0x20'
+      - series: 'kube_replicaset_owner{site="jammy-a",namespace="jammy",replicaset="ing-rs1",owner_kind="Deployment",owner_name="jammy-platform-ingest-a1"}'
+        values: '1x20'
+      - series: 'kube_deployment_spec_replicas{site="jammy-a",namespace="jammy",deployment="jammy-platform-ingest-a1"}'
+        values: '2x20'
+    alert_rule_test:
+      - {eval_time: 15m, alertname: ReplicasStackedOnOneHost, exp_alerts: []}
+
   - interval: 1m
     input_series:
       - series: 'kube_deployment_spec_replicas{site="jammy-a",namespace="jammy",deployment="jammy-platform-processor"}'

@@ -1,0 +1,95 @@
+diff --git a/flux/src/mapView.tsx b/flux/src/mapView.tsx
+index 09003f1..35ac3af 100644
+--- a/flux/src/mapView.tsx
++++ b/flux/src/mapView.tsx
+@@ -1,5 +1,9 @@
+ import { Icon } from '@iconify/react';
++import CronJob from '@kinvolk/headlamp-plugin/lib/K8s/cronJob';
++import DaemonSet from '@kinvolk/headlamp-plugin/lib/K8s/daemonSet';
+ import Deployment from '@kinvolk/headlamp-plugin/lib/K8s/deployment';
++import ReplicaSet from '@kinvolk/headlamp-plugin/lib/K8s/replicaSet';
++import StatefulSet from '@kinvolk/headlamp-plugin/lib/K8s/statefulSet';
+ import { useMemo } from 'react';
+ import {
+   GitRepository,
+@@ -20,6 +24,30 @@ export const makeKubeToKubeEdge = (from: any, to: any): any => ({
+   target: to.metadata.uid,
+ });
+ 
++const useReplicaSetList = ReplicaSet.useList;
++ReplicaSet.useList = function useActiveReplicaSetList(...args: any[]) {
++  const result: any = useReplicaSetList.apply(this, args);
++  const onMap = window.location.pathname.endsWith('/map');
++  const items = result.items;
++  const active = useMemo(
++    () =>
++      items?.filter(
++        it => it.jsonData.spec?.replicas !== 0 || (it.jsonData.status?.replicas ?? 0) > 0
++      ) ?? items,
++    [items]
++  );
++  return onMap
++    ? {
++        ...result,
++        items: active,
++        *[Symbol.iterator]() {
++          yield active;
++          yield result.error;
++        },
++      }
++    : result;
++} as typeof ReplicaSet.useList;
++
+ const GitRepositoryDetails = ({ node }) => (
+   <FluxSourceDetailView
+     pluralName="gitrepositories"
+@@ -136,11 +164,15 @@ const helmReleaseSource = {
+   useData() {
+     const { hasFluxCRDs, isFluxCheckLoaded } = useFluxCheck();
+     const [deployments] = Deployment.useList();
++    const [statefulSets] = StatefulSet.useList();
++    const [daemonSets] = DaemonSet.useList();
++    const [cronJobs] = CronJob.useList();
+     const [releases] = HelmRelease.useList();
+ 
+     return useMemo(() => {
+       if (isFluxCheckLoaded && !hasFluxCRDs) return { nodes: [], edges: [] };
+-      if (!deployments || !releases) return null;
++      if (!deployments || !statefulSets || !daemonSets || !cronJobs || !releases) return null;
++      const workloads: any[] = [...deployments, ...statefulSets, ...daemonSets, ...cronJobs];
+       const nodes = releases?.map(it => ({
+         id: it.metadata.uid,
+         kubeObject: it,
+@@ -152,22 +184,22 @@ const helmReleaseSource = {
+       releases?.forEach(release => {
+         const { name, namespace } = release.metadata;
+ 
+-        const deployment = deployments?.find(
+-          it =>
+-            it.metadata.labels?.['helm.toolkit.fluxcd.io/name'] === name &&
+-            it.metadata.labels?.['helm.toolkit.fluxcd.io/namespace'] === namespace
+-        );
+-
+-        if (deployment) {
+-          edges.push(makeKubeToKubeEdge(release, deployment));
+-        }
++        workloads
++          .filter(
++            it =>
++              it.metadata.labels?.['helm.toolkit.fluxcd.io/name'] === name &&
++              it.metadata.labels?.['helm.toolkit.fluxcd.io/namespace'] === namespace
++          )
++          .forEach(workload => {
++            edges.push(makeKubeToKubeEdge(release, workload));
++          });
+       });
+ 
+       return {
+         nodes,
+         edges,
+       };
+-    }, [deployments, releases, hasFluxCRDs, isFluxCheckLoaded]);
++    }, [deployments, statefulSets, daemonSets, cronJobs, releases, hasFluxCRDs, isFluxCheckLoaded]);
+   },
+ };
+ 

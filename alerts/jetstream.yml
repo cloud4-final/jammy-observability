@@ -28,17 +28,21 @@ groups:
           description: "Expected JetStream node inventory exceeds healthy nodes at {{ $labels.site }}."
       - alert: JetStreamQuorumLost
         expr: |
-          (count by (site) (
-             group by (site, nats_server) (gnatsd_healthz_status_value{value="ok"} == 1)
-             and on (site, nats_server) task15_expected_jetstream_node
-           )
-           or sum by (site) (task15_expected_jetstream_node) * 0)
-          < on (site) task15_expected_jetstream_quorum
+          count by (site) (
+            (
+              task15_expected_jetstream_node
+              and on (site, nats_server)
+              (up{job="nats"} == 1 and (time() - timestamp(up{job="nats"}) <= 90))
+            )
+            unless on (site, nats_server) (gnatsd_healthz_status_value{value="ok"} == 1)
+          )
+          > on (site)
+          (sum by (site) (task15_expected_jetstream_node) - task15_expected_jetstream_quorum)
         for: 30s
         labels: {severity: critical, area: jetstream}
         annotations:
           summary: "JetStream quorum lost / {{ $labels.site }}"
-          description: "Healthy JetStream node count is below the site quorum."
+          description: "Fresh NATS scrapes show enough expected nodes unhealthy to put the site below quorum."
   - name: jetstream
     rules:
       - alert: JetStreamConsumerLagRising
