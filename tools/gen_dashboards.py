@@ -2202,7 +2202,7 @@ GREEN_OK = th(GREY, (0, GREEN_C), (1, CRIT))
 HOST_A, HOST_B = ("jammy-main", "jammy-a1", "jammy-a2"), ("jammy-b1", "jammy-b2")
 VM_A, VM_B = ("js-main", "js-a1", "js-a2", "db-main", "db-a1", "db-a2", "s3-main"), ("js-b1", "db-b2")
 NATS_A, NATS_B, DB_A, DB_B = ("js-main", "js-a1", "js-a2"), ("js-b1",), ("db-main", "db-a1", "db-a2"), ("db-b2",)
-K3S_A, K3S_B = ("app-main", "app-a1", "app-a2", "cp-main", "cp-a1", "cp-a2"), ("app-b1", "app-b2", "cp-b2")
+K3S_A, K3S_B = ("app-main", "app-a1", "app-a2", "cp-main", "cp-a1", "cp-a2", "infra-main", "infra-a1", "infra-a2"), ("app-b1", "app-b2", "cp-b2", "infra-b1")
 SVC_A_NODE, SVC_A = ("ingest-a1", "ingest-a2", "archiver-a1", "archiver-a2"), ("processor", "dispatcher", "instruction-api", "portal-web", "portal-publisher", "operator-dashboard")
 SVC_B = ("ingest-b", "instruction-api", "operator-dashboard")
 # Names with a space wrap onto two lines inside a narrow cell instead of being cut.

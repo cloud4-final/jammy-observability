@@ -51,7 +51,7 @@ groups:
           description: "The monitoring namespace on Site A used over 0.8 core for 30 minutes."
       - alert: MonitoringHotNodeCpuOverBudget
         expr: |
-          sum by (node) (rate(container_cpu_usage_seconds_total{namespace="monitoring",site="jammy-a",node=~"app-a[12]",container!="",pod!~"obs-bench.*"}[10m])) > 0.25
+          sum by (node) (rate(container_cpu_usage_seconds_total{namespace="monitoring",site="jammy-a",node=~"app-a[12]|infra-main|infra-a[12]",container!="",pod!~"obs-bench.*"}[10m])) > 0.25
         for: 30m
         labels: {severity: warning, area: monitoring}
         annotations:
