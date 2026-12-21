@@ -1,0 +1,1564 @@
+{
+  "uid": "jammy-postgres-deep",
+  "title": "03-3. DB · 쿼리·락·WAL",
+  "description": "postgres_exporter가 수집하는 지표만 쓴다. pg_stat_statements와 checkpoint 지표는 수집하지 않는다.",
+  "tags": [
+    "jammy",
+    "deep",
+    "postgres"
+  ],
+  "schemaVersion": 41,
+  "version": 1,
+  "editable": false,
+  "timezone": "browser",
+  "refresh": "30s",
+  "graphTooltip": 1,
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "db_node",
+        "label": "DB node",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+        },
+        "definition": "label_values(pg_up, db_node)",
+        "query": {
+          "query": "label_values(pg_up, db_node)",
+          "refId": "StandardVariableQuery"
+        },
+        "refresh": 1,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": "$__all"
+        },
+        "options": []
+      }
+    ]
+  },
+  "panels": [
+    {
+      "type": "row",
+      "title": "1. 지금 상태 ($db_node)",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 1
+      },
+      "id": 1
+    },
+    {
+      "type": "stat",
+      "title": "연결 ÷ max_connections",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 0.7
+              },
+              {
+                "color": "red",
+                "value": 0.85
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (db_node) (sum by (db_node) (pg_stat_activity_count{db_node=~\"${db_node:regex}\"}) / on (db_node) max by (db_node) (pg_settings_max_connections{db_node=~\"${db_node:regex}\"}))",
+          "legendFormat": "{{db_node}}",
+          "refId": "A",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "id": 2,
+      "description": "정상: 70% 미만. 85% 이상이면 새 연결이 거부될 위험(too many clients)이다."
+    },
+    {
+      "type": "stat",
+      "title": "최장 트랜잭션",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 4,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 30
+              },
+              {
+                "color": "red",
+                "value": 120
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (db_node) (pg_stat_activity_max_tx_duration{db_node=~\"${db_node:regex}\",datname!~\"template.*\"})",
+          "legendFormat": "{{db_node}}",
+          "refId": "A",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "id": 3,
+      "description": "정상: 30초 미만. 120초 이상이면 오래 열린 트랜잭션이 vacuum·락을 막는다."
+    },
+    {
+      "type": "stat",
+      "title": "Deadlock (1시간)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 1
+              },
+              {
+                "color": "red",
+                "value": 5
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (db_node) (increase(pg_stat_database_deadlocks{db_node=~\"${db_node:regex}\",datname!~\"template.*\"}[1h]))",
+          "legendFormat": "{{db_node}}",
+          "refId": "A",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "id": 4,
+      "description": "정상: 0건. 1건 이상 주의, 5건 이상 위험 — 트랜잭션끼리 서로 락을 기다려 한쪽이 강제 롤백된다."
+    },
+    {
+      "type": "stat",
+      "title": "Temp 파일 사용 (1시간)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 104857600
+              },
+              {
+                "color": "red",
+                "value": 1073741824
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (db_node) (increase(pg_stat_database_temp_bytes{db_node=~\"${db_node:regex}\",datname!~\"template.*\"}[1h]))",
+          "legendFormat": "{{db_node}}",
+          "refId": "A",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "id": 5,
+      "description": "정상: 1시간 100MiB 미만. 1GiB 이상이면 work_mem 부족으로 정렬·해시가 디스크로 넘치는 느린 쿼리가 있다."
+    },
+    {
+      "type": "stat",
+      "title": "Buffer cache hit",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 0.9
+              },
+              {
+                "color": "green",
+                "value": 0.95
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (db_node) (rate(pg_stat_database_blks_hit{db_node=~\"${db_node:regex}\",datname!~\"template.*\"}[$__rate_interval])) / (sum by (db_node) (rate(pg_stat_database_blks_hit{db_node=~\"${db_node:regex}\",datname!~\"template.*\"}[$__rate_interval])) + sum by (db_node) (rate(pg_stat_database_blks_read{db_node=~\"${db_node:regex}\",datname!~\"template.*\"}[$__rate_interval])))",
+          "legendFormat": "{{db_node}}",
+          "refId": "A",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "id": 6,
+      "description": "정상: 95% 이상. 95% 미만 주의, 90% 미만 위험 — shared_buffers가 모자라 디스크 읽기가 늘어난다."
+    },
+    {
+      "type": "stat",
+      "title": "마지막 WAL archive 경과",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 20,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 300
+              },
+              {
+                "color": "red",
+                "value": 900
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (db_node) (pg_stat_archiver_last_archive_age{db_node=~\"${db_node:regex}\"})",
+          "legendFormat": "{{db_node}}",
+          "refId": "A",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "id": 7,
+      "description": "정상: 5분 이내(300초 미만). 15분(900초) 이상이면 WAL archive가 막혀 pg_wal이 쌓이고 PITR 복구 지점이 멀어진다."
+    },
+    {
+      "type": "row",
+      "title": "2. 쿼리·세션 (pg_stat_activity)",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 24,
+        "h": 1
+      },
+      "id": 8
+    },
+    {
+      "type": "timeseries",
+      "title": "상태별 연결 수",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 6,
+        "w": 8,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (state) (pg_stat_activity_count{db_node=~\"${db_node:regex}\",datname!~\"template.*\"})",
+          "legendFormat": "{{state}}",
+          "refId": "A",
+          "range": true,
+          "instant": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(pg_settings_max_connections{db_node=~\"${db_node:regex}\"})",
+          "refId": "B",
+          "legendFormat": "max_connections"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "id": 9,
+      "description": "정상: active가 소수이고 max_connections 선(점선 위)에 멀다. idle in transaction이 늘면 연결 누수다."
+    },
+    {
+      "type": "timeseries",
+      "title": "최장 트랜잭션 · 대기 이벤트별",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 6,
+        "w": 8,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 30
+              },
+              {
+                "color": "red",
+                "value": 120
+              }
+            ]
+          },
+          "custom": {
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "topk_max(6, max by (wait_event_type, wait_event) (pg_stat_activity_max_tx_duration{db_node=~\"${db_node:regex}\",datname!~\"template.*\"}))",
+          "legendFormat": "{{wait_event_type}}/{{wait_event}}",
+          "refId": "A",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "description": "정상: 30초 미만(기준선). 120초를 넘는 대기 이벤트(Lock 등)가 있으면 그 대기 때문에 트랜잭션이 멈춘 것이다.",
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "id": 10
+    },
+    {
+      "type": "timeseries",
+      "title": "최장 트랜잭션 · 사용자·상태별",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 6,
+        "w": 8,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 30
+              },
+              {
+                "color": "red",
+                "value": 120
+              }
+            ]
+          },
+          "custom": {
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "topk_max(6, max by (usename, state) (pg_stat_activity_max_tx_duration{db_node=~\"${db_node:regex}\",datname!~\"template.*\"}))",
+          "legendFormat": "{{usename}} {{state}}",
+          "refId": "A",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "id": 11,
+      "description": "정상: 30초 미만(기준선). 120초 이상 한 사용자·상태 조합이 있으면 앱의 장기 트랜잭션(idle in transaction)이다."
+    },
+    {
+      "type": "row",
+      "title": "3. 처리량·I/O (pg_stat_database)",
+      "collapsed": true,
+      "panels": [
+        {
+          "type": "timeseries",
+          "title": "Commit / Rollback (/s)",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 15,
+            "w": 8,
+            "h": 8
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "ops",
+              "color": {
+                "mode": "palette-classic"
+              }
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum by (db_node) (rate(pg_stat_database_xact_commit{db_node=~\"${db_node:regex}\",datname!~\"template.*\"}[$__rate_interval]))",
+              "legendFormat": "{{db_node}} commit",
+              "refId": "A",
+              "range": true,
+              "instant": false
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum by (db_node) (rate(pg_stat_database_xact_rollback{db_node=~\"${db_node:regex}\",datname!~\"template.*\"}[$__rate_interval]))",
+              "legendFormat": "{{db_node}} rollback",
+              "refId": "B",
+              "range": true,
+              "instant": false
+            }
+          ],
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "id": 13,
+          "description": "정상: commit이 일정, rollback은 거의 0. rollback이 늘면 앱 오류·deadlock 재시도다."
+        },
+        {
+          "type": "timeseries",
+          "title": "Tuple 작업 (rows/s)",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 8,
+            "y": 15,
+            "w": 8,
+            "h": 8
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "color": {
+                "mode": "palette-classic"
+              }
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum(rate(pg_stat_database_tup_returned{db_node=~\"${db_node:regex}\",datname!~\"template.*\"}[$__rate_interval]))",
+              "legendFormat": "returned",
+              "refId": "A",
+              "range": true,
+              "instant": false
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum(rate(pg_stat_database_tup_fetched{db_node=~\"${db_node:regex}\",datname!~\"template.*\"}[$__rate_interval]))",
+              "legendFormat": "fetched",
+              "refId": "B",
+              "range": true,
+              "instant": false
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum(rate(pg_stat_database_tup_inserted{db_node=~\"${db_node:regex}\",datname!~\"template.*\"}[$__rate_interval]))",
+              "legendFormat": "inserted",
+              "refId": "C",
+              "range": true,
+              "instant": false
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum(rate(pg_stat_database_tup_updated{db_node=~\"${db_node:regex}\",datname!~\"template.*\"}[$__rate_interval]))",
+              "legendFormat": "updated",
+              "refId": "D",
+              "range": true,
+              "instant": false
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum(rate(pg_stat_database_tup_deleted{db_node=~\"${db_node:regex}\",datname!~\"template.*\"}[$__rate_interval]))",
+              "legendFormat": "deleted",
+              "refId": "E",
+              "range": true,
+              "instant": false
+            }
+          ],
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "id": 14,
+          "description": "정상: 부하에 비례해 일정. returned가 fetched보다 압도적으로 크면 풀 스캔이 많다(인덱스 부족)."
+        },
+        {
+          "type": "timeseries",
+          "title": "DB active time (초/초)",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 16,
+            "y": 15,
+            "w": 8,
+            "h": 8
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "color": {
+                "mode": "palette-classic"
+              }
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum by (db_node) (rate(pg_stat_database_active_time_seconds_total{db_node=~\"${db_node:regex}\",datname!~\"template.*\"}[$__rate_interval]))",
+              "legendFormat": "{{db_node}}",
+              "refId": "A",
+              "range": true,
+              "instant": false
+            }
+          ],
+          "description": "정상: 1 미만(세션 하나가 계속 실행 중이 아님). 오래 1 이상이면 쿼리가 DB를 계속 점유한다.",
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "id": 15
+        },
+        {
+          "type": "timeseries",
+          "title": "Block read / write 시간 (ms/s)",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 23,
+            "w": 8,
+            "h": 8
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "color": {
+                "mode": "palette-classic"
+              }
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum by (db_node) (rate(pg_stat_database_blk_read_time{db_node=~\"${db_node:regex}\",datname!~\"template.*\"}[$__rate_interval]))",
+              "legendFormat": "{{db_node}} read",
+              "refId": "A",
+              "range": true,
+              "instant": false
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum by (db_node) (rate(pg_stat_database_blk_write_time{db_node=~\"${db_node:regex}\",datname!~\"template.*\"}[$__rate_interval]))",
+              "legendFormat": "{{db_node}} write",
+              "refId": "B",
+              "range": true,
+              "instant": false
+            }
+          ],
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "id": 16,
+          "description": "정상: 0에 가까움(track_io_timing 켜진 경우). 오르면 디스크 읽기·쓰기가 느리다."
+        },
+        {
+          "type": "timeseries",
+          "title": "Block read / cache hit (/s)",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 8,
+            "y": 23,
+            "w": 8,
+            "h": 8
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "ops",
+              "color": {
+                "mode": "palette-classic"
+              }
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum by (db_node) (rate(pg_stat_database_blks_read{db_node=~\"${db_node:regex}\",datname!~\"template.*\"}[$__rate_interval]))",
+              "legendFormat": "{{db_node}} read",
+              "refId": "A",
+              "range": true,
+              "instant": false
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum by (db_node) (rate(pg_stat_database_blks_hit{db_node=~\"${db_node:regex}\",datname!~\"template.*\"}[$__rate_interval]))",
+              "legendFormat": "{{db_node}} hit",
+              "refId": "B",
+              "range": true,
+              "instant": false
+            }
+          ],
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "id": 17,
+          "description": "정상: hit가 read보다 훨씬 큼. read가 hit에 근접하면 캐시가 안 맞아 디스크를 읽는다."
+        },
+        {
+          "type": "timeseries",
+          "title": "Temp 파일 (bytes/s)",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 16,
+            "y": 23,
+            "w": 8,
+            "h": 8
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "Bps",
+              "color": {
+                "mode": "palette-classic"
+              }
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum by (db_node) (rate(pg_stat_database_temp_bytes{db_node=~\"${db_node:regex}\",datname!~\"template.*\"}[$__rate_interval]))",
+              "legendFormat": "{{db_node}}",
+              "refId": "A",
+              "range": true,
+              "instant": false
+            }
+          ],
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "id": 18,
+          "description": "정상: 0 근처. 지속되면 work_mem 부족으로 임시 파일이 생기는 쿼리가 있다."
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 24,
+        "h": 1
+      },
+      "id": 12
+    },
+    {
+      "type": "row",
+      "title": "4. 락",
+      "collapsed": true,
+      "panels": [
+        {
+          "type": "timeseries",
+          "title": "Lock mode별 보유 수",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 16,
+            "w": 12,
+            "h": 8
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "color": {
+                "mode": "palette-classic"
+              }
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "topk_max(6, sum by (mode) (pg_locks_count{db_node=~\"${db_node:regex}\",datname!~\"template.*\"}))",
+              "legendFormat": "{{mode}}",
+              "refId": "A",
+              "range": true,
+              "instant": false
+            }
+          ],
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "id": 20,
+          "description": "정상: AccessShare·RowExclusive가 소수. ExclusiveLock·AccessExclusive가 보이면 DDL·vacuum full 등이 다른 쿼리를 막는다."
+        },
+        {
+          "type": "timeseries",
+          "title": "Deadlock / recovery conflict (구간 횟수)",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 16,
+            "w": 12,
+            "h": 8
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "color": {
+                "mode": "palette-classic"
+              }
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum by (db_node) (increase(pg_stat_database_deadlocks{db_node=~\"${db_node:regex}\",datname!~\"template.*\"}[$__rate_interval]))",
+              "legendFormat": "{{db_node}} deadlock",
+              "refId": "A",
+              "range": true,
+              "instant": false
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum by (db_node) (increase(pg_stat_database_conflicts{db_node=~\"${db_node:regex}\",datname!~\"template.*\"}[$__rate_interval]))",
+              "legendFormat": "{{db_node}} conflict",
+              "refId": "B",
+              "range": true,
+              "instant": false
+            }
+          ],
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "id": 21,
+          "description": "정상: 0. deadlock이 늘면 락 순서가 엇갈리는 쿼리가 있고, conflict가 늘면 replica 쿼리가 복제 적용과 충돌한다."
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 15,
+        "w": 24,
+        "h": 1
+      },
+      "id": 19
+    },
+    {
+      "type": "row",
+      "title": "5. WAL·slot·archiver·bgwriter",
+      "collapsed": true,
+      "panels": [
+        {
+          "type": "timeseries",
+          "title": "WAL 디렉터리 크기",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 17,
+            "w": 8,
+            "h": 8
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bytes",
+              "color": {
+                "mode": "palette-classic"
+              }
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "max by (db_node) (pg_wal_size_bytes{db_node=~\"${db_node:regex}\"})",
+              "legendFormat": "{{db_node}}",
+              "refId": "A",
+              "range": true,
+              "instant": false
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "max(pg_settings_max_wal_size_bytes{db_node=~\"${db_node:regex}\"})",
+              "refId": "B",
+              "legendFormat": "max_wal_size"
+            }
+          ],
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "id": 23,
+          "description": "정상: max_wal_size(점선) 아래에서 톱니 모양. 선에 붙어 계속 커지면 checkpoint·archive·slot이 WAL을 못 지운다."
+        },
+        {
+          "type": "timeseries",
+          "title": "Slot별 미전송 WAL",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 8,
+            "y": 17,
+            "w": 8,
+            "h": 8
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bytes",
+              "color": {
+                "mode": "palette-classic"
+              }
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "max by (slot_name) (pg_replication_slots_pg_wal_lsn_diff{db_node=~\"${db_node:regex}\"})",
+              "legendFormat": "{{slot_name}}",
+              "refId": "A",
+              "range": true,
+              "instant": false
+            }
+          ],
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "id": 24,
+          "description": "정상: 수 MiB 이하로 일정. 계속 커지는 slot은 소비자가 멈춘 것으로 디스크가 찰 수 있다."
+        },
+        {
+          "type": "timeseries",
+          "title": "Slot 안전 여유 WAL",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 16,
+            "y": 17,
+            "w": 8,
+            "h": 8
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bytes",
+              "color": {
+                "mode": "palette-classic"
+              }
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "min by (slot_name) (pg_replication_slots_safe_wal_size_bytes{db_node=~\"${db_node:regex}\"})",
+              "legendFormat": "{{slot_name}}",
+              "refId": "A",
+              "range": true,
+              "instant": false
+            }
+          ],
+          "description": "정상: 충분히 큼. 0에 가까워지면 slot이 WAL을 잃어 replica를 다시 만들어야 한다.",
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "id": 25
+        },
+        {
+          "type": "timeseries",
+          "title": "Replica 적용 지연 (bytes)",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 25,
+            "w": 8,
+            "h": 8
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bytes",
+              "color": {
+                "mode": "palette-classic"
+              }
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "max by (application_name) (pg_stat_replication_pg_wal_lsn_diff{db_node=~\"${db_node:regex}\"})",
+              "legendFormat": "{{application_name}}",
+              "refId": "A",
+              "range": true,
+              "instant": false
+            }
+          ],
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "id": 26,
+          "description": "정상: 수 MiB 이하. 계속 커지면 replica 적용이 밀려 failover 때 데이터 유실 구간이 늘어난다."
+        },
+        {
+          "type": "timeseries",
+          "title": "WAL archiver 성공 / 실패 (구간 횟수)",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 8,
+            "y": 25,
+            "w": 8,
+            "h": 8
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "color": {
+                "mode": "palette-classic"
+              }
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum by (db_node) (increase(pg_stat_archiver_archived_count{db_node=~\"${db_node:regex}\"}[$__rate_interval]))",
+              "legendFormat": "{{db_node}} 성공",
+              "refId": "A",
+              "range": true,
+              "instant": false
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum by (db_node) (increase(pg_stat_archiver_failed_count{db_node=~\"${db_node:regex}\"}[$__rate_interval]))",
+              "legendFormat": "{{db_node}} 실패",
+              "refId": "B",
+              "range": true,
+              "instant": false
+            }
+          ],
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "id": 27,
+          "description": "정상: 성공만 있고 실패 0. 실패가 생기면 archive 대상(S3/Garage) 장애로 pg_wal이 쌓인다."
+        },
+        {
+          "type": "timeseries",
+          "title": "bgwriter buffer (/s)",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 16,
+            "y": 25,
+            "w": 8,
+            "h": 8
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "ops",
+              "color": {
+                "mode": "palette-classic"
+              }
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum(rate(pg_stat_bgwriter_buffers_alloc_total{db_node=~\"${db_node:regex}\"}[$__rate_interval]))",
+              "legendFormat": "alloc",
+              "refId": "A",
+              "range": true,
+              "instant": false
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum(rate(pg_stat_bgwriter_buffers_clean_total{db_node=~\"${db_node:regex}\"}[$__rate_interval]))",
+              "legendFormat": "clean",
+              "refId": "B",
+              "range": true,
+              "instant": false
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum(rate(pg_stat_bgwriter_maxwritten_clean_total{db_node=~\"${db_node:regex}\"}[$__rate_interval]))",
+              "legendFormat": "maxwritten 중단",
+              "refId": "C",
+              "range": true,
+              "instant": false
+            }
+          ],
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "id": 28,
+          "description": "정상: buffers_clean이 일정, maxwritten_clean이 0. maxwritten이 오르면 bgwriter가 한도에 걸려 backend가 직접 쓴다."
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 24,
+        "h": 1
+      },
+      "id": 22
+    }
+  ],
+  "links": [
+    {
+      "title": "Fleet Overview",
+      "type": "link",
+      "url": "/d/jammy-fleet-overview/?${__url_time_range}&${site:queryparam}",
+      "targetBlank": false,
+      "icon": "dashboard",
+      "tooltip": "",
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": false,
+      "tags": []
+    },
+    {
+      "title": "Fleet Components",
+      "type": "link",
+      "url": "/d/jammy-fleet-components/?${__url_time_range}&${site:queryparam}",
+      "targetBlank": false,
+      "icon": "dashboard",
+      "tooltip": "",
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": false,
+      "tags": []
+    },
+    {
+      "title": "Fleet DR·HA",
+      "type": "link",
+      "url": "/d/jammy-dr-ha/?${__url_time_range}&${site:queryparam}",
+      "targetBlank": false,
+      "icon": "dashboard",
+      "tooltip": "",
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": false,
+      "tags": []
+    },
+    {
+      "title": "Service Health",
+      "type": "link",
+      "url": "/d/jammy-service-health/?${__url_time_range}&${site:queryparam}",
+      "targetBlank": false,
+      "icon": "dashboard",
+      "tooltip": "",
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": false,
+      "tags": []
+    },
+    {
+      "title": "Infra Health",
+      "type": "link",
+      "url": "/d/jammy-infra-optimal/?${__url_time_range}&${site:queryparam}",
+      "targetBlank": false,
+      "icon": "dashboard",
+      "tooltip": "",
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": false,
+      "tags": []
+    }
+  ]
+}

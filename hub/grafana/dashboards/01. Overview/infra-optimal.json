@@ -623,9 +623,9 @@
       ],
       "links": [
         {
-          "title": "NATS JetStream 상세",
+          "title": "DB·NATS 상태",
           "targetBlank": false,
-          "url": "/d/jammy-nats/?${__url_time_range}"
+          "url": "/d/jammy-postgres/?${__url_time_range}"
         }
       ]
     },
@@ -1715,7 +1715,7 @@
       ],
       "links": [
         {
-          "title": "Observability Hub",
+          "title": "로그·네트워크·수집기",
           "targetBlank": false,
           "url": "/d/jammy-obs-hub/?${__url_time_range}"
         }
@@ -2339,7 +2339,7 @@
       ],
       "links": [
         {
-          "title": "PostgreSQL 상세",
+          "title": "DB·NATS 상태",
           "targetBlank": false,
           "url": "/d/jammy-postgres/?${__url_time_range}"
         }
@@ -4725,7 +4725,7 @@
       "tags": []
     },
     {
-      "title": "K8s Workload Detail",
+      "title": "서버·Pod 자원 (USE)",
       "type": "link",
       "url": "/d/jammy-workload-detail/?${__url_time_range}&${site:queryparam}",
       "targetBlank": false,

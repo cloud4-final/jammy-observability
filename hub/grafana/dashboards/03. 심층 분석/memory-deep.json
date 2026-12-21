@@ -1,0 +1,2110 @@
+{
+  "uid": "jammy-go-runtime",
+  "title": "03-4. 메모리 · OS·Go 런타임",
+  "tags": [
+    "jammy",
+    "deep",
+    "memory"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 41,
+  "version": 1,
+  "editable": false,
+  "refresh": "30s",
+  "time": {
+    "from": "now-30m",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "host",
+        "label": "OS 메모리 대상",
+        "type": "custom",
+        "query": "jammy-main,jammy-a1,jammy-a2,jammy-b1,jammy-b2,jammy-obs,db-main,db-a1,db-a2,db-b2,js-main,js-a1,js-a2,js-b1,s3-main,app-main,app-a1,app-a2,cp-main,cp-a1,cp-a2",
+        "multi": false,
+        "includeAll": false,
+        "current": {
+          "text": "jammy-main",
+          "value": "jammy-main"
+        },
+        "options": [
+          {
+            "text": "jammy-main",
+            "value": "jammy-main",
+            "selected": true
+          },
+          {
+            "text": "jammy-a1",
+            "value": "jammy-a1",
+            "selected": false
+          },
+          {
+            "text": "jammy-a2",
+            "value": "jammy-a2",
+            "selected": false
+          },
+          {
+            "text": "jammy-b1",
+            "value": "jammy-b1",
+            "selected": false
+          },
+          {
+            "text": "jammy-b2",
+            "value": "jammy-b2",
+            "selected": false
+          },
+          {
+            "text": "jammy-obs",
+            "value": "jammy-obs",
+            "selected": false
+          },
+          {
+            "text": "db-main",
+            "value": "db-main",
+            "selected": false
+          },
+          {
+            "text": "db-a1",
+            "value": "db-a1",
+            "selected": false
+          },
+          {
+            "text": "db-a2",
+            "value": "db-a2",
+            "selected": false
+          },
+          {
+            "text": "db-b2",
+            "value": "db-b2",
+            "selected": false
+          },
+          {
+            "text": "js-main",
+            "value": "js-main",
+            "selected": false
+          },
+          {
+            "text": "js-a1",
+            "value": "js-a1",
+            "selected": false
+          },
+          {
+            "text": "js-a2",
+            "value": "js-a2",
+            "selected": false
+          },
+          {
+            "text": "js-b1",
+            "value": "js-b1",
+            "selected": false
+          },
+          {
+            "text": "s3-main",
+            "value": "s3-main",
+            "selected": false
+          },
+          {
+            "text": "app-main",
+            "value": "app-main",
+            "selected": false
+          },
+          {
+            "text": "app-a1",
+            "value": "app-a1",
+            "selected": false
+          },
+          {
+            "text": "app-a2",
+            "value": "app-a2",
+            "selected": false
+          },
+          {
+            "text": "cp-main",
+            "value": "cp-main",
+            "selected": false
+          },
+          {
+            "text": "cp-a1",
+            "value": "cp-a1",
+            "selected": false
+          },
+          {
+            "text": "cp-a2",
+            "value": "cp-a2",
+            "selected": false
+          }
+        ]
+      },
+      {
+        "name": "site",
+        "type": "custom",
+        "label": "site",
+        "query": "Site A : jammy-a|jammy-main|jammy-a1|jammy-a2,Site B : jammy-b|jammy-b1|jammy-b2",
+        "multi": false,
+        "includeAll": true,
+        "allValue": "jammy-a|jammy-main|jammy-a1|jammy-a2|jammy-b|jammy-b1|jammy-b2",
+        "current": {
+          "selected": true,
+          "text": "Site A",
+          "value": "jammy-a|jammy-main|jammy-a1|jammy-a2"
+        }
+      },
+      {
+        "name": "component",
+        "type": "query",
+        "label": "서비스",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+        },
+        "query": {
+          "query": "label_values(go_gc_duration_seconds_count{job=\"jammy\",site=~\"${site:raw}\"}, component)",
+          "refId": "c"
+        },
+        "refresh": 2,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "sort": 1,
+        "current": {
+          "selected": true,
+          "text": [
+            "ingest-a1"
+          ],
+          "value": [
+            "ingest-a1"
+          ]
+        }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "type": "row",
+      "title": "1. OS 메모리 영역 ($host)",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 1
+      },
+      "id": 1
+    },
+    {
+      "type": "stat",
+      "title": "RAM 사용률 %",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 5,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 0.75
+              },
+              {
+                "color": "red",
+                "value": 0.9
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "1 - max(node_memory_MemAvailable_bytes{job=\"node\",site=\"$host\"} or node_memory_MemAvailable_bytes{job=~\"node_datavm|node_k8s\",node=\"$host\"}) / max(node_memory_MemTotal_bytes{job=\"node\",site=\"$host\"} or node_memory_MemTotal_bytes{job=~\"node_datavm|node_k8s\",node=\"$host\"})",
+          "legendFormat": "",
+          "refId": "A",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "id": 2,
+      "description": "정상: 75% 미만(page cache 제외 실사용). 90% 이상이면 swap·OOM kill 직전이다."
+    },
+    {
+      "type": "stat",
+      "title": "Page Cache %",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 5,
+        "y": 1,
+        "w": 5,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 0.8
+              },
+              {
+                "color": "red",
+                "value": 0.9
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(max(node_memory_Cached_bytes{job=\"node\",site=\"$host\"} or node_memory_Cached_bytes{job=~\"node_datavm|node_k8s\",node=\"$host\"}) + max(node_memory_Buffers_bytes{job=\"node\",site=\"$host\"} or node_memory_Buffers_bytes{job=~\"node_datavm|node_k8s\",node=\"$host\"})) / max(node_memory_MemTotal_bytes{job=\"node\",site=\"$host\"} or node_memory_MemTotal_bytes{job=~\"node_datavm|node_k8s\",node=\"$host\"})",
+          "legendFormat": "",
+          "refId": "A",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "id": 3,
+      "description": "정상: 높아도 회수 가능한 캐시라 괜찮음. 90% 이상이면서 RAM 사용률도 높으면 캐시까지 줄어 디스크 I/O가 늘어난다."
+    },
+    {
+      "type": "stat",
+      "title": "Slab %",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 10,
+        "y": 1,
+        "w": 5,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 0.1
+              },
+              {
+                "color": "red",
+                "value": 0.2
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(node_memory_Slab_bytes{job=\"node\",site=\"$host\"} or node_memory_Slab_bytes{job=~\"node_datavm|node_k8s\",node=\"$host\"}) / max(node_memory_MemTotal_bytes{job=\"node\",site=\"$host\"} or node_memory_MemTotal_bytes{job=~\"node_datavm|node_k8s\",node=\"$host\"})",
+          "legendFormat": "",
+          "refId": "A",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "id": 24,
+      "description": "정상: 10% 미만. 20% 이상이면 커널 객체(SUnreclaim 포함)가 비정상적으로 커진 것으로 누수를 의심한다."
+    },
+    {
+      "type": "stat",
+      "title": "Swap 사용률 %",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 15,
+        "y": 1,
+        "w": 5,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 0.1
+              },
+              {
+                "color": "red",
+                "value": 0.3
+              }
+            ]
+          },
+          "noValue": "Swap 없음"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(max(node_memory_SwapTotal_bytes{job=\"node\",site=\"$host\"} or node_memory_SwapTotal_bytes{job=~\"node_datavm|node_k8s\",node=\"$host\"}) - max(node_memory_SwapFree_bytes{job=\"node\",site=\"$host\"} or node_memory_SwapFree_bytes{job=~\"node_datavm|node_k8s\",node=\"$host\"})) / (max(node_memory_SwapTotal_bytes{job=\"node\",site=\"$host\"} or node_memory_SwapTotal_bytes{job=~\"node_datavm|node_k8s\",node=\"$host\"}) > 0)",
+          "legendFormat": "",
+          "refId": "A",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "id": 4,
+      "description": "정상: 0~10%. 30% 이상이면 RAM이 부족해 swap으로 밀려나는 중이라 전체가 느려진다. Swap이 없으면 \"Swap 없음\"."
+    },
+    {
+      "type": "stat",
+      "title": "OOM kill (1시간)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 20,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 1
+              },
+              {
+                "color": "red",
+                "value": 3
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(increase(node_vmstat_oom_kill{job=\"node\",site=\"$host\"}[1h]) or increase(node_vmstat_oom_kill{job=~\"node_datavm|node_k8s\",node=\"$host\"}[1h]))",
+          "legendFormat": "",
+          "refId": "A",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "id": 5,
+      "description": "정상: 0회. 1회 이상 주의, 3회 이상 위험 — 커널이 메모리 부족으로 프로세스를 강제 종료했다."
+    },
+    {
+      "type": "timeseries",
+      "title": "영역별 구성",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(node_memory_AnonPages_bytes{job=\"node\",site=\"$host\"} or node_memory_AnonPages_bytes{job=~\"node_datavm|node_k8s\",node=\"$host\"})",
+          "legendFormat": "AnonPages",
+          "refId": "A",
+          "range": true,
+          "instant": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(node_memory_Cached_bytes{job=\"node\",site=\"$host\"} or node_memory_Cached_bytes{job=~\"node_datavm|node_k8s\",node=\"$host\"})",
+          "legendFormat": "Cached",
+          "refId": "B",
+          "range": true,
+          "instant": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(node_memory_Buffers_bytes{job=\"node\",site=\"$host\"} or node_memory_Buffers_bytes{job=~\"node_datavm|node_k8s\",node=\"$host\"})",
+          "legendFormat": "Buffers",
+          "refId": "C",
+          "range": true,
+          "instant": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(node_memory_Slab_bytes{job=\"node\",site=\"$host\"} or node_memory_Slab_bytes{job=~\"node_datavm|node_k8s\",node=\"$host\"})",
+          "legendFormat": "Slab",
+          "refId": "D",
+          "range": true,
+          "instant": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(node_memory_PageTables_bytes{job=\"node\",site=\"$host\"} or node_memory_PageTables_bytes{job=~\"node_datavm|node_k8s\",node=\"$host\"})",
+          "legendFormat": "PageTables",
+          "refId": "E",
+          "range": true,
+          "instant": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(node_memory_KernelStack_bytes{job=\"node\",site=\"$host\"} or node_memory_KernelStack_bytes{job=~\"node_datavm|node_k8s\",node=\"$host\"})",
+          "legendFormat": "KernelStack",
+          "refId": "F",
+          "range": true,
+          "instant": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(node_memory_MemFree_bytes{job=\"node\",site=\"$host\"} or node_memory_MemFree_bytes{job=~\"node_datavm|node_k8s\",node=\"$host\"})",
+          "legendFormat": "MemFree",
+          "refId": "G",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "id": 6,
+      "description": "정상: anon(앱) 위주에 free가 완전히 0은 아님. anon이 계속 오르면 앱 메모리 누수다. cache·free는 줄어도 정상."
+    },
+    {
+      "type": "timeseries",
+      "title": "Memory PSI (대기 비율)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 5,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 0.01
+              },
+              {
+                "color": "red",
+                "value": 0.05
+              }
+            ]
+          },
+          "custom": {
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(rate(node_pressure_memory_waiting_seconds_total{job=\"node\",site=\"$host\"}[$__rate_interval]) or rate(node_pressure_memory_waiting_seconds_total{job=~\"node_datavm|node_k8s\",node=\"$host\"}[$__rate_interval]))",
+          "legendFormat": "some",
+          "refId": "A",
+          "range": true,
+          "instant": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(rate(node_pressure_memory_stalled_seconds_total{job=\"node\",site=\"$host\"}[$__rate_interval]) or rate(node_pressure_memory_stalled_seconds_total{job=~\"node_datavm|node_k8s\",node=\"$host\"}[$__rate_interval]))",
+          "legendFormat": "full",
+          "refId": "B",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "id": 13,
+      "description": "정상: 1% 미만. 1% 주의·5% 이상 위험 — 프로세스가 메모리를 기다리며 멈춘 시간 비율이다."
+    },
+    {
+      "type": "row",
+      "title": "OS 메모리 세부 (Active·Page cache·Slab·Dirty·Commit·Page fault)",
+      "collapsed": true,
+      "panels": [
+        {
+          "type": "timeseries",
+          "title": "Active / Inactive (anon · file)",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 14,
+            "w": 8,
+            "h": 8
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bytes",
+              "color": {
+                "mode": "palette-classic"
+              }
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "max(node_memory_Active_anon_bytes{job=\"node\",site=\"$host\"} or node_memory_Active_anon_bytes{job=~\"node_datavm|node_k8s\",node=\"$host\"})",
+              "legendFormat": "Active_anon",
+              "refId": "A",
+              "range": true,
+              "instant": false
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "max(node_memory_Inactive_anon_bytes{job=\"node\",site=\"$host\"} or node_memory_Inactive_anon_bytes{job=~\"node_datavm|node_k8s\",node=\"$host\"})",
+              "legendFormat": "Inactive_anon",
+              "refId": "B",
+              "range": true,
+              "instant": false
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "max(node_memory_Active_file_bytes{job=\"node\",site=\"$host\"} or node_memory_Active_file_bytes{job=~\"node_datavm|node_k8s\",node=\"$host\"})",
+              "legendFormat": "Active_file",
+              "refId": "C",
+              "range": true,
+              "instant": false
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "max(node_memory_Inactive_file_bytes{job=\"node\",site=\"$host\"} or node_memory_Inactive_file_bytes{job=~\"node_datavm|node_k8s\",node=\"$host\"})",
+              "legendFormat": "Inactive_file",
+              "refId": "D",
+              "range": true,
+              "instant": false
+            }
+          ],
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "id": 7,
+          "description": "정상: Active/Inactive가 완만. inactive anon이 계속 커지면 swap 후보가 늘어 압박의 신호다."
+        },
+        {
+          "type": "timeseries",
+          "title": "Page cache · Buffers · Mapped · Shmem",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 8,
+            "y": 14,
+            "w": 8,
+            "h": 8
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bytes",
+              "color": {
+                "mode": "palette-classic"
+              }
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "max(node_memory_Cached_bytes{job=\"node\",site=\"$host\"} or node_memory_Cached_bytes{job=~\"node_datavm|node_k8s\",node=\"$host\"})",
+              "legendFormat": "Cached",
+              "refId": "A",
+              "range": true,
+              "instant": false
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "max(node_memory_Buffers_bytes{job=\"node\",site=\"$host\"} or node_memory_Buffers_bytes{job=~\"node_datavm|node_k8s\",node=\"$host\"})",
+              "legendFormat": "Buffers",
+              "refId": "B",
+              "range": true,
+              "instant": false
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "max(node_memory_Mapped_bytes{job=\"node\",site=\"$host\"} or node_memory_Mapped_bytes{job=~\"node_datavm|node_k8s\",node=\"$host\"})",
+              "legendFormat": "Mapped",
+              "refId": "C",
+              "range": true,
+              "instant": false
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "max(node_memory_Shmem_bytes{job=\"node\",site=\"$host\"} or node_memory_Shmem_bytes{job=~\"node_datavm|node_k8s\",node=\"$host\"})",
+              "legendFormat": "Shmem",
+              "refId": "D",
+              "range": true,
+              "instant": false
+            }
+          ],
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "id": 8,
+          "description": "정상: Cached가 크고 안정적. 급감하면 캐시가 밀려난 것(메모리 압박), Shmem 급증은 tmpfs·공유 메모리 누수다."
+        },
+        {
+          "type": "timeseries",
+          "title": "Slab (회수 가능 / 불가)",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 16,
+            "y": 14,
+            "w": 8,
+            "h": 8
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bytes",
+              "color": {
+                "mode": "palette-classic"
+              }
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "max(node_memory_SReclaimable_bytes{job=\"node\",site=\"$host\"} or node_memory_SReclaimable_bytes{job=~\"node_datavm|node_k8s\",node=\"$host\"})",
+              "legendFormat": "Reclaimable",
+              "refId": "A",
+              "range": true,
+              "instant": false
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "max(node_memory_SUnreclaim_bytes{job=\"node\",site=\"$host\"} or node_memory_SUnreclaim_bytes{job=~\"node_datavm|node_k8s\",node=\"$host\"})",
+              "legendFormat": "Unreclaimable",
+              "refId": "B",
+              "range": true,
+              "instant": false
+            }
+          ],
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "id": 9,
+          "description": "정상: SReclaimable 위주. SUnreclaim이 계속 오르면 커널 누수(드라이버·네트워크 객체)다."
+        },
+        {
+          "type": "timeseries",
+          "title": "익명 메모리 (AnonPages · HugePages)",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 22,
+            "w": 8,
+            "h": 8
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bytes",
+              "color": {
+                "mode": "palette-classic"
+              }
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "max(node_memory_AnonPages_bytes{job=\"node\",site=\"$host\"} or node_memory_AnonPages_bytes{job=~\"node_datavm|node_k8s\",node=\"$host\"})",
+              "legendFormat": "AnonPages",
+              "refId": "A",
+              "range": true,
+              "instant": false
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "max(node_memory_AnonHugePages_bytes{job=\"node\",site=\"$host\"} or node_memory_AnonHugePages_bytes{job=~\"node_datavm|node_k8s\",node=\"$host\"})",
+              "legendFormat": "AnonHugePages",
+              "refId": "B",
+              "range": true,
+              "instant": false
+            }
+          ],
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "id": 10,
+          "description": "정상: AnonHugePages가 AnonPages의 일부. AnonPages가 우상향이면 프로세스 메모리 증가다."
+        },
+        {
+          "type": "timeseries",
+          "title": "Dirty / Writeback",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 8,
+            "y": 22,
+            "w": 8,
+            "h": 8
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bytes",
+              "color": {
+                "mode": "palette-classic"
+              }
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "max(node_memory_Dirty_bytes{job=\"node\",site=\"$host\"} or node_memory_Dirty_bytes{job=~\"node_datavm|node_k8s\",node=\"$host\"})",
+              "legendFormat": "Dirty",
+              "refId": "A",
+              "range": true,
+              "instant": false
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "max(node_memory_Writeback_bytes{job=\"node\",site=\"$host\"} or node_memory_Writeback_bytes{job=~\"node_datavm|node_k8s\",node=\"$host\"})",
+              "legendFormat": "Writeback",
+              "refId": "B",
+              "range": true,
+              "instant": false
+            }
+          ],
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "id": 11,
+          "description": "정상: Dirty가 수 MiB~수십 MiB로 곧 내려감. 계속 쌓이면 디스크 쓰기가 못 따라간다."
+        },
+        {
+          "type": "timeseries",
+          "title": "Commit 한도 · Swap",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 16,
+            "y": 22,
+            "w": 8,
+            "h": 8
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bytes",
+              "color": {
+                "mode": "palette-classic"
+              }
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "max(node_memory_Committed_AS_bytes{job=\"node\",site=\"$host\"} or node_memory_Committed_AS_bytes{job=~\"node_datavm|node_k8s\",node=\"$host\"})",
+              "legendFormat": "Committed_AS",
+              "refId": "A",
+              "range": true,
+              "instant": false
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "max(node_memory_CommitLimit_bytes{job=\"node\",site=\"$host\"} or node_memory_CommitLimit_bytes{job=~\"node_datavm|node_k8s\",node=\"$host\"})",
+              "legendFormat": "CommitLimit",
+              "refId": "B",
+              "range": true,
+              "instant": false
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "max(node_memory_SwapCached_bytes{job=\"node\",site=\"$host\"} or node_memory_SwapCached_bytes{job=~\"node_datavm|node_k8s\",node=\"$host\"})",
+              "legendFormat": "SwapCached",
+              "refId": "C",
+              "range": true,
+              "instant": false
+            }
+          ],
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "id": 12,
+          "description": "정상: Committed_AS가 CommitLimit보다 한참 낮음. 근접하면 새 메모리 할당(malloc)이 실패할 수 있다."
+        },
+        {
+          "type": "timeseries",
+          "title": "Page fault · scan (/s)",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 30,
+            "w": 24,
+            "h": 8
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "ops",
+              "color": {
+                "mode": "palette-classic"
+              }
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "max(rate(node_vmstat_pgmajfault{job=\"node\",site=\"$host\"}[$__rate_interval]) or rate(node_vmstat_pgmajfault{job=~\"node_datavm|node_k8s\",node=\"$host\"}[$__rate_interval]))",
+              "legendFormat": "major fault",
+              "refId": "A",
+              "range": true,
+              "instant": false
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "max(rate(node_vmstat_pgscan_kswapd{job=\"node\",site=\"$host\"}[$__rate_interval]) or rate(node_vmstat_pgscan_kswapd{job=~\"node_datavm|node_k8s\",node=\"$host\"}[$__rate_interval]))",
+              "legendFormat": "kswapd scan",
+              "refId": "B",
+              "range": true,
+              "instant": false
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "max(rate(node_vmstat_pgscan_direct{job=\"node\",site=\"$host\"}[$__rate_interval]) or rate(node_vmstat_pgscan_direct{job=~\"node_datavm|node_k8s\",node=\"$host\"}[$__rate_interval]))",
+              "legendFormat": "direct scan",
+              "refId": "C",
+              "range": true,
+              "instant": false
+            }
+          ],
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "id": 14,
+          "description": "정상: pgmajfault·pgscan_direct가 0 근처. 직접 scan(direct)이 늘면 메모리 부족으로 앱이 직접 회수 중이라 지연이 튄다."
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 13,
+        "w": 24,
+        "h": 1
+      },
+      "id": 30
+    },
+    {
+      "type": "row",
+      "title": "2. Go 런타임 메모리 ($site / $component)",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 24,
+        "h": 1
+      },
+      "id": 15
+    },
+    {
+      "type": "stat",
+      "title": "컨테이너 메모리 사용률 (RSS ÷ Limit)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 15,
+        "w": 6,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 0.8
+              },
+              {
+                "color": "red",
+                "value": 0.9
+              }
+            ]
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(max by (pod) (container_memory_rss{namespace=\"jammy\",container!=\"\",site=~\"${site:raw}\",pod=~\"jammy-platform-($component)-.*\"}) / max by (pod) (container_spec_memory_limit_bytes{namespace=\"jammy\",container!=\"\",site=~\"${site:raw}\",pod=~\"jammy-platform-($component)-.*\"} > 0))",
+          "legendFormat": "",
+          "refId": "A",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "id": 25,
+      "description": "정상: 80% 미만(Pod 중 최대). 90% 이상이면 container limit에 걸려 OOM kill 직전이다."
+    },
+    {
+      "type": "stat",
+      "title": "Go 메모리 ÷ GOMEMLIMIT",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 15,
+        "w": 6,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 0.75
+              },
+              {
+                "color": "red",
+                "value": 0.9
+              }
+            ]
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max((sum by (pod) (go_memstats_sys_bytes{job=\"jammy\",component=~\"$component\",site=~\"${site:raw}\"}) - sum by (pod) (go_memstats_heap_released_bytes{job=\"jammy\",component=~\"$component\",site=~\"${site:raw}\"})) / (sum by (pod) (go_gc_gomemlimit_bytes{job=\"jammy\",component=~\"$component\",site=~\"${site:raw}\"}) < 1e18))",
+          "legendFormat": "",
+          "refId": "A",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "id": 26,
+      "description": "정상: 75% 미만(Pod 중 최대). 90% 이상이면 GC가 한도 때문에 잦아져 CPU·지연이 오르고 OOM 위험이다."
+    },
+    {
+      "type": "stat",
+      "title": "GC CPU 점유율",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 15,
+        "w": 6,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 2
+              },
+              {
+                "color": "red",
+                "value": 5
+              }
+            ]
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "100 * max(sum by (pod) (rate(go_cpu_classes_gc_total_cpu_seconds_total{job=\"jammy\",component=~\"$component\",site=~\"${site:raw}\"}[5m])) / sum by (pod) (rate(go_cpu_classes_total_cpu_seconds_total{job=\"jammy\",component=~\"$component\",site=~\"${site:raw}\"}[5m])))",
+          "legendFormat": "",
+          "refId": "A",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "id": 27,
+      "description": "정상: 2% 미만(Pod 중 최대, go_cpu_classes 기준). 5% 이상이면 GC가 CPU를 크게 써서 처리량이 준다."
+    },
+    {
+      "type": "stat",
+      "title": "GC Pause 최대 (ms)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 15,
+        "w": 6,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 10
+              },
+              {
+                "color": "red",
+                "value": 50
+              }
+            ]
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "1000 * max(go_gc_duration_seconds{job=\"jammy\",quantile=\"1\",component=~\"$component\",site=~\"${site:raw}\"})",
+          "legendFormat": "",
+          "refId": "A",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "id": 28,
+      "description": "정상: 10ms 미만(최근 GC 중 최대, go_gc_duration_seconds quantile=1). 50ms 이상이면 stop-the-world로 요청이 멈춘다."
+    },
+    {
+      "id": 17,
+      "type": "timeseries",
+      "title": "Go 런타임 합계 vs 컨테이너 working set (MiB)",
+      "description": "정상: 두 선이 비슷한 추세로 한도 아래. working set이 한도에 붙으면 OOM kill 직전이다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 19,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(sum by (pod) (go_memstats_sys_bytes{job=\"jammy\",component=~\"$component\",site=~\"${site:raw}\"}) - sum by (pod) (go_memstats_heap_released_bytes{job=\"jammy\",component=~\"$component\",site=~\"${site:raw}\"})) / 1048576",
+          "legendFormat": "Go 런타임 {{pod}}",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (pod) (container_memory_working_set_bytes{namespace=\"jammy\",container!=\"\",site=~\"${site:raw}\",pod=~\"jammy-platform-($component)-.*\"}) / 1048576",
+          "legendFormat": "working set {{pod}}",
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "stacking": {
+              "mode": "none"
+            },
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "max",
+            "mean",
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 21,
+      "type": "timeseries",
+      "title": "Go 런타임 메모리 ÷ GOMEMLIMIT",
+      "description": "정상: 75% 미만. 90% 이상이면 GC가 한도 때문에 잦아지고, live heap가 넘으면 OOM이다. GOMEMLIMIT 없는 Pod는 제외.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 19,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(sum by (pod) (go_memstats_sys_bytes{job=\"jammy\",component=~\"$component\",site=~\"${site:raw}\"}) - sum by (pod) (go_memstats_heap_released_bytes{job=\"jammy\",component=~\"$component\",site=~\"${site:raw}\"})) / (sum by (pod) (go_gc_gomemlimit_bytes{job=\"jammy\",component=~\"$component\",site=~\"${site:raw}\"}) < 1e18)",
+          "legendFormat": "{{pod}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "stacking": {
+              "mode": "none"
+            },
+            "showPoints": "never",
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 0.75
+              },
+              {
+                "color": "red",
+                "value": 0.9
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "max",
+            "mean",
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "type": "row",
+      "title": "Go 런타임 세부 (메모리 구성·GC 횟수·pause·할당률·heap·goroutine)",
+      "collapsed": true,
+      "panels": [
+        {
+          "id": 16,
+          "type": "timeseries",
+          "title": "메모리 내부 구성 (MiB, 쌓기, 선택한 Pod 합계)",
+          "description": "정상: heap 사용이 대부분이고 안정적. heap 유휴(OS 미반환)나 stack이 계속 커지면 누수·고루틴 폭증이다.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 28,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "(sum(go_memstats_heap_inuse_bytes{job=\"jammy\",component=~\"$component\",site=~\"${site:raw}\"})) / 1048576",
+              "legendFormat": "heap 사용 중",
+              "refId": "A"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "(sum(go_memstats_heap_idle_bytes{job=\"jammy\",component=~\"$component\",site=~\"${site:raw}\"}) - sum(go_memstats_heap_released_bytes{job=\"jammy\",component=~\"$component\",site=~\"${site:raw}\"})) / 1048576",
+              "legendFormat": "heap 빈 공간(OS 미반환)",
+              "refId": "B"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "(sum(go_memstats_stack_inuse_bytes{job=\"jammy\",component=~\"$component\",site=~\"${site:raw}\"})) / 1048576",
+              "legendFormat": "stack",
+              "refId": "C"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "(sum(go_memstats_mspan_inuse_bytes{job=\"jammy\",component=~\"$component\",site=~\"${site:raw}\"} + go_memstats_mcache_inuse_bytes{job=\"jammy\",component=~\"$component\",site=~\"${site:raw}\"})) / 1048576",
+              "legendFormat": "mspan·mcache",
+              "refId": "D"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "(sum(go_memstats_gc_sys_bytes{job=\"jammy\",component=~\"$component\",site=~\"${site:raw}\"})) / 1048576",
+              "legendFormat": "GC 메타데이터",
+              "refId": "E"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum(go_memstats_other_sys_bytes{job=\"jammy\",component=~\"$component\",site=~\"${site:raw}\"} + go_memstats_buck_hash_sys_bytes{job=\"jammy\",component=~\"$component\",site=~\"${site:raw}\"}) / 1048576",
+              "legendFormat": "기타 런타임",
+              "refId": "F"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "custom": {
+                "lineWidth": 1,
+                "fillOpacity": 40,
+                "stacking": {
+                  "mode": "normal"
+                },
+                "showPoints": "never"
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "bottom",
+              "calcs": [
+                "max",
+                "mean",
+                "lastNotNull"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 19,
+          "type": "timeseries",
+          "title": "GC pause 평균 (ms)",
+          "description": "정상: 10ms 미만(평균). 50ms 이상이면 GC stop-the-world로 응답 지연이 생긴다.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 28,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "1000 * sum by (pod) (rate(go_gc_duration_seconds_sum{job=\"jammy\",component=~\"$component\",site=~\"${site:raw}\"}[1m])) / (sum by (pod) (rate(go_gc_duration_seconds_count{job=\"jammy\",component=~\"$component\",site=~\"${site:raw}\"}[1m])) > 0)",
+              "legendFormat": "{{pod}}",
+              "refId": "A"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "ms",
+              "custom": {
+                "lineWidth": 1,
+                "fillOpacity": 10,
+                "stacking": {
+                  "mode": "none"
+                },
+                "showPoints": "never",
+                "thresholdsStyle": {
+                  "mode": "line"
+                }
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "yellow",
+                    "value": 10
+                  },
+                  {
+                    "color": "red",
+                    "value": 50
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "bottom",
+              "calcs": [
+                "max",
+                "mean",
+                "lastNotNull"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 18,
+          "type": "timeseries",
+          "title": "GC 횟수 (/s)",
+          "description": "정상: 낮고 일정. 급증하면 할당이 폭주하거나 heap이 GOMEMLIMIT에 붙어 GC가 잦아진 것이다.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 36,
+            "w": 6,
+            "h": 8
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum by (pod) (rate(go_gc_duration_seconds_count{job=\"jammy\",component=~\"$component\",site=~\"${site:raw}\"}[1m]))",
+              "legendFormat": "{{pod}}",
+              "refId": "A"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "ops",
+              "custom": {
+                "lineWidth": 1,
+                "fillOpacity": 10,
+                "stacking": {
+                  "mode": "none"
+                },
+                "showPoints": "never"
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "bottom",
+              "calcs": [
+                "max",
+                "mean",
+                "lastNotNull"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 20,
+          "type": "timeseries",
+          "title": "할당률 (MiB/s)",
+          "description": "정상: 평소 부하와 비례해 일정. 계속 오르면 불필요한 할당(버퍼·문자열)이 늘어 GC 부담이 커진다.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 6,
+            "y": 36,
+            "w": 6,
+            "h": 8
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum by (pod) (rate(go_memstats_alloc_bytes_total{job=\"jammy\",component=~\"$component\",site=~\"${site:raw}\"}[1m])) / 1048576",
+              "legendFormat": "{{pod}}",
+              "refId": "A"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "custom": {
+                "lineWidth": 1,
+                "fillOpacity": 10,
+                "stacking": {
+                  "mode": "none"
+                },
+                "showPoints": "never"
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "bottom",
+              "calcs": [
+                "max",
+                "mean",
+                "lastNotNull"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 22,
+          "type": "timeseries",
+          "title": "live heap vs 다음 GC 목표 (MiB)",
+          "description": "정상: live heap가 목표 아래에서 톱니 모양. 목표선에 계속 붙어 있으면 GC가 연속으로 돌아 CPU를 쓴다.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 36,
+            "w": 6,
+            "h": 8
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum by (pod) (go_memstats_heap_alloc_bytes{job=\"jammy\",component=~\"$component\",site=~\"${site:raw}\"}) / 1048576",
+              "legendFormat": "live heap {{pod}}",
+              "refId": "A"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum by (pod) (go_memstats_next_gc_bytes{job=\"jammy\",component=~\"$component\",site=~\"${site:raw}\"}) / 1048576",
+              "legendFormat": "GC 목표 {{pod}}",
+              "refId": "B"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "custom": {
+                "lineWidth": 1,
+                "fillOpacity": 10,
+                "stacking": {
+                  "mode": "none"
+                },
+                "showPoints": "never"
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "bottom",
+              "calcs": [
+                "max",
+                "mean",
+                "lastNotNull"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 23,
+          "type": "timeseries",
+          "title": "goroutine 수",
+          "description": "정상: 부하에 비례해 오르내림. 끝없이 우상향이면 goroutine 누수다.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 18,
+            "y": 36,
+            "w": 6,
+            "h": 8
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum by (pod) (go_goroutines{job=\"jammy\",component=~\"$component\",site=~\"${site:raw}\"})",
+              "legendFormat": "{{pod}}",
+              "refId": "A"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "custom": {
+                "lineWidth": 1,
+                "fillOpacity": 10,
+                "stacking": {
+                  "mode": "none"
+                },
+                "showPoints": "never"
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "bottom",
+              "calcs": [
+                "max",
+                "mean",
+                "lastNotNull"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 27,
+        "w": 24,
+        "h": 1
+      },
+      "id": 31
+    }
+  ],
+  "links": [
+    {
+      "title": "Fleet Overview",
+      "type": "link",
+      "url": "/d/jammy-fleet-overview/?${__url_time_range}&${site:queryparam}",
+      "targetBlank": false,
+      "icon": "dashboard",
+      "tooltip": "",
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": false,
+      "tags": []
+    },
+    {
+      "title": "Fleet Components",
+      "type": "link",
+      "url": "/d/jammy-fleet-components/?${__url_time_range}&${site:queryparam}",
+      "targetBlank": false,
+      "icon": "dashboard",
+      "tooltip": "",
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": false,
+      "tags": []
+    },
+    {
+      "title": "Fleet DR·HA",
+      "type": "link",
+      "url": "/d/jammy-dr-ha/?${__url_time_range}&${site:queryparam}",
+      "targetBlank": false,
+      "icon": "dashboard",
+      "tooltip": "",
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": false,
+      "tags": []
+    },
+    {
+      "title": "Service Health",
+      "type": "link",
+      "url": "/d/jammy-service-health/?${__url_time_range}&${site:queryparam}",
+      "targetBlank": false,
+      "icon": "dashboard",
+      "tooltip": "",
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": false,
+      "tags": []
+    },
+    {
+      "title": "Infra Health",
+      "type": "link",
+      "url": "/d/jammy-infra-optimal/?${__url_time_range}&${site:queryparam}",
+      "targetBlank": false,
+      "icon": "dashboard",
+      "tooltip": "",
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": false,
+      "tags": []
+    }
+  ],
+  "annotations": {
+    "list": []
+  },
+  "description": "위: 호스트·VM 하나($host)의 커널 메모리 영역. 아래: Go 런타임의 heap·stack·off-heap·GC·goroutine."
+}

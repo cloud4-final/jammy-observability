@@ -297,7 +297,7 @@
       "id": 2,
       "type": "table",
       "title": "서비스 상태",
-      "description": "행 = 노드(app-main·app-a1·app-a2 = Site A, app-b1·app-b2 = Site B), 열 = 서비스(proc = processor, arch = archiver, pub = portal-publisher, web = portal-web, instr = instruction-api, disp = dispatcher, dash = operator-dashboard). 칸: UP(초록) = ready replica 있음, UP 2 = 2개, DOWN(빨강) = Pod가 있으나 ready 0(노드 NotReady 포함), DR(파랑) = DR 대기, 없음(회색) = 배치 없음, ?(회색) = 지표 미수집. 칸을 누르면 Workload Detail로 간다. 평상시(Site A 활성) Site B 행: DR = 지금 꺼져 있고 failover 때 기동(ingest·processor·archiver·publisher·portal-web·dispatcher). failover(Site B가 lease 보유 또는 B dispatcher replicas > 0) 때는 Site B에 모든 서비스가 있어야 해서 빠진 칸이 빨강, Site A 행은 빨강(중단)으로 바뀐다. 행은 kube_node_info의 app 노드 전부다(jammy pod가 없는 app-b1 포함). b1/b2의 jammy 밖 워크로드는 보지 않는다. 상세는 패널 제목 옆 링크(Workload Detail).",
+      "description": "행 = 노드(app-main·app-a1·app-a2 = Site A, app-b1·app-b2 = Site B), 열 = 서비스(proc = processor, arch = archiver, pub = portal-publisher, web = portal-web, instr = instruction-api, disp = dispatcher, dash = operator-dashboard). 칸: UP(초록) = ready replica 있음, UP 2 = 2개, DOWN(빨강) = Pod가 있으나 ready 0(노드 NotReady 포함), DR(파랑) = DR 대기, 없음(회색) = 배치 없음, ?(회색) = 지표 미수집. 칸을 누르면 서버·Pod 자원 화면으로 간다. 평상시(Site A 활성) Site B 행: DR = 지금 꺼져 있고 failover 때 기동(ingest·processor·archiver·publisher·portal-web·dispatcher). failover(Site B가 lease 보유 또는 B dispatcher replicas > 0) 때는 Site B에 모든 서비스가 있어야 해서 빠진 칸이 빨강, Site A 행은 빨강(중단)으로 바뀐다. 행은 kube_node_info의 app 노드 전부다(jammy pod가 없는 app-b1 포함). b1/b2의 jammy 밖 워크로드는 보지 않는다. 상세는 패널 제목 옆 링크(Workload Detail).",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -922,7 +922,7 @@
       ],
       "links": [
         {
-          "title": "Workload Detail 열기",
+          "title": "서버·Pod 자원 열기",
           "targetBlank": false,
           "url": "/d/jammy-workload-detail/?${__url_time_range}&${site:queryparam}&var-node=$__all&var-service=$__all"
         }
@@ -1192,7 +1192,7 @@
       "id": 6,
       "type": "timeseries",
       "title": "② Processor 배치 (배치/분)",
-      "description": "노드별 분당 처리 배치(정상+중복). 일정한 선이 정상. 처리 실패는 '오류' 패널, 처리 지연은 Workload Detail.",
+      "description": "노드별 분당 처리 배치(정상+중복). 일정한 선이 정상. 처리 실패는 '오류' 패널, 처리 지연은 '02-1. 서비스 · RED' 화면.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -2342,7 +2342,7 @@
       "tags": []
     },
     {
-      "title": "K8s Workload Detail",
+      "title": "서버·Pod 자원 (USE)",
       "type": "link",
       "url": "/d/jammy-workload-detail/?${__url_time_range}&${site:queryparam}",
       "targetBlank": false,

@@ -52,7 +52,7 @@ ssh yang@jammy-obs bash /opt/jammy-obs/stack/hub/smoke.sh
 ```
 
 ### 3.3 Grafana 대시보드 Live 검증
-배포된 Grafana 대시보드 13종(5개 폴더)의 템플릿 변수 기본값(`current.value`), 변수 쿼리 실행 결과 및 모든 패널의 MetricsQL(VictoriaMetrics)·LogsQL(VictoriaLogs) 수신 상태를 일괄 검증합니다:
+배포된 Grafana 대시보드 15종(4개 폴더)의 템플릿 변수 기본값(`current.value`), 변수 쿼리 실행 결과 및 모든 패널의 MetricsQL(VictoriaMetrics)·LogsQL(VictoriaLogs) 수신 상태를 일괄 검증합니다:
 ```bash
 ssh yang@jammy-obs bash /opt/jammy-obs/stack/hub/check_dashboards.sh
 ```

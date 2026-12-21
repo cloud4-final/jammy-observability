@@ -1,5 +1,8 @@
 import json
 import re
+import shutil
+import subprocess
+import sys
 from pathlib import Path
 
 import yaml
@@ -22,7 +25,7 @@ def _panels(panels):
 
 def test_live_dashboard_set_has_unique_uids():
     dashboards = _load_dashboards()
-    assert len(dashboards) == 20
+    assert len(dashboards) == 15
     uids = [dashboard.get("uid") for _, dashboard in dashboards]
     assert all(uids)
     assert len(uids) == len(set(uids))
@@ -105,3 +108,24 @@ def test_dashboard_panel_queries_within_size_limit():
                 expr = target.get("expr", "")
                 size = len(expr.encode("utf-8"))
                 assert size <= 15000, (path, panel.get("title"), target.get("refId"), size)
+
+
+def test_dashboard_links_point_to_existing_dashboards():
+    dashboards = _load_dashboards()
+    uids = {dashboard["uid"] for _, dashboard in dashboards}
+    for path, _ in dashboards:
+        # "d", "<uid>" pairs are link targets built inside PromQL (label_replace).
+        text = path.read_text(encoding="utf-8")
+        linked = set(re.findall(r"/d/([a-z0-9-]+)", text)) | set(re.findall(r'\\"d\\", \\"(jammy-[a-z0-9-]+)', text))
+        assert linked <= uids, (path, linked - uids)
+
+
+def test_generator_output_matches_committed_dashboards(tmp_path):
+    shutil.copytree(DASHBOARDS_DIR, tmp_path / "hub/grafana/dashboards")
+    subprocess.run([sys.executable, str(REPO_ROOT / "tools/gen_dashboards.py"), str(tmp_path)],
+                   check=True, capture_output=True)
+
+    def snapshot(root):
+        return {path.relative_to(root): path.read_text(encoding="utf-8") for path in root.rglob("*.json")}
+
+    assert snapshot(tmp_path / "hub/grafana/dashboards") == snapshot(DASHBOARDS_DIR)

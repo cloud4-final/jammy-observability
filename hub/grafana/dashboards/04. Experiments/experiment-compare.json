@@ -1,6 +1,6 @@
 {
   "uid": "jammy-exp-compare",
-  "title": "05-1. Experiment Run Comparison (실험 비교)",
+  "title": "04-1. 실험 · 벤치마크 비교",
   "description": "K1/K2 및 부하 실험의 run_id × arm 결과를 비교합니다 (기본 시간대: 2026-11-26 K1/K2 replay UTC 구간).",
   "tags": [
     "jammy",

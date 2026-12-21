@@ -1,12 +1,12 @@
 {
-  "uid": "jammy-signal-traffic",
-  "title": "02-1. Traffic & Throughput (전체 서비스 트래픽)",
-  "description": "하나의 대시보드에서 모든 JAMMY 서비스의 요청률·처리량(Rate/Bytes)만 횡단 비교합니다.",
+  "uid": "jammy-postgres",
+  "title": "02-3. DB·NATS · 상태",
+  "description": "PostgreSQL($instance)과 NATS JetStream($nats_server)의 상태·복제·연결·저장량.",
   "tags": [
     "jammy",
-    "by-signal",
-    "traffic",
-    "red"
+    "detail",
+    "postgres",
+    "nats"
   ],
   "schemaVersion": 41,
   "version": 1,
@@ -21,26 +21,52 @@
   "templating": {
     "list": [
       {
-        "name": "run_id",
-        "label": "Run ID",
+        "name": "instance",
+        "label": "DB Instance",
         "type": "query",
         "datasource": {
           "type": "prometheus",
           "uid": "prometheus"
         },
-        "definition": "label_values(jammy_ingest_events_total, run_id)",
+        "definition": "label_values(pg_up, instance)",
         "query": {
-          "query": "label_values(jammy_ingest_events_total, run_id)",
+          "query": "label_values(pg_up, instance)",
           "refId": "StandardVariableQuery"
         },
         "refresh": 1,
         "sort": 1,
-        "multi": false,
-        "includeAll": false,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
         "current": {
           "selected": true,
-          "text": "idle",
-          "value": "idle"
+          "text": "All",
+          "value": "$__all"
+        },
+        "options": []
+      },
+      {
+        "name": "nats_server",
+        "label": "NATS Server",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+        },
+        "definition": "label_values(gnatsd_varz_connections, nats_server)",
+        "query": {
+          "query": "label_values(gnatsd_varz_connections, nats_server)",
+          "refId": "StandardVariableQuery"
+        },
+        "refresh": 1,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": "$__all"
         },
         "options": []
       }
@@ -48,21 +74,22 @@
   },
   "panels": [
     {
-      "id": 1,
       "type": "row",
-      "title": "1. Fleet Throughput Summary",
+      "title": "1. PostgreSQL ($instance 적용)",
       "collapsed": false,
+      "panels": [],
       "gridPos": {
         "x": 0,
         "y": 0,
         "w": 24,
         "h": 1
-      }
+      },
+      "id": 1
     },
     {
       "type": "stat",
-      "title": "Total HTTP RPS",
-      "description": "",
+      "title": "DB 응답 (pg_up)",
+      "description": "정상: 1(응답함). 0이면 PostgreSQL이 응답하지 않아 DB 쓰기·읽기가 모두 실패한다.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -73,13 +100,15 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(http_server_request_duration_seconds_count{run_id=\"$run_id\"}[$__rate_interval]))",
-          "refId": "A"
+          "expr": "max(pg_up{instance=~\"${instance:regex}\"})",
+          "refId": "A",
+          "instant": true,
+          "range": false
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "reqps",
+          "unit": "short",
           "noValue": "—",
           "color": {
             "mode": "thresholds"
@@ -88,12 +117,30 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "blue",
+                "color": "red",
                 "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
               }
             ]
           },
-          "decimals": 1
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "DOWN",
+                  "color": "red"
+                },
+                "1": {
+                  "text": "UP",
+                  "color": "green"
+                }
+              }
+            }
+          ]
         },
         "overrides": []
       },
@@ -115,14 +162,14 @@
       "gridPos": {
         "x": 0,
         "y": 1,
-        "w": 4,
+        "w": 8,
         "h": 4
       }
     },
     {
       "type": "stat",
-      "title": "Ingest Accepted/s",
-      "description": "",
+      "title": "Streaming replica 수",
+      "description": "정상: 구성한 replica 수와 같음. 0이면 복제가 끊겨 failover 대상이 없다.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -133,13 +180,15 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(jammy_ingest_events_total{run_id=\"$run_id\",result=\"accepted\"}[$__rate_interval]))",
-          "refId": "A"
+          "expr": "count(pg_stat_replication_pg_wal_lsn_diff{instance=~\"${instance:regex}\"}) or vector(0)",
+          "refId": "A",
+          "instant": true,
+          "range": false
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "ops",
+          "unit": "short",
           "noValue": "—",
           "color": {
             "mode": "thresholds"
@@ -148,12 +197,15 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "blue",
+                "color": "red",
                 "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
               }
             ]
-          },
-          "decimals": 1
+          }
         },
         "overrides": []
       },
@@ -173,16 +225,16 @@
       },
       "id": 3,
       "gridPos": {
-        "x": 4,
+        "x": 8,
         "y": 1,
-        "w": 4,
+        "w": 8,
         "h": 4
       }
     },
     {
       "type": "stat",
-      "title": "Ingest Wire B/s",
-      "description": "",
+      "title": "최대 복제 지연 (초)",
+      "description": "정상: 5초 미만. 5초 이상 주의, 15초 이상 위험 — replica가 뒤처져 failover 때 데이터가 유실된다.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -193,13 +245,13 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(jammy_ingest_bytes_total{run_id=\"$run_id\",kind=\"wire\"}[$__rate_interval]))",
+          "expr": "max(pg_replication_lag_seconds{instance=~\"${instance:regex}\"})",
           "refId": "A"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "Bps",
+          "unit": "s",
           "noValue": "—",
           "color": {
             "mode": "thresholds"
@@ -208,12 +260,20 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "blue",
+                "color": "green",
                 "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 5
+              },
+              {
+                "color": "red",
+                "value": 15
               }
             ]
           },
-          "decimals": 1
+          "decimals": 2
         },
         "overrides": []
       },
@@ -233,208 +293,16 @@
       },
       "id": 4,
       "gridPos": {
-        "x": 8,
-        "y": 1,
-        "w": 4,
-        "h": 4
-      }
-    },
-    {
-      "type": "stat",
-      "title": "Processor Batches/s",
-      "description": "",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum(rate(jammy_processor_batches_total{run_id=\"$run_id\",result=\"ok\"}[$__rate_interval]))",
-          "refId": "A"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "ops",
-          "noValue": "—",
-          "color": {
-            "mode": "thresholds"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "blue",
-                "value": null
-              }
-            ]
-          },
-          "decimals": 2
-        },
-        "overrides": []
-      },
-      "options": {
-        "colorMode": "value",
-        "graphMode": "none",
-        "justifyMode": "auto",
-        "orientation": "auto",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "textMode": "auto"
-      },
-      "id": 5,
-      "gridPos": {
-        "x": 12,
-        "y": 1,
-        "w": 4,
-        "h": 4
-      }
-    },
-    {
-      "type": "stat",
-      "title": "Archiver Upload B/s",
-      "description": "",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum(rate(jammy_archiver_upload_bytes_total{run_id=\"$run_id\"}[$__rate_interval]))",
-          "refId": "A"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "Bps",
-          "noValue": "—",
-          "color": {
-            "mode": "thresholds"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "blue",
-                "value": null
-              }
-            ]
-          },
-          "decimals": 1
-        },
-        "overrides": []
-      },
-      "options": {
-        "colorMode": "value",
-        "graphMode": "none",
-        "justifyMode": "auto",
-        "orientation": "auto",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "textMode": "auto"
-      },
-      "id": 6,
-      "gridPos": {
         "x": 16,
         "y": 1,
-        "w": 4,
+        "w": 8,
         "h": 4
-      }
-    },
-    {
-      "type": "stat",
-      "title": "Control Events/s",
-      "description": "",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum(rate(jammy_dispatcher_control_events_total{run_id=\"$run_id\"}[$__rate_interval]))",
-          "refId": "A"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "ops",
-          "noValue": "—",
-          "color": {
-            "mode": "thresholds"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "blue",
-                "value": null
-              }
-            ]
-          },
-          "decimals": 2
-        },
-        "overrides": []
-      },
-      "options": {
-        "colorMode": "value",
-        "graphMode": "none",
-        "justifyMode": "auto",
-        "orientation": "auto",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "textMode": "auto"
-      },
-      "id": 7,
-      "gridPos": {
-        "x": 20,
-        "y": 1,
-        "w": 4,
-        "h": 4
-      }
-    },
-    {
-      "id": 8,
-      "type": "row",
-      "title": "2. HTTP Traffic (Cross-Service)",
-      "collapsed": false,
-      "gridPos": {
-        "x": 0,
-        "y": 5,
-        "w": 24,
-        "h": 1
       }
     },
     {
       "type": "timeseries",
-      "title": "HTTP Request Rate by Service",
-      "description": "HTTP 엔드포인트 서비스(ingest, instruction-api)별 초당 요청 수",
+      "title": "복제 지연 (bytes)",
+      "description": "정상: 수 MiB 이하. 계속 커지면 replica 적용이 밀리고 있다.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -445,14 +313,14 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (service) (rate(http_server_request_duration_seconds_count{run_id=\"$run_id\"}[$__rate_interval]))",
+          "expr": "pg_stat_replication_pg_wal_lsn_diff{instance=~\"${instance:regex}\"}",
           "refId": "A",
-          "legendFormat": "{{service}}"
+          "legendFormat": "{{application_name}} ({{client_addr}})"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "reqps",
+          "unit": "bytes",
           "noValue": "—",
           "color": {
             "mode": "palette-classic"
@@ -469,13 +337,8 @@
               "group": "A"
             }
           },
-          "min": 0,
-          "links": [
-            {
-              "title": "Service Detail",
-              "url": "/d/jammy-service-detail?var-service=${__field.labels.service}&from=${__from}&to=${__to}"
-            }
-          ]
+          "decimals": 1,
+          "min": 0
         },
         "overrides": []
       },
@@ -493,18 +356,18 @@
           "sort": "desc"
         }
       },
-      "id": 9,
+      "id": 5,
       "gridPos": {
         "x": 0,
-        "y": 6,
-        "w": 12,
+        "y": 5,
+        "w": 8,
         "h": 8
       }
     },
     {
       "type": "timeseries",
-      "title": "HTTP Request Rate by Route (Top 6)",
-      "description": "전체 구간 최대 RPS 기준 상위 6개 HTTP 라우트 (고정 Top-6)",
+      "title": "Slot별 보존 WAL (bytes)",
+      "description": "정상: 수 MiB 이하로 일정. 계속 커지는 slot은 소비자가 멈춰 WAL 디스크가 찬다.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -515,14 +378,88 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "topk_max(6, sum by (service, http_request_method, http_route) (rate(http_server_request_duration_seconds_count{run_id=\"$run_id\",http_route!=\"\"}[$__rate_interval])))",
+          "expr": "pg_replication_slots_pg_wal_lsn_diff{instance=~\"${instance:regex}\"}",
           "refId": "A",
-          "legendFormat": "{{service}} {{http_request_method}} {{http_route}}"
+          "legendFormat": "{{slot_name}} (active={{active}})"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "reqps",
+          "unit": "bytes",
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          },
+          "decimals": 1,
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 6,
+      "gridPos": {
+        "x": 8,
+        "y": 5,
+        "w": 8,
+        "h": 8
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "상태별 연결 수",
+      "description": "정상: active 소수, max_connections(점선)보다 한참 아래. 점선에 근접하면 새 연결이 거부된다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (state) (pg_stat_activity_count{instance=~\"${instance:regex}\"})",
+          "refId": "A",
+          "legendFormat": "{{state}}"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(pg_settings_max_connections{instance=~\"${instance:regex}\"})",
+          "refId": "B",
+          "legendFormat": "max_connections"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
           "noValue": "—",
           "color": {
             "mode": "palette-classic"
@@ -557,30 +494,31 @@
           "sort": "desc"
         }
       },
-      "id": 10,
+      "id": 7,
       "gridPos": {
-        "x": 12,
-        "y": 6,
-        "w": 12,
+        "x": 16,
+        "y": 5,
+        "w": 8,
         "h": 8
       }
     },
     {
-      "id": 11,
       "type": "row",
-      "title": "3. Data Pipeline Throughput (Ingest → Processor → Archiver)",
+      "title": "2. NATS JetStream ($nats_server 적용)",
       "collapsed": false,
+      "panels": [],
       "gridPos": {
         "x": 0,
-        "y": 14,
+        "y": 13,
         "w": 24,
         "h": 1
-      }
+      },
+      "id": 8
     },
     {
-      "type": "timeseries",
-      "title": "Ingest Events/s by Result",
-      "description": "Ingest 이벤트 수락(accepted) vs 거부(rejected) 처리율",
+      "type": "stat",
+      "title": "Slow consumer/s",
+      "description": "정상: 0. 0.01 이상 주의, 1/s 이상 위험 — 느린 소비자 때문에 NATS가 연결을 끊는다.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -591,9 +529,87 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (result) (rate(jammy_ingest_events_total{run_id=\"$run_id\"}[$__rate_interval]))",
+          "expr": "sum(rate(gnatsd_varz_slow_consumers{nats_server=~\"${nats_server:regex}\"}[$__rate_interval]))",
           "refId": "A",
-          "legendFormat": "ingest {{result}}"
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "—",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 0.01
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "id": 9,
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 6,
+        "h": 8
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "서버별 메시지/s (In / Out)",
+      "description": "정상: In/Out이 부하에 비례해 균형. In만 늘고 Out이 안 늘면 소비가 멈췄다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (nats_server) (rate(gnatsd_varz_in_msgs{nats_server=~\"${nats_server:regex}\"}[$__rate_interval]))",
+          "refId": "A",
+          "legendFormat": "{{nats_server}} in"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (nats_server) (rate(gnatsd_varz_out_msgs{nats_server=~\"${nats_server:regex}\"}[$__rate_interval]))",
+          "refId": "B",
+          "legendFormat": "{{nats_server}} out"
         }
       ],
       "fieldConfig": {
@@ -615,6 +631,164 @@
               "group": "A"
             }
           },
+          "decimals": 1,
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 10,
+      "gridPos": {
+        "x": 6,
+        "y": 14,
+        "w": 9,
+        "h": 8
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "JetStream 저장량 (사용 / 예약)",
+      "description": "정상: 사용량이 예약량 아래에서 완만히 증가. 예약에 붙으면 stream이 가득 차 publish가 거부된다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (nats_server) (gnatsd_varz_jetstream_stats_storage{nats_server=~\"${nats_server:regex}\"})",
+          "refId": "A",
+          "legendFormat": "{{nats_server}} used"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (nats_server) (gnatsd_varz_jetstream_stats_reserved_storage{nats_server=~\"${nats_server:regex}\"})",
+          "refId": "B",
+          "legendFormat": "{{nats_server}} reserved"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          },
+          "decimals": 1,
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 11,
+      "gridPos": {
+        "x": 15,
+        "y": 14,
+        "w": 9,
+        "h": 8
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "nats-server 메모리 구성 (anon vs varz_mem vs GOMEMLIMIT)",
+      "description": "정상: varz_mem이 GOMEMLIMIT(최대 선) 아래, VM anon과 비슷한 추세(상위 3대 표시). 한도에 붙으면 GC 폭주·OOM 위험이다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "topk_max(3, node_memory_AnonPages_bytes{job=\"node_datavm\",node=~\"js-.*\",node=~\"${nats_server:regex}\"})",
+          "refId": "A",
+          "legendFormat": "{{node}} VM anon"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "topk_max(3, sum by (nats_server) (gnatsd_varz_mem{nats_server=~\"${nats_server:regex}\"}))",
+          "refId": "B",
+          "legendFormat": "{{nats_server}} varz_mem"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(gnatsd_varz_gomemlimit{nats_server=~\"${nats_server:regex}\"})",
+          "refId": "C",
+          "legendFormat": "GOMEMLIMIT"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          },
+          "decimals": 1,
           "min": 0
         },
         "overrides": []
@@ -636,15 +810,15 @@
       "id": 12,
       "gridPos": {
         "x": 0,
-        "y": 15,
-        "w": 12,
+        "y": 22,
+        "w": 8,
         "h": 8
       }
     },
     {
       "type": "timeseries",
-      "title": "Ingest Payload Bytes/s (Wire vs Decompressed)",
-      "description": "수신 압축(wire) 대비 해제(decompressed) 바이트 처리율",
+      "title": "stream 저장량 증가 vs js 디스크 쓰기",
+      "description": "정상: stream 증가율과 vdb 쓰기율이 같은 규모(상위 4개 표시). 쓰기가 훨씬 크면 compaction·fsync 등 부가 쓰기다.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -655,9 +829,18 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (kind) (rate(jammy_ingest_bytes_total{run_id=\"$run_id\"}[$__rate_interval]))",
+          "expr": "topk_max(4, sum by (nats_server) (deriv(jetstream_stream_total_bytes{nats_server=~\"${nats_server:regex}\"}[5m])))",
           "refId": "A",
-          "legendFormat": "{{kind}}"
+          "legendFormat": "{{nats_server}} stream 증가"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "topk_max(4, sum by (node) (rate(node_disk_written_bytes_total{job=\"node_datavm\",node=~\"js-.*\",node=~\"${nats_server:regex}\",device=\"vdb\"}[5m])))",
+          "refId": "B",
+          "legendFormat": "{{node}} vdb 쓰기"
         }
       ],
       "fieldConfig": {
@@ -679,6 +862,7 @@
               "group": "A"
             }
           },
+          "decimals": 1,
           "min": 0
         },
         "overrides": []
@@ -699,16 +883,16 @@
       },
       "id": 13,
       "gridPos": {
-        "x": 12,
-        "y": 15,
-        "w": 12,
+        "x": 8,
+        "y": 22,
+        "w": 8,
         "h": 8
       }
     },
     {
       "type": "timeseries",
-      "title": "Worker Completion Rate (Processor Batches & Archiver Files)",
-      "description": "Processor 정상 커밋 배치/초 및 Archiver 정상 업로드 파일/초",
+      "title": "JetStream meta leader",
+      "description": "정상: 한 leader 이름으로 모든 서버가 합의(한 줄). 이름이 둘 이상이면 meta group이 분열된 것이다.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -719,23 +903,14 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (service) (rate(jammy_processor_batches_total{run_id=\"$run_id\",result=\"ok\"}[$__rate_interval]))",
+          "expr": "count by (value) (gnatsd_varz_jetstream_meta_leader{nats_server=~\"${nats_server:regex}\"})",
           "refId": "A",
-          "legendFormat": "{{service}} batches/s"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum by (service) (rate(jammy_archiver_files_total{run_id=\"$run_id\",result=\"ok\"}[$__rate_interval]))",
-          "refId": "B",
-          "legendFormat": "{{service}} files/s"
+          "legendFormat": "leader {{value}} (보고한 서버 수)"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "ops",
+          "unit": "short",
           "noValue": "—",
           "color": {
             "mode": "palette-classic"
@@ -752,6 +927,7 @@
               "group": "A"
             }
           },
+          "decimals": 1,
           "min": 0
         },
         "overrides": []
@@ -772,233 +948,73 @@
       },
       "id": 14,
       "gridPos": {
-        "x": 0,
-        "y": 23,
-        "w": 12,
+        "x": 16,
+        "y": 22,
+        "w": 8,
         "h": 8
       }
+    }
+  ],
+  "links": [
+    {
+      "title": "Fleet Overview",
+      "type": "link",
+      "url": "/d/jammy-fleet-overview/?${__url_time_range}&${site:queryparam}",
+      "targetBlank": false,
+      "icon": "dashboard",
+      "tooltip": "",
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": false,
+      "tags": []
     },
     {
-      "type": "timeseries",
-      "title": "Archiver Upload Throughput (Bytes/s by Component)",
-      "description": "거점별 Archiver(a1/a2) S3 업로드 바이트/초",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum by (component) (rate(jammy_archiver_upload_bytes_total{run_id=\"$run_id\"}[$__rate_interval]))",
-          "refId": "A",
-          "legendFormat": "{{component}}"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "Bps",
-          "noValue": "—",
-          "color": {
-            "mode": "palette-classic"
-          },
-          "custom": {
-            "drawStyle": "line",
-            "lineInterpolation": "linear",
-            "lineWidth": 2,
-            "fillOpacity": 10,
-            "showPoints": "never",
-            "spanNulls": false,
-            "stacking": {
-              "mode": "none",
-              "group": "A"
-            }
-          },
-          "min": 0
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "table",
-          "placement": "bottom",
-          "calcs": [
-            "lastNotNull",
-            "max"
-          ]
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      },
-      "id": 15,
-      "gridPos": {
-        "x": 12,
-        "y": 23,
-        "w": 12,
-        "h": 8
-      }
+      "title": "Fleet Components",
+      "type": "link",
+      "url": "/d/jammy-fleet-components/?${__url_time_range}&${site:queryparam}",
+      "targetBlank": false,
+      "icon": "dashboard",
+      "tooltip": "",
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": false,
+      "tags": []
     },
     {
-      "id": 16,
-      "type": "row",
-      "title": "4. Control Path Throughput (Instruction API / Dispatcher / Portal / Plantsim)",
-      "collapsed": false,
-      "gridPos": {
-        "x": 0,
-        "y": 31,
-        "w": 24,
-        "h": 1
-      }
+      "title": "Fleet DR·HA",
+      "type": "link",
+      "url": "/d/jammy-dr-ha/?${__url_time_range}&${site:queryparam}",
+      "targetBlank": false,
+      "icon": "dashboard",
+      "tooltip": "",
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": false,
+      "tags": []
     },
     {
-      "type": "timeseries",
-      "title": "Instruction API Request Rate by Result",
-      "description": "지시 API 처리 결과별 요청률",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum by (result) (rate(jammy_instruction_requests_total{run_id=\"$run_id\"}[$__rate_interval]))",
-          "refId": "A",
-          "legendFormat": "{{result}}"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "ops",
-          "noValue": "—",
-          "color": {
-            "mode": "palette-classic"
-          },
-          "custom": {
-            "drawStyle": "line",
-            "lineInterpolation": "linear",
-            "lineWidth": 2,
-            "fillOpacity": 10,
-            "showPoints": "never",
-            "spanNulls": false,
-            "stacking": {
-              "mode": "none",
-              "group": "A"
-            }
-          },
-          "min": 0
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "table",
-          "placement": "bottom",
-          "calcs": [
-            "lastNotNull",
-            "max"
-          ]
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      },
-      "id": 17,
-      "gridPos": {
-        "x": 0,
-        "y": 32,
-        "w": 12,
-        "h": 8
-      }
+      "title": "Service Health",
+      "type": "link",
+      "url": "/d/jammy-service-health/?${__url_time_range}&${site:queryparam}",
+      "targetBlank": false,
+      "icon": "dashboard",
+      "tooltip": "",
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": false,
+      "tags": []
     },
     {
-      "type": "timeseries",
-      "title": "Control Plane Downstream Operations/s (Dispatcher / Portal / Plantsim)",
-      "description": "Dispatcher 제어 이벤트, Portal 발행, Plantsim 명령 처리율",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum by (service) (rate(jammy_dispatcher_control_events_total{run_id=\"$run_id\"}[$__rate_interval]))",
-          "refId": "A",
-          "legendFormat": "{{service}}"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum by (service) (rate(jammy_portal_publish_total{run_id=\"$run_id\"}[$__rate_interval]))",
-          "refId": "B",
-          "legendFormat": "{{service}}"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum by (service) (rate(jammy_plantsim_commands_total{run_id=\"$run_id\"}[$__rate_interval]))",
-          "refId": "C",
-          "legendFormat": "{{service}}"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "ops",
-          "noValue": "—",
-          "color": {
-            "mode": "palette-classic"
-          },
-          "custom": {
-            "drawStyle": "line",
-            "lineInterpolation": "linear",
-            "lineWidth": 2,
-            "fillOpacity": 10,
-            "showPoints": "never",
-            "spanNulls": false,
-            "stacking": {
-              "mode": "none",
-              "group": "A"
-            }
-          },
-          "min": 0
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "table",
-          "placement": "bottom",
-          "calcs": [
-            "lastNotNull",
-            "max"
-          ]
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      },
-      "id": 18,
-      "gridPos": {
-        "x": 12,
-        "y": 32,
-        "w": 12,
-        "h": 8
-      }
+      "title": "Infra Health",
+      "type": "link",
+      "url": "/d/jammy-infra-optimal/?${__url_time_range}&${site:queryparam}",
+      "targetBlank": false,
+      "icon": "dashboard",
+      "tooltip": "",
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": false,
+      "tags": []
     }
   ]
 }
