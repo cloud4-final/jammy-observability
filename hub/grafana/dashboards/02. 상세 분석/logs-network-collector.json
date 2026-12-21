@@ -1194,7 +1194,7 @@
     {
       "type": "timeseries",
       "title": "Site A CoreDNS p50·p95·p99 및 요청 수",
-      "description": "5분마다 다시 계산하는 전체 CoreDNS 처리 시간입니다. 오른쪽 축은 같은 5분의 요청 수입니다. 요청이 적으면 p99은 일부 요청에 크게 흔들립니다.",
+      "description": "각 시점 직전 5분의 전체 CoreDNS 처리 시간입니다. 오른쪽 축은 같은 5분의 요청 수입니다. 요청이 적으면 p99은 일부 요청에 크게 흔들립니다.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
