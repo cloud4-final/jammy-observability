@@ -1209,8 +1209,8 @@
     {
       "id": 17,
       "type": "table",
-      "title": "Pod 목록 · 사용률·throttling",
-      "description": "정상: ready=OK, limit 대비 70% 미만, throttle 10% 미만. 90%↑·25%↑이면 limit 상향이 필요하다.",
+      "title": "Pod 목록 · 사용률·throttling·블록 I/O",
+      "description": "정상: ready=OK, limit 대비 70% 미만, throttle 10% 미만. 90%↑·25%↑이면 limit 상향이 필요하다. 디스크 열은 컨테이너별 최근 5분 블록 I/O 처리량이다. 0 B/s는 실측 0이며, 미계측은 해당 컨테이너의 cgroup 블록 I/O 표본이 없거나 부족한 상태다. archiver의 S3 업로드 바이트와 저장 노드의 디스크 I/O는 서비스·서버 상세에서 확인한다.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -1290,6 +1290,30 @@
           "expr": "label_replace(label_replace(label_join(sum by (site, pod, container) (rate(container_cpu_cfs_throttled_periods_total{namespace=~\"jammy|airflow-test\",container!=\"\",container=~\"$service\",node=~\"$node\",site=~\"${site:raw}\"}[1m])) / sum by (site, pod, container) (rate(container_cpu_cfs_periods_total{namespace=~\"jammy|airflow-test\",container!=\"\",container=~\"$service\",node=~\"$node\",site=~\"${site:raw}\"}[1m])), \"pc\", \" / \", \"pod\", \"container\"), \"pc\", \"$1\", \"pc\", \"jammy-platform-(.*)\"), \"pc\", \"${1}${2}\", \"pc\", \"(.*)-[a-z0-9]{6,10}(-[a-z0-9]{5} / .*)\")",
           "legendFormat": "",
           "refId": "F",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "label_replace(label_replace(label_join((sum by (site, pod, container) (max by (site, pod, container, id, device) (rate(container_fs_reads_bytes_total{job=\"cadvisor\",namespace=~\"jammy|airflow-test\",container!~\"^$|^POD$\",container=~\"$service\",node=~\"$node\",site=~\"${site:raw}\"}[5m]))) or on (site, pod, container) (-1 + 0 * (min by (site, pod, container) (kube_pod_container_status_ready{namespace=~\"jammy|airflow-test\",container=~\"$service\",site=~\"${site:raw}\"}) * on (site, pod) group_left (node) kube_pod_info{namespace=~\"jammy|airflow-test\",node=~\"$node\",site=~\"${site:raw}\"}))), \"pc\", \" / \", \"pod\", \"container\"), \"pc\", \"$1\", \"pc\", \"jammy-platform-(.*)\"), \"pc\", \"${1}${2}\", \"pc\", \"(.*)-[a-z0-9]{6,10}(-[a-z0-9]{5} / .*)\")",
+          "legendFormat": "",
+          "refId": "G",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "label_replace(label_replace(label_join((sum by (site, pod, container) (max by (site, pod, container, id, device) (rate(container_fs_writes_bytes_total{job=\"cadvisor\",namespace=~\"jammy|airflow-test\",container!~\"^$|^POD$\",container=~\"$service\",node=~\"$node\",site=~\"${site:raw}\"}[5m]))) or on (site, pod, container) (-1 + 0 * (min by (site, pod, container) (kube_pod_container_status_ready{namespace=~\"jammy|airflow-test\",container=~\"$service\",site=~\"${site:raw}\"}) * on (site, pod) group_left (node) kube_pod_info{namespace=~\"jammy|airflow-test\",node=~\"$node\",site=~\"${site:raw}\"}))), \"pc\", \" / \", \"pod\", \"container\"), \"pc\", \"$1\", \"pc\", \"jammy-platform-(.*)\"), \"pc\", \"${1}${2}\", \"pc\", \"(.*)-[a-z0-9]{6,10}(-[a-z0-9]{5} / .*)\")",
+          "legendFormat": "",
+          "refId": "H",
           "range": false,
           "instant": true,
           "format": "table"
@@ -1587,6 +1611,98 @@
                 "value": false
               }
             ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^(Value #G|디스크 읽기)$/"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "Bps"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "auto"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "-1": {
+                        "text": "미계측",
+                        "index": 0
+                      }
+                    }
+                  },
+                  {
+                    "type": "special",
+                    "options": {
+                      "match": "null",
+                      "result": {
+                        "text": "미계측",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^(Value #H|디스크 쓰기)$/"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "Bps"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "auto"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "-1": {
+                        "text": "미계측",
+                        "index": 0
+                      }
+                    }
+                  },
+                  {
+                    "type": "special",
+                    "options": {
+                      "match": "null",
+                      "result": {
+                        "text": "미계측",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
           }
         ]
       },
@@ -1628,7 +1744,9 @@
               "Value #C": "MEM/limit",
               "Value #D": "CPU/req",
               "Value #E": "MEM/req",
-              "Value #F": "throttle"
+              "Value #F": "throttle",
+              "Value #G": "디스크 읽기",
+              "Value #H": "디스크 쓰기"
             },
             "indexByName": {},
             "excludeByName": {}
