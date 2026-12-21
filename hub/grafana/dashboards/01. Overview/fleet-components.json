@@ -799,9 +799,42 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
+          "expr": "(1 - min(up{job=~\"kubelet|cadvisor\",node=\"infra-main\"})) or vector(-1)",
+          "legendFormat": "infra-main",
+          "refId": "G",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(1 - min(up{job=~\"kubelet|cadvisor\",node=\"infra-a1\"})) or vector(-1)",
+          "legendFormat": "infra-a1",
+          "refId": "H",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(1 - min(up{job=~\"kubelet|cadvisor\",node=\"infra-a2\"})) or vector(-1)",
+          "legendFormat": "infra-a2",
+          "refId": "I",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
           "expr": "(1 - min(up{job=\"kube-state-metrics\",site=\"jammy-a\"})) or vector(-1)",
           "legendFormat": "kube-state-metrics",
-          "refId": "G",
+          "refId": "J",
           "range": false,
           "instant": true
         }
@@ -1234,9 +1267,20 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
+          "expr": "(1 - min(up{job=~\"kubelet|cadvisor\",node=\"infra-b1\"})) or vector(-1)",
+          "legendFormat": "infra-b1",
+          "refId": "D",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
           "expr": "(1 - min(up{job=\"kube-state-metrics\",site=\"jammy-b\"})) or vector(-1)",
           "legendFormat": "kube-state-metrics",
-          "refId": "D",
+          "refId": "E",
           "range": false,
           "instant": true
         }
