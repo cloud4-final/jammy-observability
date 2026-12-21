@@ -1,0 +1,21 @@
+services:
+  incident-receiver:
+    build: ./incident-receiver
+    network_mode: host
+    user: "${OBS_UID:-1000}:${OBS_GID:-1000}"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - "no-new-privileges:true"
+    restart: unless-stopped
+    command:
+      - --port=18087
+      - --evidence-dir=/evidence
+      - --incident-db=/data/incidents.sqlite
+      - --victorialogs=http://127.0.0.1:9428
+      - --victoriametrics=http://127.0.0.1:8428
+      - --tempo=http://127.0.0.1:3200
+      - --grafana-url=${INCIDENT_GRAFANA_URL:-http://jammy-obs:3000}
+    volumes:
+      - ${OBS_ROOT:-/opt/jammy-obs}/data/incident-receiver:/data
+      - ${OBS_ROOT:-/opt/jammy-obs}/data/incident-evidence:/evidence:ro

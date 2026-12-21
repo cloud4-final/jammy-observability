@@ -1,0 +1,20 @@
+# Use after the team-approved trial webhook is available on jammy-obs.
+services:
+  incident-receiver:
+    command:
+      - --port=18087
+      - --evidence-dir=/evidence
+      - --incident-db=/data/incidents.sqlite
+      - --victorialogs=http://127.0.0.1:9428
+      - --victoriametrics=http://127.0.0.1:8428
+      - --tempo=http://127.0.0.1:3200
+      - --grafana-url=${INCIDENT_GRAFANA_URL:-http://jammy-obs:3000}
+      - --slack-webhook-file=/run/secrets/incident_trial_webhook
+      - --b-stall-slack-trial
+    volumes:
+      - type: bind
+        source: ${OBS_ROOT:-/opt/jammy-obs}/secrets/incident_trial_webhook
+        target: /run/secrets/incident_trial_webhook
+        read_only: true
+        bind:
+          create_host_path: false
