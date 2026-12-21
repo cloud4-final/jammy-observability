@@ -1192,6 +1192,139 @@
       }
     },
     {
+      "type": "timeseries",
+      "title": "Site A CoreDNS p50·p95·p99 및 요청 수",
+      "description": "각 시점 직전 5분의 전체 CoreDNS 처리 시간입니다. 오른쪽 축은 같은 5분의 요청 수입니다. 요청이 적으면 p99은 일부 요청에 크게 흔들립니다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "1000 * histogram_quantile(0.5, sum by (le) (max by (le, pod, node, server, zone, view, type) (rate(coredns_dns_request_duration_seconds_bucket{job=\"coredns\",site=\"jammy-a\"}[5m]))))",
+          "refId": "A",
+          "legendFormat": "p50"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "1000 * histogram_quantile(0.95, sum by (le) (max by (le, pod, node, server, zone, view, type) (rate(coredns_dns_request_duration_seconds_bucket{job=\"coredns\",site=\"jammy-a\"}[5m]))))",
+          "refId": "B",
+          "legendFormat": "p95"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "1000 * histogram_quantile(0.99, sum by (le) (max by (le, pod, node, server, zone, view, type) (rate(coredns_dns_request_duration_seconds_bucket{job=\"coredns\",site=\"jammy-a\"}[5m]))))",
+          "refId": "C",
+          "legendFormat": "p99"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(max by (pod, node, server, zone, view, type) (increase(coredns_dns_request_duration_seconds_count{job=\"coredns\",site=\"jammy-a\"}[5m])))",
+          "refId": "D",
+          "legendFormat": "5분 요청 수"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          },
+          "decimals": 2,
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 50
+              },
+              {
+                "color": "red",
+                "value": 150
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "5분 요청 수"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "short"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 19,
+      "gridPos": {
+        "x": 0,
+        "y": 53,
+        "w": 24,
+        "h": 8
+      }
+    },
+    {
       "type": "logs",
       "title": "앱 DNS 조회 실패 로그",
       "description": "Site A jammy 앱의 이름 조회 타임아웃과 DNS 응답 오류. 로그 미수집 여부는 위 전체 로그 스트림에서 확인.",
@@ -1219,7 +1352,7 @@
       "id": 18,
       "gridPos": {
         "x": 0,
-        "y": 53,
+        "y": 61,
         "w": 24,
         "h": 10
       }
