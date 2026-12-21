@@ -32,6 +32,10 @@ route:
         - matchers: [alertname = JetStreamRawMetricsMissing]
           receiver: slack-jammy-alerts
           group_by: [alertname, area, site, stream_name]
+        - matchers: [alertname = JetStreamRawBPending]
+          receiver: slack-jammy-alerts
+          group_by: [alertname, area, site, stream_name]
+          repeat_interval: 24h
         - matchers: [severity = warning]
           receiver: slack-jammy-alerts
           repeat_interval: 12h

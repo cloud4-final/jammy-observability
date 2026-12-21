@@ -210,9 +210,13 @@ def test_alertmanager_area_routes_and_deadman_webhook():
     backlog_route = next(child for child in area_route["routes"] if child["matchers"] == ["alertname = JetStreamRawBacklogHigh"])
     assert backlog_route["group_by"] == ["alertname", "area", "site", "stream_name"]
     assert "group_wait" not in backlog_route
+    raw_b_pending_route = next(child for child in area_route["routes"] if child["matchers"] == ["alertname = JetStreamRawBPending"])
+    assert raw_b_pending_route["group_by"] == ["alertname", "area", "site", "stream_name"]
+    assert raw_b_pending_route["repeat_interval"] == "24h"
     assert children == {
         "alertname = JetStreamRawBacklogHigh": "slack-jammy-alerts",
         "alertname = JetStreamRawMetricsMissing": "slack-jammy-alerts",
+        "alertname = JetStreamRawBPending": "slack-jammy-alerts",
         "severity = critical": "slack-jammy-alerts-critical",
         "severity = warning": "slack-jammy-alerts",
     }
