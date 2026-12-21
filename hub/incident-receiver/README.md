@@ -8,32 +8,31 @@
 2. `hub`에서 `docker compose -p jammy-incident -f incident-receiver.compose.yaml up -d --build`로 수신기만 올린다.
 3. 허브 안에서 `curl --fail http://127.0.0.1:18087/public/status`로 응답을 확인한다. 담당자가 인증된 SSH 포워딩으로 `/incidents/<사건 ID>` 화면에 들어간다. 인증 없는 공용 주소로는 내부 화면이나 `/alerts`를 공개하지 않는다.
 4. 시험 채널 웹훅을 허브의 `${OBS_ROOT}/secrets/incident_trial_webhook`에 서비스 UID만 읽을 수 있게 배치한다. `docker compose -p jammy-incident -f incident-receiver.compose.yaml -f incident-receiver.trial.compose.yaml up -d`로 시험 발송을 켠다.
-5. Alertmanager의 `route.routes`에서 Watchdog 바로 다음, 일반 area 규칙 앞에 아래 라우트를 추가한다. `continue: true`를 유지하고, `amtool check-config`와 `amtool config routes test`로 대상 경보가 시험 webhook과 기존 수신자에 모두 가고 기타 경보는 기존 수신자에만 가는 것을 확인한 뒤 다시 읽힌다.
-6. 같은 알림을 두 번 보내 운영자 화면과 Slack의 사건 ID가 일치하고 두 번째 발송이 0건인지 확인한다. 같은 사건에서 검증된 추적이 처음 확보되면 새 설명 한 건이 나간다. 원인 판정에는 별도의 확인된 근거를 사용한다.
+5. 보존한 대상 경보 한 건을 수신기의 `/alerts`에 재생한다. 전용 Alertmanager로 HTTP 전송까지 확인하려면 아래 시험 구성을 별도 포트·데이터 경로에서 실행한다. [C-OBS-004](https://github.com/cloud4-final/jammy-docs/blob/main/contracts.md#c-obs-004--경보-전달)에 따라 기존 운영 Alertmanager의 Slack 경로는 유지한다. 실시간 복사 적용은 팀 기준에 따른 운용 결정을 받은 뒤 별도로 한다.
+6. 같은 알림을 두 번 보내 운영자 화면과 시험 Slack의 사건 ID가 일치하고 두 번째 발송이 0건인지 확인한다. 같은 사건에서 검증된 추적이 처음 확보되면 새 설명 한 건이 나간다. 원인 판정에는 별도의 확인된 근거를 사용한다.
 
-시험 라우트
-
-```yaml
-- matchers:
-    - alertname = JetStreamConsumerStalled
-    - site = jammy-b
-    - stream_name = raw-b
-    - consumer_name = processor
-  receiver: jammy-incident-trial
-  continue: true
-  group_by: [alertname, site, stream_name, consumer_name]
-```
-
-시험 수신자
+격리 Alertmanager로 재생할 때 쓰는 시험 설정
 
 ```yaml
-- name: jammy-incident-trial
-  webhook_configs:
-    - url: http://127.0.0.1:18087/alerts
-      send_resolved: false
+route:
+  receiver: ignore
+  routes:
+    - matchers:
+        - alertname = JetStreamConsumerStalled
+        - site = jammy-b
+        - stream_name = raw-b
+        - consumer_name = processor
+      receiver: jammy-incident-trial
+      group_by: [alertname, site, stream_name, consumer_name]
+receivers:
+  - name: ignore
+  - name: jammy-incident-trial
+    webhook_configs:
+      - url: http://127.0.0.1:18087/alerts
+        send_resolved: false
 ```
 
-종료 시 추가한 Alertmanager 경로를 먼저 걷고 `docker compose -p jammy-incident -f incident-receiver.compose.yaml down`을 실행한다. 호스트의 사건 DB는 기록 보존 절차에 따라 유지한다.
+종료 시 격리 Alertmanager를 사용했다면 먼저 중지하고 `docker compose -p jammy-incident -f incident-receiver.compose.yaml down`을 실행한다. 호스트의 사건 DB는 기록 보존 절차에 따라 유지한다.
 
 ## Tempo 연결 기준
 
