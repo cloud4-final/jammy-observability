@@ -1,0 +1,32 @@
+diff --git a/hub/alertmanager/alertmanager.yml b/hub/alertmanager/alertmanager.yml
+index 409ec02..de9dc29 100644
+--- a/hub/alertmanager/alertmanager.yml
++++ b/hub/alertmanager/alertmanager.yml
+@@ -20,6 +20,14 @@ route:
+       group_wait: 0s
+       group_interval: 1m
+       repeat_interval: 5m
++    - matchers:
++        - alertname = JetStreamRawBStalled
++        - site = jammy-b
++        - stream_name = raw-b
++        - consumer_name = processor
++      receiver: jammy-incident-raw-b
++      group_by: [alertname, site, stream_name, consumer_name]
++      continue: true
+     - matchers: [area =~ "db|jetstream|k8s|pipeline"]
+       group_by: [alertname, area, namespace, site]
+       routes:
+@@ -160,6 +168,12 @@ inhibit_rules:
+       - node
+ 
+ receivers:
++  # Both services run on the hub host network. Keep normal Slack routing below.
++  - name: jammy-incident-raw-b
++    webhook_configs:
++      - url: http://127.0.0.1:18087/alerts
++        send_resolved: false
++        max_alerts: 1
+   # Slack workspace teamjammyjammy, channel #jammy-alerts (channel is bound to the webhook).
+   - name: slack-jammy-alerts
+     slack_configs:
