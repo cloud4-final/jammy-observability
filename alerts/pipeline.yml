@@ -147,6 +147,13 @@ groups:
         annotations:
           summary: "Dispatcher control events backlog > 0 / {{ $labels.site }}"
           description: "Dispatcher control events backlog remained above 0 for 1 minute."
+      - alert: DispatcherPendingAgeHigh
+        expr: max by (site) (jammy_dispatcher_oldest_pending_seconds) > 60
+        for: 2m
+        labels: {severity: warning, area: pipeline}
+        annotations:
+          summary: "Dispatcher oldest pending > 60s / {{ $labels.site }}"
+          description: "Dispatcher oldest pending instruction remained over 60 seconds for 2 minutes."
       - alert: InstructionApiErrors
         expr: sum by (site) (increase(jammy_instruction_requests_total{result="error"}[5m])) > 0
         for: 1m
