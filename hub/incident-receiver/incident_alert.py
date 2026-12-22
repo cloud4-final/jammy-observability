@@ -273,7 +273,7 @@ class Receiver:
                  public_status_file=None, dr_progress_file=None, incident_db=None, b_stall_slack=False,
                  tempo=None, grafana_url=None):
         if b_stall_slack and (slack is None or incident_db is None):
-            raise ValueError("B stall Slack delivery requires the trial webhook and persistent incident storage")
+            raise ValueError("B stall Slack delivery requires a webhook and persistent incident storage")
         self.evidence_dir = evidence_dir
         self.victorialogs = victorialogs
         self.victoriametrics = victoriametrics
@@ -462,19 +462,19 @@ if __name__ == "__main__":
     parser.add_argument("--victoriametrics", help="approved loopback VictoriaMetrics endpoint")
     parser.add_argument("--tempo", help="approved loopback Tempo endpoint")
     parser.add_argument("--grafana-url", help="operator Grafana origin for verified trace links")
-    parser.add_argument("--slack-webhook-file", type=Path, help="dedicated trial-channel incoming webhook")
-    parser.add_argument("--b-stall-slack-trial", action="store_true",
-                        help="enable only B raw-b/processor stall explanations on the trial webhook")
+    parser.add_argument("--slack-webhook-file", type=Path, help="operator-approved incoming webhook file")
+    parser.add_argument("--b-stall-slack", "--b-stall-slack-trial", action="store_true",
+                        help="enable Slack explanations for B raw-b processor stalls only")
     parser.add_argument("--dr-progress-file", type=Path, help="read-only DR report from dr_progress.py")
     parser.add_argument("--incident-db", type=Path, help="local SQLite file for incident report history")
     parser.add_argument("--public-status-file", type=Path, help="snapshot refreshed by a trusted portal probe")
     args = parser.parse_args()
-    if args.b_stall_slack_trial and not (args.slack_webhook_file and args.incident_db):
-        parser.error("--b-stall-slack-trial requires --slack-webhook-file and --incident-db")
+    if args.b_stall_slack and not (args.slack_webhook_file and args.incident_db):
+        parser.error("--b-stall-slack requires --slack-webhook-file and --incident-db")
     slack = SlackWebhook(args.slack_webhook_file) if args.slack_webhook_file else None
     receiver = Receiver(args.evidence_dir, args.victorialogs, slack, victoriametrics=args.victoriametrics,
                         public_status_file=args.public_status_file, dr_progress_file=args.dr_progress_file,
-                        incident_db=args.incident_db, b_stall_slack=args.b_stall_slack_trial,
+                        incident_db=args.incident_db, b_stall_slack=args.b_stall_slack,
                         tempo=args.tempo, grafana_url=args.grafana_url)
     with HTTPServer(("127.0.0.1", args.port), handler(receiver)) as server:
         server.serve_forever()

@@ -18,7 +18,7 @@ route:
   receiver: ignore
   routes:
     - matchers:
-        - alertname = JetStreamConsumerStalled
+        - alertname = JetStreamRawBStalled
         - site = jammy-b
         - stream_name = raw-b
         - consumer_name = processor
@@ -31,6 +31,10 @@ receivers:
       - url: http://127.0.0.1:18087/alerts
         send_resolved: false
 ```
+
+팀에서 운영 복사 경로를 승인하면 `JetStreamRawBStalled`의 `jammy-b/raw-b/processor` 경보만 수신기로 복사한다. 기존 중요 Slack 경보는 동시에 그대로 전달된다. `incident-receiver.alerts.compose.yaml`은 허브의 기존 Slack 웹훅 파일을 읽기 전용으로 연결해 설명을 같은 채널에 보낸다. 수신기 계정이 해당 파일을 읽는지와 `/public/status` 응답을 확인한 뒤, `raw-b-incident-routing.patch`로 만든 Alertmanager 후보 설정을 `amtool check-config`와 수신 경로 시험으로 검증한다. 기본 Alertmanager 파일은 설명을 활성화하지 않는다.
+
+설명을 멈추려면 기존 Alertmanager 설정을 복원하고 수신기를 기본 Compose 설정으로 되돌린다. SQLite 설명 발송 이력은 유지한다. 이미 처리한 판정이 같은 사건에 다시 등장해도 발송 기록을 재사용한다.
 
 종료 시 격리 Alertmanager를 사용했다면 먼저 중지하고 `docker compose -p jammy-incident -f incident-receiver.compose.yaml down`을 실행한다. 호스트의 사건 DB는 기록 보존 절차에 따라 유지한다.
 

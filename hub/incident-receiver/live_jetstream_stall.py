@@ -12,7 +12,7 @@ from urllib.parse import urlencode
 from urllib.request import build_opener, HTTPRedirectHandler, ProxyHandler
 
 
-ALERT, SITE, STREAM, CONSUMER = "JetStreamConsumerStalled", "jammy-b", "raw-b", "processor"
+ALERT, SITE, STREAM, CONSUMER = "JetStreamRawBStalled", "jammy-b", "raw-b", "processor"
 SCOPE = f'site="{SITE}",stream_name="{STREAM}",consumer_name="{CONSUMER}"'
 DEPLOYMENT = f'site="{SITE}",namespace="jammy",deployment="jammy-platform-processor"'
 QUERIES = {

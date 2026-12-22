@@ -31,6 +31,16 @@ class IncidentStore:
                 attempt INTEGER NOT NULL,
                 outcome TEXT NOT NULL
             )""")
+            db.execute("""CREATE TABLE IF NOT EXISTS incident_slack_revision (
+                incident_id TEXT NOT NULL,
+                revision TEXT NOT NULL,
+                attempt INTEGER NOT NULL,
+                outcome TEXT NOT NULL,
+                PRIMARY KEY (incident_id, revision),
+                UNIQUE (incident_id, attempt)
+            )""")
+            db.execute("""INSERT OR IGNORE INTO incident_slack_revision
+                          SELECT incident_id, revision, attempt, outcome FROM incident_slack_delivery""")
 
     def connect(self):
         return sqlite3.connect(self.path, timeout=2)
@@ -73,12 +83,20 @@ class IncidentStore:
     def reserve_slack_delivery(self, incident_id, revision):
         with closing(self.connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
+            known = db.execute("""SELECT outcome FROM incident_slack_revision
+                                  WHERE incident_id = ? AND revision = ?""",
+                               (incident_id, revision)).fetchone()
+            if known is not None:
+                return None, known[0]
             latest = db.execute("""SELECT revision, attempt, outcome
                                   FROM incident_slack_delivery WHERE incident_id = ?""",
                                 (incident_id,)).fetchone()
             if latest and latest[0] == revision:
                 return None, latest[2]
             attempt = latest[1] + 1 if latest else 1
+            db.execute("""INSERT INTO incident_slack_revision (incident_id, revision, attempt, outcome)
+                          VALUES (?, ?, ?, 'unconfirmed')""", (incident_id, revision, attempt))
+            # Keep the latest receipt available to older receivers during rollback.
             db.execute("""INSERT INTO incident_slack_delivery (incident_id, revision, attempt, outcome)
                           VALUES (?, ?, ?, 'unconfirmed')
                           ON CONFLICT(incident_id) DO UPDATE
@@ -88,5 +106,7 @@ class IncidentStore:
 
     def confirm_slack_delivery(self, incident_id, attempt):
         with closing(self.connect()) as db, db:
+            db.execute("""UPDATE incident_slack_revision SET outcome = 'delivered'
+                          WHERE incident_id = ? AND attempt = ?""", (incident_id, attempt))
             db.execute("""UPDATE incident_slack_delivery SET outcome = 'delivered'
                           WHERE incident_id = ? AND attempt = ?""", (incident_id, attempt))
