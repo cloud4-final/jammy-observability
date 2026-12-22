@@ -57,14 +57,33 @@ groups:
           description: "Pending messages exceed 1000 and are rising."
       - alert: JetStreamConsumerStalled
         expr: |
-          max by (site, stream_name, consumer_name) (jetstream_consumer_num_pending{stream_name!="raw-b"}) > 0
-          and
-          max by (site, stream_name, consumer_name) (increase(jetstream_consumer_ack_floor_consumer_seq{stream_name!="raw-b"}[5m])) == 0
+          (
+            max by (site, stream_name, consumer_name) (jetstream_consumer_num_pending{stream_name!="raw-b"}) > 0
+            and
+            max by (site, stream_name, consumer_name) (increase(jetstream_consumer_ack_floor_consumer_seq{stream_name!="raw-b"}[5m])) == 0
+          )
+          unless on (site, stream_name, consumer_name)
+          max by (site, stream_name, consumer_name) (jetstream_consumer_num_pending{site="jammy-b",stream_name="control-jammy-b",consumer_name="b1-history-takeover"})
         for: 1m
         labels: {severity: warning, area: jetstream}
         annotations:
           summary: "JetStream consumer stalled / {{ $labels.site }} {{ $labels.stream_name }}/{{ $labels.consumer_name }}"
           description: "Consumer has pending messages but ack_floor_consumer_seq has not advanced for 5 minutes."
+      - alert: JetStreamTakeoverControlHistoryWaiting
+        expr: |
+          (
+            (
+              max by (site, stream_name, consumer_name) (jetstream_consumer_num_pending{site="jammy-b",stream_name="control-jammy-b",consumer_name="b1-history-takeover"}) > 0
+              or max by (site, stream_name, consumer_name) (jetstream_consumer_num_ack_pending{site="jammy-b",stream_name="control-jammy-b",consumer_name="b1-history-takeover"}) > 0
+            )
+            and
+            max by (site, stream_name, consumer_name) (changes(jetstream_consumer_ack_floor_consumer_seq{site="jammy-b",stream_name="control-jammy-b",consumer_name="b1-history-takeover"}[1m])) == 0
+          )
+        for: 5m
+        labels: {severity: warning, area: jetstream}
+        annotations:
+          summary: "B1 takeover control history waiting / {{ $labels.site }}"
+          description: "The B takeover history durable has waiting or unacknowledged messages and its ACK floor has not advanced for at least 5 minutes. See docs/b1-takeover-control-history.md."
       - alert: JetStreamRawBStalled
         expr: |
           (

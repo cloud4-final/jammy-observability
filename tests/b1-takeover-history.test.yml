@@ -1,0 +1,41 @@
+rule_files:
+  - ../alerts/airflow.yml
+  - ../alerts/jetstream.yml
+
+evaluation_interval: 30s
+
+tests:
+  - interval: 30s
+    input_series:
+      - series: 'airflow_dagrun_failed_count{site="jammy-b",dag_id="b1_takeover_control_history"}'
+        values: '0 0 1+0x14'
+      - series: 'jetstream_consumer_num_pending{site="jammy-b",stream_name="control-jammy-b",consumer_name="b1-history-takeover"}'
+        values: '0+0x15'
+      - series: 'jetstream_consumer_num_ack_pending{site="jammy-b",stream_name="control-jammy-b",consumer_name="b1-history-takeover"}'
+        values: '0 2+0x14'
+      - series: 'jetstream_consumer_ack_floor_consumer_seq{site="jammy-b",stream_name="control-jammy-b",consumer_name="b1-history-takeover"}'
+        values: '10+0x13 11 11'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: AirflowDagRunFailed
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: AirflowTakeoverControlHistoryFailed
+        exp_alerts:
+          - exp_labels: {site: jammy-b, dag_id: b1_takeover_control_history, area: pipeline, severity: warning}
+            exp_annotations:
+              summary: "B1 takeover control history failed / jammy-b"
+              description: "The B1 takeover control history DAG failed. Check the latest DAG run, the B durable and DB commit before ACK. See docs/b1-takeover-control-history.md."
+      - eval_time: 5m
+        alertname: JetStreamTakeoverControlHistoryWaiting
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: JetStreamTakeoverControlHistoryWaiting
+        exp_alerts:
+          - exp_labels: {site: jammy-b, stream_name: control-jammy-b, consumer_name: b1-history-takeover, area: jetstream, severity: warning}
+            exp_annotations:
+              summary: "B1 takeover control history waiting / jammy-b"
+              description: "The B takeover history durable has waiting or unacknowledged messages and its ACK floor has not advanced for at least 5 minutes. See docs/b1-takeover-control-history.md."
+      - eval_time: 7m
+        alertname: JetStreamTakeoverControlHistoryWaiting
+        exp_alerts: []
