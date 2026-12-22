@@ -17,11 +17,11 @@ class SlackWebhook:
     def send(self, key, preview, *, revision="", store=None):
         body = json.dumps(preview, ensure_ascii=False).encode()
         request = Request(self.url, data=body, headers={"Content-Type": "application/json"})
+        receipt = (key, revision)
         if store is None:
-            latest = self.attempted.get(key)
-            prior = latest[1] if latest and latest[0] == revision else None
+            prior = self.attempted.get(receipt)
             if prior is None:
-                self.attempted[key] = (revision, "unconfirmed")
+                self.attempted[receipt] = "unconfirmed"
         else:
             attempt, prior = store.reserve_slack_delivery(key, revision)
         if prior is not None:
@@ -33,7 +33,7 @@ class SlackWebhook:
         except OSError:
             return "unconfirmed"
         if store is None:
-            self.attempted[key] = (revision, "delivered")
+            self.attempted[receipt] = "delivered"
         else:
             store.confirm_slack_delivery(key, attempt)
         return "delivered"
