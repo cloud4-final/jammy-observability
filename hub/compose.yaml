@@ -99,7 +99,7 @@ services:
     user: "${OBS_UID:-1000}:${OBS_GID:-1000}"
     environment:
       GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/grafana_admin_password
-      GF_PLUGINS_PREINSTALL_SYNC: "victoriametrics-logs-datasource@0.27.1"
+      GF_PLUGINS_PREINSTALL_SYNC: "victoriametrics-logs-datasource@0.27.1,andrewbmchugh-flow-panel@1.20.1"
       GF_USERS_ALLOW_SIGN_UP: "false"
       GF_AUTH_ANONYMOUS_ENABLED: "false"
       GF_SERVER_HTTP_PORT: "3000"
