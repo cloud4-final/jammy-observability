@@ -8,6 +8,13 @@ groups:
         annotations:
           summary: "Airflow statsd-exporter down / {{ $labels.site }} {{ $labels.target }}"
           description: "Airflow statsd-exporter scrape target has been down for 1 minute."
+      - alert: AirflowMetricsMissing
+        expr: absent(up{job="airflow",site="jammy-b"})
+        for: 5m
+        labels: {severity: warning, area: pipeline}
+        annotations:
+          summary: "Airflow metrics missing / {{ $labels.site }}"
+          description: "No Airflow scrape target has been seen for 5 minutes, so the other Airflow alerts cannot fire. Check the statsd exporter and airflowExporter.targets."
       - alert: AirflowSchedulerHeartbeatMissing
         expr: |
           (sum by (site) (increase(airflow_scheduler_heartbeat{site="jammy-b"}[3m])) == 0)
@@ -26,12 +33,19 @@ groups:
           summary: "Airflow DAG import errors / {{ $labels.site }}"
           description: "Airflow DAG processor reported import errors for 1 minute."
       - alert: AirflowDagRunFailed
-        expr: sum by (site, dag_id) (increase(airflow_dagrun_failed_count{site="jammy-b"}[5m])) > 0
+        expr: sum by (site, dag_id) (increase(airflow_dagrun_failed_count{site="jammy-b",dag_id!="b1_takeover_control_history"}[5m])) > 0
         for: 1m
         labels: {severity: warning, area: pipeline}
         annotations:
           summary: "Airflow DAG run failed / {{ $labels.site }} {{ $labels.dag_id }}"
           description: "DAG {{ $labels.dag_id }} recorded at least one failed run in the last 5 minutes."
+      - alert: AirflowTakeoverControlHistoryFailed
+        expr: sum by (site, dag_id) (increase(airflow_dagrun_failed_count{site="jammy-b",dag_id="b1_takeover_control_history"}[5m])) > 0
+        for: 1m
+        labels: {severity: warning, area: pipeline}
+        annotations:
+          summary: "B1 takeover control history failed / {{ $labels.site }}"
+          description: "The B1 takeover control history DAG failed. Check the latest DAG run, the B durable and DB commit before ACK. See docs/b1-takeover-control-history.md."
       - alert: AirflowControlHistoryFallingBehind
         expr: |
           (

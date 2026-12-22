@@ -1,0 +1,29 @@
+rule_files:
+  - ../alerts/airflow.yml
+
+evaluation_interval: 30s
+
+tests:
+  - interval: 15s
+    input_series:
+      - series: 'airflow_dagrun_failed_count{site="jammy-b",dag_id="b1_settlement"}'
+        values: '_x20 1+0x60'
+      - series: 'airflow_dagrun_failed_count{site="jammy-b",dag_id="b1_takeover_control_history"}'
+        values: '_x20 1+0x60'
+    alert_rule_test:
+      - {eval_time: 5m, alertname: AirflowDagRunFailed, exp_alerts: []}
+      - {eval_time: 5m, alertname: AirflowTakeoverControlHistoryFailed, exp_alerts: []}
+      - eval_time: 8m
+        alertname: AirflowDagRunFailed
+        exp_alerts:
+          - exp_labels: {site: jammy-b, dag_id: b1_settlement, area: pipeline, severity: warning}
+            exp_annotations:
+              summary: "Airflow DAG run failed / jammy-b b1_settlement"
+              description: "DAG b1_settlement recorded at least one failed run in the last 5 minutes."
+      - eval_time: 8m
+        alertname: AirflowTakeoverControlHistoryFailed
+        exp_alerts:
+          - exp_labels: {site: jammy-b, dag_id: b1_takeover_control_history, area: pipeline, severity: warning}
+            exp_annotations:
+              summary: "B1 takeover control history failed / jammy-b"
+              description: "The B1 takeover control history DAG failed. Check the latest DAG run, the B durable and DB commit before ACK. See docs/b1-takeover-control-history.md."

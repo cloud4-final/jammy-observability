@@ -1,0 +1,29 @@
+rule_files:
+  - ../alerts/airflow.yml
+
+evaluation_interval: 30s
+
+tests:
+  # 수집 대상이 없으면 5분 뒤 울린다.
+  - interval: 30s
+    input_series:
+      - series: 'up{job="node",site="jammy-b"}'
+        values: '1+0x20'
+    alert_rule_test:
+      - {eval_time: 4m, alertname: AirflowMetricsMissing, exp_alerts: []}
+      - eval_time: 6m
+        alertname: AirflowMetricsMissing
+        exp_alerts:
+          - exp_labels: {severity: warning, area: pipeline, site: jammy-b, job: airflow}
+            exp_annotations:
+              summary: "Airflow metrics missing / jammy-b"
+              description: "No Airflow scrape target has been seen for 5 minutes, so the other Airflow alerts cannot fire. Check the statsd exporter and airflowExporter.targets."
+
+  # 대상이 있으면 정상이든 중단이든 이 경보는 조용하다. 중단은 AirflowExporterDown이 맡는다.
+  - interval: 30s
+    input_series:
+      - series: 'up{job="airflow",site="jammy-b",target="airflow-b1"}'
+        values: '1+0x10 0+0x10'
+    alert_rule_test:
+      - {eval_time: 5m, alertname: AirflowMetricsMissing, exp_alerts: []}
+      - {eval_time: 10m, alertname: AirflowMetricsMissing, exp_alerts: []}
