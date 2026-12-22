@@ -1,0 +1,20 @@
+# Enable with the hub owner's approval to send explanations to the existing alert channel.
+services:
+  incident-receiver:
+    command:
+      - --port=18087
+      - --evidence-dir=/evidence
+      - --incident-db=/data/incidents.sqlite
+      - --victorialogs=http://127.0.0.1:9428
+      - --victoriametrics=http://127.0.0.1:8428
+      - --tempo=http://127.0.0.1:3200
+      - --grafana-url=${INCIDENT_GRAFANA_URL:-http://jammy-obs:3000}
+      - --slack-webhook-file=/run/secrets/slack_webhook_url
+      - --b-stall-slack
+    volumes:
+      - type: bind
+        source: ${OBS_ROOT:-/opt/jammy-obs}/secrets/slack_webhook_url
+        target: /run/secrets/slack_webhook_url
+        read_only: true
+        bind:
+          create_host_path: false
