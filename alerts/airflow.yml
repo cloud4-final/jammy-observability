@@ -8,6 +8,13 @@ groups:
         annotations:
           summary: "Airflow statsd-exporter down / {{ $labels.site }} {{ $labels.target }}"
           description: "Airflow statsd-exporter scrape target has been down for 1 minute."
+      - alert: AirflowMetricsMissing
+        expr: absent(up{job="airflow",site="jammy-b"})
+        for: 5m
+        labels: {severity: warning, area: pipeline}
+        annotations:
+          summary: "Airflow metrics missing / {{ $labels.site }}"
+          description: "No Airflow scrape target has been seen for 5 minutes, so the other Airflow alerts cannot fire. Check the statsd exporter and airflowExporter.targets."
       - alert: AirflowSchedulerHeartbeatMissing
         expr: |
           (sum by (site) (increase(airflow_scheduler_heartbeat{site="jammy-b"}[3m])) == 0)
