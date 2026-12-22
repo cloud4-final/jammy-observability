@@ -17,9 +17,7 @@ index 409ec02..de9dc29 100644
      - matchers: [area =~ "db|jetstream|k8s|pipeline"]
        group_by: [alertname, area, namespace, site]
        routes:
-@@ -160,6 +168,12 @@ inhibit_rules:
-       - node
- 
+@@ -162,4 +170,10 @@ inhibit_rules:
  receivers:
 +  # Both services run on the hub host network. Keep normal Slack routing below.
 +  - name: jammy-incident-raw-b
