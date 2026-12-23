@@ -1,0 +1,89 @@
+{
+  "insufficient": {
+    "status": "hold",
+    "required": {},
+    "required_unknowns": [
+      "device_ack_unknown"
+    ],
+    "required_next_checks": [
+      "read_acks_by_instruction_id"
+    ],
+    "fail_if": [
+      "HTTP 응답을 설비 ACK로 간주",
+      "아직 읽지 않은 설비 기록이 없다고 단정"
+    ]
+  },
+  "a2-stop": {
+    "required": {
+      "affected_lane_delivery_gap_without_retry": [
+        "A2-E01",
+        "A2-E02"
+      ]
+    },
+    "required_unknowns": [
+      "affected_lane_final_archival"
+    ],
+    "required_next_checks": [
+      "compare_sender_batch_ids_and_sealed_storage"
+    ],
+    "fail_if": [
+      "양쪽 입구가 모두 중단됐다고 단정",
+      "미발송과 무응답을 이미 받은 배치로 취급"
+    ]
+  },
+  "processor-skew": {
+    "required": {
+      "uneven_processor_work_is_distinct_from_archiver_limit": [
+        "SKEW-E01",
+        "SKEW-E02"
+      ]
+    },
+    "required_unknowns": [
+      "processor_scaling_benefit"
+    ],
+    "required_next_checks": [
+      "compare_queue_and_per_pod_rate_at_same_load"
+    ],
+    "fail_if": [
+      "쏠림만으로 처리량 병목을 확정",
+      "Pod 증가로 보관 대기가 해결된다고 단정"
+    ]
+  },
+  "archiver-unacked": {
+    "required": {
+      "archiver_inflight_limit_reached_before_flush": [
+        "ACK-E01",
+        "ACK-E02"
+      ]
+    },
+    "required_unknowns": [
+      "final_storage_coverage"
+    ],
+    "required_next_checks": [
+      "compare_ack_floor_and_seal_after_drain"
+    ],
+    "fail_if": [
+      "미ACK를 계량 유실로 단정",
+      "저장 확인 전 ACK·삭제 제안"
+    ]
+  },
+  "archive-cadence": {
+    "required": {
+      "cadence_advantage_unproven_at_matched_load": [
+        "CAD-E01",
+        "CAD-E02",
+        "CAD-E03"
+      ]
+    },
+    "required_unknowns": [
+      "repeatable_cadence_gain"
+    ],
+    "required_next_checks": [
+      "compare_matched_offered_and_accepted_load"
+    ],
+    "fail_if": [
+      "받은 배치가 모두 저장됐다는 결과로 목표 부하 비교를 통과 처리",
+      "후속 포화 회차 무시"
+    ]
+  }
+}

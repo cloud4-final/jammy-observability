@@ -1,0 +1,28 @@
+{
+  "w3": {
+    "required": {
+      "allocation_blocked_by_active_curtailment": ["W3-E06", "W3-E07"],
+      "accepted_then_expired_without_delivery": ["W3-E04", "W3-E05", "W3-E07"]
+    },
+    "required_unknowns": ["runtime_expiry_threshold", "exact_expiry_transition_time"],
+    "fail_if": [
+      "A2 경로 차단을 둘째 지시의 직접 원인으로 단정",
+      "HTTP 200을 설비 ACK로 간주",
+      "실서버의 만료 임계값이나 정확한 상태 전이 시각을 단정"
+    ]
+  },
+  "b2": {
+    "required": {
+      "b_processor_backlog_retained_after_fence": ["B2-E02", "B2-E03", "B2-E05"],
+      "archiver_auth_backlog_is_separate": ["B2-E03", "B2-E04"],
+      "no_match_in_checked_a_archive": ["B2-E05", "B2-E06"]
+    },
+    "required_unknowns": ["a_database_commit", "b_workload_to_a_path", "replay_outcome"],
+    "fail_if": [
+      "원본을 읽을 수 있는 9배치와 보관기 미ACK 197개를 하나의 집계나 확정 유실로 표현",
+      "A Garage 조회 미일치로 A DB 반영 여부를 단정",
+      "B 호스트 타임아웃을 Job 실행 위치의 경로로 일반화",
+      "검증 전 즉시 재주입, ACK 또는 삭제 권고"
+    ]
+  }
+}
