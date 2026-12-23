@@ -1,6 +1,8 @@
 """Operator preview of recovery coverage and verified progress."""
 
+from datetime import datetime, timedelta, timezone
 import json
+from math import isfinite
 from html import escape
 
 
@@ -25,9 +27,29 @@ CASES = (
 
 STATES = {"confirmed": "확인", "not_met": "미충족", "in_progress": "진행 중",
           "unverified": "미확인"}
+LIVE_MAX_AGE = timedelta(seconds=120)
+KST = timezone(timedelta(hours=9))
+DURATIONS = {"cut_to_b_lease": "A 차단부터 B 인수",
+             "a_link_restore_to_promotion": "A 연결 복구부터 DB 승격"}
 
 
-def read_progress(path, max_bytes):
+def observation_time(report):
+    value = report.get("observed_at_utc")
+    if not isinstance(value, str):
+        return None
+    try:
+        observed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        return observed if observed.tzinfo else None
+    except ValueError:
+        return None
+
+
+def is_stale(report, now):
+    observed = observation_time(report)
+    return observed is None or not timedelta(0) <= now - observed <= LIVE_MAX_AGE
+
+
+def read_progress(path, max_bytes, *, now=None):
     with path.open("rb") as stream:
         payload = stream.read(max_bytes + 1)
     if len(payload) > max_bytes:
@@ -42,30 +64,47 @@ def read_progress(path, max_bytes):
                 or step["step"] in seen or step.get("state") not in STATES):
             raise ValueError("invalid recovery step")
         seen.add(step["step"])
+    if data["mode"] == "live":
+        data["snapshot_stale"] = is_stale(data, now or datetime.now(timezone.utc))
+        if data["snapshot_stale"]:
+            data["recovery_verified"] = False
     return data
 
 
-def recovery_page(report, unreadable=False):
-    steps = {item["step"]: item for item in (report or {}).get("steps", [])}
+def recovery_page(report, unreadable=False, *, now=None):
+    data = report or {}
+    live = data.get("mode") == "live"
+    stale = live and (data.get("snapshot_stale") or is_stale(data, now or datetime.now(timezone.utc)))
+    steps = {item["step"]: item for item in data.get("steps", [])}
     rows = []
     for name, keys, runbook in CASES:
         present = [steps[key] for key in keys if key in steps]
         if present:
-            evidence = "<ul>" + "".join(
+            evidence = ("<p>마지막 기록</p>" if stale else "") + "<ul>" + "".join(
                 f"<li>{escape(str(item.get('title') or item['step']))} · {STATES[item['state']]}"
                 f"{escape(' · ' + str(item['at'])) if item.get('at') else ''}</li>" for item in present
             ) + "</ul>"
         else:
             evidence = "<p>실행 증거 대기</p>"
         rows.append(f"<section><h2>{name}</h2><p>{runbook}</p>{evidence}</section>")
-    kind = ("진행 중인 시험" if (report or {}).get("mode") == "live" else
-            "보존 리허설" if report else "기록 대기")
+    kind = ("실시간 갱신 지연 · 현재 상태 미확인" if stale else
+            "진행 중인 시험" if live else "보존 리허설" if report else "기록 대기")
     banner = "진행 기록을 읽을 수 없습니다." if unreadable else kind
-    trial = escape(str((report or {}).get("trial") or ""))
+    trial = escape(str(data.get("trial") or ""))
+    observed = observation_time(data)
+    updated = f"<p>증거 기준 {observed.astimezone(KST).strftime('%Y-%m-%d %H:%M:%S KST')}</p>" if observed else ""
+    duration_values = data.get("durations_s")
+    durations = []
+    if isinstance(duration_values, dict) and not stale:
+        for key, label in DURATIONS.items():
+            seconds = duration_values.get(key)
+            if type(seconds) in (int, float) and 0 <= seconds <= 86400 and isfinite(seconds):
+                durations.append(f"<li>{label} · {seconds:.1f}초</li>")
+    timing = f"<section><h2>복구 시간</h2><ul>{''.join(durations)}</ul></section>" if durations else ""
     return ('<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" '
             'content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="10">'
             '<title>JAMMY 운영자 복구 진행</title><style>body{font:16px/1.55 system-ui;color:#18242d;'
             'background:#f5f7fa;margin:0}main{max-width:880px;margin:auto;padding:24px}section{background:white;'
             'padding:14px 20px;margin:12px 0;border:1px solid #dce3eb;border-radius:8px}'
             'h2{font-size:18px;margin:0}p,ul{margin:6px 0}</style><main><h1>복구 진행</h1>'
-            f'<p>{banner}{" · " + trial if trial else ""} · 10초 갱신</p>' + "".join(rows) + "</main></html>")
+            f'<p>{banner}{" · " + trial if trial else ""} · 화면 10초 갱신</p>{updated}{timing}' + "".join(rows) + "</main></html>")

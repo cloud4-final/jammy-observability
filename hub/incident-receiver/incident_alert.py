@@ -400,6 +400,8 @@ def handler(receiver):
                 try:
                     if receiver.dr_progress_file is not None:
                         progress = read_progress(receiver.dr_progress_file, MAX_EVIDENCE)
+                except FileNotFoundError:
+                    progress = None
                 except (OSError, ValueError, TypeError):
                     if self.path == "/ops/recovery":
                         self.respond(503, recovery_page(None, unreadable=True).encode(), "text/html; charset=utf-8")

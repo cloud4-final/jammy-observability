@@ -12,6 +12,7 @@ services:
       - --port=18087
       - --evidence-dir=/evidence
       - --incident-db=/data/incidents.sqlite
+      - --dr-progress-file=/evidence/dr-progress.json
       - --victorialogs=http://127.0.0.1:9428
       - --victoriametrics=http://127.0.0.1:8428
       - --tempo=http://127.0.0.1:3200
