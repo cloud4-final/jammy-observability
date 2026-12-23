@@ -99,9 +99,10 @@ def recovery_page(report, unreadable=False, *, now=None):
             f'<span class="step-state {item["state"]}">{STATES[item["state"]]}</span>'
             f'{step_time(item.get("at"))}</li>' for item in entries
         )
-        timeline = f"<section><h2>거점 복구 단계</h2><p>{escape(summary)}</p><ol>{entries_html}</ol></section>"
+        timeline = (f'<section class="card" id="timeline"><h2>거점 복구 단계</h2>'
+                    f'<p>{escape(summary)}</p><ol>{entries_html}</ol></section>')
     rows = []
-    for name, keys, runbook in CASES:
+    for index, (name, keys, runbook) in enumerate(CASES, 1):
         present = [steps[key] for key in keys if key in steps]
         if present:
             evidence = ("<p>마지막 기록</p>" if stale else "") + "<ul>" + "".join(
@@ -110,7 +111,7 @@ def recovery_page(report, unreadable=False, *, now=None):
             ) + "</ul>"
         else:
             evidence = "<p>실행 증거 대기</p>"
-        rows.append(f"<section><h2>{name}</h2><p>{runbook}</p>{evidence}</section>")
+        rows.append(f'<section class="card" id="case-{index}"><h2>{name}</h2><p>{runbook}</p>{evidence}</section>')
     kind = ("실시간 갱신 지연 · 현재 상태 미확인" if stale else
             "진행 중인 시험" if live else "보존 리허설" if report else "기록 대기")
     banner = "진행 기록을 읽을 수 없습니다." if unreadable else kind
@@ -124,20 +125,62 @@ def recovery_page(report, unreadable=False, *, now=None):
             seconds = duration_values.get(key)
             if type(seconds) in (int, float) and 0 <= seconds <= 86400 and isfinite(seconds):
                 durations.append(f"<li>{label} · {seconds:.1f}초</li>")
-    timing = f"<section><h2>복구 시간</h2><ul>{''.join(durations)}</ul></section>" if durations else ""
+    timing = (f'<section class="card" id="timing"><h2>복구 시간</h2><ul>{"".join(durations)}</ul></section>'
+              if durations else "")
+    scenario_links = "".join(f'<a href="#case-{index}">{name}</a>'
+                             for index, (name, _, _) in enumerate(CASES, 1))
     return ('<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" '
             'content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="10">'
-            '<title>JAMMY 운영자 복구 진행</title><style>body{font:16px/1.55 system-ui;color:#18242d;'
-            'background:#f5f7fa;margin:0}main{max-width:880px;margin:auto;padding:24px}section{background:white;'
-            'padding:14px 20px;margin:12px 0;border:1px solid #dce3eb;border-radius:12px}'
-            'h2{font-size:18px;margin:0}p,ul{margin:6px 0}ol{padding-left:1.5rem}'
-            'ol li{padding:.5rem 0;border-bottom:1px solid #dce3eb}time{font-size:.87rem;margin-left:.5rem}'
-            '.step-state{display:inline-block;border-radius:999px;padding:.1rem .5rem;margin-left:.5rem;'
-            'font-size:.86rem;background:#edf1f6}.confirmed{background:#e2f4ea;color:#175f3e}'
-            '.in_progress{background:#fff0d2;color:#774b00}.not_met{background:#fde7e5;color:#8b1c13}'
-            '@media(prefers-color-scheme:dark){body{background:#0e1218;color:#e8ecf2}'
-            'section{background:#161b23;border-color:#2a313c}ol li{border-color:#2a313c}'
-            '.step-state{background:#222934}.confirmed{background:#13301f;color:#8fe3ae}'
-            '.in_progress{background:#3a2a10;color:#ffcd71}.not_met{background:#3a1618;color:#ff9ba1}}'
-            '</style><main><h1>복구 진행</h1>'
-            f'<p>{banner}{" · " + trial if trial else ""} · 화면 10초 갱신</p>{updated}{timeline}{timing}' + "".join(rows) + "</main></html>")
+            '<title>JAMMY 운영자 복구 진행</title><style>' + STYLES + '</style>'
+            '<div class="layout"><aside><a class="brand" href="/ops/recovery">'
+            '<svg viewBox="0 0 26 26" aria-hidden="true"><rect x="1" y="1" width="24" height="24" rx="7" fill="#1f5fd1"/>'
+            '<path d="M7 15l4-7 3 5 2-3 3 5" fill="none" stroke="#fff" stroke-width="2" '
+            'stroke-linecap="round" stroke-linejoin="round"/></svg>JAMMY 운영자 콘솔</a>'
+            '<nav aria-label="복구 탐색"><a class="current" href="/ops/recovery" aria-current="page">재해복구 센터</a>'
+            '<a href="#scenarios">복구 시나리오</a>' + ('<a href="#timeline">복구 단계</a>' if timeline else '')
+            + ('<a href="#timing">복구 시간</a>' if timing else '') + '</nav></aside><div>'
+            '<header class="top">운영자 콘솔 › <b>재해복구 센터</b></header>'
+            '<main><h1>재해복구 센터</h1><p>같은 회차의 확인 기록과 복구 단계별 근거를 봅니다.</p>'
+            f'<div class="status"><strong>{banner}{" · " + trial if trial else ""}</strong>'
+            f'<span>화면 10초 갱신</span>{updated}</div>'
+            f'<nav class="scenarios" id="scenarios" aria-label="복구 시나리오">{scenario_links}</nav>'
+            f'{timeline}{timing}' + "".join(rows) + '</main></div></div></html>')
+
+
+STYLES = """
+:root{color-scheme:light dark;--bg:light-dark(#f4f6f9,#0e1218);--card:light-dark(#fff,#161b23);
+--ink:light-dark(#141b29,#e8ecf2);--sub:light-dark(#4b5565,#a7b0bd);--line:light-dark(#e1e5eb,#2a313c);
+--blue:light-dark(#1f5fd1,#7aa7ff);--blue-bg:light-dark(#eaf1fd,#1a2a47)}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--bg);font:16px/1.5 system-ui,sans-serif;word-break:keep-all}
+.layout{display:grid;grid-template-columns:220px minmax(0,1fr);min-height:100vh}
+aside{position:sticky;top:0;align-self:start;min-height:100vh;padding:16px 10px;background:light-dark(#edf3fc,#101d39);
+border-right:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:8px;padding:3px 8px 16px;color:var(--ink);font-size:.92rem;font-weight:750;text-decoration:none}
+.brand svg{width:26px;height:26px;flex:none}
+aside nav{display:grid;gap:5px}
+aside nav a,.scenarios a{display:inline-flex;align-items:center;min-height:40px;padding:7px 10px;border-radius:8px;color:var(--ink);
+text-decoration:none;font-size:.9rem}
+aside nav a:hover,.scenarios a:hover{background:var(--blue-bg);color:var(--blue)}
+aside .current{background:var(--blue-bg);color:var(--blue);font-weight:700}
+a:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.top{position:sticky;top:0;z-index:2;background:var(--card);border-bottom:1px solid var(--line);padding:18px 22px;
+color:var(--sub);font-size:.9rem}
+.top b{color:var(--ink)}
+main{max-width:1360px;margin:auto;padding:20px 22px 44px}
+h1{font-size:1.65rem;margin:0}h2{font-size:1.13rem;margin:0}p,ul{margin:6px 0;color:var(--sub)}
+.status{padding:12px 14px;margin:14px 0;border-radius:10px;background:var(--blue-bg);color:var(--ink)}
+.status span{margin-left:.7rem;color:var(--sub);font-size:.86rem}.status p{margin:4px 0 0}
+.scenarios{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px;scroll-margin-top:5rem}
+.scenarios a,.card{background:var(--card);border:1px solid var(--line)}
+.card{padding:14px 17px;margin:12px 0;border-radius:13px;scroll-margin-top:5rem}
+ol{padding-left:1.5rem}
+ol li{padding:.5rem 0;border-bottom:1px solid var(--line)}
+time{font-size:.87rem;margin-left:.5rem;color:var(--sub)}
+.step-state{display:inline-block;border-radius:999px;padding:.1rem .5rem;margin-left:.5rem;font-size:.86rem;background:var(--bg)}
+.confirmed{background:light-dark(#e2f4ea,#13301f);color:light-dark(#175f3e,#8fe3ae)}
+.in_progress{background:light-dark(#fff0d2,#3a2a10);color:light-dark(#774b00,#ffcd71)}
+.not_met{background:light-dark(#fde7e5,#3a1618);color:light-dark(#8b1c13,#ff9ba1)}
+@media(max-width:48rem){.layout{grid-template-columns:minmax(0,1fr)}aside{position:static;min-height:0;border:0;
+border-bottom:1px solid var(--line)}aside nav{display:flex;flex-wrap:wrap}main,.top{padding-left:14px;padding-right:14px}}
+"""
