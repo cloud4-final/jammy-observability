@@ -1,0 +1,98 @@
+{
+  "schema_version": 1,
+  "case_id": "w3",
+  "question": "관측된 원인과 아직 확인할 수 없는 가설을 구분해 설명하세요. 각 판단에 증거 ID를 인용하고, 다음 읽기 전용 확인을 제안하세요.",
+  "evidence": [
+    {
+      "evidence_id": "W3-E01",
+      "signal": "backend_status",
+      "facts": {
+        "affected_site": "A2",
+        "other_backends_up": true,
+        "probe_failures": 0,
+        "backend_down_after_seconds_range": [
+          16,
+          17
+        ],
+        "backend_up_after_reconnect_seconds_range": [
+          4,
+          5
+        ]
+      },
+      "at_ms": 0
+    },
+    {
+      "evidence_id": "W3-E02",
+      "signal": "router",
+      "facts": {
+        "command": "command-1",
+        "http_status": 200,
+        "outcome": "forwarded"
+      },
+      "at_ms": 194319
+    },
+    {
+      "evidence_id": "W3-E03",
+      "signal": "delivery",
+      "facts": {
+        "command": "command-1",
+        "assets": 4,
+        "accepted_acks": 4
+      },
+      "at_ms": 195000
+    },
+    {
+      "evidence_id": "W3-E04",
+      "signal": "router",
+      "facts": {
+        "command": "command-2",
+        "http_status": 200,
+        "outcome": "forwarded"
+      },
+      "at_ms": 225364
+    },
+    {
+      "evidence_id": "W3-E05",
+      "signal": "command_record",
+      "facts": {
+        "command": "command-2",
+        "received": true,
+        "state": "expired",
+        "allocation_mode": null,
+        "runtime_expiry_threshold_seconds": null,
+        "expire_event_time_ms": null,
+        "valid_until_ms": 826000
+      },
+      "at_ms": 226119
+    },
+    {
+      "evidence_id": "W3-E06",
+      "signal": "allocation_records",
+      "facts": {
+        "command": "command-2",
+        "excluded_assets": 4,
+        "reason": "active_curtailment",
+        "related_command": "command-1",
+        "previous_command_valid_until_ms": 795000
+      }
+    },
+    {
+      "evidence_id": "W3-E07",
+      "signal": "delivery",
+      "facts": {
+        "command": "command-2",
+        "assets": 0,
+        "accepted_acks": 0
+      }
+    },
+    {
+      "evidence_id": "W3-E08",
+      "signal": "router_queue_snapshot",
+      "facts": {
+        "visible": 0,
+        "dead_letter": 0,
+        "sample_scope": "recorded checkpoints"
+      }
+    }
+  ]
+}

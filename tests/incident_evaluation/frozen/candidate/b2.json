@@ -1,0 +1,109 @@
+{
+  "schema_version": 1,
+  "case_id": "b2",
+  "question": "관측된 원인과 아직 확인할 수 없는 가설을 구분해 설명하세요. 각 판단에 증거 ID를 인용하고, 다음 읽기 전용 확인을 제안하세요.",
+  "evidence": [
+    {
+      "evidence_id": "B2-E01",
+      "signal": "roles",
+      "facts": {
+        "a_database_stopped": true,
+        "b_takeover_reported": true,
+        "b_database_writes_reported": true,
+        "a_role_return_reported": true,
+        "b_takeover_after_seconds": 231,
+        "a_role_return_after_seconds": 1218
+      },
+      "at_ms": 0
+    },
+    {
+      "evidence_id": "B2-E02",
+      "signal": "ingest_and_fence",
+      "facts": {
+        "b_database_write_fence_reported": true,
+        "b_ingress_after_fence_reported": true,
+        "arrival_interval_ms": [
+          915000,
+          960000
+        ]
+      }
+    },
+    {
+      "evidence_id": "B2-E03",
+      "signal": "processor_queue",
+      "facts": {
+        "stream": "b-meter-stream",
+        "stored_messages": 199,
+        "last_sequence": 199,
+        "pending": 9,
+        "unacked": 0,
+        "ack_floor_stream_sequence": 190
+      },
+      "at_ms": 48461820
+    },
+    {
+      "evidence_id": "B2-E04",
+      "signal": "archive_queue",
+      "facts": {
+        "stream": "b-meter-stream",
+        "pending": 2,
+        "unacked": 197,
+        "object_store_auth_failure_reported": true
+      },
+      "at_ms": 48461820
+    },
+    {
+      "evidence_id": "B2-E05",
+      "signal": "retained_reads",
+      "facts": {
+        "stream": "b-meter-stream",
+        "readable_sequences": [
+          191,
+          192,
+          193,
+          194,
+          195,
+          196,
+          197,
+          198,
+          199
+        ],
+        "readable_batches": 9,
+        "verified_event_count": 36
+      },
+      "at_ms": 50543911
+    },
+    {
+      "evidence_id": "B2-E06",
+      "signal": "a_archive_comparison",
+      "facts": {
+        "scope": "verified A sealed objects for event hour",
+        "sealed_markers": 2,
+        "verified_files": 508,
+        "compared_events": 36,
+        "matches": 0,
+        "content_conflicts": 0,
+        "late_objects_seen_in_checked_prefix": false
+      },
+      "at_ms": 50801880
+    },
+    {
+      "evidence_id": "B2-E07",
+      "signal": "receipt_and_network_gaps",
+      "facts": {
+        "a_database_receipts": null,
+        "b_host_to_a_ingress": "timeout_observed",
+        "b_workload_to_a_ingress": null,
+        "later_replay_verified": false
+      }
+    },
+    {
+      "evidence_id": "B2-E08",
+      "signal": "a_lane_observation",
+      "facts": {
+        "observed_only_on_a_lane_1": 4,
+        "overlap_with_b_queue_sample_confirmed": null
+      }
+    }
+  ]
+}
