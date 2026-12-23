@@ -71,11 +71,35 @@ def read_progress(path, max_bytes, *, now=None):
     return data
 
 
+def step_time(value):
+    if not isinstance(value, str):
+        return ""
+    try:
+        at = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        return f"<time>{at.astimezone(KST):%m/%d %H:%M:%S KST}</time>" if at.tzinfo else ""
+    except ValueError:
+        return ""
+
+
 def recovery_page(report, unreadable=False, *, now=None):
     data = report or {}
     live = data.get("mode") == "live"
     stale = live and (data.get("snapshot_stale") or is_stale(data, now or datetime.now(timezone.utc)))
     steps = {item["step"]: item for item in data.get("steps", [])}
+    timeline = ""
+    if steps:
+        entries = list(steps.values())
+        verified = [item for item in entries if item["state"] == "confirmed"]
+        last = max((item for item in verified if item.get("at")), key=lambda item: str(item["at"]), default=None)
+        summary = "마지막 기록" if stale else f"확인 {len(verified)} / {len(entries)}단계"
+        if last:
+            summary += " · " + str(last.get("title") or last["step"])
+        entries_html = "".join(
+            f'<li><strong>{escape(str(item.get("title") or item["step"]))}</strong>'
+            f'<span class="step-state {item["state"]}">{STATES[item["state"]]}</span>'
+            f'{step_time(item.get("at"))}</li>' for item in entries
+        )
+        timeline = f"<section><h2>거점 복구 단계</h2><p>{escape(summary)}</p><ol>{entries_html}</ol></section>"
     rows = []
     for name, keys, runbook in CASES:
         present = [steps[key] for key in keys if key in steps]
@@ -105,6 +129,15 @@ def recovery_page(report, unreadable=False, *, now=None):
             'content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="10">'
             '<title>JAMMY 운영자 복구 진행</title><style>body{font:16px/1.55 system-ui;color:#18242d;'
             'background:#f5f7fa;margin:0}main{max-width:880px;margin:auto;padding:24px}section{background:white;'
-            'padding:14px 20px;margin:12px 0;border:1px solid #dce3eb;border-radius:8px}'
-            'h2{font-size:18px;margin:0}p,ul{margin:6px 0}</style><main><h1>복구 진행</h1>'
-            f'<p>{banner}{" · " + trial if trial else ""} · 화면 10초 갱신</p>{updated}{timing}' + "".join(rows) + "</main></html>")
+            'padding:14px 20px;margin:12px 0;border:1px solid #dce3eb;border-radius:12px}'
+            'h2{font-size:18px;margin:0}p,ul{margin:6px 0}ol{padding-left:1.5rem}'
+            'ol li{padding:.5rem 0;border-bottom:1px solid #dce3eb}time{font-size:.87rem;margin-left:.5rem}'
+            '.step-state{display:inline-block;border-radius:999px;padding:.1rem .5rem;margin-left:.5rem;'
+            'font-size:.86rem;background:#edf1f6}.confirmed{background:#e2f4ea;color:#175f3e}'
+            '.in_progress{background:#fff0d2;color:#774b00}.not_met{background:#fde7e5;color:#8b1c13}'
+            '@media(prefers-color-scheme:dark){body{background:#0e1218;color:#e8ecf2}'
+            'section{background:#161b23;border-color:#2a313c}ol li{border-color:#2a313c}'
+            '.step-state{background:#222934}.confirmed{background:#13301f;color:#8fe3ae}'
+            '.in_progress{background:#3a2a10;color:#ffcd71}.not_met{background:#3a1618;color:#ff9ba1}}'
+            '</style><main><h1>복구 진행</h1>'
+            f'<p>{banner}{" · " + trial if trial else ""} · 화면 10초 갱신</p>{updated}{timeline}{timing}' + "".join(rows) + "</main></html>")

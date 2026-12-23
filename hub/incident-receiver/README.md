@@ -46,3 +46,15 @@ receivers:
 
 - [Tempo Trace API](https://grafana.com/docs/tempo/latest/api_docs/#query)
 - [Grafana Explore 링크](https://grafana.com/docs/grafana/latest/visualizations/explore/get-started-with-explore/#generate-explore-urls-from-external-tools)
+
+
+### 승인된 회차의 진행 기록 보내기
+
+iMac에서 기존 DR 회차의 승인된 audit JSON과 같은 회차의 `watch-dr-metrics.py` JSONL을 준비합니다. 운영 관제 화면은 인수와 복귀의 단계, 마지막 근거 시각, 확인 수를 표시합니다. 거점 전환과 승격은 기존 승인 절차에서 수행합니다.
+
+```sh
+python3 tools/dr_observer.py "$DR_AUDIT" "$DR_METRICS" \
+  --publish-ssh "$DR_OBS_SSH" --known-hosts "$DR_OBS_KNOWN_HOSTS" --watch
+```
+
+`DR_OBS_SSH`는 인계받은 `사용자@jammy-obs`, `DR_OBS_KNOWN_HOSTS`는 기존에 검증한 호스트 키 파일입니다. 출력 사본은 허브의 기존 수신기가 읽는 파일을 원자적으로 교체합니다. 같은 회차에서는 게시기를 한 번만 실행합니다. 지표가 120초 넘게 끊기면 화면은 마지막 기록과 현재 미확인을 표시합니다. 회차가 끝나면 Ctrl+C로 감시를 멈추고 같은 명령에서 `--watch`를 빼고 `--as-of`에 최종 증거 시각을 주어 보존합니다. 재현만 할 때는 `--publish-ssh` 없이 실행합니다.

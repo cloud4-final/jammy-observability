@@ -62,3 +62,20 @@ def test_recovery_page_starts_before_the_first_snapshot(tmp_path, monkeypatch):
         finally:
             server.shutdown()
             thread.join()
+
+
+def test_operator_timeline_lists_every_stage_even_without_a_matching_scenario(monkeypatch):
+    monkeypatch.syspath_prepend(str(RECEIVER))
+    from recovery_view import recovery_page
+
+    page = recovery_page({
+        "mode": "recorded_rehearsal",
+        "trial": "rehearsal",
+        "steps": [
+            {"step": "a_db_primary", "state": "confirmed", "title": "A DB 승격", "at": "2026-12-22T06:55:00Z"},
+            {"step": "b1_settlement_readback", "state": "unverified", "title": "B1 정산 및 재실행 대조"},
+        ],
+    })
+    assert "확인 1 / 2단계 · A DB 승격" in page
+    assert "12/22 15:55:00 KST" in page
+    assert "<strong>B1 정산 및 재실행 대조</strong>" in page
