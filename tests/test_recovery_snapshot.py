@@ -1,0 +1,64 @@
+from datetime import datetime, timezone
+from http.server import HTTPServer
+import json
+from pathlib import Path
+from threading import Thread
+from urllib.error import HTTPError
+from urllib.request import urlopen
+
+import pytest
+
+
+RECEIVER = Path(__file__).resolve().parents[1] / "hub" / "incident-receiver"
+
+
+def test_live_recovery_expires_but_recorded_evidence_remains_visible(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(str(RECEIVER))
+    from recovery_view import read_progress, recovery_page
+
+    now = datetime(2026, 12, 23, 4, 5, tzinfo=timezone.utc)
+    path = tmp_path / "dr-progress.json"
+    snapshot = {
+        "mode": "live", "trial": "2026-12-22", "observed_at_utc": "2026-12-23T04:04:00Z",
+        "recovery_verified": True,
+        "steps": [{"step": "first_restored_a_device_ack", "state": "confirmed", "title": "첫 ACK"}],
+        "durations_s": {"cut_to_b_lease": 404},
+    }
+    path.write_text(json.dumps(snapshot), encoding="utf-8")
+    live = read_progress(path, 4096, now=now)
+    assert live["recovery_verified"] and not live["snapshot_stale"]
+    assert "404.0초" in recovery_page(live, now=now)
+
+    snapshot["observed_at_utc"] = "2026-12-23T04:02:59Z"
+    path.write_text(json.dumps(snapshot), encoding="utf-8")
+    stale = read_progress(path, 4096, now=now)
+    assert stale["snapshot_stale"] and not stale["recovery_verified"]
+    page = recovery_page(stale, now=now)
+    assert "갱신 지연" in page and "마지막 기록" in page and "404.0초" not in page
+
+    snapshot["mode"] = "recorded_rehearsal"
+    path.write_text(json.dumps(snapshot), encoding="utf-8")
+    recorded = read_progress(path, 4096, now=now)
+    page = recovery_page(recorded, now=now)
+    assert "보존 리허설" in page and "13:02:59 KST" in page and "404.0초" in page
+
+
+def test_recovery_page_starts_before_the_first_snapshot(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(str(RECEIVER))
+    from incident_alert import Receiver, handler
+
+    receiver = Receiver(tmp_path, dr_progress_file=tmp_path / "dr-progress.json")
+    with HTTPServer(("127.0.0.1", 0), handler(receiver)) as server:
+        thread = Thread(target=server.serve_forever)
+        thread.start()
+        try:
+            origin = f"http://127.0.0.1:{server.server_port}"
+            with urlopen(origin + "/ops/recovery", timeout=2) as response:
+                assert response.status == 200
+                assert "기록 대기" in response.read().decode()
+            with pytest.raises(HTTPError) as absent:
+                urlopen(origin + "/ops/dr-progress", timeout=2)
+            assert absent.value.code == 404
+        finally:
+            server.shutdown()
+            thread.join()

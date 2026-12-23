@@ -7,6 +7,8 @@
 1. 기존 관측 허브와 같은 UID·GID로 `${OBS_ROOT}/data/incident-receiver`와 `${OBS_ROOT}/data/incident-evidence`를 만든다. 첫 디렉터리는 사건 원장 전용이며 탐색 권한을 허브 담당자와 수신기 계정에 제한한다.
 2. `hub`에서 `docker compose -p jammy-incident -f incident-receiver.compose.yaml up -d --build`로 수신기만 올린다.
 3. 허브 안에서 `curl --fail http://127.0.0.1:18087/public/status`로 응답을 확인한다. 담당자가 인증된 SSH 포워딩으로 `/incidents/<사건 ID>` 화면에 들어간다. 인증 없는 공용 주소로는 내부 화면이나 `/alerts`를 공개하지 않는다.
+
+복구 진행 화면은 같은 터널의 `/ops/recovery`에서 확인한다. 관찰기의 출력은 `data/incident-evidence/dr-progress.json`에 임시 파일을 완성한 뒤 같은 디렉터리에서 이름을 바꿔 게시한다. 처음에는 기록 대기, 보존 회차는 기록 시각, 실시간 사본이 120초 넘게 갱신되지 않으면 현재 상태 미확인으로 표시한다. 실행은 승인된 복구 런북에서 한다.
 4. 시험 채널 웹훅을 허브의 `${OBS_ROOT}/secrets/incident_trial_webhook`에 서비스 UID만 읽을 수 있게 배치한다. `docker compose -p jammy-incident -f incident-receiver.compose.yaml -f incident-receiver.trial.compose.yaml up -d`로 시험 발송을 켠다.
 5. 보존한 대상 경보 한 건을 수신기의 `/alerts`에 재생한다. 전용 Alertmanager로 HTTP 전송까지 확인하려면 아래 시험 구성을 별도 포트·데이터 경로에서 실행한다. [C-OBS-004](https://github.com/cloud4-final/jammy-docs/blob/main/contracts.md#c-obs-004--경보-전달)에 따라 기존 운영 Alertmanager의 Slack 경로는 유지한다. 실시간 복사 적용은 팀 기준에 따른 운용 결정을 받은 뒤 별도로 한다.
 6. 같은 알림을 두 번 보내 운영자 화면과 시험 Slack의 사건 ID가 일치하고 두 번째 발송이 0건인지 확인한다. 같은 사건에서 검증된 추적이 처음 확보되면 새 설명 한 건이 나간다. 원인 판정에는 별도의 확인된 근거를 사용한다.
