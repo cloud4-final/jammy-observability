@@ -1478,6 +1478,8 @@ tests:
         values: '0+0x6'
       - series: 'jammy_dispatcher_control_events_backlog{site="jammy-a"}'
         values: '2+0x6'
+      - series: 'jammy_dispatcher_oldest_pending_seconds{site="jammy-a"}'
+        values: '90+0x6'
       - series: 'jammy_instruction_requests_total{site="jammy-a",result="error"}'
         values: '0 1 1 1 1 1'
       - series: 'jammy_portal_publish_total{site="jammy-a",result="ok"}'
@@ -1567,6 +1569,13 @@ tests:
             exp_annotations:
               summary: "Dispatcher control events backlog > 0 / jammy-a"
               description: "Dispatcher control events backlog remained above 0 for 1 minute."
+      - eval_time: 5m
+        alertname: DispatcherPendingAgeHigh
+        exp_alerts:
+          - exp_labels: {severity: warning, area: pipeline, site: jammy-a}
+            exp_annotations:
+              summary: "Dispatcher oldest pending > 60s / jammy-a"
+              description: "Dispatcher oldest pending instruction remained over 60 seconds for 2 minutes."
       - eval_time: 2m
         alertname: InstructionApiErrors
         exp_alerts:
