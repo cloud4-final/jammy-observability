@@ -79,3 +79,26 @@ def test_operator_timeline_lists_every_stage_even_without_a_matching_scenario(mo
     assert "확인 1 / 2단계 · A DB 승격" in page
     assert "12/22 15:55:00 KST" in page
     assert "<strong>B1 정산 및 재실행 대조</strong>" in page
+
+
+def test_operator_console_links_the_stage_window_and_labeled_incident(monkeypatch):
+    monkeypatch.syspath_prepend(str(RECEIVER))
+    from recovery_view import recovery_page
+
+    incident_id = "a" * 24
+    page = recovery_page({
+        "mode": "recorded_rehearsal", "trial": "2026-12-22",
+        "steps": [
+            {"step": "b_lease_acquired", "state": "confirmed", "at": "2026-12-22T06:23:29Z"},
+            {"step": "b_to_a_replay", "state": "not_required"},
+        ],
+    }, grafana_url="http://grafana.internal:3000", incidents=[
+        {"id": incident_id, "alertname": "TestAlert", "status": "hold"},
+        {"id": "../private", "alertname": "Invalid"},
+    ])
+    assert 'id="architecture"' in page
+    assert 'href="#step-b_lease_acquired"' in page
+    assert '/d/jammy-dr-ha?from=' in page and '&amp;to=' in page
+    assert f'href="/incidents/{incident_id}"' in page
+    assert "판단 보류" in page and "대상 없음" in page and "../private" not in page
+    assert 'http-equiv="refresh"' not in page

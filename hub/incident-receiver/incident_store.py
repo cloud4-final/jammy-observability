@@ -80,6 +80,13 @@ class IncidentStore:
         return [{**json.loads(snapshot), "first_checked_at": first, "last_checked_at": last}
                 for first, last, snapshot in rows]
 
+    def recent(self):
+        with closing(self.connect()) as db:
+            rows = db.execute("""SELECT snapshot FROM incident_reports WHERE sequence IN (
+                                    SELECT max(sequence) FROM incident_reports GROUP BY incident_id
+                                ) ORDER BY last_checked_at DESC, sequence DESC LIMIT 6""").fetchall()
+        return [json.loads(snapshot) for (snapshot,) in rows]
+
     def reserve_slack_delivery(self, incident_id, revision):
         with closing(self.connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")

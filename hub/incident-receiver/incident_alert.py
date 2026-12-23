@@ -18,7 +18,7 @@ from incident_store import IncidentStore
 import live_jetstream_stall
 from live_logs import SCOPES
 from public_status import read_public_status
-from recovery_view import read_progress, recovery_page
+from recovery_view import STYLES as RECOVERY_STYLES, read_progress, recovery_page
 from slack_delivery import SlackWebhook
 
 
@@ -235,20 +235,30 @@ def report_page(report, history_path=None, recovery_path="/ops/recovery", grafan
     reasons = hold_reasons(report)
     hold = f"<h2>보류 근거</h2><ul>{reasons}</ul>" if reasons else ""
     observed = "".join(f"<li>{escape(line)}</li>" for line in observation_lines(report))
-    evidence = f"<h2>자동 조회</h2><ul>{observed}</ul>" if observed else ""
+    evidence = f"<h2>관측 근거</h2><ul>{observed}</ul>" if observed else "<h2>관측 근거</h2><p>조회 근거 대기</p>"
     name = escape(report["alertname"])
     when = display_start(report)
     checked = display_time(report["last_checked_at"])
     history = f'<p><a href="{escape(history_path, quote=True)}">판정 변경 이력 보기</a></p>' if history_path else ""
     recovery = f'<p><a href="{escape(recovery_path, quote=True)}">복구 진행 보기</a></p>' if recovery_path else ""
-    return (f'<!doctype html><html lang="ko"><meta charset="utf-8"><title>{name}</title>'
-            '<style>body{font:1.05rem system-ui;margin:3rem auto;max-width:46rem;padding:0 1rem}'
-            'li{margin:.65rem 0}a{color:#115ea3}</style><main>'
-            f'<h1>{title}</h1><p>{name} · 경보 시작 {when}<br>'
-            f'사건 ID <code>{escape(report["id"])}</code><br>마지막 확인 {checked}</p>{history}'
-            f'{evidence}{trace_links(report, grafana_url)}<ul>{report_claims(report)}</ul>'
-            f'{hold}<h2>미확인</h2><ul>{unknowns}</ul><h2>다음 확인</h2><ul>{checks}</ul>'
-            f'{recovery}</main></html>')
+    state = "confirmed" if report["status"] == "explained" else "in_progress"
+    verdict = report_claims(report)
+    return (f'<!doctype html><html lang="ko"><meta charset="utf-8">'
+            '<meta name="viewport" content="width=device-width,initial-scale=1">'
+            f'<title>{name}</title><style>{RECOVERY_STYLES}</style>'
+            '<div class="layout"><aside><div class="brand">JAMMY 운영자 콘솔</div>'
+            f'<nav aria-label="장애 대응">{recovery}<a class="current" href="#assessment">장애 설명</a>'
+            f'{history}</nav></aside><div><header class="top">운영자 콘솔 › <b>장애 설명</b></header><main>'
+            '<section class="workspace-heading"><div>'
+            f'<h1>{name}</h1><p>경보 시작 {when} · 사건 ID <code>{escape(report["id"])}</code></p></div>'
+            f'<div class="status {state}"><strong>{title}</strong><p>마지막 확인 {checked}</p></div></section>'
+            '<div class="inspection"><div><section class="card" id="evidence">'
+            f'{evidence}</section>{trace_links(report, grafana_url)}</div>'
+            '<div><section class="card" id="assessment">'
+            f'<h2>판정</h2>{"<ul>" + verdict + "</ul>" if verdict else ""}{hold}'
+            f'<h2>미확인</h2><ul>{unknowns}</ul></section>'
+            f'<section class="card"><h2>다음 확인</h2><ul>{checks}</ul></section></div>'
+            '</div></main></div></div></html>')
 
 
 def report_timeline(incident_id, reports, current_path=None, grafana_url=None):
@@ -293,6 +303,14 @@ class Receiver:
         if self.store is None:
             return self.reports.get(incident_id)
         return self.store.latest(incident_id)
+
+    def recent_reports(self):
+        if self.store is None:
+            return list(self.reports.values())[-6:][::-1]
+        try:
+            return self.store.recent()
+        except (OSError, ValueError, sqlite3.Error):
+            return []
 
     def ingest(self, payload):
         if (not isinstance(payload, dict) or payload.get("version") != "4"
@@ -409,7 +427,9 @@ def handler(receiver):
                         self.send_error(503, "Recovery evidence unavailable")
                     return
                 if self.path == "/ops/recovery":
-                    self.respond(200, recovery_page(progress).encode(), "text/html; charset=utf-8")
+                    page = recovery_page(progress, grafana_url=receiver.grafana_url,
+                                         incidents=receiver.recent_reports())
+                    self.respond(200, page.encode(), "text/html; charset=utf-8")
                 elif progress is None:
                     self.send_error(404)
                 else:
