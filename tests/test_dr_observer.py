@@ -12,7 +12,12 @@ def test_stale_samples_preserve_audit_without_faking_freshness(monkeypatch):
 
     audit = {"run_id": "trial", "t0": "2026-12-22T06:00:00Z", "b_db_primary": None,
              "b_lease_acquired_at": "2026-12-22T06:06:44Z"}
-    samples = [{"observed_at_utc": "2026-12-22T06:07:00Z", "signals": {}}]
+    samples = [
+        {"observed_at_utc": "2026-12-22T06:07:00Z",
+         "signals": {"lease_active": [{"labels": {"site": "jammy-b"}, "value": "1"}]}},
+        {"observed_at_utc": "2026-12-22T06:09:55Z",
+         "signals": {"lease_active": {"error": "TimeoutError"}}},
+    ]
     now = datetime(2026, 12, 22, 6, 10, tzinfo=timezone.utc)
     progress = observe(audit, samples, now, "live")
     assert progress["observed_at_utc"] == "2026-12-22T06:07:00+00:00"

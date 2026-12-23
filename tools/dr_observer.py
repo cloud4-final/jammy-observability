@@ -42,12 +42,18 @@ def timestamp(value):
 
 
 def latest_sample(samples, as_of):
-    latest = None
+    latest = last_observed = None
     for row in samples:
         at = timestamp(row["observed_at_utc"])
-        if at <= as_of and (latest is None or at > latest[0]):
-            latest = (at, row["signals"])
-    return latest
+        if at > as_of:
+            continue
+        signals = row["signals"]
+        if latest is None or at > latest[0]:
+            latest = (at, signals)
+        if any(isinstance(signals.get(name), list) and signals[name] for name in SIGNALS):
+            if last_observed is None or at > last_observed:
+                last_observed = at
+    return latest, last_observed
 
 
 def signal_state(latest, as_of):
@@ -60,11 +66,11 @@ def signal_state(latest, as_of):
 def observe(audit, samples, as_of, mode):
     start = timestamp(audit["t0"])
     sample_window = [row for row in samples if timestamp(row["observed_at_utc"]) >= start]
-    latest = latest_sample(sample_window, as_of)
+    latest, last_observed = latest_sample(sample_window, as_of)
     signals = signal_state(latest, as_of)
     evidence_time = as_of
     if mode == "live":
-        evidence_time = latest[0] if latest else None
+        evidence_time = last_observed
     steps = {key: {"step": key, "title": title, "state": "unverified"} for key, title in STEPS.items()}
 
     def confirm(key, value):
