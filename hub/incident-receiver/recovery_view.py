@@ -171,7 +171,8 @@ def dependency_map(steps):
         tile(26, 154, "VPP 설비", "태양광 · ESS · 데이터센터"),
         tile(26, 439, "설비 ACK", "A 복귀 뒤 확인", "first_restored_a_device_ack"),
         tile(217, 62, "VIP · keepalived", "A 수신 주소"),
-        tile(377, 62, "ingest-a", "A 수신 중단", "a_metering_interrupted" if a_interrupted else None, a_interrupted),
+        tile(377, 62, "ingest-a", "A 수신 중단" if a_interrupted else "A 계량 수신",
+             "a_metering_interrupted", a_interrupted),
         tile(537, 62, "JetStream A", "raw-a1 · raw-a2"),
         tile(697, 62, "processor-a", "분 단위 집계"),
         tile(857, 62, "db-main", "A 주 DB 복귀", "a_db_primary"),
@@ -344,7 +345,8 @@ def recovery_page(report, unreadable=False, *, now=None, grafana_url=None, incid
               "확인된 단계의 신호만 구성도에 표시합니다." if mode == "live" else
               "현재 운영 상태를 판정할 수 있는 기록을 기다립니다.")
     preview_note = '<span class="preview-tag">화면 미리보기</span>' if preview else ""
-    topology = dependency_map(steps)
+    current_steps = {} if stale else steps
+    topology = dependency_map(current_steps)
     return (
         '<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" '
         'content="width=device-width,initial-scale=1">' + refresh +
@@ -367,7 +369,7 @@ def recovery_page(report, unreadable=False, *, now=None, grafana_url=None, incid
         + summary_cards(data, steps, live, stale) +
         '<section class="card architecture" id="architecture"><div class="section-heading">'
         '<h2>아키텍처 · 데이터 흐름</h2><span>계량 → 저장 · 감축 지시 → 설비 ACK</span></div>'
-        + (phase_navigation(steps) if steps else "") +
+        + (phase_navigation(current_steps) if current_steps else "") +
         f'<div class="notice {mode}"><strong>{banner}</strong><span>{notice}</span>'
         f'<span class="provenance"><code>{trial}</code>{observed}</span></div>'
         + topology + '</section><div class="inspection">'
