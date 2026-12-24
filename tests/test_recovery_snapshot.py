@@ -28,6 +28,7 @@ def test_live_recovery_expires_but_recorded_evidence_remains_visible(tmp_path, m
     live = read_progress(path, 4096, now=now)
     assert live["recovery_verified"] and not live["snapshot_stale"]
     assert "404.0초" in recovery_page(live, now=now)
+    assert 'class="wire verified-flow a-failback"' in recovery_page(live, now=now)
 
     snapshot["observed_at_utc"] = "2026-12-23T04:02:59Z"
     path.write_text(json.dumps(snapshot), encoding="utf-8")
@@ -35,6 +36,8 @@ def test_live_recovery_expires_but_recorded_evidence_remains_visible(tmp_path, m
     assert stale["snapshot_stale"] and not stale["recovery_verified"]
     page = recovery_page(stale, now=now)
     assert "갱신 지연" in page and "마지막 기록" in page and "404.0초" not in page
+    assert 'class="wire verified-flow a-failback"' not in page
+    assert '<strong>첫 ACK</strong>' in page
 
     snapshot["mode"] = "recorded_rehearsal"
     path.write_text(json.dumps(snapshot), encoding="utf-8")
@@ -55,7 +58,9 @@ def test_recovery_page_starts_before_the_first_snapshot(tmp_path, monkeypatch):
             origin = f"http://127.0.0.1:{server.server_port}"
             with urlopen(origin + "/ops/recovery", timeout=2) as response:
                 assert response.status == 200
-                assert "기록 대기" in response.read().decode()
+                page = response.read().decode()
+                assert "기록 대기" in page
+                assert "A 수신 중단" not in page
             with pytest.raises(HTTPError) as absent:
                 urlopen(origin + "/ops/dr-progress", timeout=2)
             assert absent.value.code == 404
