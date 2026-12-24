@@ -52,12 +52,6 @@ PHASES = (
     ("결과 검증", ("b_metering_during_a_outage", "new_b_commands", "first_restored_a_device_ack",
               "b_to_a_replay", "b1_settlement_readback")),
 )
-ARCHITECTURE = (
-    ("현장·관측", 12, ("발전소·설비", "JAMMY 관측 허브", "D1 학습·분석")),
-    ("AWS 제어", 244, ("엣지·명령 라우터", "거점 lease·SQS", "AWS S3 사본")),
-    ("거점 A · 실시간 처리", 476, ("A ingest·JetStream", "db-main·dispatcher A", "Garage 원본·리포트")),
-    ("거점 B · 인수·정산", 708, ("B ingest·raw-b", "db-b2·dispatcher B", "B1 Airflow·db-b1")),
-)
 
 
 def aware_time(value):
@@ -126,38 +120,92 @@ def stage_evidence(item, grafana_url):
 
 
 def dependency_map(steps):
-    highlights = {
-        "a_metering_interrupted": ("fault", "A 계량 중단 기록"),
-        "b_lease_acquired": ("confirmed", "B lease 인수"),
-        "a_db_primary": ("confirmed", "A DB 승격"),
-        "first_restored_a_device_ack": ("confirmed", "A 설비 ACK"),
-        "b1_settlement_readback": ("confirmed", "첫 정산·재실행 대조"),
-    }
-    known = {key: value for key, value in highlights.items() if steps.get(key, {}).get("state") == "confirmed"}
-    nodes = (("first_restored_a_device_ack", "", ""), ("", "b_lease_acquired", ""),
-             ("a_metering_interrupted", "a_db_primary", ""), ("", "", "b1_settlement_readback"))
-    zones = []
-    for (label, x, names), keys in zip(ARCHITECTURE, nodes):
-        zones.append(f'<rect class="zone" x="{x}" y="12" width="208" height="232" rx="14"/>'
-                     f'<text class="zone-label" x="{x + 14}" y="37">{label}</text>')
-        for index, (name, key) in enumerate(zip(names, keys)):
-            y = 54 + index * 62
-            state, observed = known.get(key, ("", ""))
-            zones.append(f'<g class="node {state}"><rect x="{x + 12}" y="{y}" width="184" height="49" rx="8"/>'
-                         f'<text x="{x + 24}" y="{y + 21}">{name}</text>'
-                         f'<text class="node-note" x="{x + 24}" y="{y + 38}">{observed}</text></g>')
-    return ('<section class="card architecture" id="architecture"><div class="section-heading">'
-            '<h2>복구 아키텍처</h2><div class="legend"><span class="fault">중단 기록</span>'
-            '<span class="confirmed">확인된 단계</span><span>기본 경로</span></div></div>'
-            '<div class="arch-scroll" tabindex="0"><svg viewBox="0 0 928 256" role="img" '
-            'aria-label="현장·AWS·거점 A·거점 B와 선택 회차의 복구 증거">'
-            '<defs><marker id="flow-end" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">'
-            '<path d="M0 0l6 3L0 6z"/></marker></defs>' + "".join(zones) +
-            '<g class="wires" marker-end="url(#flow-end)"><path d="M208 79h22V49h246v30h12"/>'
-            '<path d="M208 90h20v16h480V79h12"/><path d="M440 79h22v62h26"/>'
-            '<path d="M672 141h48"/><path d="M812 165v12"/><path d="M488 203h-48"/>'
-            '<path d="M488 215h-22v19H228v-30h-20"/></g>'
-            '</svg></div></section>')
+    def confirmed(key):
+        return steps.get(key, {}).get("state") == "confirmed"
+
+    def tile(x, y, title, detail, key=None, visual=""):
+        state = steps.get(key, {}).get("state") if key else None
+        if state in STATES:
+            detail = STATES[state] if state != "confirmed" else detail
+        tone = ("confirmed" if state == "confirmed" else state or "") if not visual else visual
+        content = (f'<rect x="{x}" y="{y}" width="140" height="53" rx="9"/>'
+                   f'<circle cx="{x + 12}" cy="{y + 18}" r="3.5"/>'
+                   f'<text x="{x + 22}" y="{y + 22}">{title}</text>'
+                   f'<text class="node-note" x="{x + 12}" y="{y + 40}">{detail}</text>')
+        if key in steps:
+            return f'<a class="node {tone}" href="#step-{key}" aria-label="{title} · {detail}">{content}</a>'
+        return f'<g class="node {tone}">{content}</g>'
+
+    def area(x, y, width, height, title, tone=""):
+        return (f'<rect class="zone {tone}" x="{x}" y="{y}" width="{width}" height="{height}" rx="16"/>'
+                f'<text class="zone-label" x="{x + 16}" y="{y + 25}">{title}</text>')
+
+    a_interrupted = "fault takeover-fault" if confirmed("a_metering_interrupted") else ""
+    b_chain = "verified-flow" if confirmed("b_metering_during_a_outage") else "standby-flow"
+    a_return = "verified-flow" if confirmed("first_restored_a_device_ack") else "standby-flow"
+    a_path = "fault-flow" if a_interrupted else "base-flow"
+    areas = (
+        area(10, 25, 172, 550, "현장 · 외부"),
+        area(201, 25, 812, 231, "거점 A · 계량·지시", "site-a-zone"),
+        area(201, 340, 812, 235, "거점 B · 인수·대기", "site-b-zone"),
+        area(1030, 25, 172, 550, "AWS"),
+    )
+    wires = (
+        (a_path + " a-intake", "M166 180 H194 V88 H217"),
+        ("base-flow", "M357 88H377 M517 88H537 M677 88H697 M837 88H857"),
+        ("base-flow", "M607 114V145 M677 171H697 M767 198V274H607"),
+        ("control-flow", "M1046 161H1002V230H517 M377 227H357 M217 225H192V180H166"),
+        ("control-flow", "M1116 188V219 M1116 272V300H985V426H997"),
+        ("replica-flow", "M997 88H1005V405H997"),
+        ("base-flow", "M997 171H1017V337H1046"),
+        ("base-flow", "M1046 525H1022V308H677"),
+        (b_chain + " b-takeover", "M166 180H190V405H217 M357 405H377 M517 405H537 M677 405H697 M837 405H857"),
+        (b_chain + " b-takeover", "M607 432V455 M677 482H697"),
+        ("command-flow", "M377 541H357 M217 541H192V185H166 M1116 272V318H980V542H517"),
+        ("base-flow a-failback", "M166 180H194V88H217"),
+        (a_return + " a-failback", "M217 225H192V180H166"),
+    )
+    paths = "".join(f'<path class="wire {style}" d="{points}"/>' for style, points in wires)
+    nodes = (
+        tile(26, 75, "plantsim", "시험 계량 송신"),
+        tile(26, 154, "VPP 설비", "태양광 · ESS · 데이터센터"),
+        tile(26, 439, "설비 ACK", "A 복귀 뒤 확인", "first_restored_a_device_ack"),
+        tile(217, 62, "VIP · keepalived", "A 수신 주소"),
+        tile(377, 62, "ingest-a", "A 수신 중단", "a_metering_interrupted" if a_interrupted else None, a_interrupted),
+        tile(537, 62, "JetStream A", "raw-a1 · raw-a2"),
+        tile(697, 62, "processor-a", "분 단위 집계"),
+        tile(857, 62, "db-main", "A 주 DB 복귀", "a_db_primary"),
+        tile(537, 145, "archiver-a", "시간 단위 봉인"),
+        tile(697, 145, "Garage A", "Parquet 원본"),
+        tile(857, 145, "포털 게시자", "사업자 계량·정산"),
+        tile(217, 200, "dispatcher-a", "설비 지시 발송"),
+        tile(377, 200, "instruction-api", "감축 지시 접수"),
+        tile(537, 273, "B1 정산", "정산·재실행 대조", "b1_settlement_readback"),
+        tile(217, 379, "수신 입구 B", "B 대체 주소"),
+        tile(377, 379, "ingest-b", "B 첫 저장", "b_metering_during_a_outage"),
+        tile(537, 379, "JetStream B", "raw-b"),
+        tile(697, 379, "processor-b", "B 분 단위 집계"),
+        tile(857, 379, "db-b2", "B 주 DB 확인", "b_db_primary"),
+        tile(537, 455, "archiver-b", "B 원본 봉인"),
+        tile(697, 455, "AWS 보관", "B Parquet 원본"),
+        tile(857, 455, "재주입 실행기", "누락 확인", "b_to_a_replay"),
+        tile(217, 511, "dispatcher-b", "B 신규 지시 ACK", "new_b_commands"),
+        tile(377, 511, "instruction-api-b", "B 감축 지시 접수"),
+        tile(1046, 62, "DynamoDB lease", "B 인수 기록", "b_lease_acquired"),
+        tile(1046, 135, "명령 라우터", "지시 분기"),
+        tile(1046, 219, "SQS FIFO", "지시 보존", "queued_sqs_recovery"),
+        tile(1046, 310, "S3 포털 사본", "계량·정산 게시"),
+        tile(1046, 499, "관측 허브", "로그 · 경보 · 지표"),
+    )
+    return (
+        '<div class="arch-scroll" tabindex="0" aria-label="아키텍처 구성도 가로 스크롤">'
+        '<svg class="topology" viewBox="0 0 1212 588" role="group" '
+        'aria-label="현장, 거점 A, 거점 B, B1 정산과 AWS의 계량과 제어 경로">'
+        + "".join(areas) + paths + "".join(nodes) + '</svg></div>'
+        '<div class="legend"><span class="base-flow">계량·저장</span><span class="control-flow">지시·보관</span>'
+        '<span class="replica-flow">DB 복제</span><span class="fault-flow">수신 중단 기록</span>'
+        '<span class="verified-flow">확인된 전환 경로</span></div>'
+    )
 
 
 def phase_navigation(steps):
@@ -193,143 +241,267 @@ def investigation_section(incidents, grafana_url):
     entries = "<ul>" + "".join(rows) + "</ul>" if rows else "<p>표시할 조사 기록이 없습니다.</p>"
     links = (dashboard(grafana_url, "jammy-obs-hub", "로그·수집기 상태")
              + dashboard(grafana_url, "jammy-dr-ha", "DR·HA 지표"))
-    return ('<section class="card" id="investigation"><h2>장애 설명과 관측</h2>'
-            '<p>조사 기록은 사건 ID로 엽니다. 위 복구 회차와의 연결은 별도 근거로 확인합니다.</p>'
+    return ('<section class="card" id="investigation"><h2>사건과 원인 설명</h2>'
+            '<p>경보별 판단과 근거는 사건 기록에서 확인합니다.</p>'
             f'{entries}<div class="evidence-links">{links}</div></section>')
 
 
-def recovery_page(report, unreadable=False, *, now=None, grafana_url=None, incidents=()):
+def summary_cards(data, steps, live, stale):
+    def phase_value(takeover, restored):
+        return (f'<span data-flow-value="takeover">{takeover}</span>'
+                f'<span data-flow-value="return">{restored}</span>')
+
+    def ack_time(key):
+        step = steps.get(key, {})
+        observed = aware_time(step.get("at")) if step.get("state") == "confirmed" else None
+        return observed.astimezone(KST).strftime("%H:%M:%S") if observed else "미확인"
+
+    signals = data.get("signals")
+    signals = signals if isinstance(signals, dict) and live and not stale else {}
+    lease = signals.get("lease_active")
+    lease_text = escape(str(lease)) if isinstance(lease, str) and lease else "미확인"
+    b_ack = ack_time("new_b_commands")
+    a_ack = ack_time("first_restored_a_device_ack")
+    last_ack = a_ack if a_ack != "미확인" else b_ack
+    if data and not live:
+        b_confirmed = steps.get("b_lease_acquired", {}).get("state") == "confirmed"
+        a_confirmed = steps.get("a_db_primary", {}).get("state") == "confirmed"
+        lease_text = phase_value("B 인수 확인" if b_confirmed else "미확인",
+                                 "A 복귀 확인" if a_confirmed else "미확인")
+        last_ack = phase_value(b_ack, a_ack)
+    pending = signals.get("raw_b_pending")
+    complete = sum(item["state"] == "confirmed" for item in steps.values())
+    cards = (
+        ("운영 거점", lease_text, "회차 기준" if data and not live else "lease 관측", "site"),
+        ("설비 ACK", last_ack, "증거 시각 · KST", "ack"),
+        ("B 계량 대기", f"{pending:,}건" if type(pending) is int and pending >= 0 else "미확인",
+         "JetStream raw-b", "queue"),
+        ("복구 검증", f"{complete} / {len(steps)}" if steps else "기록 대기",
+         "확인된 단계" if steps else "복구 진행 자료", "progress"),
+    )
+    return '<div class="metrics">' + "".join(
+        f'<section class="metric {kind}"><span>{label}</span><strong>{value}</strong><small>{caption}</small></section>'
+        for label, value, caption, kind in cards
+    ) + '</div>'
+
+
+def recovery_page(report, unreadable=False, *, now=None, grafana_url=None, incidents=(), preview=False):
     data = report or {}
     live = data.get("mode") == "live"
     stale = live and (data.get("snapshot_stale") or is_stale(data, now or datetime.now(timezone.utc)))
     steps = {item["step"]: item for item in data.get("steps", [])}
-    timeline = ""
-    if steps:
-        entries = list(steps.values())
-        verified = [item for item in entries if item["state"] == "confirmed"]
-        last = max((item for item in verified if item.get("at")), key=lambda item: str(item["at"]), default=None)
-        summary = "마지막 기록" if stale else f"확인 {len(verified)} / {len(entries)}단계"
-        skipped = sum(item["state"] == "not_required" for item in entries)
-        if skipped and not stale:
-            summary += f" · 대상 없음 {skipped}단계"
-        if last:
-            summary += " · " + str(last.get("title") or last["step"])
-        entries_html = "".join(
-            f'<li id="step-{escape(item["step"], quote=True)}"><strong>{escape(str(item.get("title") or item["step"]))}</strong>'
+    entries = list(steps.values())
+    verified = [item for item in entries if item["state"] == "confirmed"]
+    last = max((item for item in verified if aware_time(item.get("at"))),
+               key=lambda item: aware_time(item.get("at")), default=None)
+    subtitle = "마지막 기록" if stale else f"확인 {len(verified)} / {len(entries)}단계"
+    skipped = sum(item["state"] == "not_required" for item in entries)
+    if skipped and not stale:
+        subtitle += f" · 대상 없음 {skipped}단계"
+    if last:
+        subtitle += " · " + str(last.get("title") or last["step"])
+    events = []
+    direction_keys = {"a_db_primary", "a_return_approved", "first_restored_a_device_ack",
+                      "b_to_a_replay", "b1_settlement_readback"}
+    for item in entries:
+        key = item["step"]
+        title = escape(str(item.get("title") or key))
+        direction = "return" if key in direction_keys else "takeover"
+        events.append(
+            f'<li id="step-{escape(key, quote=True)}" data-direction="{direction}">'
+            f'{step_time(item.get("at")) or "<time>—</time>"}<strong>{title}</strong>'
             f'<span class="step-state {item["state"]}">{STATES[item["state"]]}</span>'
-            f'{step_time(item.get("at"))}{stage_evidence(item, grafana_url)}</li>' for item in entries
+            f'{stage_evidence(item, grafana_url)}</li>'
         )
-        timeline = (f'<section class="card" id="timeline"><h2>거점 복구 단계</h2>'
-                    f'<p>{escape(summary)}</p><ol>{entries_html}</ol></section>')
-    rows = []
+    timeline = ('<section class="card" id="timeline"><div class="section-heading"><h2>복구 이벤트</h2>'
+                f'<span>{escape(subtitle)}</span></div><ol class="event-list">{"".join(events)}</ol></section>'
+                if events else '<section class="card" id="timeline"><h2>복구 이벤트</h2><p>기록 대기</p></section>')
+    cards = []
     for index, (name, keys, runbook) in enumerate(CASES, 1):
-        present = [steps[key] for key in keys if key in steps]
-        if present:
-            evidence = ("<p>마지막 기록</p>" if stale else "") + "<ul>" + "".join(
-                f"<li>{escape(str(item.get('title') or item['step']))} · {STATES[item['state']]}"
-                f"{escape(' · ' + str(item['at'])) if item.get('at') else ''}</li>" for item in present
-            ) + "</ul>"
-        else:
-            evidence = "<p>실행 증거 대기</p>"
-        rows.append(f'<section class="card" id="case-{index}"><h2>{name}</h2><p>{runbook}</p>{evidence}</section>')
-    kind = ("실시간 갱신 지연 · 현재 상태 미확인" if stale else
-            "진행 중인 시험" if live else "보존 리허설" if report else "기록 대기")
-    banner = "진행 기록을 읽을 수 없습니다." if unreadable else kind
+        states = [STATES[steps[key]["state"]] for key in keys if key in steps]
+        evidence = " · ".join(states) if states else "실행 증거 대기"
+        cards.append(f'<details class="scenario" id="case-{index}"><summary>{name}<span>{evidence}</span>'
+                     f'</summary><p>{runbook}</p></details>')
+
+    kind = ("갱신 지연 · 현재 상태 미확인" if stale else "라이브 스냅샷" if live
+            else "보존 리허설" if report else "기록 대기")
+    banner = "진행 기록을 읽을 수 없습니다" if unreadable else kind
     trial = escape(str(data.get("trial") or ""))
-    observed = aware_time(data.get("observed_at_utc"))
-    updated = f"<p>증거 기준 {observed.astimezone(KST).strftime('%Y-%m-%d %H:%M:%S KST')}</p>" if observed else ""
+    observed = step_time(data.get("observed_at_utc"))
     duration_values = data.get("durations_s")
     durations = []
     if isinstance(duration_values, dict) and not stale:
         for key, label in DURATIONS.items():
             seconds = duration_values.get(key)
             if type(seconds) in (int, float) and 0 <= seconds <= 86400 and isfinite(seconds):
-                durations.append(f"<li>{label} · {seconds:.1f}초</li>")
+                durations.append(f'<li>{label}<b>{seconds:.1f}초</b></li>')
     timing = (f'<section class="card timing" id="timing"><h2>복구 시간</h2><ul>{"".join(durations)}</ul></section>'
               if durations else "")
-    scenario_links = "".join(f'<a href="#case-{index}">{name}</a>'
-                             for index, (name, _, _) in enumerate(CASES, 1))
-    refresh = '<meta http-equiv="refresh" content="10">' if live else ""
-    update_label = "화면 10초 갱신" if live else "보존 자료 조회"
-    return ('<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" '
-            'content="width=device-width,initial-scale=1">' + refresh +
-            '<title>JAMMY 운영자 복구 진행</title><style>' + STYLES + '</style>'
-            '<div class="layout"><aside><a class="brand" href="/ops/recovery">'
-            '<svg viewBox="0 0 26 26" aria-hidden="true"><rect x="1" y="1" width="24" height="24" rx="7" fill="#1f5fd1"/>'
-            '<path d="M7 15l4-7 3 5 2-3 3 5" fill="none" stroke="#fff" stroke-width="2" '
-            'stroke-linecap="round" stroke-linejoin="round"/></svg>JAMMY 운영자 콘솔</a>'
-            '<nav aria-label="복구 탐색"><a class="current" href="/ops/recovery" aria-current="page">재해복구 센터</a>'
-            '<a href="#architecture">복구 아키텍처</a><a href="#scenarios">복구 시나리오</a>'
-            '<a href="#investigation">장애 설명과 관측</a>' + ('<a href="#timeline">복구 단계</a>' if timeline else '')
-            + ('<a href="#timing">복구 시간</a>' if timing else '') + '</nav></aside><div>'
-            '<header class="top">운영자 콘솔 › <b>재해복구 센터</b></header>'
-            '<main><section class="workspace-heading"><div><h1>재해복구 센터</h1>'
-            '<p>아키텍처에서 영향 구간을 확인하고, 복구 결과의 근거를 대조합니다.</p></div>'
-            f'<div class="status"><strong>{banner}</strong><code>{trial}</code>'
-            f'<span>{update_label}</span>{updated}</div></section>'
-            f'<nav class="scenarios" id="scenarios" aria-label="복구 시나리오">{scenario_links}</nav>'
-            + (phase_navigation(steps) if steps else "") + dependency_map(steps) + '<div class="inspection">'
-            + timeline + '<div>' + timing + investigation_section(incidents, grafana_url) + '</div></div>'
-            + '<div class="case-grid">' + "".join(rows) + '</div>'
-            + '</main></div></div></html>')
+    refresh = '<meta http-equiv="refresh" content="10">' if live and not preview else ""
+    home = "#top" if preview else "/ops/recovery"
+    mode = "recorded" if report and not live else "pending" if stale or not report else "live"
+    notice = ("저장된 합동 시험의 증거로 경로를 표시합니다." if mode == "recorded" else
+              "확인된 단계의 신호만 구성도에 표시합니다." if mode == "live" else
+              "현재 운영 상태를 판정할 수 있는 기록을 기다립니다.")
+    preview_note = '<span class="preview-tag">화면 미리보기</span>' if preview else ""
+    topology = dependency_map(steps)
+    return (
+        '<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" '
+        'content="width=device-width,initial-scale=1">' + refresh +
+        '<title>재해복구 센터 · JAMMY 운영자 콘솔</title><style>' + STYLES + '</style></head>'
+        '<body data-flow="takeover"><div class="layout"><aside class="sidebar">'
+        f'<a class="brand" href="{home}"><i>↗</i> JAMMY 운영자 콘솔</a>'
+        '<nav aria-label="복구 탐색"><span class="nav-label">장애 대응</span>'
+        f'<a class="current" href="{home}" aria-current="page"><span aria-hidden="true">◈</span>재해복구 센터</a>'
+        '<a href="#architecture"><span aria-hidden="true">▦</span>아키텍처</a>'
+        '<a href="#timeline"><span aria-hidden="true">↳</span>복구 이벤트</a>'
+        '<a href="#investigation"><span aria-hidden="true">◇</span>장애 설명</a>'
+        '<a href="#scenarios"><span aria-hidden="true">▤</span>복구 기록</a></nav></aside><div class="work">'
+        '<header class="top" id="top"><span>운영자 콘솔 <b>/ 재해복구 센터</b></span>'
+        f'<div>{preview_note}<span class="pill {mode}">{banner}</span></div></header>'
+        '<main><section class="workspace-heading"><div><h1>재해복구 센터</h1>'
+        '<p>계량과 지시가 끊긴 구간을 보고, 인수·복귀 단계의 근거를 확인합니다.</p></div>'
+        '<div class="switch" aria-label="복구 흐름"><button type="button" aria-pressed="true" data-flow="takeover">'
+        '거점 인수 A → B</button><button type="button" aria-pressed="false" data-flow="return">'
+        '거점 복귀 B → A</button><a href="#scenarios">복구 기록</a></div></section>'
+        + summary_cards(data, steps, live, stale) +
+        '<section class="card architecture" id="architecture"><div class="section-heading">'
+        '<h2>아키텍처 · 데이터 흐름</h2><span>계량 → 저장 · 감축 지시 → 설비 ACK</span></div>'
+        + (phase_navigation(steps) if steps else "") +
+        f'<div class="notice {mode}"><strong>{banner}</strong><span>{notice}</span>'
+        f'<span class="provenance"><code>{trial}</code>{observed}</span></div>'
+        + topology + '</section><div class="inspection">'
+        + timeline + '<div class="details-column">' + investigation_section(incidents, grafana_url) + timing
+        + '<section class="card operator"><h2>운영자 승인</h2><p>사전 점검 결과를 확인한 뒤 지정된 실행기에서 승인합니다.</p>'
+        '<div class="operator-note">인수 및 복귀 실행은 기존 운영 절차를 따릅니다.</div></section>'
+        + '</div></div><section class="card" id="scenarios"><div class="section-heading"><h2>복구 기록</h2>'
+        '<span>시나리오별 확인 내역</span></div><div class="case-grid">' + "".join(cards) + '</div></section>'
+        + '</main></div></div><script>' + INTERACTION + '</script></body></html>'
+    )
+
+
+INTERACTION = """
+const modes = [...document.querySelectorAll(".switch button[data-flow]")];
+function setMode(mode) {
+  document.body.dataset.flow = mode;
+  modes.forEach(button => button.setAttribute("aria-pressed", String(button.dataset.flow === mode)));
+}
+function restoreMode() {
+  setMode(location.hash === "#return" ? "return" : "takeover");
+}
+for (const button of modes) {
+  button.addEventListener("click", () => {
+    setMode(button.dataset.flow);
+    history.replaceState(null, "", "#" + button.dataset.flow);
+  });
+}
+restoreMode();
+"""
 
 
 STYLES = """
-:root{color-scheme:dark;--bg:#101319;--card:#191f2a;--aside:#101d36;--ink:#eff3fa;--sub:#aab7ca;
---line:#303a4a;--blue:#86b0ff;--blue-bg:#1b3058;--ok:#8fe3ae;--ok-bg:#17332b;--bad:#ff9caf;--bad-bg:#391e2b}
-*{box-sizing:border-box;min-width:0}html{scroll-behavior:smooth}
-body{margin:0;color:var(--ink);background:var(--bg);font:15px/1.55 "IBM Plex Sans KR",system-ui,sans-serif;
-word-break:keep-all;overflow-wrap:anywhere}
-a{color:var(--blue)}a:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
-.layout{display:grid;grid-template-columns:220px minmax(0,1fr);min-height:100vh}
-aside{position:sticky;top:0;align-self:start;min-height:100vh;padding:23px 13px;background:var(--aside);
-border-right:1px solid #24334b}
-.brand{display:flex;align-items:center;gap:9px;padding:3px 7px 24px;color:var(--ink);font-weight:750;text-decoration:none}
-.brand svg{width:26px;height:26px;flex:none}aside nav{display:grid;gap:6px}
-aside nav a,.scenarios a{display:inline-flex;align-items:center;min-height:40px;padding:7px 11px;border-radius:8px;
-color:var(--sub);text-decoration:none;font-weight:600}
-aside nav a:hover,.scenarios a:hover{background:var(--blue-bg);color:var(--ink)}
-aside .current{background:#245dc6;color:#fff}
-.top{position:sticky;top:0;z-index:2;background:#161c28;border-bottom:1px solid var(--line);padding:19px 24px;
-color:var(--sub);font-size:.87rem}.top b{color:var(--ink)}
-main{max-width:1460px;margin:auto;padding:24px 24px 46px}
-h1{font-size:clamp(1.55rem,2.35vw,2.12rem);letter-spacing:-.035em;margin:0}h2{font-size:1.03rem;margin:0}
-p,ul{margin:6px 0;color:var(--sub)}
-.workspace-heading,.section-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-.workspace-heading{margin:0 0 20px}.status{padding:9px 12px;border:1px solid #34456a;border-radius:11px;
-background:#1b2845;color:var(--ink);font-size:.82rem}
-.status code{margin:0 .55rem;color:var(--blue)}.status span,.status p{color:var(--sub);margin:2px 0 0}
-.scenarios,.phases{display:flex;gap:7px;flex-wrap:wrap;margin:0 0 13px;scroll-margin-top:5rem}
-.scenarios a,.card,.phase{background:var(--card);border:1px solid var(--line)}
-.phases{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
-.phase{display:grid;grid-template-columns:auto 1fr;gap:1px 7px;align-items:baseline;padding:8px 10px;
-border-radius:9px;color:var(--ink);text-decoration:none;font-size:.88rem}
-.phase small{color:var(--blue);font-variant-numeric:tabular-nums}
-.phase span{grid-column:2;color:var(--sub);font-size:.77rem}.phase:hover{border-color:var(--blue)}
-.card{padding:15px 17px;margin:12px 0;border-radius:13px;scroll-margin-top:5rem}
-.architecture{background:#141a24}.legend{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:.77rem;color:var(--sub)}
-.legend span{border-left:3px solid #65748d;padding-left:5px;background:none}.legend .fault{border-color:var(--bad);color:var(--bad)}
-.legend .confirmed{border-color:var(--ok);color:var(--ok)}
-.arch-scroll{overflow-x:auto;margin:7px 0 0}.arch-scroll svg{display:block;width:100%;min-width:690px;min-height:220px}
-.arch-scroll .zone{fill:#1b2331;stroke:#303b4e}.arch-scroll text{fill:var(--ink);font-family:system-ui,sans-serif;font-size:13px}
-.arch-scroll .zone-label{fill:#a6b6cc;font-weight:700}.arch-scroll .node rect{fill:#171e2a;stroke:#475874}
-.arch-scroll .node-note{fill:var(--sub);font-size:10.5px}.arch-scroll .fault rect{fill:var(--bad-bg);stroke:var(--bad);stroke-width:1.5}
-.arch-scroll .fault .node-note{fill:var(--bad)}.arch-scroll .confirmed rect{fill:var(--ok-bg);stroke:#518a74}
-.arch-scroll .confirmed .node-note{fill:var(--ok)}.arch-scroll .wires{fill:none;stroke:#8292ad;stroke-width:1.25}
-.arch-scroll marker path{fill:#8292ad}
-.inspection{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:14px;align-items:start}
-.case-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:13px}
-.case-grid .card{margin-top:0}.timing ul{display:grid;gap:6px}.timing li{font-variant-numeric:tabular-nums}
-.evidence{display:inline-block;margin:.23rem .1rem .23rem .55rem;color:var(--blue);font-size:.84rem}
-.evidence-links{display:flex;gap:5px;flex-wrap:wrap}
-ol{padding-left:1.5rem;margin-bottom:0}ol li{padding:.48rem 0;border-bottom:1px solid var(--line)}
-ol li:last-child{border-bottom:0}ol li{scroll-margin-top:5rem}time{font-size:.85rem;margin-left:.5rem;color:var(--sub)}
-.step-state{display:inline-block;border-radius:999px;padding:.1rem .45rem;margin-left:.5rem;font-size:.8rem;background:#222c3c}
-.confirmed{background:var(--ok-bg);color:var(--ok)}.in_progress{background:#3a2a10;color:#ffcd71}
-.not_met{background:var(--bad-bg);color:var(--bad)}.not_required{color:var(--sub)}
-@media(max-width:67rem){.layout{grid-template-columns:185px minmax(0,1fr)}.inspection{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:48rem){.layout{grid-template-columns:minmax(0,1fr)}aside{position:static;min-height:0;border:0;
-border-bottom:1px solid var(--line);padding:12px}aside nav{display:flex;flex-wrap:wrap}.brand{padding:0 6px 10px}
-main,.top{padding-left:14px;padding-right:14px}.phases{grid-template-columns:repeat(auto-fit,minmax(102px,1fr))}}
+:root{color-scheme:light;--bg:#f2f5f9;--card:#fff;--aside:#102448;--ink:#15233c;--sub:#536379;
+--line:#dce4ed;--blue:#225dcd;--blue-bg:#eaf1ff;--ok:#107654;--ok-bg:#e5f4ed;
+--bad:#b92f2a;--bad-bg:#fff0ef;--amber:#92520c;--amber-bg:#fff2dd;--shadow:0 2px 5px #182a4610,0 9px 25px #182a4609}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.55 "IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;word-break:keep-all}
+a{color:var(--blue)}a:focus-visible,button:focus-visible,[tabindex]:focus-visible,summary:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+.layout{display:grid;grid-template-columns:202px minmax(0,1fr);min-height:100vh}
+.sidebar{position:sticky;top:0;align-self:start;min-height:100vh;background:var(--aside);padding:20px 12px;color:#dce7fa}
+.brand{display:flex;align-items:center;gap:9px;color:#fff;text-decoration:none;font-weight:750;padding:0 5px 29px;white-space:nowrap}
+.brand i{display:grid;place-items:center;width:29px;height:29px;border-radius:8px;background:#2464df;font-size:22px;font-style:normal;line-height:1}
+.sidebar nav{display:grid;gap:5px}
+.nav-label{margin:4px 10px;color:#9eb1d0;font-size:.8rem}
+.sidebar nav a{display:flex;align-items:center;gap:10px;min-height:40px;border-radius:9px;padding:7px 10px;color:inherit;text-decoration:none}
+.sidebar nav a span{width:16px;text-align:center;font-size:17px}
+.sidebar nav a:hover{background:#ffffff14}.sidebar nav .current{background:#265dc6;color:#fff;font-weight:700}
+.work{min-width:0}.top{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:58px;padding:8px clamp(16px,2vw,30px);border-bottom:1px solid var(--line);background:#fff;color:var(--sub);font-size:.87rem}
+.top b{color:var(--ink)}.top>div{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+.pill,.preview-tag{border-radius:999px;border:1px solid var(--line);background:#fff;padding:5px 10px;font-weight:650;white-space:nowrap}
+.pill.recorded{background:var(--blue-bg);color:var(--blue);border-color:#d2e0fa}
+.pill.live{background:var(--ok-bg);color:var(--ok);border-color:#c5e3d6}
+.pill.pending{background:var(--amber-bg);color:var(--amber);border-color:#f2dbaf}
+main{max-width:1810px;margin:auto;padding:clamp(16px,2vw,30px) clamp(14px,2vw,30px) 45px}
+h1,h2,p{margin:0}h1{font-size:clamp(1.6rem,2.8vw,2.1rem);letter-spacing:-.045em;line-height:1.2}
+h2{font-size:1.03rem;letter-spacing:-.025em}h2+p{margin:6px 0 0;color:var(--sub)}
+.workspace-heading,.section-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.workspace-heading{margin:0 0 16px}.workspace-heading p{color:var(--sub);margin-top:5px}
+.switch{display:flex;align-items:center;flex-wrap:wrap;gap:3px;border-radius:11px;background:#e8edf5;padding:4px}
+.switch button,.switch a{border:0;border-radius:8px;background:transparent;color:#455774;font-weight:675;font-size:.86rem;padding:8px 10px;text-decoration:none;cursor:pointer}
+.switch button[aria-pressed=true]{background:white;box-shadow:0 2px 7px #14274118;color:var(--ink)}
+.switch button:hover,.switch a:hover{color:var(--blue)}
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:13px}
+.metric,.card{background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}
+.metric{display:grid;align-content:start;gap:3px;padding:15px 16px;min-height:101px}
+.metric span,.metric small{color:var(--sub);font-size:.8rem}
+.metric strong{font-size:clamp(1.25rem,2.15vw,1.8rem);line-height:1.2;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.metric strong span{font:inherit;color:inherit}
+body[data-flow=takeover] [data-flow-value=return],body[data-flow=return] [data-flow-value=takeover]{display:none}
+.metric.site strong{color:var(--blue)}.metric.progress strong{color:var(--ok)}
+.card{padding:16px;margin:0;scroll-margin-top:12px;min-width:0}
+.section-heading{margin-bottom:11px}.section-heading>span{color:var(--sub);font-size:.8rem}
+.phases{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin:0 0 10px;gap:6px}
+.phase{min-width:0;display:grid;gap:1px;padding:8px 10px;background:#eff3f8;color:var(--ink);text-decoration:none;border-radius:8px;border:1px solid transparent}
+.phase small{display:none}.phase strong{font-size:.83rem}
+.phase span{color:var(--sub);font-size:.75rem}.phase:hover{border-color:#a1b9e9}
+.phase.confirmed,.step-state.confirmed{background:var(--ok-bg);color:var(--ok)}
+.phase.confirmed span{color:inherit}.phase.in_progress,.step-state.in_progress{background:var(--blue-bg);color:var(--blue)}
+.phase.not_met,.step-state.not_met{background:var(--bad-bg);color:var(--bad)}
+.notice{display:flex;align-items:center;flex-wrap:wrap;gap:5px 10px;background:var(--blue-bg);border-left:4px solid var(--blue);padding:9px 12px;margin-bottom:10px;border-radius:8px;color:#20385d;font-size:.81rem}
+.notice.pending{background:var(--amber-bg);border-color:#d49524;color:#664713}.notice.live{background:var(--ok-bg);border-color:var(--ok);color:#155940}
+.provenance{margin-left:auto;display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap}
+.provenance time,.provenance code{font-size:.75rem;color:inherit}
+.arch-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:10px 10px 0 0;background:#f7f9fc}
+.arch-scroll .topology{width:100%;display:block;min-width:915px}
+.topology text{fill:var(--ink);font-size:13.4px;font-weight:690;font-family:inherit}
+.topology .zone{fill:#fff;stroke:#d5deea;stroke-width:1.15}
+.topology .site-a-zone{fill:#fffafa;stroke:#ebd6d7}.topology .site-b-zone{fill:#f5f9ff;stroke:#c7dbf5}
+body[data-flow=return] .topology .site-a-zone{fill:#f3faf7;stroke:#c0e0d1}
+.topology .zone-label{font-size:14px;font-weight:760}
+.topology .node rect{fill:#fff;stroke:#a7bce1;stroke-width:1.4}
+.topology .node circle{fill:#2862c7}.topology .node .node-note{font-size:11px;fill:#536379;font-weight:520}
+.topology .node.confirmed rect{fill:#e6f5ee;stroke:#36906b}.topology .node.confirmed circle{fill:var(--ok)}
+.topology .node.confirmed .node-note{fill:var(--ok)}
+.topology .node.unverified rect,.topology .node.not_required rect{stroke:#afbdcd;stroke-dasharray:4 3;fill:#f8fafc}
+.topology .node.unverified circle,.topology .node.not_required circle{fill:#aeb9c8}
+.topology .node.fault rect,.topology .node.not_met rect{fill:var(--bad-bg);stroke:#cd5c58}
+.topology .node.fault circle,.topology .node.not_met circle{fill:#c93935}
+.topology .node.fault .node-note,.topology .node.not_met .node-note{fill:var(--bad)}
+.topology .node:focus rect,.topology a.node:hover rect{stroke-width:2.5}
+.wire{fill:none;stroke-width:2.2;stroke-dasharray:5 4;stroke-linecap:round}
+.base-flow{--wire:#326ed7}.control-flow,.command-flow{--wire:#c18431}.replica-flow,.standby-flow{--wire:#9aacbf}
+.fault-flow{--wire:#cc4b42}.verified-flow{--wire:#27855e}.wire{stroke:var(--wire)}
+.wire.standby-flow{opacity:.68}.wire.a-failback{display:none}
+body[data-flow=return] .wire.a-failback{display:inline}body[data-flow=return] .wire.a-intake{display:none}
+body[data-flow=return] .wire.b-takeover{opacity:.3}
+body[data-flow=return] .node.takeover-fault rect{fill:#fff;stroke:#a7bce1}
+body[data-flow=return] .node.takeover-fault circle{fill:var(--blue)}
+body[data-flow=return] .node.takeover-fault .node-note{fill:var(--sub)}
+.legend{display:flex;flex-wrap:wrap;gap:5px 15px;padding:8px 11px;border:1px solid var(--line);border-top:0;border-radius:0 0 10px 10px;color:var(--sub);font-size:.73rem}
+.legend span::before{content:"";display:inline-block;width:16px;border-top:2px dashed var(--wire);margin:0 5px 3px 0}
+.inspection{margin:13px 0;display:grid;grid-template-columns:minmax(0,1.75fr) minmax(260px,1fr);align-items:start;gap:12px}
+.details-column{display:grid;gap:11px}.event-list{padding:0;margin:0;list-style:none}
+.event-list li{display:flex;align-items:center;gap:7px 9px;flex-wrap:wrap;border-bottom:1px solid #e8edf4;padding:9px 2px;scroll-margin:15px}
+.event-list li:last-child{border:0}.event-list li:target{background:var(--blue-bg)}
+.event-list time{color:var(--sub);font-size:.77rem;min-width:105px;font-variant-numeric:tabular-nums}
+.event-list strong{font-size:.85rem}.event-list .evidence{margin-left:auto}
+body[data-flow=return] [data-direction=takeover],body[data-flow=takeover] [data-direction=return]{opacity:.68}
+.event-list li:target{opacity:1}
+.step-state{border-radius:5px;padding:2px 6px;background:#edf1f6;color:var(--sub);font-size:.71rem;white-space:nowrap}
+.evidence{display:inline-block;color:var(--blue);font-size:.82rem;font-weight:650}
+.evidence-links{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 0}.evidence-links .evidence{border-radius:6px;background:var(--blue-bg);padding:4px 7px;text-decoration:none}
+#investigation ul{padding-left:18px;margin:8px 0}
+.timing ul{padding:0;margin:5px 0 0;list-style:none}.timing li{display:flex;justify-content:space-between;gap:6px;padding:5px 0;color:var(--sub)}
+.timing b{color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+.operator-note{background:#eff3f8;border-radius:7px;padding:8px 9px;margin-top:8px;color:var(--sub);font-size:.81rem}
+.case-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.scenario{border:1px solid var(--line);border-radius:9px;padding:8px 10px;scroll-margin:20px}
+.scenario summary{cursor:pointer;font-weight:680;font-size:.86rem}.scenario summary span{margin-left:7px;color:var(--sub);font-weight:500;font-size:.75rem}
+.scenario p{margin-top:6px;color:var(--sub);font-size:.82rem}
+@media(max-width:1100px){.layout{grid-template-columns:165px minmax(0,1fr)}.brand{font-size:.84rem}.inspection{grid-template-columns:1fr}.details-column{grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr))}}
+@media(max-width:760px){.layout{grid-template-columns:1fr}.sidebar{position:static;min-height:0;padding:9px 12px}.brand{padding:0 0 8px}.sidebar nav{display:flex;gap:2px;flex-wrap:wrap}.sidebar nav a{min-height:32px;font-size:.78rem;gap:4px;padding:3px 6px}.nav-label{display:none}
+.metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.metric{min-height:76px;padding:10px}
+.phases{grid-template-columns:repeat(auto-fit,minmax(87px,1fr))}.phase{padding:5px 7px}.arch-scroll .topology{min-width:820px}
+.provenance{margin-left:0}.case-grid{grid-template-columns:1fr}.card{padding:11px}.top{font-size:.75rem}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 """
