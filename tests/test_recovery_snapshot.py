@@ -27,8 +27,12 @@ def test_live_recovery_expires_but_recorded_evidence_remains_visible(tmp_path, m
     path.write_text(json.dumps(snapshot), encoding="utf-8")
     live = read_progress(path, 4096, now=now)
     assert live["recovery_verified"] and not live["snapshot_stale"]
-    assert "404.0초" in recovery_page(live, now=now)
-    assert 'class="wire verified-flow a-failback"' in recovery_page(live, now=now)
+    page = recovery_page(live, now=now)
+    assert "404.0초" in page
+    assert 'class="wire verified-flow a-failback"' in page
+    assert 'class="arch-flows"' in page
+    assert "setTimeout(refreshRecovery, 10000)" in page
+    assert 'http-equiv="refresh"' not in page
 
     snapshot["observed_at_utc"] = "2026-12-23T04:02:59Z"
     path.write_text(json.dumps(snapshot), encoding="utf-8")
@@ -104,7 +108,7 @@ def test_operator_console_links_the_stage_window_and_labeled_incident(monkeypatc
     assert 'id="architecture"' in page
     assert 'href="#step-b_lease_acquired"' in page
     assert '/d/jammy-dr-ha?from=' in page and '&amp;to=' in page
-    assert f'href="/incidents/{incident_id}"' in page
+    assert f'href="/ops/incidents/{incident_id}/explain#incident-questions"' in page
     assert "판단 보류" in page and "대상 없음" in page and "../private" not in page
     assert 'http-equiv="refresh"' not in page
 

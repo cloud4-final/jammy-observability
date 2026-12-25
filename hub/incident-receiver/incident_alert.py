@@ -14,7 +14,7 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 
 from baseline import assess
 from incident_coordinator import investigate
-from incident_questions import answer, question_panel
+from incident_questions import CHAT_STYLES, answer, question_panel
 from incident_store import IncidentStore
 import live_jetstream_stall
 from live_logs import SCOPES
@@ -240,27 +240,30 @@ def report_page(report, history_path=None, recovery_path="/ops/recovery", grafan
     name = escape(report["alertname"])
     when = display_start(report)
     checked = display_time(report["last_checked_at"])
-    history = f'<p><a href="{escape(history_path, quote=True)}">판정 변경 이력 보기</a></p>' if history_path else ""
-    recovery = f'<p><a href="{escape(recovery_path, quote=True)}">복구 진행 보기</a></p>' if recovery_path else ""
+    history = f'<a href="{escape(history_path, quote=True)}">판정 변경 이력 보기</a>' if history_path else ""
+    recovery = f'<a href="{escape(recovery_path, quote=True)}">복구 진행 보기</a>' if recovery_path else ""
     state = "confirmed" if report["status"] == "explained" else "in_progress"
     verdict = report_claims(report)
     question_prompt = question_panel(report["id"]) if questions else ""
+    chat_nav = '<a href="#incident-questions">장애 근거 채팅</a>' if questions else ""
     return (f'<!doctype html><html lang="ko"><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width,initial-scale=1">'
-            f'<title>{name}</title><style>{RECOVERY_STYLES}</style>'
-            '<div class="layout"><aside><div class="brand">JAMMY 운영자 콘솔</div>'
+            f'<title>{name}</title><style>{RECOVERY_STYLES}{CHAT_STYLES if questions else ""}</style>'
+            '<div class="layout"><aside class="sidebar"><div class="brand">JAMMY 운영자 콘솔</div>'
             f'<nav aria-label="장애 대응">{recovery}<a class="current" href="#assessment">장애 설명</a>'
-            f'{history}</nav></aside><div><header class="top">운영자 콘솔 › <b>장애 설명</b></header><main>'
+            f'{chat_nav}{history}</nav></aside><div class="work"><header class="top">'
+            '<span>운영자 콘솔 › <b>장애 설명</b></span></header><main>'
             '<section class="workspace-heading"><div>'
             f'<h1>{name}</h1><p>경보 시작 {when} · 사건 ID <code>{escape(report["id"])}</code></p></div>'
             f'<div class="status {state}"><strong>{title}</strong><p>마지막 확인 {checked}</p></div></section>'
+            f'{question_prompt}'
             '<div class="inspection"><div><section class="card" id="evidence">'
             f'{evidence}</section>{trace_links(report, grafana_url)}</div>'
             '<div><section class="card" id="assessment">'
             f'<h2>판정</h2>{"<ul>" + verdict + "</ul>" if verdict else ""}{hold}'
             f'<h2>미확인</h2><ul>{unknowns}</ul></section>'
             f'<section class="card"><h2>다음 확인</h2><ul>{checks}</ul></section></div>'
-            f'</div>{question_prompt}</main></div></div></html>')
+            '</div></main></div></div></html>')
 
 
 def report_timeline(incident_id, reports, current_path=None, grafana_url=None):
