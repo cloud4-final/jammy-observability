@@ -7,6 +7,8 @@ from html import escape
 import re
 from urllib.parse import urlencode
 
+from incident_questions import CHAT_STYLES, question_panel
+
 
 CASES = (
     ("A 상실 · B2 인수", ("queued_sqs_recovery", "new_b_commands", "b_metering_during_a_outage"),
@@ -301,6 +303,14 @@ def phase_navigation(steps):
     return '<nav class="phases" aria-label="장애복구 단계">' + "".join(segments) + '</nav>'
 
 
+def incident_choices(incidents):
+    return [
+        (item["id"], str(item.get("alertname") or "경보"))
+        for item in incidents
+        if isinstance(item.get("id"), str) and re.fullmatch(r"[0-9a-f]{24}", item["id"])
+    ]
+
+
 def investigation_section(incidents, grafana_url):
     rows = []
     for item in incidents:
@@ -313,6 +323,7 @@ def investigation_section(incidents, grafana_url):
             f'<li><div><a href="/ops/incidents/{identifier}/explain">{name}</a>'
             f'<span>{label} · {step_time(item.get("starts_at")) or "발생 시각 미확인"}</span></div>'
             f'<a class="evidence" href="/ops/incidents/{identifier}/explain#incident-questions" '
+            f'data-chat-incident="{identifier}" '
             f'aria-label="{name} 사건 채팅 열기">채팅 열기</a></li>'
         )
     entries = "<ul>" + "".join(rows) + "</ul>" if rows else "<p>표시할 조사 기록이 없습니다.</p>"
@@ -446,10 +457,19 @@ def recovery_page(report, unreadable=False, *, now=None, grafana_url=None, incid
     preview_note = '<span class="preview-tag">화면 미리보기</span>' if preview else ""
     current_steps = {} if stale else steps
     topology = dependency_map(current_steps)
+    choices = incident_choices(incidents)
+    inline_chat = question_panel(choices[0][0] if choices else "", choices=choices) if live and not preview else ""
+    chat_nav = '<a href="#incident-questions">장애 근거 채팅</a>' if inline_chat else ""
+    operator_nav = (
+        '<a href="http://127.0.0.1:18081/">운영자 콘솔 홈</a>'
+        '<a href="http://127.0.0.1:18081/#/plants">설비 현황</a>'
+        if not preview else ""
+    )
     return (
         '<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" '
         'content="width=device-width,initial-scale=1">' +
-        '<title>재해복구 센터 · JAMMY 운영자 콘솔</title><style>' + STYLES + '</style></head>'
+        '<title>재해복구 센터 · JAMMY 운영자 콘솔</title><style>' + STYLES
+        + (CHAT_STYLES if inline_chat else "") + '</style></head>'
         f'<body data-flow="takeover"{refresh}><div class="layout"><aside class="sidebar">'
         f'<a class="brand" href="{home}"><i>↗</i> JAMMY 운영자 콘솔</a>'
         '<nav aria-label="복구 탐색"><span class="nav-label">장애 대응</span>'
@@ -457,7 +477,8 @@ def recovery_page(report, unreadable=False, *, now=None, grafana_url=None, incid
         '<a href="#architecture"><span aria-hidden="true">▦</span>아키텍처</a>'
         '<a href="#timeline"><span aria-hidden="true">↳</span>복구 이벤트</a>'
         '<a href="#investigation"><span aria-hidden="true">◇</span>장애 설명</a>'
-        '<a href="#recovery-history"><span aria-hidden="true">▤</span>복구 기록</a></nav></aside><div class="work">'
+        '<a href="#recovery-history"><span aria-hidden="true">▤</span>복구 기록</a>'
+        + chat_nav + operator_nav + '</nav></aside><div class="work">'
         '<header class="top" id="top"><span>운영자 콘솔 <b>/ 재해복구 센터</b></span>'
         f'<div>{preview_note}<span class="pill {mode}">{banner}</span>'
         '<span id="refresh-error" class="pill pending" role="status" hidden>갱신 지연 · 마지막 표시 기록</span>'
@@ -468,19 +489,21 @@ def recovery_page(report, unreadable=False, *, now=None, grafana_url=None, incid
         '거점 인수 A → B</button><button type="button" aria-pressed="false" data-flow="return">'
         '거점 복귀 B → A</button><a href="#recovery-history">복구 기록</a></div></section>'
         + summary_cards(data, steps, live, stale) +
+        '<div class="recovery-board">'
         '<section class="card architecture" id="architecture"><div class="section-heading">'
         '<h2>아키텍처 · 데이터 흐름</h2><span>계량 → 저장 · 감축 지시 → 설비 ACK</span></div>'
-        + (phase_navigation(current_steps) if current_steps else "") +
+        + phase_navigation(current_steps) +
         f'<div class="notice {mode}"><strong>{banner}</strong><span>{notice}</span>'
         f'<span class="provenance"><code>{trial}</code>{observed}</span></div>'
-        + topology + '</section><div class="inspection">'
+        + topology + '</section>' + inline_chat + '</div><div class="inspection">'
         + timeline + '<div class="details-column">' + investigation_section(incidents, grafana_url) + timing
         + '<section class="card operator" id="approval"><h2>운영자 승인</h2><p>사전 점검 결과를 확인한 뒤 지정된 실행기에서 승인합니다.</p>'
         '<details class="operator-note"><summary>승인 절차 보기</summary>'
         '<p>A → B 인수는 A 쓰기 차단, B 복제 상태와 진행 중인 배포를 확인합니다. '
         'B → A 복귀는 A 복제 상태, 대기 계량과 설비 응답을 확인합니다.</p>'
         '<p>점검이 끝나면 실행 담당자가 운영 실행기에서 회차를 열고 승인합니다. '
-        '승인·인수·복귀 여부는 실행기의 기록으로 확인합니다.</p></details></section>'
+        '승인·인수·복귀 여부는 실행기의 기록으로 확인합니다.</p></details>'
+        '<div class="evidence-links"><a class="evidence" href="#timeline">복구 단계 보기</a></div></section>'
         + '</div></div>' + history_section(history or {}, selected, preview=preview)
         + '<section class="card" id="scenarios"><div class="section-heading"><h2>복구 시나리오</h2>'
         '<span>시나리오별 확인 내역</span></div><div class="case-grid">' + "".join(cards) + '</div></section>'
@@ -532,6 +555,20 @@ async function refreshRecovery() {
       const status = snapshot.getElementById(scenario.id)?.querySelector("summary span");
       const current = scenario.querySelector("summary span");
       if (status && current.textContent !== status.textContent) current.textContent = status.textContent;
+    }
+    const picker = document.querySelector("[data-chat-select]");
+    const nextPicker = snapshot.querySelector("[data-chat-select]");
+    if (picker && nextPicker && !picker.disabled && picker !== document.activeElement
+        && picker.innerHTML !== nextPicker.innerHTML) {
+      const current = picker.selectedOptions[0];
+      if (current?.value && ![...nextPicker.options].some(option => option.value === current.value)) {
+        nextPicker.prepend(current.cloneNode(true));
+      }
+      if (picker.innerHTML !== nextPicker.innerHTML) {
+        picker.replaceChildren(...nextPicker.options);
+        if (current?.value) picker.value = current.value;
+        picker.dispatchEvent(new Event("change"));
+      }
     }
     refreshError.hidden = true;
   } catch {
@@ -597,6 +634,9 @@ body[data-flow=takeover] [data-flow-value=return],body[data-flow=return] [data-f
 .provenance{margin-left:auto;display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap}
 .provenance time,.provenance code{font-size:.75rem;color:inherit}
 .architecture{container-type:inline-size}
+.recovery-board{display:grid;align-items:start;gap:12px}
+.recovery-board .incident-chat{margin:0}
+@media(min-width:1560px){.recovery-board:has(.incident-chat){grid-template-columns:minmax(0,1fr) minmax(310px,27%)}}
 .arch-diagram{border:1px solid var(--line);border-radius:10px 10px 0 0;background:#f7f9fc}
 .topology{width:100%;height:auto;display:block}
 .arch-flows{display:none;list-style:none;padding:0;margin:0;gap:8px}

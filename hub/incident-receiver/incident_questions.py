@@ -32,12 +32,23 @@ def answer(report, question):
     return {"text": text, "evidence": list(dict.fromkeys(refs))}
 
 
-def question_panel(incident_id):
-    action = f"/ops/incidents/{escape(incident_id, quote=True)}/question"
+def question_panel(incident_id, *, choices=None):
+    action = f"/ops/incidents/{escape(incident_id, quote=True)}/question" if incident_id else ""
+    picker = ""
+    if choices is not None:
+        options = "".join(
+            f'<option value="{escape(key, quote=True)}">{escape(label)}</option>' for key, label in choices
+        )
+        options = options or '<option value="">표시할 사건 없음</option>'
+        picker = (
+            '<label for="chat-incident">조사할 사건</label>'
+            f'<select id="chat-incident" data-chat-select>{options}</select>'
+        )
     return f"""
 <section class="card incident-chat" id="incident-questions" aria-labelledby="incident-chat-title">
   <h2 id="incident-chat-title">장애 근거 채팅</h2>
   <p>이 사건에 기록된 판정과 관측 근거로 답변합니다.</p>
+  {picker}
   <div id="incident-question-history" class="chat-history" role="log" aria-label="사건 대화">
     <article class="chat-message assistant">
       <strong>복구 도우미</strong><p>원인 근거, 판단을 보류한 항목, 다음 점검을 물어볼 수 있어요.</p>
@@ -64,7 +75,40 @@ def question_panel(incident_id):
   const send = form.querySelector('button[type="submit"]');
   const history = document.getElementById("incident-question-history");
   const suggestions = form.querySelector(".chat-suggestions");
+  const picker = document.getElementById("chat-incident");
+  const greeting = history.firstElementChild;
+  const transcripts = new Map();
+  let selectedIncident = picker?.value || "";
   suggestions.hidden = false;
+  function selectIncident() {{
+    if (!picker) return;
+    const id = picker.value;
+    if (id !== selectedIncident) {{
+      transcripts.set(selectedIncident, [...history.children].slice(1));
+      history.replaceChildren(greeting, ...(transcripts.get(id) || []));
+      field.value = "";
+      selectedIncident = id;
+    }}
+    if (id) form.action = "/ops/incidents/" + encodeURIComponent(id) + "/question";
+    send.disabled = field.disabled = !id;
+    suggestions.hidden = !id;
+  }}
+  if (picker) {{
+    picker.addEventListener("change", selectIncident);
+    document.addEventListener("click", event => {{
+      const link = event.target.closest("[data-chat-incident]");
+      if (!link || picker.disabled || event.button || event.ctrlKey || event.metaKey
+          || event.altKey || event.shiftKey) return;
+      const id = link.dataset.chatIncident;
+      if (![...picker.options].some(option => option.value === id)) return;
+      event.preventDefault();
+      picker.value = id;
+      selectIncident();
+      document.getElementById("incident-questions").scrollIntoView({{block: "nearest"}});
+      field.focus({{preventScroll: true}});
+    }});
+    selectIncident();
+  }}
   for (const quick of suggestions.querySelectorAll("[data-question]")) {{
     quick.addEventListener("click", () => {{
       if (send.disabled) return;
@@ -91,6 +135,7 @@ def question_panel(incident_id):
     const body = addMessage("assistant", "복구 도우미", "사건 근거 확인 중…");
     field.value = "";
     send.disabled = true;
+    if (picker) picker.disabled = true;
     send.textContent = "확인 중…";
     try {{
       const response = await fetch(form.action, {{
@@ -113,6 +158,7 @@ def question_panel(incident_id):
       if (!field.value) field.value = question;
     }} finally {{
       send.disabled = false;
+      if (picker) picker.disabled = false;
       send.textContent = "보내기";
     }}
   }});
@@ -123,6 +169,8 @@ def question_panel(incident_id):
 
 CHAT_STYLES = """
 .incident-chat{margin-block:14px;overflow-wrap:anywhere}
+.incident-chat>label{display:block;font-size:.84rem;font-weight:650;margin-top:12px}
+.incident-chat select{width:100%;padding:8px;border-radius:8px;border:1px solid var(--line);color:inherit;background:var(--card);font:inherit}
 .chat-history{display:grid;gap:12px;margin-top:16px}
 .chat-message{max-width:min(90%,48rem);justify-self:start;border:1px solid var(--line);border-radius:14px 14px 14px 3px;padding:9px 14px;background:#f3f6fa}
 .chat-message.operator{justify-self:end;background:var(--blue-bg);border-color:#d2e0fa;border-radius:14px 14px 3px 14px}
