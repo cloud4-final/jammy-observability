@@ -149,7 +149,7 @@ def question_panel(incident_id, *, choices=None):
       body.textContent = reply.text;
       if (reply.evidence.length) {{
         const link = document.createElement("a");
-        link.href = "#assessment";
+        link.href = picker ? form.action.replace(/\/question$/, "/explain#assessment") : "#assessment";
         link.textContent = "판정 근거 " + reply.evidence.join(", ");
         body.after(link);
       }}
