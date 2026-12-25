@@ -284,7 +284,8 @@ def investigation_section(incidents, grafana_url):
             continue
         label = "근거 확인" if item.get("status") == "explained" else "판단 보류"
         name = escape(str(item.get("alertname") or "경보"))
-        rows.append(f'<li><a href="/incidents/{identifier}">{name}</a> · {label}'
+        rows.append(f'<li><a href="/incidents/{identifier}">{name}</a> · {label} '
+                    f'<a href="/ops/incidents/{identifier}/explain">근거 질문</a>'
                     f'{step_time(item.get("starts_at"))}</li>')
     entries = "<ul>" + "".join(rows) + "</ul>" if rows else "<p>표시할 조사 기록이 없습니다.</p>"
     links = (dashboard(grafana_url, "jammy-obs-hub", "로그·수집기 상태")
