@@ -245,14 +245,39 @@ def dependency_map(steps):
         tile(1046, 310, "S3 포털 사본", "계량·정산 게시"),
         tile(1046, 499, "관측 허브", "로그 · 경보 · 지표"),
     )
+    mobile_flows = (
+        (a_path, "A 계량과 보관",
+         "현장 설비 → VIP → ingest-a → JetStream A → processor-a → db-main",
+         "JetStream A → archiver-a → Garage A → B1 정산", "a_metering_interrupted"),
+        (b_chain, "B2 계량과 보관",
+         "현장 설비 → B 수신 입구 → ingest-b → JetStream B → processor-b → db-b2",
+         "JetStream B → archiver-b → AWS 원본 보관", "b_metering_during_a_outage"),
+        ("control-flow", "감축 지시와 설비 ACK",
+         "AWS 명령 라우터 → 활성 거점 instruction-api → dispatcher → 현장 설비",
+         "전달 대기 지시는 SQS FIFO에 보관", None),
+        ("replica-flow", "거점 간 복제와 복귀",
+         "db-main → db-b2 복제",
+         "B 보관 계량 → 재주입 실행기 → A 복귀 뒤 대조", "b_to_a_replay"),
+    )
+    mobile_cards = []
+    for style, title, path, branch, key in mobile_flows:
+        step = steps.get(key)
+        evidence = (
+            f'<a class="evidence" href="#step-{key}">단계 근거 · {STATES[step["state"]]}</a>'
+            if step else ""
+        )
+        mobile_cards.append(
+            f'<li class="{style}"><h3>{title}</h3><p>{path}</p><p>{branch}</p>{evidence}</li>'
+        )
     return (
-        '<div class="arch-scroll" tabindex="0" aria-label="아키텍처 구성도 가로 스크롤">'
+        '<div class="arch-diagram">'
         '<svg class="topology" viewBox="0 0 1212 588" role="group" '
         'aria-label="현장, 거점 A, 거점 B, B1 정산과 AWS의 계량과 제어 경로">'
         + "".join(areas) + paths + interruption + "".join(nodes) + '</svg></div>'
         '<div class="legend"><span class="base-flow">계량·저장</span><span class="control-flow">지시·보관</span>'
         '<span class="replica-flow">DB 복제</span><span class="fault-flow">수신 중단 기록</span>'
         '<span class="verified-flow">확인된 전환 경로</span><span class="standby-flow">대기 경로</span></div>'
+        '<ul class="arch-flows" aria-label="데이터 흐름">' + "".join(mobile_cards) + '</ul>'
     )
 
 
@@ -284,9 +309,12 @@ def investigation_section(incidents, grafana_url):
             continue
         label = "근거 확인" if item.get("status") == "explained" else "판단 보류"
         name = escape(str(item.get("alertname") or "경보"))
-        rows.append(f'<li><a href="/incidents/{identifier}">{name}</a> · {label} '
-                    f'<a href="/ops/incidents/{identifier}/explain">근거 질문</a>'
-                    f'{step_time(item.get("starts_at"))}</li>')
+        rows.append(
+            f'<li><div><a href="/ops/incidents/{identifier}/explain">{name}</a>'
+            f'<span>{label} · {step_time(item.get("starts_at")) or "발생 시각 미확인"}</span></div>'
+            f'<a class="evidence" href="/ops/incidents/{identifier}/explain#incident-questions" '
+            f'aria-label="{name} 사건 채팅 열기">채팅 열기</a></li>'
+        )
     entries = "<ul>" + "".join(rows) + "</ul>" if rows else "<p>표시할 조사 기록이 없습니다.</p>"
     links = (dashboard(grafana_url, "jammy-obs-hub", "로그·수집기 상태")
              + dashboard(grafana_url, "jammy-dr-ha", "DR·HA 지표"))
@@ -406,9 +434,10 @@ def recovery_page(report, unreadable=False, *, now=None, grafana_url=None, incid
             seconds = duration_values.get(key)
             if type(seconds) in (int, float) and 0 <= seconds <= 86400 and isfinite(seconds):
                 durations.append(f'<li>{label}<b>{seconds:.1f}초</b></li>')
-    timing = (f'<section class="card timing" id="timing"><h2>복구 시간</h2><ul>{"".join(durations)}</ul></section>'
-              if durations else "")
-    refresh = '<meta http-equiv="refresh" content="10">' if live and not preview else ""
+    timing_hidden = "" if durations else " hidden"
+    timing = (f'<section class="card timing" id="timing"{timing_hidden}><h2>복구 시간</h2>'
+              f'<ul>{"".join(durations)}</ul></section>')
+    refresh = ' data-refresh-live' if live and not preview else ""
     home = "#top" if preview else "/ops/recovery"
     mode = "recorded" if report and not live else "pending" if stale or not report else "live"
     notice = ("이 회차에 저장된 증거로 경로를 표시합니다." if mode == "recorded" else
@@ -419,9 +448,9 @@ def recovery_page(report, unreadable=False, *, now=None, grafana_url=None, incid
     topology = dependency_map(current_steps)
     return (
         '<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" '
-        'content="width=device-width,initial-scale=1">' + refresh +
+        'content="width=device-width,initial-scale=1">' +
         '<title>재해복구 센터 · JAMMY 운영자 콘솔</title><style>' + STYLES + '</style></head>'
-        '<body data-flow="takeover"><div class="layout"><aside class="sidebar">'
+        f'<body data-flow="takeover"{refresh}><div class="layout"><aside class="sidebar">'
         f'<a class="brand" href="{home}"><i>↗</i> JAMMY 운영자 콘솔</a>'
         '<nav aria-label="복구 탐색"><span class="nav-label">장애 대응</span>'
         f'<a class="current" href="{home}" aria-current="page"><span aria-hidden="true">◈</span>재해복구 센터</a>'
@@ -430,7 +459,9 @@ def recovery_page(report, unreadable=False, *, now=None, grafana_url=None, incid
         '<a href="#investigation"><span aria-hidden="true">◇</span>장애 설명</a>'
         '<a href="#recovery-history"><span aria-hidden="true">▤</span>복구 기록</a></nav></aside><div class="work">'
         '<header class="top" id="top"><span>운영자 콘솔 <b>/ 재해복구 센터</b></span>'
-        f'<div>{preview_note}<span class="pill {mode}">{banner}</span></div></header>'
+        f'<div>{preview_note}<span class="pill {mode}">{banner}</span>'
+        '<span id="refresh-error" class="pill pending" role="status" hidden>갱신 지연 · 마지막 표시 기록</span>'
+        '</div></header>'
         '<main><section class="workspace-heading"><div><h1>재해복구 센터</h1>'
         '<p>계량과 지시가 끊긴 구간을 보고, 인수·복귀 단계의 근거를 확인합니다.</p></div>'
         '<div class="switch" aria-label="복구 흐름"><button type="button" aria-pressed="true" data-flow="takeover">'
@@ -453,7 +484,8 @@ def recovery_page(report, unreadable=False, *, now=None, grafana_url=None, incid
         + '</div></div>' + history_section(history or {}, selected, preview=preview)
         + '<section class="card" id="scenarios"><div class="section-heading"><h2>복구 시나리오</h2>'
         '<span>시나리오별 확인 내역</span></div><div class="case-grid">' + "".join(cards) + '</div></section>'
-        + '</main></div></div><script>' + INTERACTION + '</script></body></html>'
+        + '</main></div></div><script>' + INTERACTION
+        + (LIVE_REFRESH if refresh else "") + '</script></body></html>'
     )
 
 
@@ -476,6 +508,42 @@ restoreMode();
 """
 
 
+LIVE_REFRESH = """
+const liveSections = [".top .pill", ".metrics", "#architecture", "#timeline",
+  "#investigation", "#timing", "#recovery-history"];
+const refreshError = document.getElementById("refresh-error");
+async function refreshRecovery() {
+  try {
+    const response = await fetch(location.pathname + location.search, {
+      cache: "no-store", signal: AbortSignal.timeout(8000),
+    });
+    if (!response.ok) throw new Error("Recovery snapshot unavailable");
+    const snapshot = new DOMParser().parseFromString(await response.text(), "text/html");
+    if (!snapshot.querySelector("#architecture")) throw new Error("Invalid recovery snapshot");
+    for (const selector of liveSections) {
+      const current = document.querySelector(selector);
+      const update = snapshot.querySelector(selector);
+      if (current && update && current.outerHTML !== update.outerHTML
+          && !current.contains(document.activeElement)) {
+        current.replaceWith(update);
+      }
+    }
+    for (const scenario of document.querySelectorAll(".scenario")) {
+      const status = snapshot.getElementById(scenario.id)?.querySelector("summary span");
+      const current = scenario.querySelector("summary span");
+      if (status && current.textContent !== status.textContent) current.textContent = status.textContent;
+    }
+    refreshError.hidden = true;
+  } catch {
+    refreshError.hidden = false;
+  } finally {
+    setTimeout(refreshRecovery, 10000);
+  }
+}
+setTimeout(refreshRecovery, 10000);
+"""
+
+
 STYLES = """
 :root{color-scheme:light;--bg:#f2f5f9;--card:#fff;--aside:#102448;--ink:#15233c;--sub:#536379;
 --line:#dce4ed;--blue:#225dcd;--blue-bg:#eaf1ff;--ok:#107654;--ok-bg:#e5f4ed;
@@ -492,7 +560,7 @@ a{color:var(--blue)}a:focus-visible,button:focus-visible,[tabindex]:focus-visibl
 .sidebar nav a{display:flex;align-items:center;gap:10px;min-height:40px;border-radius:9px;padding:7px 10px;color:inherit;text-decoration:none}
 .sidebar nav a span{width:16px;text-align:center;font-size:17px}
 .sidebar nav a:hover{background:#ffffff14}.sidebar nav .current{background:#265dc6;color:#fff;font-weight:700}
-.work{min-width:0}.top{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:58px;padding:8px clamp(16px,2vw,30px);border-bottom:1px solid var(--line);background:#fff;color:var(--sub);font-size:.87rem}
+.work{min-width:0}.top{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;min-height:58px;padding:8px clamp(16px,2vw,30px);border-bottom:1px solid var(--line);background:#fff;color:var(--sub);font-size:.87rem}
 .top b{color:var(--ink)}.top>div{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
 .pill,.preview-tag{border-radius:999px;border:1px solid var(--line);background:#fff;padding:5px 10px;font-weight:650;white-space:nowrap}
 .pill.recorded{background:var(--blue-bg);color:var(--blue);border-color:#d2e0fa}
@@ -507,7 +575,7 @@ h2{font-size:1.03rem;letter-spacing:-.025em}h2+p{margin:6px 0 0;color:var(--sub)
 .switch button,.switch a{border:0;border-radius:8px;background:transparent;color:#455774;font-weight:675;font-size:.86rem;padding:8px 10px;text-decoration:none;cursor:pointer}
 .switch button[aria-pressed=true]{background:white;box-shadow:0 2px 7px #14274118;color:var(--ink)}
 .switch button:hover,.switch a:hover{color:var(--blue)}
-.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:13px}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:12px;margin-bottom:13px}
 .metric,.card{background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}
 .metric{display:grid;align-content:start;gap:3px;padding:15px 16px;min-height:101px}
 .metric span,.metric small{color:var(--sub);font-size:.8rem}
@@ -528,8 +596,14 @@ body[data-flow=takeover] [data-flow-value=return],body[data-flow=return] [data-f
 .notice.pending{background:var(--amber-bg);border-color:#d49524;color:#664713}.notice.live{background:var(--ok-bg);border-color:var(--ok);color:#155940}
 .provenance{margin-left:auto;display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap}
 .provenance time,.provenance code{font-size:.75rem;color:inherit}
-.arch-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:10px 10px 0 0;background:#f7f9fc}
-.arch-scroll .topology{width:100%;display:block;min-width:915px}
+.architecture{container-type:inline-size}
+.arch-diagram{border:1px solid var(--line);border-radius:10px 10px 0 0;background:#f7f9fc}
+.topology{width:100%;height:auto;display:block}
+.arch-flows{display:none;list-style:none;padding:0;margin:0;gap:8px}
+.arch-flows li{border:1px solid var(--line);border-inline-start:4px solid var(--wire);border-radius:8px;padding:10px 12px;background:#f7f9fc;overflow-wrap:anywhere}
+.arch-flows h3{font-size:.95rem;margin:0 0 4px}
+.arch-flows p{margin:4px 0;color:var(--sub)}
+@container (max-width: 930px){.arch-diagram,.architecture .legend{display:none}.arch-flows{display:grid}}
 .topology text{fill:var(--ink);font-size:13.4px;font-weight:690;font-family:inherit}
 .topology .zone{fill:#fff;stroke:#d5deea;stroke-width:1.15}
 .topology .site-a-zone{fill:#fffafa;stroke:#ebd6d7}.topology .site-b-zone{fill:#f5f9ff;stroke:#c7dbf5}
@@ -577,13 +651,15 @@ body[data-flow=return] [data-direction=takeover],body[data-flow=takeover] [data-
 .step-state{border-radius:5px;padding:2px 6px;background:#edf1f6;color:var(--sub);font-size:.71rem;white-space:nowrap}
 .evidence{display:inline-block;color:var(--blue);font-size:.82rem;font-weight:650}
 .evidence-links{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 0}.evidence-links .evidence{border-radius:6px;background:var(--blue-bg);padding:4px 7px;text-decoration:none}
-#investigation ul{padding-left:18px;margin:8px 0}
+#investigation ul{list-style:none;padding:0;margin:8px 0}
+#investigation li{display:flex;justify-content:space-between;align-items:center;gap:6px 12px;flex-wrap:wrap;padding:9px 0;border-bottom:1px solid var(--line)}
+#investigation li span{display:block;font-size:.8rem;color:var(--sub)}
 .timing ul{padding:0;margin:5px 0 0;list-style:none}.timing li{display:flex;justify-content:space-between;gap:6px;padding:5px 0;color:var(--sub)}
 .timing b{color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
 .operator-note{background:#eff3f8;border-radius:7px;padding:8px 9px;margin-top:8px;color:var(--sub);font-size:.81rem}
 #recovery-history{margin-bottom:13px}
 .table-scroll{overflow:auto}.table-scroll table{width:100%;border-collapse:collapse;text-align:left}
-.table-scroll :is(th,td){padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+.table-scroll :is(th,td){padding:9px 10px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
 .table-scroll th{color:var(--sub);font-size:.83rem}
 .case-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
 .scenario{border:1px solid var(--line);border-radius:9px;padding:8px 10px;scroll-margin:20px}
@@ -591,8 +667,9 @@ body[data-flow=return] [data-direction=takeover],body[data-flow=takeover] [data-
 .scenario p{margin-top:6px;color:var(--sub);font-size:.82rem}
 @media(max-width:1100px){.layout{grid-template-columns:165px minmax(0,1fr)}.brand{font-size:.84rem}.inspection{grid-template-columns:1fr}.details-column{grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr))}}
 @media(max-width:760px){.layout{grid-template-columns:1fr}.sidebar{position:static;min-height:0;padding:9px 12px}.brand{padding:0 0 8px}.sidebar nav{display:flex;gap:2px;flex-wrap:wrap}.sidebar nav a{min-height:32px;font-size:.78rem;gap:4px;padding:3px 6px}.nav-label{display:none}
-.metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.metric{min-height:76px;padding:10px}
-.phases{grid-template-columns:repeat(auto-fit,minmax(87px,1fr))}.phase{padding:5px 7px}.arch-scroll .topology{min-width:820px}
+.metrics{gap:8px}.metric{min-height:76px;padding:10px}
+.phases{grid-template-columns:repeat(auto-fit,minmax(87px,1fr))}.phase{padding:5px 7px}
 .provenance{margin-left:0}.case-grid{grid-template-columns:1fr}.card{padding:11px}.top{font-size:.75rem}}
+@media(max-width:430px){.table-scroll :is(th,td){padding:7px 4px;font-size:.77rem}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 """
