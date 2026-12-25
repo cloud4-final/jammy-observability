@@ -107,3 +107,40 @@ def test_operator_console_links_the_stage_window_and_labeled_incident(monkeypatc
     assert f'href="/incidents/{incident_id}"' in page
     assert "판단 보류" in page and "대상 없음" in page and "../private" not in page
     assert 'http-equiv="refresh"' not in page
+
+
+
+def test_recovery_archive_is_linked_without_marking_it_current(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(str(RECEIVER))
+    from incident_alert import Receiver, handler
+
+    source = tmp_path / "dr-progress.json"
+    archive = tmp_path / "dr-history"
+    archive.mkdir()
+    key = "b" * 32
+    historical = {
+        "mode": "live", "trial": "운영 회차 <검증>", "observed_at_utc": "2026-12-22T06:23:29Z",
+        "recovery_verified": True,
+        "steps": [{"step": "a_metering_interrupted", "state": "confirmed"}],
+    }
+    (archive / f"{key}.json").write_text(json.dumps(historical), encoding="utf-8")
+    (archive / f'{"c" * 32}.json').write_text("broken", encoding="utf-8")
+    source.write_text(json.dumps({**historical, "trial": "현재 관측", "steps": []}), encoding="utf-8")
+    receiver = Receiver(tmp_path, dr_progress_file=source)
+    with HTTPServer(("127.0.0.1", 0), handler(receiver)) as server:
+        worker = Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        try:
+            url = f"http://127.0.0.1:{server.server_port}/ops/recovery"
+            live = urlopen(url, timeout=2).read().decode()
+            assert f'?run={key}#timeline' in live and "운영 회차 &lt;검증&gt;" in live
+            assert 'class="break-mark' not in live
+            page = urlopen(f"{url}?run={key}", timeout=2).read().decode()
+            assert "보존 운영 회차" in page and 'class="break-mark' in page
+            assert 'http-equiv="refresh"' not in page
+            with pytest.raises(HTTPError) as error:
+                urlopen(f"{url}?run={'c' * 32}", timeout=2)
+            assert error.value.code == 404
+        finally:
+            server.shutdown()
+            worker.join(2)

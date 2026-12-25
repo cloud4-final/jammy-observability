@@ -2,6 +2,7 @@
 
 import argparse
 from datetime import datetime, timezone
+from hashlib import sha256
 import json
 from pathlib import Path
 import re
@@ -117,12 +118,23 @@ def read_samples(path):
 
 PUBLISH_COMMAND = """
 set -eu
+archive_id=${archive_id:-}
 directory=/opt/jammy-obs/data/incident-evidence
 file=$(mktemp "$directory/.dr-progress.XXXXXXXX")
-trap 'rm -f -- "$file"' EXIT
+archive=""
+trap 'rm -f -- "$file" ${archive:+"$archive"}' EXIT
 cat > "$file"
 chgrp jammyobs "$file"
 chmod 0640 "$file"
+if [ -n "$archive_id" ]; then
+    history="$directory/dr-history"
+    mkdir -p -m 2770 "$history"
+    archive=$(mktemp "$history/.dr-run.XXXXXXXX")
+    cp -- "$file" "$archive"
+    chgrp jammyobs "$archive"
+    chmod 0640 "$archive"
+    mv -f -- "$archive" "$history/$archive_id.json"
+fi
 mv -f -- "$file" "$directory/dr-progress.json"
 """
 
@@ -130,10 +142,14 @@ mv -f -- "$file" "$directory/dr-progress.json"
 def publish(report, target, known_hosts):
     # Do not copy metric labels or internal query payloads into the operator viewer.
     data = {key: value for key, value in report.items() if key != "signals"}
+    archive_id = ""
+    if any(step["state"] == "confirmed" for step in data.get("steps", [])):
+        identity = (data["mode"], data["trial"])
+        archive_id = sha256(json.dumps(identity).encode()).hexdigest()[:32]
     subprocess.run([
         "ssh", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes",
         "-o", "ConnectTimeout=5", "-o", "HostKeyAlias=jammy-obs",
-        "-o", f'UserKnownHostsFile="{known_hosts}"', target, PUBLISH_COMMAND,
+        "-o", f'UserKnownHostsFile="{known_hosts}"', target, f"archive_id={archive_id}\n{PUBLISH_COMMAND}",
     ], input=json.dumps(data, ensure_ascii=False), text=True, check=True, timeout=15)
 
 

@@ -18,7 +18,7 @@ from incident_store import IncidentStore
 import live_jetstream_stall
 from live_logs import SCOPES
 from public_status import read_public_status
-from recovery_view import STYLES as RECOVERY_STYLES, read_progress, recovery_page
+from recovery_view import STYLES as RECOVERY_STYLES, read_history, read_progress, recovery_page
 from slack_delivery import SlackWebhook
 
 
@@ -413,6 +413,19 @@ def handler(receiver):
                          "application/json; charset=utf-8")
 
         def do_GET(self):
+            archive = re.fullmatch(r"/ops/recovery\?run=([0-9a-f]{32})", self.path)
+            if self.path == "/ops/recovery" or archive:
+                source = receiver.dr_progress_file
+                history = read_history(source.parent / "dr-history", MAX_EVIDENCE) if source else {}
+                if archive:
+                    key = archive.group(1)
+                    if key not in history:
+                        self.send_error(404, "Recovery run unavailable")
+                        return
+                    body = recovery_page(history[key], grafana_url=receiver.grafana_url,
+                                         history=history, selected=key)
+                    self.respond(200, body.encode(), "text/html; charset=utf-8")
+                    return
             if self.path in {"/dr-progress", "/ops/dr-progress", "/ops/recovery"}:
                 progress = receiver.dr_progress
                 try:
@@ -428,7 +441,7 @@ def handler(receiver):
                     return
                 if self.path == "/ops/recovery":
                     page = recovery_page(progress, grafana_url=receiver.grafana_url,
-                                         incidents=receiver.recent_reports())
+                                         incidents=receiver.recent_reports(), history=history)
                     self.respond(200, page.encode(), "text/html; charset=utf-8")
                 elif progress is None:
                     self.send_error(404)
