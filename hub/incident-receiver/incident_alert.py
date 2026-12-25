@@ -10,10 +10,11 @@ from datetime import datetime, timedelta, timezone
 from html import escape
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import parse_qs, urlencode, urlsplit
 
 from baseline import assess
 from incident_coordinator import investigate
+from incident_questions import answer, question_panel
 from incident_store import IncidentStore
 import live_jetstream_stall
 from live_logs import SCOPES
@@ -228,7 +229,7 @@ def trace_links(report, grafana_url):
     return f"<h2>확인된 Tempo 추적</h2><ul>{''.join(rows)}</ul>"
 
 
-def report_page(report, history_path=None, recovery_path="/ops/recovery", grafana_url=None):
+def report_page(report, history_path=None, recovery_path="/ops/recovery", grafana_url=None, questions=False):
     title = "근거 확인" if report["status"] == "explained" else "원인 판단 보류"
     checks = "".join(f"<li>{escape(check)}</li>" for check in report["next_checks"])
     unknowns = "".join(f"<li>{escape(unknown)}</li>" for unknown in report["unknowns"])
@@ -243,6 +244,7 @@ def report_page(report, history_path=None, recovery_path="/ops/recovery", grafan
     recovery = f'<p><a href="{escape(recovery_path, quote=True)}">복구 진행 보기</a></p>' if recovery_path else ""
     state = "confirmed" if report["status"] == "explained" else "in_progress"
     verdict = report_claims(report)
+    question_prompt = question_panel(report["id"]) if questions else ""
     return (f'<!doctype html><html lang="ko"><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width,initial-scale=1">'
             f'<title>{name}</title><style>{RECOVERY_STYLES}</style>'
@@ -258,7 +260,7 @@ def report_page(report, history_path=None, recovery_path="/ops/recovery", grafan
             f'<h2>판정</h2>{"<ul>" + verdict + "</ul>" if verdict else ""}{hold}'
             f'<h2>미확인</h2><ul>{unknowns}</ul></section>'
             f'<section class="card"><h2>다음 확인</h2><ul>{checks}</ul></section></div>'
-            '</div></main></div></div></html>')
+            f'</div>{question_prompt}</main></div></div></html>')
 
 
 def report_timeline(incident_id, reports, current_path=None, grafana_url=None):
@@ -393,6 +395,42 @@ def handler(receiver):
             self.wfile.write(body)
 
         def do_POST(self):
+            question_route = re.fullmatch(r"/ops/incidents/([0-9a-f]{24})/question", self.path)
+            if question_route:
+                try:
+                    size = int(self.headers.get("Content-Length", ""))
+                    if not 0 < size <= 2048:
+                        self.send_error(413)
+                        return
+                    report = receiver.report(question_route[1])
+                    if report is None:
+                        self.send_error(404)
+                        return
+                    body = self.rfile.read(size)
+                    content = self.headers.get_content_type()
+                    if content == "application/json":
+                        question = json.loads(body)["question"]
+                    elif content == "application/x-www-form-urlencoded":
+                        question, = parse_qs(body.decode(), max_num_fields=2)["question"]
+                    else:
+                        self.send_error(415)
+                        return
+                    result = answer(report, question)
+                except (ValueError, TypeError, KeyError):
+                    self.send_error(400, "Invalid incident question")
+                    return
+                except (OSError, sqlite3.Error):
+                    self.send_error(503, "Incident storage unavailable")
+                    return
+                if content == "application/x-www-form-urlencoded":
+                    text = escape(result["text"])
+                    refs = escape(", ".join(result["evidence"]))
+                    back = f"/ops/incidents/{question_route[1]}/explain"
+                    html = f'<!doctype html><html lang="ko"><meta charset="utf-8"><p>{text}</p><p>{refs}</p><p><a href="{back}">사건으로 돌아가기</a></p></html>'
+                    self.respond(200, html.encode(), "text/html; charset=utf-8")
+                else:
+                    self.respond(200, json.dumps(result, ensure_ascii=False).encode(), "application/json")
+                return
             if self.path != "/alerts":
                 self.send_error(404)
                 return
@@ -453,13 +491,13 @@ def handler(receiver):
                 body = json.dumps(read_public_status(receiver.public_status_file)).encode()
                 self.respond(200, body, "application/json")
                 return
-            route = re.fullmatch(r"/(ops/)?incidents/([0-9a-f]{24})(/history|/timeline)?", self.path)
+            route = re.fullmatch(r"/(ops/)?incidents/([0-9a-f]{24})(/history|/timeline|/explain)?", self.path)
             if route is None:
                 self.send_error(404)
                 return
             ops, incident_id, view = route.groups()
             try:
-                if view:
+                if view in {"/history", "/timeline"}:
                     reports = receiver.store.history(incident_id) if ops and receiver.store is not None else []
                     if not reports:
                         self.send_error(404)
@@ -476,6 +514,13 @@ def handler(receiver):
                 return
             if report is None:
                 self.send_error(404)
+            elif view == "/explain":
+                if not ops:
+                    self.send_error(404)
+                    return
+                timeline = f"/ops/incidents/{incident_id}/timeline" if receiver.store is not None else None
+                page = report_page(report, history_path=timeline, grafana_url=receiver.grafana_url, questions=True)
+                self.respond(200, page.encode(), "text/html; charset=utf-8")
             elif ops:
                 judgement = {"state": "cause_confirmed" if report["status"] == "explained" else "on_hold",
                              "hold_reasons": report["hold_reasons"]}
