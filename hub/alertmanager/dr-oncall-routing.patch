@@ -1,0 +1,33 @@
+diff --git a/hub/alertmanager/alertmanager.yml b/hub/alertmanager/alertmanager.yml
+--- a/hub/alertmanager/alertmanager.yml
++++ b/hub/alertmanager/alertmanager.yml
+@@ -20,6 +20,13 @@
+       group_wait: 0s
+       group_interval: 1m
+       repeat_interval: 5m
++    - matchers:
++        - severity = critical
++        - alertname =~ "SiteNetworkPartition|MultiplePrimaries"
++      receiver: dr-oncall
++      continue: true
++      group_by: [alertname, site]
++      repeat_interval: 1h
+     - matchers: [area =~ "db|jetstream|k8s|pipeline"]
+       group_by: [alertname, area, namespace, site]
+       routes:
+@@ -160,6 +167,15 @@
+       - node
+ 
+ receivers:
++  - name: dr-oncall
++    pagerduty_configs:
++      - routing_key_file: /etc/alertmanager/secrets/dr_pagerduty_routing_key
++        send_resolved: true
++        description: '{{ .CommonLabels.alertname }} · {{ .CommonLabels.site }}'
++        severity: critical
++        details:
++          alertname: '{{ .CommonLabels.alertname }}'
++          site: '{{ .CommonLabels.site }}'
+   # Slack workspace teamjammyjammy, channel #jammy-alerts (channel is bound to the webhook).
+   - name: slack-jammy-alerts
+     slack_configs:

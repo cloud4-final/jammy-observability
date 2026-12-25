@@ -33,6 +33,24 @@ LIVE_MAX_AGE = timedelta(seconds=120)
 KST = timezone(timedelta(hours=9))
 DURATIONS = {"cut_to_b_lease": "A 차단부터 B 인수",
              "a_link_restore_to_promotion": "A 연결 복구부터 DB 승격"}
+ARCHIVE_ID = re.compile(r"[0-9a-f]{32}")
+STATUS_ICONS = {
+    "confirmed": "✓", "fault": "×", "not_met": "×",
+    "in_progress": "…", "unverified": "?", "not_required": "–",
+}
+SERVICE_ICONS = {
+    "DynamoDB lease": ("AWS", "aws"),
+    "명령 라우터": ("λ", "aws"),
+    "SQS FIFO": ("≡", "aws"),
+    "S3 포털 사본": ("S3", "storage"),
+    "AWS 보관": ("S3", "storage"),
+    "Garage A": ("S3", "storage"),
+    "JetStream A": ("JS", "queue"),
+    "JetStream B": ("JS", "queue"),
+    "db-main": ("PG", "database"),
+    "db-b2": ("PG", "database"),
+    "B1 정산": ("AF", "database"),
+}
 STEP_DASHBOARDS = {
     "a_metering_interrupted": ("jammy-service-health", "수신 트래픽·오류"),
     "b_lease_acquired": ("jammy-dr-ha", "lease·거점 전환"),
@@ -91,6 +109,27 @@ def read_progress(path, max_bytes, *, now=None):
     return data
 
 
+def read_history(directory, max_bytes):
+    try:
+        paths = sorted(
+            (path for path in directory.glob("*.json") if ARCHIVE_ID.fullmatch(path.stem)),
+            key=lambda path: path.stat().st_mtime, reverse=True,
+        )
+    except OSError:
+        return {}
+    history = {}
+    for path in paths[:25]:
+        try:
+            if path.is_symlink():
+                continue
+            report = read_progress(path, max_bytes)
+            if report["steps"] and isinstance(report.get("trial"), str):
+                history[path.stem] = report
+        except (OSError, TypeError, ValueError):
+            continue
+    return history
+
+
 def step_time(value):
     at = aware_time(value)
     return f"<time>{at.astimezone(KST):%m/%d %H:%M:%S KST}</time>" if at else ""
@@ -128,10 +167,15 @@ def dependency_map(steps):
         if state in STATES:
             detail = STATES[state] if state != "confirmed" else detail
         tone = ("confirmed" if state == "confirmed" else state or "") if not visual else visual
+        icon, category = SERVICE_ICONS.get(title, ("•", "service"))
+        marker = STATUS_ICONS.get(tone)
+        marker_html = (f'<text class="node-state" x="{x + 127}" y="{y + 16}">{marker}</text>'
+                       if marker else "")
         content = (f'<rect x="{x}" y="{y}" width="140" height="53" rx="9"/>'
-                   f'<circle cx="{x + 12}" cy="{y + 18}" r="3.5"/>'
-                   f'<text x="{x + 22}" y="{y + 22}">{title}</text>'
-                   f'<text class="node-note" x="{x + 12}" y="{y + 40}">{detail}</text>')
+                   f'<rect class="service-badge {category}" x="{x + 8}" y="{y + 10}" width="23" height="16" rx="4"/>'
+                   f'<text class="badge-label" x="{x + 19.5}" y="{y + 22}">{icon}</text>'
+                   f'<text class="node-title" x="{x + 37}" y="{y + 22}">{title}</text>'
+                   f'<text class="node-note" x="{x + 10}" y="{y + 41}">{detail}</text>' + marker_html)
         if key in steps:
             return f'<a class="node {tone}" href="#step-{key}" aria-label="{title} · {detail}">{content}</a>'
         return f'<g class="node {tone}">{content}</g>'
@@ -145,10 +189,10 @@ def dependency_map(steps):
     a_return = "verified-flow" if confirmed("first_restored_a_device_ack") else "standby-flow"
     a_path = "fault-flow" if a_interrupted else "base-flow"
     areas = (
-        area(10, 25, 172, 550, "현장 · 외부"),
+        area(10, 25, 172, 550, "현장 · 외부", "field-zone"),
         area(201, 25, 812, 231, "거점 A · 계량·지시", "site-a-zone"),
         area(201, 340, 812, 235, "거점 B · 인수·대기", "site-b-zone"),
-        area(1030, 25, 172, 550, "AWS"),
+        area(1030, 25, 172, 550, "AWS", "aws-zone"),
     )
     wires = (
         (a_path + " a-intake", "M166 180 H194 V88 H217"),
@@ -166,6 +210,9 @@ def dependency_map(steps):
         (a_return + " a-failback", "M217 225H192V180H166"),
     )
     paths = "".join(f'<path class="wire {style}" d="{points}"/>' for style, points in wires)
+    interruption = ('<g class="break-mark takeover-fault" aria-label="A 계량 경로 중단">'
+                    '<title>A 계량 경로 중단</title><circle cx="194" cy="139" r="9"/>'
+                    '<path d="M190 135l8 8m0-8-8 8"/></g>' if a_interrupted else "")
     nodes = (
         tile(26, 75, "plantsim", "시험 계량 송신"),
         tile(26, 154, "VPP 설비", "태양광 · ESS · 데이터센터"),
@@ -202,10 +249,10 @@ def dependency_map(steps):
         '<div class="arch-scroll" tabindex="0" aria-label="아키텍처 구성도 가로 스크롤">'
         '<svg class="topology" viewBox="0 0 1212 588" role="group" '
         'aria-label="현장, 거점 A, 거점 B, B1 정산과 AWS의 계량과 제어 경로">'
-        + "".join(areas) + paths + "".join(nodes) + '</svg></div>'
+        + "".join(areas) + paths + interruption + "".join(nodes) + '</svg></div>'
         '<div class="legend"><span class="base-flow">계량·저장</span><span class="control-flow">지시·보관</span>'
         '<span class="replica-flow">DB 복제</span><span class="fault-flow">수신 중단 기록</span>'
-        '<span class="verified-flow">확인된 전환 경로</span></div>'
+        '<span class="verified-flow">확인된 전환 경로</span><span class="standby-flow">대기 경로</span></div>'
     )
 
 
@@ -286,9 +333,29 @@ def summary_cards(data, steps, live, stale):
     ) + '</div>'
 
 
-def recovery_page(report, unreadable=False, *, now=None, grafana_url=None, incidents=(), preview=False):
+def history_section(history, selected, *, preview=False):
+    rows = []
+    for key, entry in history.items():
+        verified = sum(step["state"] == "confirmed" for step in entry["steps"])
+        source = "보존 리허설" if entry["mode"] == "recorded_rehearsal" else "운영 회차"
+        title = escape(entry["trial"])
+        if not preview:
+            current = ' aria-current="true"' if key == selected else ""
+            title = f'<a href="/ops/recovery?run={key}#timeline"{current}>{title}</a>'
+        rows.append(f'<tr><td>{title}</td><td>{source}</td>'
+                    f'<td>{step_time(entry.get("observed_at_utc")) or "—"}</td>'
+                    f'<td>{verified} / {len(entry["steps"])}단계 확인</td></tr>')
+    contents = ('<div class="table-scroll"><table><thead><tr><th scope="col">회차</th>'
+                '<th scope="col">출처</th><th scope="col">마지막 관측</th><th scope="col">기록</th></tr>'
+                f'</thead><tbody>{"".join(rows)}</tbody></table></div>'
+                if rows else '<p>보존된 회차가 없습니다.</p>')
+    return '<section class="card" id="recovery-history"><h2>복구 기록</h2>' + contents + '</section>'
+
+
+def recovery_page(report, unreadable=False, *, now=None, grafana_url=None, incidents=(), preview=False,
+                  history=None, selected=None):
     data = report or {}
-    live = data.get("mode") == "live"
+    live = data.get("mode") == "live" and selected is None
     stale = live and (data.get("snapshot_stale") or is_stale(data, now or datetime.now(timezone.utc)))
     steps = {item["step"]: item for item in data.get("steps", [])}
     entries = list(steps.values())
@@ -304,7 +371,8 @@ def recovery_page(report, unreadable=False, *, now=None, grafana_url=None, incid
     events = []
     direction_keys = {"a_db_primary", "a_return_approved", "first_restored_a_device_ack",
                       "b_to_a_replay", "b1_settlement_readback"}
-    for item in entries:
+    for item in sorted(entries, key=lambda entry: (aware_time(entry.get("at")) is None,
+                                                     aware_time(entry.get("at")))):
         key = item["step"]
         title = escape(str(item.get("title") or key))
         direction = "return" if key in direction_keys else "takeover"
@@ -325,6 +393,7 @@ def recovery_page(report, unreadable=False, *, now=None, grafana_url=None, incid
                      f'</summary><p>{runbook}</p></details>')
 
     kind = ("갱신 지연 · 현재 상태 미확인" if stale else "라이브 스냅샷" if live
+            else "보존 운영 회차" if selected and data.get("mode") == "live"
             else "보존 리허설" if report else "기록 대기")
     banner = "진행 기록을 읽을 수 없습니다" if unreadable else kind
     trial = escape(str(data.get("trial") or ""))
@@ -341,7 +410,7 @@ def recovery_page(report, unreadable=False, *, now=None, grafana_url=None, incid
     refresh = '<meta http-equiv="refresh" content="10">' if live and not preview else ""
     home = "#top" if preview else "/ops/recovery"
     mode = "recorded" if report and not live else "pending" if stale or not report else "live"
-    notice = ("저장된 합동 시험의 증거로 경로를 표시합니다." if mode == "recorded" else
+    notice = ("이 회차에 저장된 증거로 경로를 표시합니다." if mode == "recorded" else
               "확인된 단계의 신호만 구성도에 표시합니다." if mode == "live" else
               "현재 운영 상태를 판정할 수 있는 기록을 기다립니다.")
     preview_note = '<span class="preview-tag">화면 미리보기</span>' if preview else ""
@@ -358,14 +427,14 @@ def recovery_page(report, unreadable=False, *, now=None, grafana_url=None, incid
         '<a href="#architecture"><span aria-hidden="true">▦</span>아키텍처</a>'
         '<a href="#timeline"><span aria-hidden="true">↳</span>복구 이벤트</a>'
         '<a href="#investigation"><span aria-hidden="true">◇</span>장애 설명</a>'
-        '<a href="#scenarios"><span aria-hidden="true">▤</span>복구 기록</a></nav></aside><div class="work">'
+        '<a href="#recovery-history"><span aria-hidden="true">▤</span>복구 기록</a></nav></aside><div class="work">'
         '<header class="top" id="top"><span>운영자 콘솔 <b>/ 재해복구 센터</b></span>'
         f'<div>{preview_note}<span class="pill {mode}">{banner}</span></div></header>'
         '<main><section class="workspace-heading"><div><h1>재해복구 센터</h1>'
         '<p>계량과 지시가 끊긴 구간을 보고, 인수·복귀 단계의 근거를 확인합니다.</p></div>'
         '<div class="switch" aria-label="복구 흐름"><button type="button" aria-pressed="true" data-flow="takeover">'
         '거점 인수 A → B</button><button type="button" aria-pressed="false" data-flow="return">'
-        '거점 복귀 B → A</button><a href="#scenarios">복구 기록</a></div></section>'
+        '거점 복귀 B → A</button><a href="#recovery-history">복구 기록</a></div></section>'
         + summary_cards(data, steps, live, stale) +
         '<section class="card architecture" id="architecture"><div class="section-heading">'
         '<h2>아키텍처 · 데이터 흐름</h2><span>계량 → 저장 · 감축 지시 → 설비 ACK</span></div>'
@@ -374,9 +443,14 @@ def recovery_page(report, unreadable=False, *, now=None, grafana_url=None, incid
         f'<span class="provenance"><code>{trial}</code>{observed}</span></div>'
         + topology + '</section><div class="inspection">'
         + timeline + '<div class="details-column">' + investigation_section(incidents, grafana_url) + timing
-        + '<section class="card operator"><h2>운영자 승인</h2><p>사전 점검 결과를 확인한 뒤 지정된 실행기에서 승인합니다.</p>'
-        '<div class="operator-note">인수 및 복귀 실행은 기존 운영 절차를 따릅니다.</div></section>'
-        + '</div></div><section class="card" id="scenarios"><div class="section-heading"><h2>복구 기록</h2>'
+        + '<section class="card operator" id="approval"><h2>운영자 승인</h2><p>사전 점검 결과를 확인한 뒤 지정된 실행기에서 승인합니다.</p>'
+        '<details class="operator-note"><summary>승인 절차 보기</summary>'
+        '<p>A → B 인수는 A 쓰기 차단, B 복제 상태와 진행 중인 배포를 확인합니다. '
+        'B → A 복귀는 A 복제 상태, 대기 계량과 설비 응답을 확인합니다.</p>'
+        '<p>점검이 끝나면 실행 담당자가 운영 실행기에서 회차를 열고 승인합니다. '
+        '승인·인수·복귀 여부는 실행기의 기록으로 확인합니다.</p></details></section>'
+        + '</div></div>' + history_section(history or {}, selected, preview=preview)
+        + '<section class="card" id="scenarios"><div class="section-heading"><h2>복구 시나리오</h2>'
         '<span>시나리오별 확인 내역</span></div><div class="case-grid">' + "".join(cards) + '</div></section>'
         + '</main></div></div><script>' + INTERACTION + '</script></body></html>'
     )
@@ -460,23 +534,33 @@ body[data-flow=takeover] [data-flow-value=return],body[data-flow=return] [data-f
 .topology .site-a-zone{fill:#fffafa;stroke:#ebd6d7}.topology .site-b-zone{fill:#f5f9ff;stroke:#c7dbf5}
 body[data-flow=return] .topology .site-a-zone{fill:#f3faf7;stroke:#c0e0d1}
 .topology .zone-label{font-size:14px;font-weight:760}
-.topology .node rect{fill:#fff;stroke:#a7bce1;stroke-width:1.4}
+.topology .field-zone{fill:#f2f7f4;stroke:#c6ddcd}.topology .aws-zone{fill:#fff6e9;stroke:#edd4ad}
+.topology .node .service-badge{fill:#e9efff;stroke:none}.topology .node .service-badge.aws{fill:#ffebc9}
+.topology .node .service-badge.storage{fill:#e3f1ee}.topology .node .service-badge.queue{fill:#eee8fb}
+.topology .node .service-badge.database{fill:#e2edf8}
+.topology .node .badge-label{font-size:9px;text-anchor:middle}
+.topology .node-title{font-size:12px}.topology .node-state{font-size:11px;text-anchor:middle}
+.topology .node.in_progress>rect:first-of-type{fill:var(--blue-bg);stroke:var(--blue)}
+.topology .break-mark circle{fill:var(--bad-bg);stroke:var(--bad);stroke-width:1.5}
+.topology .break-mark path{fill:none;stroke:var(--bad);stroke-width:2}
+body[data-flow=return] .break-mark{display:none}
+.topology .node>rect:first-of-type{fill:#fff;stroke:#a7bce1;stroke-width:1.4}
 .topology .node circle{fill:#2862c7}.topology .node .node-note{font-size:11px;fill:#536379;font-weight:520}
-.topology .node.confirmed rect{fill:#e6f5ee;stroke:#36906b}.topology .node.confirmed circle{fill:var(--ok)}
+.topology .node.confirmed>rect:first-of-type{fill:#e6f5ee;stroke:#36906b}.topology .node.confirmed circle{fill:var(--ok)}
 .topology .node.confirmed .node-note{fill:var(--ok)}
-.topology .node.unverified rect,.topology .node.not_required rect{stroke:#afbdcd;stroke-dasharray:4 3;fill:#f8fafc}
+.topology .node.unverified>rect:first-of-type,.topology .node.not_required>rect:first-of-type{stroke:#afbdcd;stroke-dasharray:4 3;fill:#f8fafc}
 .topology .node.unverified circle,.topology .node.not_required circle{fill:#aeb9c8}
-.topology .node.fault rect,.topology .node.not_met rect{fill:var(--bad-bg);stroke:#cd5c58}
+.topology .node.fault>rect:first-of-type,.topology .node.not_met>rect:first-of-type{fill:var(--bad-bg);stroke:#cd5c58}
 .topology .node.fault circle,.topology .node.not_met circle{fill:#c93935}
 .topology .node.fault .node-note,.topology .node.not_met .node-note{fill:var(--bad)}
-.topology .node:focus rect,.topology a.node:hover rect{stroke-width:2.5}
+.topology .node:focus>rect:first-of-type,.topology a.node:hover>rect:first-of-type{stroke-width:2.5}
 .wire{fill:none;stroke-width:2.2;stroke-dasharray:5 4;stroke-linecap:round}
 .base-flow{--wire:#326ed7}.control-flow,.command-flow{--wire:#c18431}.replica-flow,.standby-flow{--wire:#9aacbf}
 .fault-flow{--wire:#cc4b42}.verified-flow{--wire:#27855e}.wire{stroke:var(--wire)}
 .wire.standby-flow{opacity:.68}.wire.a-failback{display:none}
 body[data-flow=return] .wire.a-failback{display:inline}body[data-flow=return] .wire.a-intake{display:none}
 body[data-flow=return] .wire.b-takeover{opacity:.3}
-body[data-flow=return] .node.takeover-fault rect{fill:#fff;stroke:#a7bce1}
+body[data-flow=return] .node.takeover-fault>rect:first-of-type{fill:#fff;stroke:#a7bce1}
 body[data-flow=return] .node.takeover-fault circle{fill:var(--blue)}
 body[data-flow=return] .node.takeover-fault .node-note{fill:var(--sub)}
 .legend{display:flex;flex-wrap:wrap;gap:5px 15px;padding:8px 11px;border:1px solid var(--line);border-top:0;border-radius:0 0 10px 10px;color:var(--sub);font-size:.73rem}
@@ -496,6 +580,10 @@ body[data-flow=return] [data-direction=takeover],body[data-flow=takeover] [data-
 .timing ul{padding:0;margin:5px 0 0;list-style:none}.timing li{display:flex;justify-content:space-between;gap:6px;padding:5px 0;color:var(--sub)}
 .timing b{color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
 .operator-note{background:#eff3f8;border-radius:7px;padding:8px 9px;margin-top:8px;color:var(--sub);font-size:.81rem}
+#recovery-history{margin-bottom:13px}
+.table-scroll{overflow:auto}.table-scroll table{width:100%;border-collapse:collapse;text-align:left}
+.table-scroll :is(th,td){padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+.table-scroll th{color:var(--sub);font-size:.83rem}
 .case-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
 .scenario{border:1px solid var(--line);border-radius:9px;padding:8px 10px;scroll-margin:20px}
 .scenario summary{cursor:pointer;font-weight:680;font-size:.86rem}.scenario summary span{margin-left:7px;color:var(--sub);font-weight:500;font-size:.75rem}

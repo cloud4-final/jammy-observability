@@ -58,3 +58,15 @@ python3 tools/dr_observer.py "$DR_AUDIT" "$DR_METRICS" \
 ```
 
 `DR_OBS_SSH`는 인계받은 `사용자@jammy-obs`, `DR_OBS_KNOWN_HOSTS`는 기존에 검증한 호스트 키 파일입니다. 출력 사본은 허브의 기존 수신기가 읽는 파일을 원자적으로 교체합니다. 같은 회차에서는 게시기를 한 번만 실행합니다. 지표가 120초 넘게 끊기면 화면은 마지막 기록과 현재 미확인을 표시합니다. 회차가 끝나면 Ctrl+C로 감시를 멈추고 같은 명령에서 `--watch`를 빼고 `--as-of`에 최종 증거 시각을 주어 보존합니다. 재현만 할 때는 `--publish-ssh` 없이 실행합니다.
+
+
+### 복구 기록과 당번 알림
+
+복구 진행 파일을 발행하는 `tools/dr_observer.py`는 확인된 단계가 있는 회차를 `incident-evidence/dr-history/`에도 보존합니다. 센터의 **복구 기록**에서 운영 회차와 리허설을 구분해 열 수 있습니다. 목록은 최근 25개를 표시합니다. 운영 승인자의 이름과 승인 시각은 실행기가 증거로 기록한 값으로 확인합니다. 현재의 관측 파일에 없는 승인·실행 기록은 센터에서 집계하지 않습니다.
+
+`hub/alertmanager/dr-oncall-routing.patch`는 선택 적용입니다. `SiteNetworkPartition`과 `MultiplePrimaries`의 critical 경보를 PagerDuty에 복사하고 기존 Slack 경로를 이어서 평가합니다. PagerDuty에서 1차 당번과 2차 당번을 설정하고, 각 당번에게 푸시와 전화 알림을 설정합니다. 팀이 5분을 선택하면 5분 동안 사건을 확인하지 않은 경우 다음 당번으로 넘어갑니다. 전화 수신 자체와 사건 확인은 별개입니다. 반복 경보와 해제는 같은 Alertmanager 그룹으로 전달합니다.
+
+1. 테스트용 PagerDuty 서비스에서 팀 당번과 연락 규칙을 설정하고, 운영 그룹과 분리된 통합 키를 준비합니다. 키는 호스트 비밀 경로 `secrets/dr_pagerduty_routing_key`에 둡니다.
+2. 현재 적용 중인 Alertmanager 설정을 별도 작업 경로로 복사하고, 패치를 후보 설정에 적용한 뒤 운영과 같은 버전의 `amtool check-config`를 실행합니다. 기존 Slack과 Watchdog 경로가 후보에 있는지 대조합니다.
+3. 시험 Alertmanager와 시험 당번에서 경보 시작·해제, 1차 확인으로 이관이 멈추는 경우와 미확인으로 2차에 이관되는 경우를 각각 점검합니다. 발송과 확인 이력은 PagerDuty 사건 타임라인에서 확인합니다.
+4. 운영 당번과 키가 지정된 뒤에만 후보를 적용합니다. 원복은 기존 Alertmanager 설정으로 되돌리고 재로딩합니다. 센터의 거점 전환은 기존 실행기의 사전 점검과 운영자 승인으로 진행합니다.
