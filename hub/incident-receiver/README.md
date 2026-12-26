@@ -50,6 +50,12 @@ receivers:
 
 모델 워커는 `hub/incident-model.compose.yaml`로 별도 기동할 수 있습니다. 승인된 이미지 digest와 바이너리·가중치 구성의 읽기 전용 경로를 지정합니다. 수신기에는 워커의 루프백 포트와 모델 이름을 `JAMMY_INCIDENT_MODEL_PORT`, `JAMMY_INCIDENT_MODEL_NAME`으로 전달할 수 있습니다. 수신기에서 두 설정을 제거하면 기존 규칙형 응답을 사용합니다.
 
+#### D1 운영 워커
+
+- D1의 [사용자 서비스](jammy-incident-model.service)는 `%h/jammy/incident-model/d1-stage`의 검증된 런타임과 Gemma 가중치를 127.0.0.1:18088에서 실행합니다. 모델과 실행 파일은 기존 배포의 SHA-256과 대조한 뒤 설치합니다. 부팅 때 사용자 서비스가 시작되도록 사용자 linger를 사용하며 CPU 4개와 메모리 5GiB를 상한으로 둡니다.
+- 기존 iMac의 `local.jammy.model-and-catalog-bridge`가 D1의 루프백과 관측 서버의 127.0.0.1:18089를 SSH로 연결합니다. 관측 서버 수신기에는 `JAMMY_INCIDENT_MODEL_PORT=18089`를 설정합니다. iMac이 오프라인이면 수신기는 규칙과 인용 근거에 기반한 답변을 반환합니다.
+- 워커 변경 뒤 D1과 관측 서버 루프백에서 `/health`, 운영 수신기에서 기준 사건의 근거 ID, 포털의 `/ops/recovery`를 확인합니다. 이후 이전 모델 워커를 중지합니다. 이전 워커를 재사용할 때에는 관측 서버 `~/jammy-incident-gemma/d1-transport/rollback.json`에 보관한 이전 모델 기동과 수신기 Compose 명령을 검토해 순서대로 실행합니다.
+
 경보 시작 전후 5분의 같은 거점·서비스 로그 중 스트림과 소비자가 모두 일치한 행만 사용한다. 최대 세 Trace ID를 Tempo에서 조회해 해당 시간대에 정확한 ID의 span이 있는 경우에만 Grafana 링크를 표시한다. 로그만 있거나, 조회가 실패하거나, 범위 밖이면 연결된 추적은 미확인이다. 검증된 근거는 사건과 함께 보존한다. 공개 상태에 사건 ID, 추적 링크, 원본 로그는 포함하지 않는다.
 
 - [Tempo Trace API](https://grafana.com/docs/tempo/latest/api_docs/#query)
