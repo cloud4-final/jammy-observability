@@ -12,18 +12,25 @@ TOPICS = {
 }
 
 
-def answer(report, question):
+def question_topic(question):
     if not isinstance(question, str) or not 0 < len(question.strip()) <= MAX_QUESTION:
         raise ValueError("Ask one question of at most 180 characters")
     query = unicodedata.normalize("NFKC", question).casefold()
     if any(word in query for word in ("승인해", "승인 해", "실행해", "실행 해", "승격해", "전환해", "삭제해")):
+        return "approval"
+    return next((topic for topic, words in TOPICS.items() if any(word in query for word in words)), "other")
+
+
+def answer(report, question):
+    topic = question_topic(question)
+    if topic == "approval":
         return {"text": "복구 승인은 운영자 콘솔의 기존 승인 절차에서 진행해 주세요.", "evidence": []}
     refs = []
-    if any(word in query for word in TOPICS["checks"]):
+    if topic == "checks":
         text = " ".join(report["next_checks"]) or "등록된 다음 확인 항목이 없습니다."
-    elif any(word in query for word in TOPICS["unknowns"]):
+    elif topic == "unknowns":
         text = " ".join(report["unknowns"]) or "추가 미확인 항목이 기록되지 않았습니다."
-    elif any(word in query for word in TOPICS["evidence"]):
+    elif topic == "evidence":
         claims = report["claims"]
         refs = [ref["id"] for claim in claims for ref in claim["evidence"]]
         text = " ".join(claim["text"] for claim in claims) or "확인된 원인 근거가 부족해 판단을 보류합니다."

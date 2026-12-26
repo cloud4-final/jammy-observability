@@ -1,0 +1,34 @@
+services:
+  incident-model:
+    image: ${JAMMY_INCIDENT_MODEL_IMAGE:?Use a pinned runtime image}
+    network_mode: host
+    user: ${JAMMY_INCIDENT_MODEL_USER:?Set the model runtime UID and GID}
+    restart: unless-stopped
+    cpus: 4
+    mem_limit: 6g
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    volumes:
+      - ${JAMMY_INCIDENT_MODEL_BUNDLE:?Set the verified model bundle directory}:/model:ro
+    environment:
+      LD_LIBRARY_PATH: /model/runtime/usr/lib/x86_64-linux-gnu:/model/llama-b13712
+    entrypoint: [/model/llama-b13712/llama-server]
+    command:
+      - -m
+      - /model/gemma-4-E2B-it-Q4_0.gguf
+      - --host
+      - 127.0.0.1
+      - --port
+      - ${JAMMY_INCIDENT_MODEL_PORT:-18088}
+      - --alias
+      - ${JAMMY_INCIDENT_MODEL_NAME:-jammy-gemma}
+      - -c
+      - '1024'
+      - -np
+      - '1'
+      - -t
+      - '4'
+      - -ngl
+      - '0'
+      - --no-ui
