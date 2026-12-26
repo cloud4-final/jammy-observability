@@ -8,13 +8,15 @@ import sqlite3
 from collections import OrderedDict
 from datetime import datetime, timedelta, timezone
 from html import escape
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, HTTPServer, ThreadingHTTPServer
 from pathlib import Path
+from threading import Lock
 from urllib.parse import parse_qs, urlencode, urlsplit
 
 from baseline import assess
 from incident_coordinator import investigate
 from incident_questions import CHAT_STYLES, answer, question_panel
+from incident_retrieval import GroundedQuestions, LocalEvidenceModel
 from incident_store import IncidentStore
 import live_jetstream_stall
 from live_logs import SCOPES
@@ -382,7 +384,9 @@ class Receiver:
         return outputs
 
 
-def handler(receiver):
+def handler(receiver, question_answer=answer):
+    ingest_lock = Lock()
+
     class Handler(BaseHTTPRequestHandler):
         def setup(self):
             super().setup()
@@ -418,7 +422,7 @@ def handler(receiver):
                     else:
                         self.send_error(415)
                         return
-                    result = answer(report, question)
+                    result = question_answer(report, question)
                 except (ValueError, TypeError, KeyError):
                     self.send_error(400, "Invalid incident question")
                     return
@@ -443,7 +447,8 @@ def handler(receiver):
                     self.send_error(413)
                     return
                 notification = json.loads(self.rfile.read(size))
-                reports = receiver.ingest(notification)
+                with ingest_lock:
+                    reports = receiver.ingest(notification)
             except (ValueError, TypeError, KeyError, AttributeError, TimeoutError):
                 self.send_error(400, "Invalid alert notification")
                 return
@@ -551,6 +556,8 @@ if __name__ == "__main__":
     parser.add_argument("--dr-progress-file", type=Path, help="read-only DR report from dr_progress.py")
     parser.add_argument("--incident-db", type=Path, help="local SQLite file for incident report history")
     parser.add_argument("--public-status-file", type=Path, help="snapshot refreshed by a trusted portal probe")
+    parser.add_argument("--question-model-port", type=int, help="approved loopback model server port")
+    parser.add_argument("--question-model-name", help="name of the approved local model")
     args = parser.parse_args()
     if args.b_stall_slack and not (args.slack_webhook_file and args.incident_db):
         parser.error("--b-stall-slack requires --slack-webhook-file and --incident-db")
@@ -559,5 +566,11 @@ if __name__ == "__main__":
                         public_status_file=args.public_status_file, dr_progress_file=args.dr_progress_file,
                         incident_db=args.incident_db, b_stall_slack=args.b_stall_slack,
                         tempo=args.tempo, grafana_url=args.grafana_url)
-    with HTTPServer(("127.0.0.1", args.port), handler(receiver)) as server:
+    if (args.question_model_port is None) != (args.question_model_name is None):
+        parser.error("Configure both the question model port and name")
+    server_type, question_answer = HTTPServer, answer
+    if args.question_model_port is not None:
+        question_answer = GroundedQuestions(LocalEvidenceModel(args.question_model_port, args.question_model_name))
+        server_type = ThreadingHTTPServer
+    with server_type(("127.0.0.1", args.port), handler(receiver, question_answer)) as server:
         server.serve_forever()

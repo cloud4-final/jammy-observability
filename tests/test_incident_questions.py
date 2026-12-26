@@ -18,6 +18,43 @@ REPORT = {
 }
 
 
+def test_grounded_questions_only_render_verified_case_facts(monkeypatch):
+    monkeypatch.syspath_prepend(str(RECEIVER))
+    from incident_retrieval import GroundedQuestions
+
+    report = {**REPORT, "status": "explained", "claims": REPORT["claims"] + [
+        {"text": "처리기의 대기를 확인했습니다.", "evidence": [{"id": "E02"}]},
+    ]}
+    calls = []
+
+    def select(question, candidates):
+        calls.append(candidates)
+        assert "보관기" in candidates["1"]
+        return {"ids": ["1"]}
+
+    ask = GroundedQuestions(select)
+    assert ask(report, "보관기 장애의 원인은?") == {"text": REPORT["claims"][0]["text"], "evidence": ["E01"]}
+    assert ask({**report, "status": "hold"}, "보관기 장애의 원인은?")["evidence"] == ["E01", "E02"]
+    assert ask(report, "승인해")["evidence"] == []
+    assert len(calls) == 1
+
+
+def test_bad_grounded_response_falls_back_to_rules(monkeypatch):
+    monkeypatch.syspath_prepend(str(RECEIVER))
+    from incident_retrieval import GroundedQuestions
+    from incident_questions import answer
+
+    question = "장애의 원인은?"
+    for bad in ({"ids": ["invented"]}, {"ids": ["1", "1"]}, {"ids": ["1"], "text": "unverified claim"}):
+        ask = GroundedQuestions(lambda question, candidates: bad)
+        assert ask(REPORT, question) == answer(REPORT, question)
+
+    def timeout(question, candidates):
+        raise TimeoutError
+
+    assert GroundedQuestions(timeout)(REPORT, question) == answer(REPORT, question)
+
+
 def test_operator_question_routes_reads_to_existing_evidence(monkeypatch):
     monkeypatch.syspath_prepend(str(RECEIVER))
     from incident_alert import handler
