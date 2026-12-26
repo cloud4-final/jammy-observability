@@ -82,6 +82,8 @@ class GroundedQuestions:
             if not isinstance(selection, dict) or set(selection) != {"ids"}:
                 return answer(report, question)
             ids = selection["ids"]
+            if ids == ["none"]:
+                return {"text": "이 질문에 답할 확인된 근거가 부족해 판단을 보류합니다.", "evidence": []}
             if (not isinstance(ids, list) or not 1 <= len(ids) <= 3
                     or any(not isinstance(key, str) or key not in items for key in ids)
                     or len(set(ids)) != len(ids)):

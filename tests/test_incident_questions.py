@@ -49,6 +49,9 @@ def test_bad_grounded_response_falls_back_to_rules(monkeypatch):
         ask = GroundedQuestions(lambda question, candidates: bad)
         assert ask(REPORT, question) == answer(REPORT, question)
 
+    abstain = GroundedQuestions(lambda question, candidates: {"ids": ["none"]})
+    assert abstain(REPORT, question)["evidence"] == []
+
     def timeout(question, candidates):
         raise TimeoutError
 
