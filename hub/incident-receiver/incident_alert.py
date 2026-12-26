@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import os
 import re
 import sqlite3
 from collections import OrderedDict
@@ -556,8 +557,10 @@ if __name__ == "__main__":
     parser.add_argument("--dr-progress-file", type=Path, help="read-only DR report from dr_progress.py")
     parser.add_argument("--incident-db", type=Path, help="local SQLite file for incident report history")
     parser.add_argument("--public-status-file", type=Path, help="snapshot refreshed by a trusted portal probe")
-    parser.add_argument("--question-model-port", type=int, help="approved loopback model server port")
-    parser.add_argument("--question-model-name", help="name of the approved local model")
+    parser.add_argument("--question-model-port", type=int, default=os.getenv("JAMMY_INCIDENT_MODEL_PORT"),
+                        help="approved loopback model server port")
+    parser.add_argument("--question-model-name", default=os.getenv("JAMMY_INCIDENT_MODEL_NAME"),
+                        help="name of the approved local model")
     args = parser.parse_args()
     if args.b_stall_slack and not (args.slack_webhook_file and args.incident_db):
         parser.error("--b-stall-slack requires --slack-webhook-file and --incident-db")
