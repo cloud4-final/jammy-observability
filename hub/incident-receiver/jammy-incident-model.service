@@ -1,0 +1,15 @@
+[Unit]
+Description=JAMMY incident evidence Gemma worker on D1
+
+[Service]
+Environment=LD_LIBRARY_PATH=%h/jammy/incident-model/d1-stage/llama-b13712:%h/jammy/incident-model/d1-stage/runtime/usr/lib/x86_64-linux-gnu
+WorkingDirectory=%h/jammy/incident-model/d1-stage
+ExecStart=%h/jammy/incident-model/d1-stage/llama-b13712/llama-server -m %h/jammy/incident-model/d1-stage/gemma-4-E2B-it-Q4_0.gguf --host 127.0.0.1 --port 18088 --alias jammy-gemma -c 1024 -np 1 -t 4 -ngl 0 --no-ui
+Restart=on-failure
+RestartSec=10
+CPUQuota=400%
+MemoryMax=5G
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=default.target
