@@ -15,7 +15,7 @@ from urllib.request import Request, urlopen
 
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "hub/incident-receiver"))
-from automatic_investigation import GrafanaPending, InvestigationWorker
+from automatic_investigation import EVIDENCE_ID, GrafanaPending, HolmesReview, InvestigationWorker
 from incident_alert import Receiver, handler
 from incident_retrieval import LocalEvidenceModel
 from live_jetstream_stall import ALERT, CONSUMER, LOG_QUERY, QUERIES, SITE, STREAM
@@ -52,6 +52,14 @@ def telemetry_handler(calls, grafana_value):
             args = parse_qs(url.query)
             if size := int(self.headers.get("Content-Length", "0")):
                 body = self.rfile.read(size)
+                if url.path == "/api/chat":
+                    request = json.loads(body)
+                    calls.append((self.command, url.path, request["model"]))
+                    if request["enable_tool_approval"] and EVIDENCE_ID in request["ask"]:
+                        self.send_json(200, {"analysis": json.dumps({"evidence_id": EVIDENCE_ID})})
+                    else:
+                        self.send_json(422, {"message": "Expected bounded evidence and tool approval"})
+                    return
                 if url.path == "/api/ds/query":
                     if self.headers.get("Authorization") != f"Bearer {FIXTURE_TOKEN}":
                         self.send_json(401, {"message": "Expected the fixture service account"})
@@ -118,7 +126,9 @@ def replay(binary, scenario, grafana_value, model):
                             incident_db=directory / "incidents.db", automatic_investigation=True)
         token_file = directory / "grafana-token"
         token_file.write_text(FIXTURE_TOKEN)
-        worker = InvestigationWorker(receiver.store, GrafanaPending(binary, telemetry, DATASOURCE, token_file), select)
+        holmes = HolmesReview(int(urlsplit(telemetry).port), "fixture-investigator")
+        worker = InvestigationWorker(receiver.store, GrafanaPending(binary, telemetry, DATASOURCE, token_file),
+                                     select, holmes=holmes)
         event = {"status": "firing", "fingerprint": "428eaf92ddd3e924", "startsAt": ALERT_TIME.isoformat(),
                  "labels": {"alertname": ALERT, "site": SITE, "stream_name": STREAM, "consumer_name": CONSUMER}}
         with running_server(handler(receiver)) as receiver_url:
@@ -154,16 +164,19 @@ def replay(binary, scenario, grafana_value, model):
         assert "stall_cause_unverified" in incident["hold_reasons"]
         grafana_calls = [c for c in calls if c[1] == "/api/ds/query" and c[2] == QUERIES["pending"]]
         assert len(grafana_calls) == 1
+        holmes_calls = [c for c in calls if c[1] == "/api/chat"]
 
     direct_pending = observed["metrics"]["pending"]["value"]
     assert direct_pending == EXPECTED["pending"]
     if grafana_value == direct_pending:
         assert result["state"] == "explained" and selected == [{"ids": ["1"]}], result
+        assert result["holmes_review"] == "confirmed" and len(holmes_calls) == 1, result
     else:
         expected = "grafana_unavailable" if grafana_value is None else "evidence_conflict"
-        assert result["state"] == expected and not selected, result
+        assert result["state"] == expected and not selected and not holmes_calls, result
     return {"scenario": scenario, "incident_id": key, "fixture_log_rows": observed["logs"]["sample_rows"],
             "direct_pending": direct_pending, "mcp_query_calls": len(grafana_calls),
+            "holmes_calls": len(holmes_calls),
             "selector": model.model if model is not None else "fixture",
             "selector_calls": len(selected), "investigation": result, "cause": "held"}
 
