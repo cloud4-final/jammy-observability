@@ -14,6 +14,7 @@ from pathlib import Path
 from threading import Lock
 from urllib.parse import parse_qs, urlencode, urlsplit
 
+from automatic_investigation import GrafanaPending, InvestigationWorker, display as investigation_lines
 from baseline import assess
 from incident_coordinator import investigate
 from incident_questions import CHAT_STYLES, answer, question_panel
@@ -240,6 +241,9 @@ def report_page(report, history_path=None, recovery_path="/ops/recovery", grafan
     hold = f"<h2>보류 근거</h2><ul>{reasons}</ul>" if reasons else ""
     observed = "".join(f"<li>{escape(line)}</li>" for line in observation_lines(report))
     evidence = f"<h2>관측 근거</h2><ul>{observed}</ul>" if observed else "<h2>관측 근거</h2><p>조회 근거 대기</p>"
+    if result := report.get("automatic_investigation"):
+        detail = "".join(f"<li>{escape(line)}</li>" for line in investigation_lines(result))
+        evidence += f"<h2>자동 조사</h2><ul>{detail}</ul>"
     name = escape(report["alertname"])
     when = display_start(report)
     checked = display_time(report["last_checked_at"])
@@ -289,7 +293,7 @@ def report_timeline(incident_id, reports, current_path=None, grafana_url=None):
 class Receiver:
     def __init__(self, evidence_dir, victorialogs=None, slack=None, dr_progress=None, *, victoriametrics=None,
                  public_status_file=None, dr_progress_file=None, incident_db=None, b_stall_slack=False,
-                 tempo=None, grafana_url=None):
+                 tempo=None, grafana_url=None, automatic_investigation=False):
         if b_stall_slack and (slack is None or incident_db is None):
             raise ValueError("B stall Slack delivery requires a webhook and persistent incident storage")
         self.evidence_dir = evidence_dir
@@ -306,6 +310,9 @@ class Receiver:
         self.public_status_file = public_status_file
         self.reports = OrderedDict()
         self.store = IncidentStore(incident_db) if incident_db is not None else None
+        if automatic_investigation and self.store is None:
+            raise ValueError("Automatic investigation requires persistent incident storage")
+        self.automatic_investigation = automatic_investigation
 
     def report(self, incident_id):
         if self.store is None:
@@ -331,6 +338,7 @@ class Receiver:
             if alert["status"] == "firing":
                 firing.append((alert, alert_identity(alert)["id"]))
         delivered = {}
+        investigations = {}
         for alert, key in firing:
             if key in delivered:
                 continue
@@ -352,13 +360,15 @@ class Receiver:
                     stall["trace"] = trace
                     stall["trace_state"] = trace["state"]
                 report["observations"] = {"jetstream_stall": stall}
+                if self.automatic_investigation and stall["observed_symptom"] == "stall_condition_confirmed":
+                    investigations[key] = {"at": now.isoformat(), "pending": stall["metrics"]["pending"]["value"]}
                 report["hold_reasons"] = ["stall_cause_unverified"]
                 report["unknowns"] = ["B processor가 대기 모드로 내려갔는지, 다른 조건으로 처리되지 않았는지 미확인"]
                 report["next_checks"] = ["B processor 배포 개수 변경, A/B 인수·복귀, 같은 구간의 마감·재주입 결과를 대조합니다."]
             report["last_checked_at"] = datetime.now(timezone.utc).isoformat()
             delivered[key] = report
         if delivered and self.store is not None:
-            self.store.record(delivered)
+            self.store.record(delivered, investigations)
         outputs = []
         for key, report in delivered.items():
             if self.store is None:
@@ -518,6 +528,9 @@ def handler(receiver, question_answer=answer):
                                      "text/html; charset=utf-8")
                     return
                 report = receiver.report(incident_id)
+                if ops and report is not None and receiver.automatic_investigation:
+                    if result := receiver.store.investigation(incident_id):
+                        report["automatic_investigation"] = result
             except (OSError, sqlite3.Error):
                 self.send_error(503, "Incident storage unavailable")
                 return
@@ -561,6 +574,13 @@ if __name__ == "__main__":
                         help="approved loopback model server port")
     parser.add_argument("--question-model-name", default=os.getenv("JAMMY_INCIDENT_MODEL_NAME"),
                         help="name of the approved local model")
+    parser.add_argument("--investigation-mcp", type=Path, default=os.getenv("JAMMY_INCIDENT_GRAFANA_MCP"))
+    parser.add_argument("--investigation-datasource", default=os.getenv("JAMMY_INCIDENT_GRAFANA_DATASOURCE"))
+    parser.add_argument("--investigation-token-file", type=Path, default=os.getenv("JAMMY_INCIDENT_GRAFANA_TOKEN_FILE"))
+    parser.add_argument("--investigation-model-port", type=int, default=os.getenv("JAMMY_INCIDENT_INVESTIGATION_MODEL_PORT"))
+    parser.add_argument("--investigation-model-name", default=os.getenv("JAMMY_INCIDENT_INVESTIGATION_MODEL_NAME"))
+    parser.add_argument("--investigation-standby-port", type=int, default=os.getenv("JAMMY_INCIDENT_STANDBY_PORT") or None)
+    parser.add_argument("--investigation-standby-name", default=os.getenv("JAMMY_INCIDENT_STANDBY_NAME") or None)
     args = parser.parse_args()
     if args.b_stall_slack and not (args.slack_webhook_file and args.incident_db):
         parser.error("--b-stall-slack requires --slack-webhook-file and --incident-db")
@@ -568,12 +588,37 @@ if __name__ == "__main__":
     receiver = Receiver(args.evidence_dir, args.victorialogs, slack, victoriametrics=args.victoriametrics,
                         public_status_file=args.public_status_file, dr_progress_file=args.dr_progress_file,
                         incident_db=args.incident_db, b_stall_slack=args.b_stall_slack,
-                        tempo=args.tempo, grafana_url=args.grafana_url)
+                        tempo=args.tempo, grafana_url=args.grafana_url,
+                        automatic_investigation=args.investigation_mcp is not None)
     if (args.question_model_port is None) != (args.question_model_name is None):
         parser.error("Configure both the question model port and name")
     server_type, question_answer = HTTPServer, answer
     if args.question_model_port is not None:
         question_answer = GroundedQuestions(LocalEvidenceModel(args.question_model_port, args.question_model_name))
         server_type = ThreadingHTTPServer
+    worker = None
+    if args.investigation_mcp is not None:
+        if not all((args.grafana_url, args.investigation_datasource, args.investigation_token_file,
+                    args.investigation_model_port, args.investigation_model_name, args.victoriametrics)):
+            parser.error("Automatic investigation needs Grafana credentials, datasource, metrics and a local model bridge")
+        if (args.investigation_standby_port is None) != (args.investigation_standby_name is None):
+            parser.error("Configure both the standby investigation model port and name")
+        standby = None
+        if args.investigation_standby_port is not None:
+            standby = LocalEvidenceModel(args.investigation_standby_port, args.investigation_standby_name)
+        worker = InvestigationWorker(
+            receiver.store,
+            GrafanaPending(args.investigation_mcp, args.grafana_url, args.investigation_datasource,
+                           args.investigation_token_file),
+            LocalEvidenceModel(args.investigation_model_port, args.investigation_model_name),
+            standby,
+        )
     with server_type(("127.0.0.1", args.port), handler(receiver, question_answer)) as server:
-        server.serve_forever()
+        if worker is not None:
+            worker.thread.start()
+        try:
+            server.serve_forever()
+        finally:
+            if worker is not None:
+                worker.stop.set()
+                worker.thread.join()

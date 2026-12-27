@@ -44,6 +44,14 @@ receivers:
 
 ### 장애 근거 검색과 모델 응답
 
+#### Site B 경보 자동 조사
+
+기존 `JetStreamRawBStalled`의 `jammy-b/raw-b/processor` 경보에서 대기 건수와 ACK 진행 정체가 확인되면 사건을 저장하면서 조사 작업을 한 건 등록한다. 백그라운드 작업자는 같은 시각의 같은 지표를 Grafana MCP로 조회한다. 결과가 일치하면 검증한 증상 문장만 모델에 전달해 근거를 선택한다. 값이 다르거나 읽기 실패면 모델을 부르지 않는다. 증상 설명은 운영자 사건 화면에 표시되며 원인과 복구 판정에는 기존 기준을 적용한다.
+
+승인된 고정 버전 `mcp-grafana`를 `/opt/jammy-obs/bin`에 설치하고, `jammy-metrics`만 읽는 서비스 계정 토큰을 `/opt/jammy-obs/secrets/grafana_incident_mcp_token`에 둔다. `incident-receiver.investigation.compose.yaml`을 기존 운영 Compose 뒤에 추가하고 `INCIDENT_GRAFANA_DATASOURCE=jammy-metrics`, `INCIDENT_INVESTIGATION_MODEL_PORT`, `INCIDENT_INVESTIGATION_MODEL_NAME`을 지정한다. 복귀 모델의 별도 승인 루프백이 있으면 `INCIDENT_STANDBY_PORT`, `INCIDENT_STANDBY_NAME`을 함께 지정한다. 연결·응답 오류에서만 복귀 모델을 호출하며, 기본 모델의 판단 보류는 유지한다. 기존 경보 복사와 Slack 설정은 기존 Compose 파일이 관리한다. 조사 작업을 끄려면 이 추가 Compose 파일을 빼고 수신기를 다시 기동한다.
+
+운영자 사건 화면에서 자동 조사와 모델 연결을 확인하고 같은 경보를 반복 재생해 사건당 조사 하나, 인증 오류·지표 불일치에서는 호출 0회를 확인한다. 운영 인증이 준비되기 전에는 [격리 재생 시험](../../tests/incident_evaluation/README.md#grafana-mcp-경보-재생)을 사용한다.
+
 승인한 모델 워커를 같은 호스트 네트워크의 루프백에 띄운 경우 `--question-model-port`와 `--question-model-name`을 함께 설정합니다. 사건 ID에서 확정된 근거를 조회하고 질문과 관련된 주장 최대 여섯 개를 모델에 전달합니다. 모델은 관련 근거 한 개나 해당 없음으로 답합니다. 화면은 선택된 기존 문장과 출처만 표시합니다.
 
 규칙이 보류한 사건, 복구 승인 요청, 근거가 없는 질문은 모델 호출 없이 기존 처리 경로를 사용합니다. 모델이 다른 ID를 내거나, 응답을 못 하거나, 동시에 두 건을 처리 중이면 기존 규칙형 응답을 사용합니다. 경보 처리는 모델 요청과 독립된 요청 스레드에서 처리합니다. 일반적인 배포에는 모델 옵션을 추가하지 않고, 워커 연결·응답 시간·경보 지연을 현 환경에서 확인한 뒤 활성화합니다.
