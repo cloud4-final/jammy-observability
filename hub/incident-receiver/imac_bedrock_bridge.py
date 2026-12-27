@@ -1,6 +1,7 @@
 """iMac loopback adapter for Bedrock evidence selection."""
 
 import argparse
+import configparser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
@@ -14,6 +15,7 @@ import unicodedata
 
 MODEL = "global.amazon.nova-2-lite-v1:0"
 REGION = "ap-northeast-2"
+WORKLOAD_PROFILE = "jammy-bedrock-runtime"
 PORT = 28090
 MAX_BODY = 16384
 TOKEN = re.compile(r"[\w]+(?:[._:@/+%~-][\w]+)*", re.UNICODE)
@@ -115,10 +117,31 @@ class Bridge:
             "AWS_PROFILE": "jammy-admin", "AWS_REGION": REGION, "AWS_MAX_ATTEMPTS": "1",
             "AWS_PAGER": "", "AWS_CLI_AUTO_PROMPT": "off",
         }
+        if expires is None:
+            profiles = configparser.RawConfigParser()
+            try:
+                with open(config, encoding="utf-8") as source:
+                    profiles.read_file(source)
+            except (OSError, configparser.Error, UnicodeError) as error:
+                raise ValueError("unable to read the workload profile configuration") from error
+            profile = f"profile {WORKLOAD_PROFILE}"
+            if not profiles.get(profile, "credential_process", fallback="").strip():
+                raise ValueError(f"{WORKLOAD_PROFILE} requires a credential_process")
+            if any(name in profiles[profile] for name in
+                   ("aws_access_key_id", "aws_secret_access_key", "aws_session_token",
+                    "role_arn", "source_profile", "credential_source", "sso_session")):
+                raise ValueError("the workload profile must use only its credential_process")
+            self.environment.update(
+                AWS_PROFILE=WORKLOAD_PROFILE,
+                AWS_SHARED_CREDENTIALS_FILE=os.devnull,
+                AWS_EC2_METADATA_DISABLED="true",
+            )
 
     def __call__(self, data):
         request, choices = make_request(data)
-        if time.time() >= self.expires or not self.slots.acquire(blocking=False):
+        if self.expires is not None and time.time() >= self.expires:
+            raise RuntimeError("session expired")
+        if not self.slots.acquire(blocking=False):
             raise RuntimeError("session unavailable")
         start = time.monotonic()
         try:
@@ -175,10 +198,19 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--aws", required=True)
     parser.add_argument("--config", required=True)
-    parser.add_argument("--expires", type=int, required=True)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--expires", type=int, help="Unix end time for a temporary administrator session")
+    mode.add_argument("--workload", action="store_true", help=f"use the {WORKLOAD_PROFILE} credential process")
     args = parser.parse_args()
+    try:
+        bridge = Bridge(args.aws, args.config, args.expires)
+    except ValueError as error:
+        parser.error(str(error))
     with ThreadingHTTPServer(("127.0.0.1", PORT), Handler) as server:
-        server.bridge = Bridge(args.aws, args.config, args.expires)
+        server.bridge = bridge
+        if args.workload:
+            server.serve_forever()
+            return
         server.timeout = 1
         while time.time() < args.expires:
             server.handle_request()

@@ -56,6 +56,12 @@ receivers:
 - 기존 iMac의 `local.jammy.model-and-catalog-bridge`가 D1의 루프백과 관측 서버의 127.0.0.1:18089를 SSH로 연결합니다. 관측 서버 수신기에는 `JAMMY_INCIDENT_MODEL_PORT=18089`를 설정합니다. iMac이 오프라인이면 수신기는 규칙과 인용 근거에 기반한 답변을 반환합니다.
 - 워커 변경 뒤 D1과 관측 서버 루프백에서 `/health`, 운영 수신기에서 기준 사건의 근거 ID, 포털의 `/ops/recovery`를 확인합니다. 이후 이전 모델 워커를 중지합니다. 이전 워커를 재사용할 때에는 관측 서버 `~/jammy-incident-gemma/d1-transport/rollback.json`에 보관한 이전 모델 기동과 수신기 Compose 명령을 검토해 순서대로 실행합니다.
 
+#### Bedrock 운영 인증
+
+기존 단기 점검은 `imac_bedrock_bridge.py --aws <AWS CLI> --config <AWS 설정> --expires <만료 Unix 초>`로 실행합니다. 상시 모드는 승인된 서비스 역할을 공급하는 **별도 AWS 설정**에 `[profile jammy-bedrock-runtime]`과 `credential_process`를 두고 `--expires` 대신 `--workload`를 지정합니다. 인증 도우미는 [IAM Roles Anywhere](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_common-scenarios_non-aws.html)처럼 자동 갱신되는 임시 자격을 반환해야 합니다. 중계기는 Nova 2 Lite Global에 전송할 가린 질문과 근거만 만들고 기존 루프백 요청·응답 계약을 사용합니다.
+
+운영 연결 전 해당 프로필의 호출 역할과 허용 추론 프로필을 확인합니다. 같은 프로필로 합성 질의와 자격 갱신 뒤 재호출을 검증한 뒤 기존 모델 연결을 전환합니다. 중계 실패 때 콘솔의 규칙 답변을 확인하고, 원복 시 기존 D1 모델 연결을 복구합니다.
+
 경보 시작 전후 5분의 같은 거점·서비스 로그 중 스트림과 소비자가 모두 일치한 행만 사용한다. 최대 세 Trace ID를 Tempo에서 조회해 해당 시간대에 정확한 ID의 span이 있는 경우에만 Grafana 링크를 표시한다. 로그만 있거나, 조회가 실패하거나, 범위 밖이면 연결된 추적은 미확인이다. 검증된 근거는 사건과 함께 보존한다. 공개 상태에 사건 ID, 추적 링크, 원본 로그는 포함하지 않는다.
 
 - [Tempo Trace API](https://grafana.com/docs/tempo/latest/api_docs/#query)
