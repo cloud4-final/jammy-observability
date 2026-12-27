@@ -16,6 +16,7 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 
 from automatic_investigation import (GrafanaPending, HolmesReview, InvestigationWorker,
                                      display as investigation_lines, display_settlement)
+from b1_failure import ALERT_NAME as B1_FAILURE, MEDIA_TYPE as B1_FAILURE_MEDIA, authenticated, failure_event
 from baseline import assess
 from incident_coordinator import investigate
 from incident_questions import CHAT_STYLES, answer, question_panel
@@ -69,6 +70,7 @@ HOLD_REASONS = {
     "no_error_rows": "조회한 로그 표본에 오류 행이 없습니다.",
     "series_incomplete": "예상한 큐 지표가 모두 도착하지 않았습니다.",
     "stall_cause_unverified": "소비자 상태와 처리 권한·배포 이력의 인과관계를 확인하지 못했습니다.",
+    "b1_failure_cause_unverified": "B1 정산 실패를 수신했습니다. 원인 판정은 보류합니다.",
 }
 
 
@@ -298,7 +300,8 @@ def report_timeline(incident_id, reports, current_path=None, grafana_url=None):
 class Receiver:
     def __init__(self, evidence_dir, victorialogs=None, slack=None, dr_progress=None, *, victoriametrics=None,
                  public_status_file=None, dr_progress_file=None, incident_db=None, b_stall_slack=False,
-                 tempo=None, grafana_url=None, automatic_investigation=False, settlement_investigation=False):
+                 tempo=None, grafana_url=None, automatic_investigation=False, settlement_investigation=False,
+                 b1_publisher_token=None):
         if b_stall_slack and (slack is None or incident_db is None):
             raise ValueError("B stall Slack delivery requires a webhook and persistent incident storage")
         self.evidence_dir = evidence_dir
@@ -319,8 +322,24 @@ class Receiver:
             raise ValueError("Automatic investigation requires persistent incident storage")
         if settlement_investigation and not automatic_investigation:
             raise ValueError("Settlement investigation requires the automatic investigation worker")
+        if b1_publisher_token is not None and not settlement_investigation:
+            raise ValueError("B1 failure publication requires settlement investigation")
         self.automatic_investigation = automatic_investigation
         self.settlement_investigation = settlement_investigation
+        self.b1_publisher_token = b1_publisher_token
+
+    def ingest_b1_failure(self, event):
+        alert, settlement_id = failure_event(event)
+        report = explain(alert, self.evidence_dir)
+        key = report["id"]
+        if self.store.latest(key) is None:
+            report["last_checked_at"] = datetime.now(timezone.utc).isoformat()
+            report["hold_reasons"] = ["b1_failure_cause_unverified"]
+            report["next_checks"] = ["B1 정산 오류를 수신했습니다. 작업 로그와 동일 정산의 봉인을 대조합니다."]
+            report["unknowns"] = ["정산 오류의 근본 원인"]
+            probe = {"settlement_id": settlement_id, "explain": True}
+            self.store.record({key: report}, {f"settlement:{key}": probe})
+        return key
 
     def report(self, incident_id):
         if self.store is None:
@@ -424,6 +443,29 @@ def handler(receiver, question_answer=answer):
             self.wfile.write(body)
 
         def do_POST(self):
+            if self.path == "/alerts" and self.headers.get_content_type() == B1_FAILURE_MEDIA:
+                try:
+                    if receiver.b1_publisher_token is None:
+                        self.send_error(404)
+                        return
+                    if not authenticated(receiver.b1_publisher_token, self.headers.get("Authorization", "")):
+                        self.send_error(403)
+                        return
+                    size = int(self.headers.get("Content-Length", ""))
+                    if not 0 < size <= 2048:
+                        self.send_error(413)
+                        return
+                    event = json.loads(self.rfile.read(size))
+                    with ingest_lock:
+                        key = receiver.ingest_b1_failure(event)
+                except (ValueError, TypeError, TimeoutError):
+                    self.send_error(400, "Invalid B1 failure receipt")
+                    return
+                except (OSError, sqlite3.Error):
+                    self.send_error(503, "Incident storage unavailable")
+                    return
+                self.respond(202, json.dumps({"id": key}).encode(), "application/json")
+                return
             question_route = re.fullmatch(r"/ops/incidents/([0-9a-f]{24})/question", self.path)
             if question_route:
                 try:
@@ -548,7 +590,7 @@ def handler(receiver, question_answer=answer):
             except (OSError, sqlite3.Error):
                 self.send_error(503, "Incident storage unavailable")
                 return
-            if report is None:
+            if report is None or (not ops and report["alertname"] == B1_FAILURE):
                 self.send_error(404)
             elif view == "/explain":
                 if not ops:
@@ -588,6 +630,8 @@ if __name__ == "__main__":
                         help="approved loopback model server port")
     parser.add_argument("--question-model-name", default=os.getenv("JAMMY_INCIDENT_MODEL_NAME"),
                         help="name of the approved local model")
+    parser.add_argument("--question-standby-port", type=int, default=os.getenv("JAMMY_INCIDENT_QUESTION_STANDBY_PORT") or None)
+    parser.add_argument("--question-standby-name", default=os.getenv("JAMMY_INCIDENT_QUESTION_STANDBY_NAME") or None)
     parser.add_argument("--investigation-mcp", type=Path, default=os.getenv("JAMMY_INCIDENT_GRAFANA_MCP"))
     parser.add_argument("--investigation-datasource", default=os.getenv("JAMMY_INCIDENT_GRAFANA_DATASOURCE"))
     parser.add_argument("--investigation-token-file", type=Path, default=os.getenv("JAMMY_INCIDENT_GRAFANA_TOKEN_FILE"))
@@ -601,6 +645,8 @@ if __name__ == "__main__":
     parser.add_argument("--investigation-catalog-email", default=os.getenv("JAMMY_INCIDENT_CATALOG_EMAIL") or None)
     parser.add_argument("--investigation-catalog-password-file", type=Path,
                         default=os.getenv("JAMMY_INCIDENT_CATALOG_PASSWORD_FILE") or None)
+    parser.add_argument("--b1-publisher-token-file", type=Path,
+                        default=os.getenv("JAMMY_B1_INCIDENT_PUBLISHER_TOKEN_FILE") or None)
     args = parser.parse_args()
     if any((args.investigation_catalog_port, args.investigation_catalog_email, args.investigation_catalog_password_file)):
         if not all((args.investigation_mcp, args.investigation_catalog_port, args.investigation_catalog_email,
@@ -614,12 +660,20 @@ if __name__ == "__main__":
                         incident_db=args.incident_db, b_stall_slack=args.b_stall_slack,
                         tempo=args.tempo, grafana_url=args.grafana_url,
                         automatic_investigation=args.investigation_mcp is not None,
-                        settlement_investigation=args.investigation_catalog_port is not None)
+                        settlement_investigation=args.investigation_catalog_port is not None,
+                        b1_publisher_token=args.b1_publisher_token_file)
     if (args.question_model_port is None) != (args.question_model_name is None):
         parser.error("Configure both the question model port and name")
+    if (args.question_standby_port is None) != (args.question_standby_name is None):
+        parser.error("Configure both the standby question model port and name")
+    if args.question_standby_port is not None and args.question_model_port is None:
+        parser.error("Configure the primary question model before the standby model")
     server_type, question_answer = HTTPServer, answer
     if args.question_model_port is not None:
-        question_answer = GroundedQuestions(LocalEvidenceModel(args.question_model_port, args.question_model_name))
+        standby_question = (LocalEvidenceModel(args.question_standby_port, args.question_standby_name)
+                            if args.question_standby_port is not None else None)
+        question_answer = GroundedQuestions(LocalEvidenceModel(args.question_model_port, args.question_model_name),
+                                            standby_question)
         server_type = ThreadingHTTPServer
     worker = None
     if args.investigation_mcp is not None:

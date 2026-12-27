@@ -66,6 +66,12 @@ Grafana 토큰을 배포 계정의 보호된 경로에 보관하는 구성은 `I
 
 수신기는 OpenMetadata MCP의 `get_entity_lineage`로 정산 컨테이너의 바로 위 봉인을 읽는다. 대상 정산, OpenLineage 연결과 봉인 ID를 대조한 뒤 근거 ID와 봉인 수만 HolmesGPT에 보낸다. 조회 실패와 판단 보류는 운영 사건 화면에 표시한다. 연결 파일이 없이 들어온 경보나 경보 레이블의 정산 ID로는 조회를 실행하지 않는다. 기능을 끄려면 추가 Compose를 빼고 수신기를 다시 기동한다.
 
+#### B1 최종 실패 접수
+
+`incident-receiver.b1-publisher.compose.yaml`을 계보 Compose 뒤에 추가하고 `INCIDENT_B1_PUBLISHER_TOKEN_PATH`를 지정한다. 기존 SSH 관리 경로를 통해 iMac의 읽기 전용 B1 계보 릴레이가 수신기의 127.0.0.1:18087 `POST /alerts`로 보낸다. 별도 인바운드 포트 없이 전용 미디어 타입과 인증 파일을 쓰며, B1 사건은 운영자 화면에서 확인한다. `reconcile_window` 오류 및 정산 참조가 없는 쓰기 오류는 조회를 보류한다. 유효한 입력 ID와 원본 봉인을 확인하면 HolmesGPT가 근거를 검토하고 설명 모델에 고정 확인 문장만 보낸다. 일반 Alertmanager 경보와 Slack 전달은 기존 처리 경로를 사용한다.
+
+Nova를 기본으로 쓰는 배포는 `JAMMY_INCIDENT_INVESTIGATION_MODEL_*` 및 `JAMMY_INCIDENT_MODEL_*`를 승인된 Nova 루프백에, `JAMMY_INCIDENT_STANDBY_*` 및 `JAMMY_INCIDENT_QUESTION_STANDBY_*`를 Gemma 루프백에 지정한다. 거부·시간 초과·잘못된 근거 ID에서만 Gemma를 호출하며, 정상적으로 `none`을 선택하면 판단 보류를 그대로 표시한다. HolmesGPT의 조사 모델은 별도 로컬 서비스다. Bedrock의 상시 호출 연결은 전용 인증서와 자동 갱신 역할로 실제 호출을 확인한 뒤 전환한다.
+
 승인한 모델 워커를 같은 호스트 네트워크의 루프백에 띄운 경우 `--question-model-port`와 `--question-model-name`을 함께 설정합니다. 사건 ID에서 확정된 근거를 조회하고 질문과 관련된 주장 최대 여섯 개를 모델에 전달합니다. 모델은 관련 근거 한 개나 해당 없음으로 답합니다. 화면은 선택된 기존 문장과 출처만 표시합니다.
 
 규칙이 보류한 사건, 복구 승인 요청, 근거가 없는 질문은 모델 호출 없이 기존 처리 경로를 사용합니다. 모델이 다른 ID를 내거나, 응답을 못 하거나, 동시에 두 건을 처리 중이면 기존 규칙형 응답을 사용합니다. 경보 처리는 모델 요청과 독립된 요청 스레드에서 처리합니다. 일반적인 배포에는 모델 옵션을 추가하지 않고, 워커 연결·응답 시간·경보 지연을 현 환경에서 확인한 뒤 활성화합니다.

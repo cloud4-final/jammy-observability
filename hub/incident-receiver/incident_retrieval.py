@@ -61,14 +61,17 @@ class LocalEvidenceModel:
             selected = json.loads(result["choices"][0]["message"]["content"])
             if not isinstance(selected, dict) or set(selected) != {"fact_id"}:
                 raise ValueError("The local model returned an invalid evidence reference")
+            if not isinstance(selected["fact_id"], str) or selected["fact_id"] not in schema["properties"]["fact_id"]["enum"]:
+                raise ValueError("The local model returned an unknown evidence reference")
             return {"ids": [selected["fact_id"]]}
         finally:
             connection.close()
 
 
 class GroundedQuestions:
-    def __init__(self, select):
+    def __init__(self, select, standby=None):
         self.select = select
+        self.standby = standby
         self.slots = BoundedSemaphore(2)
 
     def __call__(self, report, question):
@@ -78,7 +81,13 @@ class GroundedQuestions:
         if not items or not self.slots.acquire(blocking=False):
             return answer(report, question)
         try:
-            selection = self.select(question, {key: fact for key, (fact, _) in items.items()})
+            candidates = {key: fact for key, (fact, _) in items.items()}
+            try:
+                selection = self.select(question, candidates)
+            except (http.client.HTTPException, OSError, ValueError, TypeError, KeyError, IndexError):
+                if self.standby is None:
+                    raise
+                selection = self.standby(question, candidates)
             if not isinstance(selection, dict) or set(selection) != {"ids"}:
                 return answer(report, question)
             ids = selection["ids"]

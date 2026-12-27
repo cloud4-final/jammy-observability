@@ -15,6 +15,8 @@ from settlement_investigation import EVIDENCE_ID as SETTLEMENT_EVIDENCE_ID
 
 QUESTION = "확인된 계량 처리 대기 근거는 무엇인가요?"
 FACT = "계량 배치는 처리 대기에 남았습니다."
+SETTLEMENT_QUESTION = "정산 원본 봉인 근거는 무엇인가요?"
+SETTLEMENT_FACT = "동일한 정산의 원본 봉인 연결을 확인했습니다."
 EVIDENCE_ID = "grafana-b-processor-pending"
 TOOL = "query_prometheus"
 LOG = logging.getLogger(__name__)
@@ -148,20 +150,27 @@ def investigate(probe, grafana, selector, standby=None, holmes=None):
             evidence["holmes_review"] = holmes(pending)
         except MODEL_ERRORS:
             evidence["holmes_review"] = "unavailable"
-    for path, select in (("primary", selector), ("standby", standby)):
+    return {**select_explanation(QUESTION, FACT, selector, standby), **evidence}
+
+
+def select_explanation(question, fact, primary, standby):
+    for path, select in (("primary", primary), ("standby", standby)):
         if select is None:
             continue
         try:
-            selection = select(QUESTION, {"1": FACT})
+            selection = select(question, {"1": fact})
         except MODEL_ERRORS:
             continue
-        if selection != {"ids": ["1"]}:
-            return {"state": "model_held", "model_path": path, **evidence}
-        return {"state": "explained", "text": FACT, "model_path": path, **evidence}
-    return {"state": "model_unavailable", **evidence}
+        if selection == {"ids": ["none"]}:
+            return {"state": "model_held", "model_path": path}
+        if selection == {"ids": ["1"]}:
+            return {"state": "explained", "text": fact, "model_path": path}
+    return {"state": "model_unavailable"}
 
 
-def investigate_settlement(settlement_id, catalog, holmes):
+def investigate_settlement(settlement_id, catalog, holmes, selector=None, standby=None):
+    if settlement_id is None:
+        return {"state": "settlement_uncreated"}
     try:
         seals = catalog(settlement_id)
     except CATALOG_ERRORS:
@@ -172,6 +181,8 @@ def investigate_settlement(settlement_id, catalog, holmes):
             result["holmes_review"] = holmes.settlement(seals)
         except MODEL_ERRORS:
             result["holmes_review"] = "unavailable"
+    if selector is not None:
+        result["explanation"] = select_explanation(SETTLEMENT_QUESTION, SETTLEMENT_FACT, selector, standby)
     return result
 
 
@@ -193,8 +204,10 @@ class InvestigationWorker:
                 if queued is not None:
                     key, probe = queued
                     if "settlement_id" in probe:
-                        result = (investigate_settlement(probe["settlement_id"], self.catalog, self.holmes)
-                                  if self.catalog is not None else {"state": "catalog_unavailable"})
+                        result = investigate_settlement(
+                            probe["settlement_id"], self.catalog, self.holmes,
+                            self.selector if probe.get("explain") else None, self.standby,
+                        )
                     else:
                         result = investigate(probe, self.grafana, self.selector, self.standby, self.holmes)
                     self.store.finish_investigation(key, result)
@@ -228,6 +241,7 @@ def display(result):
 
 def display_settlement(result):
     labels = {"queued": "정산 계보 조회 대기 중입니다.",
+              "settlement_uncreated": "이 오류에서 확정된 정산 입력 ID가 없어 원본 조회를 보류했습니다.",
               "catalog_unavailable": "OpenMetadata 정산 원본 계보를 확인하지 못했습니다.",
               "lineage_verified": "OpenMetadata에서 같은 정산의 원본 봉인 연결을 확인했습니다."}
     lines = [labels[result["state"]]]
@@ -238,4 +252,9 @@ def display_settlement(result):
                "unavailable": "HolmesGPT 정산 조사 연결을 확인하지 못했습니다."}
     if result.get("holmes_review") in reviews:
         lines.append(reviews[result["holmes_review"]])
+    if (explanation := result.get("explanation")) is not None:
+        notes = {"explained": "설명 모델이 확인된 봉인 연결 근거를 인용했습니다.",
+                 "model_held": "설명 모델이 근거 선택을 보류했습니다.",
+                 "model_unavailable": "설명 모델에 연결하지 못했습니다."}
+        lines.append(notes[explanation["state"]])
     return lines
