@@ -19,3 +19,14 @@ python tests/incident_evaluation/compare_local_models.py \
 ```
 
 평가 서버는 로컬 주소에만 바인딩한다. 본문은 정제된 시험 관측 자료를 사용한다. 모델 설정이나 추론 서버의 공개 주소를 포털에 등록하는 작업은 이 시험에 포함되지 않는다.
+
+## Grafana MCP 경보 재생
+
+공식 `mcp-grafana` v2.10.0 바이너리와 합성 HTTP 자료로 Site B 경보 수신, 로그 집계, 지표 대조, 근거 선택을 확인한다. 운영 Grafana나 Alertmanager 설정은 필요하지 않다. 임시 수신기와 자료 서버는 루프백에서만 실행된다.
+
+```sh
+python3 tests/incident_evaluation/replay_grafana_investigation.py \
+  --mcp-grafana /absolute/path/to/mcp-grafana
+```
+
+기본 실행은 근거 선택기를 고정 응답으로 시험한다. 승인된 루프백 모델에서 합성 근거 선택을 확인하려면 `--model-port`와 `--model-name`을 함께 지정한다. 대기 지표가 맞을 때만 선택기를 호출한다. Grafana가 조회를 거부하거나 두 자료의 수치가 다르면 모델 호출은 0건이며, 모든 경우에서 경보 기록과 원인 판정 보류가 유지된다.
