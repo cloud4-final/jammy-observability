@@ -1,7 +1,6 @@
 """Replay a B stall through the receiver and the official Grafana MCP binary."""
 
 import argparse
-import asyncio
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -10,20 +9,22 @@ from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
 from threading import Thread
+import time
 from urllib.parse import parse_qs, urlsplit
 from urllib.request import Request, urlopen
 
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "hub/incident-receiver"))
+from automatic_investigation import GrafanaPending, InvestigationWorker
 from incident_alert import Receiver, handler
-from incident_retrieval import GroundedQuestions, LocalEvidenceModel
+from incident_retrieval import LocalEvidenceModel
 from live_jetstream_stall import ALERT, CONSUMER, LOG_QUERY, QUERIES, SITE, STREAM
 
 
 ALERT_TIME = datetime.now(timezone.utc).replace(microsecond=0)
 EXPECTED = {"firing": 1, "pending": 42, "ack_floor_advance_5m": 0}
 DATASOURCE = "jammy-replay-prometheus"
-TOOL = "query_prometheus"
+FIXTURE_TOKEN = "synthetic-grafana-viewer"
 
 
 @contextmanager
@@ -52,6 +53,9 @@ def telemetry_handler(calls, grafana_value):
             if size := int(self.headers.get("Content-Length", "0")):
                 body = self.rfile.read(size)
                 if url.path == "/api/ds/query":
+                    if self.headers.get("Authorization") != f"Bearer {FIXTURE_TOKEN}":
+                        self.send_json(401, {"message": "Expected the fixture service account"})
+                        return
                     query = json.loads(body)["queries"][0]
                     calls.append((self.command, url.path, query["expr"]))
                     if query["datasource"]["uid"] == DATASOURCE and query["expr"] == QUERIES["pending"]:
@@ -99,51 +103,6 @@ def telemetry_handler(calls, grafana_value):
     return Telemetry
 
 
-async def grafana_pending(binary, endpoint, at):
-    process = await asyncio.create_subprocess_exec(
-        str(binary.resolve()), "--disable-write", "--enabled-tools=prometheus", "--usage-stats=disabled",
-        env={"GRAFANA_URL": endpoint}, stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.DEVNULL,
-    )
-
-    async def send(method, params, request_id=None):
-        message = {"jsonrpc": "2.0", "method": method, "params": params}
-        if request_id is not None:
-            message["id"] = request_id
-        process.stdin.write(json.dumps(message).encode() + b"\n")
-        await process.stdin.drain()
-        if request_id is None:
-            return None
-        while line := await process.stdout.readline():
-            reply = json.loads(line)
-            if reply.get("id") == request_id:
-                return reply["result"]
-        raise RuntimeError("Grafana MCP subprocess closed before answering")
-
-    try:
-        await send("initialize", {"protocolVersion": "2025-03-26", "capabilities": {},
-                                  "clientInfo": {"name": "jammy-replay", "version": "1"}}, 1)
-        await send("notifications/initialized", {})
-        tools = await send("tools/list", {}, 2)
-        assert TOOL in {tool["name"] for tool in tools["tools"]}
-        result = await send("tools/call", {"name": TOOL, "arguments": {
-            "datasourceUid": DATASOURCE, "expr": QUERIES["pending"], "queryType": "instant",
-            "endTime": at,
-        }}, 3)
-        if result.get("isError"):
-            return None, result.get("content", [])
-        structured = result.get("structuredContent")
-        if structured is None:
-            structured = json.loads(result["content"][0]["text"])
-        rows = structured["data"]
-        assert len(rows) == 1
-        return float(rows[0]["value"][1]), None
-    finally:
-        if process.returncode is None:
-            process.kill()
-        await process.wait()
-
-
 def replay(binary, scenario, grafana_value, model):
     calls = []
     selected = []
@@ -156,7 +115,10 @@ def replay(binary, scenario, grafana_value, model):
     with TemporaryDirectory() as temp, running_server(telemetry_handler(calls, grafana_value)) as telemetry:
         directory = Path(temp)
         receiver = Receiver(directory, victorialogs=telemetry, victoriametrics=telemetry,
-                            incident_db=directory / "incidents.db")
+                            incident_db=directory / "incidents.db", automatic_investigation=True)
+        token_file = directory / "grafana-token"
+        token_file.write_text(FIXTURE_TOKEN)
+        worker = InvestigationWorker(receiver.store, GrafanaPending(binary, telemetry, DATASOURCE, token_file), select)
         event = {"status": "firing", "fingerprint": "428eaf92ddd3e924", "startsAt": ALERT_TIME.isoformat(),
                  "labels": {"alertname": ALERT, "site": SITE, "stream_name": STREAM, "consumer_name": CONSUMER}}
         with running_server(handler(receiver)) as receiver_url:
@@ -164,32 +126,46 @@ def replay(binary, scenario, grafana_value, model):
                               {"Content-Type": "application/json"})
             with urlopen(request, timeout=5) as response:
                 incident = json.load(response)["incidents"][0]["report"]
+            key = incident["id"]
+            assert receiver.store.investigation(key) == {"state": "queued"}
+            worker.thread.start()
+            try:
+                deadline = time.monotonic() + 16
+                while time.monotonic() < deadline:
+                    result = receiver.store.investigation(key)
+                    if result["state"] != "queued":
+                        break
+                    time.sleep(0.1)
+                with urlopen(request, timeout=5) as response:
+                    assert json.load(response)["incidents"][0]["report"]["id"] == key
+                with urlopen(receiver_url + f"/ops/incidents/{key}", timeout=5) as response:
+                    report = json.load(response)
+                with urlopen(receiver_url + f"/ops/incidents/{key}/explain", timeout=5) as response:
+                    assert "자동 조사" in response.read().decode()
+                assert report["judgement"]["state"] == "on_hold"
+                assert report["automatic_investigation"] == result
+                assert receiver.store.claim_investigation() is None
+            finally:
+                worker.stop.set()
+                worker.thread.join()
         observed = incident["observations"]["jetstream_stall"]
         assert observed["observed_symptom"] == "stall_condition_confirmed"
         assert observed["logs"]["sample_rows"] == 1
         assert "stall_cause_unverified" in incident["hold_reasons"]
-        assert receiver.report(incident["id"])["id"] == incident["id"]
-        pending, error = asyncio.run(asyncio.wait_for(grafana_pending(binary, telemetry, incident["last_checked_at"]), 12))
         grafana_calls = [c for c in calls if c[1] == "/api/ds/query" and c[2] == QUERIES["pending"]]
-        assert grafana_calls, (error, [c[:2] for c in calls])
-        assert pending == grafana_value, (pending, error)
+        assert len(grafana_calls) == 1
 
     direct_pending = observed["metrics"]["pending"]["value"]
     assert direct_pending == EXPECTED["pending"]
-    if pending == direct_pending:
-        # This describes an independently corroborated symptom. Preserve the receiver's root-cause hold.
-        evidence = {"claims": [{"text": f"검증된 대기 건수는 {int(pending)}건입니다.",
-                                "evidence": [{"id": "MCP-PENDING"}]}]}
-        explanation = GroundedQuestions(select)(evidence, "대기 건수의 관측 근거가 뭐야?")
-        assert explanation["evidence"] == ["MCP-PENDING"] and selected == [{"ids": ["1"]}]
+    if grafana_value == direct_pending:
+        assert result["state"] == "explained" and selected == [{"ids": ["1"]}], result
     else:
-        explanation = None
-        assert not selected
-    return {"scenario": scenario, "incident_id": incident["id"],
-            "fixture_log_rows": observed["logs"]["sample_rows"], "direct_pending": direct_pending,
-            "mcp_pending": pending, "mcp_query_calls": len(grafana_calls),
+        expected = "grafana_unavailable" if grafana_value is None else "evidence_conflict"
+        assert result["state"] == expected and not selected, result
+    return {"scenario": scenario, "incident_id": key, "fixture_log_rows": observed["logs"]["sample_rows"],
+            "direct_pending": direct_pending, "mcp_query_calls": len(grafana_calls),
             "selector": model.model if model is not None else "fixture",
-            "selector_calls": len(selected), "explanation": explanation, "cause": "held"}
+            "selector_calls": len(selected), "investigation": result, "cause": "held"}
 
 
 def main():

@@ -1,0 +1,24 @@
+# Add after the existing receiver overrides to enable the Site B investigation worker.
+services:
+  incident-receiver:
+    environment:
+      JAMMY_INCIDENT_GRAFANA_MCP: /opt/mcp-grafana
+      JAMMY_INCIDENT_GRAFANA_DATASOURCE: ${INCIDENT_GRAFANA_DATASOURCE:?Set the approved Grafana datasource UID}
+      JAMMY_INCIDENT_GRAFANA_TOKEN_FILE: /run/secrets/grafana_incident_mcp_token
+      JAMMY_INCIDENT_INVESTIGATION_MODEL_PORT: ${INCIDENT_INVESTIGATION_MODEL_PORT:?Set the approved loopback model port}
+      JAMMY_INCIDENT_INVESTIGATION_MODEL_NAME: ${INCIDENT_INVESTIGATION_MODEL_NAME:?Set the approved model name}
+      JAMMY_INCIDENT_STANDBY_PORT: ${INCIDENT_STANDBY_PORT:-}
+      JAMMY_INCIDENT_STANDBY_NAME: ${INCIDENT_STANDBY_NAME:-}
+    volumes:
+      - type: bind
+        source: ${OBS_ROOT:-/opt/jammy-obs}/bin/mcp-grafana
+        target: /opt/mcp-grafana
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${OBS_ROOT:-/opt/jammy-obs}/secrets/grafana_incident_mcp_token
+        target: /run/secrets/grafana_incident_mcp_token
+        read_only: true
+        bind:
+          create_host_path: false

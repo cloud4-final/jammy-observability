@@ -3,6 +3,7 @@
 import json
 import os
 import sqlite3
+import time
 from contextlib import closing
 
 
@@ -41,11 +42,17 @@ class IncidentStore:
             )""")
             db.execute("""INSERT OR IGNORE INTO incident_slack_revision
                           SELECT incident_id, revision, attempt, outcome FROM incident_slack_delivery""")
+            db.execute("""CREATE TABLE IF NOT EXISTS incident_investigations (
+                            incident_id TEXT PRIMARY KEY,
+                            probe TEXT NOT NULL,
+                            leased_until REAL NOT NULL DEFAULT 0,
+                            result TEXT
+                        )""")
 
     def connect(self):
         return sqlite3.connect(self.path, timeout=2)
 
-    def record(self, reports):
+    def record(self, reports, investigations=None):
         with closing(self.connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
             for incident_id, report in reports.items():
@@ -62,6 +69,32 @@ class IncidentStore:
                 db.execute("""INSERT INTO incident_reports
                             (incident_id, first_checked_at, last_checked_at, snapshot)
                             VALUES (?, ?, ?, ?)""", (incident_id, checked_at, checked_at, encoded))
+            for incident_id, probe in (investigations or {}).items():
+                db.execute("INSERT OR IGNORE INTO incident_investigations (incident_id, probe) VALUES (?, ?)",
+                           (incident_id, json.dumps(probe)))
+
+    def claim_investigation(self):
+        now = time.time()
+        with closing(self.connect()) as db, db:
+            row = db.execute("""UPDATE incident_investigations SET leased_until = ?
+                                WHERE incident_id = (
+                                    SELECT incident_id FROM incident_investigations
+                                    WHERE result IS NULL AND leased_until <= ? ORDER BY rowid LIMIT 1
+                                ) RETURNING incident_id, probe""", (now + 60, now)).fetchone()
+        return (row[0], json.loads(row[1])) if row else None
+
+    def finish_investigation(self, incident_id, result):
+        with closing(self.connect()) as db, db:
+            db.execute("UPDATE incident_investigations SET result = ? WHERE incident_id = ? AND result IS NULL",
+                       (json.dumps(result, ensure_ascii=False), incident_id))
+
+    def investigation(self, incident_id):
+        with closing(self.connect()) as db:
+            row = db.execute("SELECT result FROM incident_investigations WHERE incident_id = ?",
+                             (incident_id,)).fetchone()
+        if row is None:
+            return None
+        return json.loads(row[0]) if row[0] else {"state": "queued"}
 
     def latest(self, incident_id):
         with closing(self.connect()) as db:
