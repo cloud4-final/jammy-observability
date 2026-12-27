@@ -36,6 +36,11 @@ def test_grounded_questions_only_render_verified_case_facts(monkeypatch):
     assert ask(report, "보관기 장애의 원인은?") == {"text": REPORT["claims"][0]["text"], "evidence": ["E01"]}
     assert ask({**report, "status": "hold"}, "보관기 장애의 원인은?")["evidence"] == ["E01", "E02"]
     assert ask(report, "승인해")["evidence"] == []
+    assessment = ask({**report, "status": "hold"}, "복구 시험의 실패 기준과 다음 점검은?")
+    assert "판정을 보류" in assessment["text"]
+    assert REPORT["unknowns"][0] in assessment["text"]
+    assert REPORT["next_checks"][0] in assessment["text"]
+    assert assessment["evidence"] == []
     assert len(calls) == 1
 
 
@@ -78,6 +83,7 @@ def test_operator_question_routes_reads_to_existing_evidence(monkeypatch):
             path = f"/ops/incidents/{INCIDENT}/question"
             assert query(path, "장애의 근거는?")["evidence"] == ["E01"]
             assert query(path, "다음 점검은?")["text"] == REPORT["next_checks"][0]
+            assert "별도 결과로 확인" in query(path, "복구 시험은 어디까지 확인됐어?")["text"]
             assert query(path, "전환해 주세요")["evidence"] == []
             with pytest.raises(HTTPError) as public:
                 query(path.removeprefix("/ops"), "근거는?")
