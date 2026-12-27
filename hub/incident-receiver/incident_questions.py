@@ -6,6 +6,7 @@ import unicodedata
 
 MAX_QUESTION = 180
 TOPICS = {
+    "assessment": ("복구 시험", "시험 결과", "실패 기준", "합격 여부", "복구 판정"),
     "checks": ("다음", "점검", "뭘 확인", "어디를 확인"),
     "unknowns": ("보류", "미확인", "모르", "불확실"),
     "evidence": ("원인", "왜", "근거", "ack", "적체", "장애"),
@@ -26,7 +27,20 @@ def answer(report, question):
     if topic == "approval":
         return {"text": "복구 승인은 운영자 콘솔의 기존 승인 절차에서 진행해 주세요.", "evidence": []}
     refs = []
-    if topic == "checks":
+    if topic == "assessment":
+        unknowns = " ".join(report["unknowns"])
+        checks = " ".join(report["next_checks"])
+        if report.get("status") == "hold" or report.get("hold_reasons"):
+            summary = "근거가 부족하거나 서로 달라 현재 판정을 보류했습니다."
+        else:
+            summary = "현재 사건의 근거는 확인했습니다. 전체 복구 시험의 합격 여부는 별도 결과로 확인해야 합니다."
+        parts = [summary]
+        if unknowns:
+            parts.append(f"미확인 항목은 {unknowns}")
+        if checks:
+            parts.append(f"다음 점검은 {checks}")
+        text = " ".join(parts)
+    elif topic == "checks":
         text = " ".join(report["next_checks"]) or "등록된 다음 확인 항목이 없습니다."
     elif topic == "unknowns":
         text = " ".join(report["unknowns"]) or "추가 미확인 항목이 기록되지 않았습니다."
@@ -35,7 +49,7 @@ def answer(report, question):
         refs = [ref["id"] for claim in claims for ref in claim["evidence"]]
         text = " ".join(claim["text"] for claim in claims) or "확인된 원인 근거가 부족해 판단을 보류합니다."
     else:
-        text = "현재 사건의 원인 근거, 판단 보류 항목, 다음 확인 절차를 물어볼 수 있습니다."
+        text = "현재 사건의 원인 근거, 복구 시험 판정, 다음 확인 절차를 물어볼 수 있습니다."
     return {"text": text, "evidence": list(dict.fromkeys(refs))}
 
 
@@ -65,6 +79,7 @@ def question_panel(incident_id, *, choices=None):
     <div class="chat-suggestions" hidden>
       <button type="button" data-question>장애 원인 근거는?</button>
       <button type="button" data-question>아직 미확인인 항목은?</button>
+      <button type="button" data-question>복구 시험은 어디까지 확인됐어?</button>
       <button type="button" data-question>다음 점검은?</button>
     </div>
     <label for="incident-question">질문 입력</label>
