@@ -58,6 +58,14 @@ Grafana 토큰을 배포 계정의 보호된 경로에 보관하는 구성은 `I
 
 현행 HolmesGPT 런타임의 복구 설정은 [`incident-holmes.compose.yaml`](../incident-holmes.compose.yaml)에 둔다. 이 서비스는 127.0.0.1:18090에서 검증된 근거 ID를 확인하고, 127.0.0.1:18089의 D1 모델을 사용한다. 별도 조회 도구는 활성화하지 않는다. 기존 컨테이너가 없는 상태에서 이 Compose로 복구하고, `/healthz`, `/api/info?detail=full`의 도구 비활성 상태, 합성 근거 요청 한 건을 확인한다. Grafana 토큰은 수신기에만 마운트한다.
 
+#### 정산 원본 자동 조사
+
+`incident-receiver.lineage.compose.yaml`을 자동 조사 Compose 뒤에 추가한다. 기존 카탈로그 브리지의 관측 허브 루프백 포트를 `INCIDENT_CATALOG_PORT`에, 승인된 정산 읽기 계정과 보호된 암호 파일을 `INCIDENT_CATALOG_EMAIL`, `INCIDENT_CATALOG_PASSWORD_PATH`에 지정한다. 수신기만 이 파일을 읽는다.
+
+정산·봉인 영향이 확인되면 내부 근거 게시자가 `/evidence/settlement-links/<incident-id>.json`에 2 KiB 이하의 JSON 파일을 원자적으로 게시한다. `incident`에는 기존 근거 번들의 `id`, `alertname`, `site`, `starts_at`, `fingerprint`를 모두 사용한다. 나머지 필드는 `source`에 `b1-settlement`, `reason`에 `settlement` 또는 `seal`, `settlement_id`에 B1의 `sha256:<64자리 소문자 16진수>` ID를 넣는다. 근거 게시 후 해당 경보 수신 또는 재수신 때 조사 작업이 한 번 등록된다. 현재 B1 오류 알림은 이 연결 파일을 자동 게시하지 않는다.
+
+수신기는 OpenMetadata MCP의 `get_entity_lineage`로 정산 컨테이너의 바로 위 봉인을 읽는다. 대상 정산, OpenLineage 연결과 봉인 ID를 대조한 뒤 근거 ID와 봉인 수만 HolmesGPT에 보낸다. 조회 실패와 판단 보류는 운영 사건 화면에 표시한다. 연결 파일이 없이 들어온 경보나 경보 레이블의 정산 ID로는 조회를 실행하지 않는다. 기능을 끄려면 추가 Compose를 빼고 수신기를 다시 기동한다.
+
 승인한 모델 워커를 같은 호스트 네트워크의 루프백에 띄운 경우 `--question-model-port`와 `--question-model-name`을 함께 설정합니다. 사건 ID에서 확정된 근거를 조회하고 질문과 관련된 주장 최대 여섯 개를 모델에 전달합니다. 모델은 관련 근거 한 개나 해당 없음으로 답합니다. 화면은 선택된 기존 문장과 출처만 표시합니다.
 
 규칙이 보류한 사건, 복구 승인 요청, 근거가 없는 질문은 모델 호출 없이 기존 처리 경로를 사용합니다. 모델이 다른 ID를 내거나, 응답을 못 하거나, 동시에 두 건을 처리 중이면 기존 규칙형 응답을 사용합니다. 경보 처리는 모델 요청과 독립된 요청 스레드에서 처리합니다. 일반적인 배포에는 모델 옵션을 추가하지 않고, 워커 연결·응답 시간·경보 지연을 현 환경에서 확인한 뒤 활성화합니다.

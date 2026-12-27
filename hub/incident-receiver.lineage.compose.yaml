@@ -1,0 +1,14 @@
+# Add after incident-receiver.investigation.compose.yaml.
+services:
+  incident-receiver:
+    environment:
+      JAMMY_INCIDENT_CATALOG_PORT: ${INCIDENT_CATALOG_PORT:?Set the approved loopback catalog port}
+      JAMMY_INCIDENT_CATALOG_EMAIL: ${INCIDENT_CATALOG_EMAIL:?Set the approved lineage reader email}
+      JAMMY_INCIDENT_CATALOG_PASSWORD_FILE: /run/secrets/openmetadata_incident_reader_password
+    volumes:
+      - type: bind
+        source: ${INCIDENT_CATALOG_PASSWORD_PATH:?Set the protected lineage reader password path}
+        target: /run/secrets/openmetadata_incident_reader_password
+        read_only: true
+        bind:
+          create_host_path: false
