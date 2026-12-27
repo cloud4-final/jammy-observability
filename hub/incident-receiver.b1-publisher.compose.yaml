@@ -1,0 +1,12 @@
+# Add after the automatic investigation and lineage overrides.
+services:
+  incident-receiver:
+    environment:
+      JAMMY_B1_INCIDENT_PUBLISHER_TOKEN_FILE: /run/secrets/b1_incident_publisher
+    volumes:
+      - type: bind
+        source: ${INCIDENT_B1_PUBLISHER_TOKEN_PATH:?Set the protected B1 publisher credential path}
+        target: /run/secrets/b1_incident_publisher
+        read_only: true
+        bind:
+          create_host_path: false
