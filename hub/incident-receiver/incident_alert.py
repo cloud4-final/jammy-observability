@@ -14,7 +14,8 @@ from pathlib import Path
 from threading import Lock
 from urllib.parse import parse_qs, urlencode, urlsplit
 
-from automatic_investigation import GrafanaPending, HolmesReview, InvestigationWorker, display as investigation_lines
+from automatic_investigation import (GrafanaPending, HolmesReview, InvestigationWorker,
+                                     display as investigation_lines, display_settlement)
 from baseline import assess
 from incident_coordinator import investigate
 from incident_questions import CHAT_STYLES, answer, question_panel
@@ -24,6 +25,7 @@ import live_jetstream_stall
 from live_logs import SCOPES
 from public_status import read_public_status
 from recovery_view import STYLES as RECOVERY_STYLES, read_history, read_progress, recovery_page
+from settlement_investigation import OpenMetadataLineage, settlement_reference
 from slack_delivery import SlackWebhook
 
 
@@ -244,6 +246,9 @@ def report_page(report, history_path=None, recovery_path="/ops/recovery", grafan
     if result := report.get("automatic_investigation"):
         detail = "".join(f"<li>{escape(line)}</li>" for line in investigation_lines(result))
         evidence += f"<h2>자동 조사</h2><ul>{detail}</ul>"
+    if result := report.get("settlement_investigation"):
+        detail = "".join(f"<li>{escape(line)}</li>" for line in display_settlement(result))
+        evidence += f"<h2>정산 원본 자동 조사</h2><ul>{detail}</ul>"
     name = escape(report["alertname"])
     when = display_start(report)
     checked = display_time(report["last_checked_at"])
@@ -293,7 +298,7 @@ def report_timeline(incident_id, reports, current_path=None, grafana_url=None):
 class Receiver:
     def __init__(self, evidence_dir, victorialogs=None, slack=None, dr_progress=None, *, victoriametrics=None,
                  public_status_file=None, dr_progress_file=None, incident_db=None, b_stall_slack=False,
-                 tempo=None, grafana_url=None, automatic_investigation=False):
+                 tempo=None, grafana_url=None, automatic_investigation=False, settlement_investigation=False):
         if b_stall_slack and (slack is None or incident_db is None):
             raise ValueError("B stall Slack delivery requires a webhook and persistent incident storage")
         self.evidence_dir = evidence_dir
@@ -312,7 +317,10 @@ class Receiver:
         self.store = IncidentStore(incident_db) if incident_db is not None else None
         if automatic_investigation and self.store is None:
             raise ValueError("Automatic investigation requires persistent incident storage")
+        if settlement_investigation and not automatic_investigation:
+            raise ValueError("Settlement investigation requires the automatic investigation worker")
         self.automatic_investigation = automatic_investigation
+        self.settlement_investigation = settlement_investigation
 
     def report(self, incident_id):
         if self.store is None:
@@ -343,6 +351,9 @@ class Receiver:
             if key in delivered:
                 continue
             report = explain(alert, self.evidence_dir)
+            if self.settlement_investigation:
+                if settlement_id := settlement_reference(self.evidence_dir, alert_identity(alert)):
+                    investigations[f"settlement:{key}"] = {"settlement_id": settlement_id}
             if (report["alertname"], report["site"]) in SCOPES:
                 observations = investigate(report, self.victorialogs, self.victoriametrics)
                 report["observations"] = observations
@@ -531,6 +542,9 @@ def handler(receiver, question_answer=answer):
                 if ops and report is not None and receiver.automatic_investigation:
                     if result := receiver.store.investigation(incident_id):
                         report["automatic_investigation"] = result
+                    if receiver.settlement_investigation:
+                        if result := receiver.store.investigation(f"settlement:{incident_id}"):
+                            report["settlement_investigation"] = result
             except (OSError, sqlite3.Error):
                 self.send_error(503, "Incident storage unavailable")
                 return
@@ -583,7 +597,15 @@ if __name__ == "__main__":
     parser.add_argument("--investigation-standby-name", default=os.getenv("JAMMY_INCIDENT_STANDBY_NAME") or None)
     parser.add_argument("--investigation-holmes-port", type=int, default=os.getenv("JAMMY_INCIDENT_HOLMES_PORT") or None)
     parser.add_argument("--investigation-holmes-model", default=os.getenv("JAMMY_INCIDENT_HOLMES_MODEL") or None)
+    parser.add_argument("--investigation-catalog-port", type=int, default=os.getenv("JAMMY_INCIDENT_CATALOG_PORT") or None)
+    parser.add_argument("--investigation-catalog-email", default=os.getenv("JAMMY_INCIDENT_CATALOG_EMAIL") or None)
+    parser.add_argument("--investigation-catalog-password-file", type=Path,
+                        default=os.getenv("JAMMY_INCIDENT_CATALOG_PASSWORD_FILE") or None)
     args = parser.parse_args()
+    if any((args.investigation_catalog_port, args.investigation_catalog_email, args.investigation_catalog_password_file)):
+        if not all((args.investigation_mcp, args.investigation_catalog_port, args.investigation_catalog_email,
+                    args.investigation_catalog_password_file)):
+            parser.error("Configure the investigation worker, loopback catalog and its read-only account together")
     if args.b_stall_slack and not (args.slack_webhook_file and args.incident_db):
         parser.error("--b-stall-slack requires --slack-webhook-file and --incident-db")
     slack = SlackWebhook(args.slack_webhook_file) if args.slack_webhook_file else None
@@ -591,7 +613,8 @@ if __name__ == "__main__":
                         public_status_file=args.public_status_file, dr_progress_file=args.dr_progress_file,
                         incident_db=args.incident_db, b_stall_slack=args.b_stall_slack,
                         tempo=args.tempo, grafana_url=args.grafana_url,
-                        automatic_investigation=args.investigation_mcp is not None)
+                        automatic_investigation=args.investigation_mcp is not None,
+                        settlement_investigation=args.investigation_catalog_port is not None)
     if (args.question_model_port is None) != (args.question_model_name is None):
         parser.error("Configure both the question model port and name")
     server_type, question_answer = HTTPServer, answer
@@ -613,6 +636,10 @@ if __name__ == "__main__":
         holmes = None
         if args.investigation_holmes_port is not None:
             holmes = HolmesReview(args.investigation_holmes_port, args.investigation_holmes_model)
+        catalog = None
+        if args.investigation_catalog_port is not None:
+            catalog = OpenMetadataLineage(args.investigation_catalog_port, args.investigation_catalog_email,
+                                          args.investigation_catalog_password_file)
         worker = InvestigationWorker(
             receiver.store,
             GrafanaPending(args.investigation_mcp, args.grafana_url, args.investigation_datasource,
@@ -620,6 +647,7 @@ if __name__ == "__main__":
             LocalEvidenceModel(args.investigation_model_port, args.investigation_model_name),
             standby,
             holmes,
+            catalog,
         )
     with server_type(("127.0.0.1", args.port), handler(receiver, question_answer)) as server:
         if worker is not None:

@@ -10,6 +10,7 @@ from threading import Event, Thread
 from urllib.parse import urlsplit
 
 from live_jetstream_stall import QUERIES
+from settlement_investigation import EVIDENCE_ID as SETTLEMENT_EVIDENCE_ID
 
 
 QUESTION = "확인된 계량 처리 대기 근거는 무엇인가요?"
@@ -18,6 +19,7 @@ EVIDENCE_ID = "grafana-b-processor-pending"
 TOOL = "query_prometheus"
 LOG = logging.getLogger(__name__)
 MODEL_ERRORS = (http.client.HTTPException, OSError, ValueError, TypeError, KeyError, IndexError)
+CATALOG_ERRORS = MODEL_ERRORS + (AttributeError,)
 
 
 class GrafanaPending:
@@ -94,16 +96,24 @@ class HolmesReview:
 
     def __call__(self, pending):
         candidate = {"id": EVIDENCE_ID, "observed_pending": pending, "two_queries_agree": True}
+        return self.review(candidate, "queue symptom")
+
+    def settlement(self, seal_count):
+        candidate = {"id": SETTLEMENT_EVIDENCE_ID, "verified_upstream_seals": seal_count}
+        return self.review(candidate, "settlement lineage")
+
+    def review(self, candidate, subject):
+        evidence_id = candidate["id"]
         payload = {
             "model": self.model,
-            "ask": "Identify the supplied evidence for the queue symptom. The root cause is unverified. "
+            "ask": f"Identify the supplied evidence for {subject}. The root cause is unverified. "
                    "Use only this observation, and return none if it is insufficient. " + json.dumps(candidate),
             "stream": False,
             "enable_tool_approval": True,
             "response_format": {"type": "json_schema", "json_schema": {
                 "name": "jammy_approved_finding", "strict": True,
                 "schema": {"type": "object", "required": ["evidence_id"], "additionalProperties": False,
-                           "properties": {"evidence_id": {"type": "string", "enum": [EVIDENCE_ID, "none"]}}},
+                           "properties": {"evidence_id": {"type": "string", "enum": [evidence_id, "none"]}}},
             }},
         }
         connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=12)
@@ -116,7 +126,7 @@ class HolmesReview:
             if len(body) > 65536:
                 raise ValueError("HolmesGPT response exceeded its limit")
             analysis = json.loads(json.loads(body)["analysis"])
-            if analysis == {"evidence_id": EVIDENCE_ID}:
+            if analysis == {"evidence_id": evidence_id}:
                 return "confirmed"
             if analysis == {"evidence_id": "none"}:
                 return "held"
@@ -151,13 +161,28 @@ def investigate(probe, grafana, selector, standby=None, holmes=None):
     return {"state": "model_unavailable", **evidence}
 
 
+def investigate_settlement(settlement_id, catalog, holmes):
+    try:
+        seals = catalog(settlement_id)
+    except CATALOG_ERRORS:
+        return {"state": "catalog_unavailable"}
+    result = {"state": "lineage_verified", "seal_count": seals, "evidence_id": SETTLEMENT_EVIDENCE_ID}
+    if holmes is not None:
+        try:
+            result["holmes_review"] = holmes.settlement(seals)
+        except MODEL_ERRORS:
+            result["holmes_review"] = "unavailable"
+    return result
+
+
 class InvestigationWorker:
-    def __init__(self, store, grafana, selector, standby=None, holmes=None):
+    def __init__(self, store, grafana, selector, standby=None, holmes=None, catalog=None):
         self.store = store
         self.grafana = grafana
         self.selector = selector
         self.standby = standby
         self.holmes = holmes
+        self.catalog = catalog
         self.stop = Event()
         self.thread = Thread(target=self.run, name="incident-investigation", daemon=True)
 
@@ -167,7 +192,11 @@ class InvestigationWorker:
                 queued = self.store.claim_investigation()
                 if queued is not None:
                     key, probe = queued
-                    result = investigate(probe, self.grafana, self.selector, self.standby, self.holmes)
+                    if "settlement_id" in probe:
+                        result = (investigate_settlement(probe["settlement_id"], self.catalog, self.holmes)
+                                  if self.catalog is not None else {"state": "catalog_unavailable"})
+                    else:
+                        result = investigate(probe, self.grafana, self.selector, self.standby, self.holmes)
                     self.store.finish_investigation(key, result)
                     continue
             except (OSError, sqlite3.Error):
@@ -194,4 +223,19 @@ def display(result):
     }
     if result.get("holmes_review") in holmes_states:
         lines.append(holmes_states[result["holmes_review"]])
+    return lines
+
+
+def display_settlement(result):
+    labels = {"queued": "정산 계보 조회 대기 중입니다.",
+              "catalog_unavailable": "OpenMetadata 정산 원본 계보를 확인하지 못했습니다.",
+              "lineage_verified": "OpenMetadata에서 같은 정산의 원본 봉인 연결을 확인했습니다."}
+    lines = [labels[result["state"]]]
+    if "seal_count" in result:
+        lines.append(f"확인된 원본 봉인 {result['seal_count']}건 · {SETTLEMENT_EVIDENCE_ID}")
+    reviews = {"confirmed": "HolmesGPT가 이 계보 근거를 인용했습니다.",
+               "held": "HolmesGPT가 정산 조사 결론을 보류했습니다.",
+               "unavailable": "HolmesGPT 정산 조사 연결을 확인하지 못했습니다."}
+    if result.get("holmes_review") in reviews:
+        lines.append(reviews[result["holmes_review"]])
     return lines
