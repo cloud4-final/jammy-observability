@@ -85,7 +85,47 @@ class GrafanaPending:
             await process.wait()
 
 
-def investigate(probe, grafana, selector, standby=None):
+class HolmesReview:
+    def __init__(self, port, model):
+        if not 1 <= port <= 65535 or not model:
+            raise ValueError("Configure a loopback HolmesGPT port and approved model name")
+        self.port = port
+        self.model = model
+
+    def __call__(self, pending):
+        candidate = {"id": EVIDENCE_ID, "observed_pending": pending, "two_queries_agree": True}
+        payload = {
+            "model": self.model,
+            "ask": "Identify the supplied evidence for the queue symptom. The root cause is unverified. "
+                   "Use only this observation, and return none if it is insufficient. " + json.dumps(candidate),
+            "stream": False,
+            "enable_tool_approval": True,
+            "response_format": {"type": "json_schema", "json_schema": {
+                "name": "jammy_approved_finding", "strict": True,
+                "schema": {"type": "object", "required": ["evidence_id"], "additionalProperties": False,
+                           "properties": {"evidence_id": {"type": "string", "enum": [EVIDENCE_ID, "none"]}}},
+            }},
+        }
+        connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=12)
+        try:
+            connection.request("POST", "/api/chat", json.dumps(payload).encode(), {"Content-Type": "application/json"})
+            response = connection.getresponse()
+            if response.status != 200:
+                raise ValueError("HolmesGPT did not answer")
+            body = response.read(65537)
+            if len(body) > 65536:
+                raise ValueError("HolmesGPT response exceeded its limit")
+            analysis = json.loads(json.loads(body)["analysis"])
+            if analysis == {"evidence_id": EVIDENCE_ID}:
+                return "confirmed"
+            if analysis == {"evidence_id": "none"}:
+                return "held"
+            raise ValueError("HolmesGPT returned an unrecognized finding")
+        finally:
+            connection.close()
+
+
+def investigate(probe, grafana, selector, standby=None, holmes=None):
     try:
         pending = grafana(probe["at"])
     except (OSError, TimeoutError, ValueError, TypeError, IndexError, KeyError, AttributeError):
@@ -93,6 +133,11 @@ def investigate(probe, grafana, selector, standby=None):
     if pending != probe["pending"]:
         return {"state": "evidence_conflict", "pending": probe["pending"], "grafana_pending": pending}
     evidence = {"pending": pending, "evidence_id": EVIDENCE_ID}
+    if holmes is not None:
+        try:
+            evidence["holmes_review"] = holmes(pending)
+        except MODEL_ERRORS:
+            evidence["holmes_review"] = "unavailable"
     for path, select in (("primary", selector), ("standby", standby)):
         if select is None:
             continue
@@ -107,11 +152,12 @@ def investigate(probe, grafana, selector, standby=None):
 
 
 class InvestigationWorker:
-    def __init__(self, store, grafana, selector, standby=None):
+    def __init__(self, store, grafana, selector, standby=None, holmes=None):
         self.store = store
         self.grafana = grafana
         self.selector = selector
         self.standby = standby
+        self.holmes = holmes
         self.stop = Event()
         self.thread = Thread(target=self.run, name="incident-investigation", daemon=True)
 
@@ -121,7 +167,7 @@ class InvestigationWorker:
                 queued = self.store.claim_investigation()
                 if queued is not None:
                     key, probe = queued
-                    result = investigate(probe, self.grafana, self.selector, self.standby)
+                    result = investigate(probe, self.grafana, self.selector, self.standby, self.holmes)
                     self.store.finish_investigation(key, result)
                     continue
             except (OSError, sqlite3.Error):
@@ -141,4 +187,11 @@ def display(result):
     lines = [states[result["state"]]]
     if "evidence_id" in result:
         lines.append(f"같은 시각의 대기 건수 {result['pending']:g}건 · {result['evidence_id']}")
+    holmes_states = {
+        "confirmed": "HolmesGPT가 확인된 대기 근거를 인용했습니다.",
+        "held": "HolmesGPT가 조사 결론을 보류했습니다.",
+        "unavailable": "HolmesGPT 조사 연결을 확인하지 못했습니다.",
+    }
+    if result.get("holmes_review") in holmes_states:
+        lines.append(holmes_states[result["holmes_review"]])
     return lines

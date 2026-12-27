@@ -14,7 +14,7 @@ from pathlib import Path
 from threading import Lock
 from urllib.parse import parse_qs, urlencode, urlsplit
 
-from automatic_investigation import GrafanaPending, InvestigationWorker, display as investigation_lines
+from automatic_investigation import GrafanaPending, HolmesReview, InvestigationWorker, display as investigation_lines
 from baseline import assess
 from incident_coordinator import investigate
 from incident_questions import CHAT_STYLES, answer, question_panel
@@ -581,6 +581,8 @@ if __name__ == "__main__":
     parser.add_argument("--investigation-model-name", default=os.getenv("JAMMY_INCIDENT_INVESTIGATION_MODEL_NAME"))
     parser.add_argument("--investigation-standby-port", type=int, default=os.getenv("JAMMY_INCIDENT_STANDBY_PORT") or None)
     parser.add_argument("--investigation-standby-name", default=os.getenv("JAMMY_INCIDENT_STANDBY_NAME") or None)
+    parser.add_argument("--investigation-holmes-port", type=int, default=os.getenv("JAMMY_INCIDENT_HOLMES_PORT") or None)
+    parser.add_argument("--investigation-holmes-model", default=os.getenv("JAMMY_INCIDENT_HOLMES_MODEL") or None)
     args = parser.parse_args()
     if args.b_stall_slack and not (args.slack_webhook_file and args.incident_db):
         parser.error("--b-stall-slack requires --slack-webhook-file and --incident-db")
@@ -603,15 +605,21 @@ if __name__ == "__main__":
             parser.error("Automatic investigation needs Grafana credentials, datasource, metrics and a local model bridge")
         if (args.investigation_standby_port is None) != (args.investigation_standby_name is None):
             parser.error("Configure both the standby investigation model port and name")
+        if (args.investigation_holmes_port is None) != (args.investigation_holmes_model is None):
+            parser.error("Configure both the loopback HolmesGPT port and model name")
         standby = None
         if args.investigation_standby_port is not None:
             standby = LocalEvidenceModel(args.investigation_standby_port, args.investigation_standby_name)
+        holmes = None
+        if args.investigation_holmes_port is not None:
+            holmes = HolmesReview(args.investigation_holmes_port, args.investigation_holmes_model)
         worker = InvestigationWorker(
             receiver.store,
             GrafanaPending(args.investigation_mcp, args.grafana_url, args.investigation_datasource,
                            args.investigation_token_file),
             LocalEvidenceModel(args.investigation_model_port, args.investigation_model_name),
             standby,
+            holmes,
         )
     with server_type(("127.0.0.1", args.port), handler(receiver, question_answer)) as server:
         if worker is not None:

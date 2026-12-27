@@ -9,6 +9,8 @@ services:
       JAMMY_INCIDENT_INVESTIGATION_MODEL_NAME: ${INCIDENT_INVESTIGATION_MODEL_NAME:?Set the approved model name}
       JAMMY_INCIDENT_STANDBY_PORT: ${INCIDENT_STANDBY_PORT:-}
       JAMMY_INCIDENT_STANDBY_NAME: ${INCIDENT_STANDBY_NAME:-}
+      JAMMY_INCIDENT_HOLMES_PORT: ${INCIDENT_HOLMES_PORT:-}
+      JAMMY_INCIDENT_HOLMES_MODEL: ${INCIDENT_HOLMES_MODEL:-}
     volumes:
       - type: bind
         source: ${OBS_ROOT:-/opt/jammy-obs}/bin/mcp-grafana
@@ -17,7 +19,7 @@ services:
         bind:
           create_host_path: false
       - type: bind
-        source: ${OBS_ROOT:-/opt/jammy-obs}/secrets/grafana_incident_mcp_token
+        source: ${INCIDENT_GRAFANA_TOKEN_PATH:-${OBS_ROOT:-/opt/jammy-obs}/secrets/grafana_incident_mcp_token}
         target: /run/secrets/grafana_incident_mcp_token
         read_only: true
         bind:
