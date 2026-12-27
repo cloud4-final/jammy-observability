@@ -1,0 +1,58 @@
+# Rebuild the loopback investigation service without starting an incident receiver.
+services:
+  incident-holmes:
+    image: robustadev/holmes@sha256:e17b24d30afb70d1808fd1c03a6c2520b6e91d3cabde25e88872ccedada5f7e2
+    container_name: jammy-incident-holmes-v049
+    entrypoint: [python, -u, /app/server.py]
+    network_mode: host
+    restart: unless-stopped
+    user: "1000:1000"
+    read_only: true
+    tmpfs: ["/tmp:rw,nosuid,nodev,size=128m"]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    cpus: 1
+    mem_limit: 1g
+    pids_limit: 96
+    environment:
+      HOME: /tmp
+      HOLMES_CONFIGPATH_DIR: /etc/holmes/config
+      HOLMES_HOST: 127.0.0.1
+      HOLMES_PORT: "18090"
+      ENABLE_TELEMETRY: "false"
+      ENABLED_BY_DEFAULT_TOOLSETS: ""
+      ENABLED_PROMPTS: ai_safety,system_prompt_additions
+      LOAD_ALL_ROBUSTA_MODELS: "false"
+      ROBUSTA_AI: "false"
+      LITELLM_LOCAL_MODEL_COST_MAP: "True"
+      DO_NOT_TRACK: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
+    configs:
+      - source: incident_holmes_config
+        target: /etc/holmes/config/config.yaml
+      - source: incident_holmes_models
+        target: /etc/holmes/config/model_list.yaml
+
+configs:
+  incident_holmes_config:
+    content: |
+      max_steps: 2
+      toolsets:
+        core_investigation: {enabled: false}
+        internet: {enabled: false}
+        connectivity_check: {enabled: false}
+        bash: {enabled: false}
+        skills: {enabled: false}
+        kubernetes/logs: {enabled: false}
+      mcp_servers: {}
+  incident_holmes_models:
+    content: |
+      jammy-incident-local:
+        model: openai/jammy-gemma
+        api_base: http://127.0.0.1:18089/v1
+        api_key: local-only
+        temperature: 0
+        max_tokens: 384
+        extra_body:
+          chat_template_kwargs:
+            enable_thinking: false
